@@ -13,14 +13,13 @@ import {
   type PresetId,
   type ProfileGateResult,
   type ProfileUnits,
-  type TabularColumnMapping,
   type TimeUnit,
 } from '../../pk';
 import { ConcentrationTimePlot } from '../charts/ConcentrationTimePlot';
 import { formatNumericValue } from '../format';
 import { BlqPolicyControl } from './BlqPolicyControl';
 import { PresetSelector } from './PresetSelector';
-import { TabularImportPanel, type ActiveTabularImport } from './TabularImportPanel';
+import { TabularImportPanel, type TabularImportController } from './TabularImportPanel';
 import {
   getDraftStatus,
   type DraftObservationStatus,
@@ -34,17 +33,13 @@ export interface InputDoseStageProps {
   readonly bodyWeightInput: string;
   readonly gate: ProfileGateResult;
   readonly activePresetId: PresetId | null;
-  readonly activeImport: ActiveTabularImport | null;
+  readonly tabularImport: TabularImportController;
   readonly onChangeSubjectId: (subjectId: string) => void;
   readonly onChangeDoseInput: (raw: string) => void;
   readonly onChangeBodyWeightInput: (raw: string) => void;
   readonly onChangeUnits: (patch: Partial<ProfileUnits>) => void;
   readonly onChangeBlqPolicy: (policy: BlqPolicy) => void;
   readonly onSelectPreset: (presetId: PresetId) => void;
-  readonly onImportRawText: (rawText: string, sourceName?: string) => void;
-  readonly onUpdateImportMapping: (patch: Partial<TabularColumnMapping>) => void;
-  readonly onSelectImportSubjectId: (subjectId: string) => void;
-  readonly onDismissImport: () => void;
   readonly onUpdateDraft: (
     id: string,
     patch: Partial<Pick<ObservationDraft, 'timeInput' | 'concentrationInput' | 'excluded'>>,
@@ -73,17 +68,13 @@ export function InputDoseStage({
   bodyWeightInput,
   gate,
   activePresetId,
-  activeImport,
+  tabularImport,
   onChangeSubjectId,
   onChangeDoseInput,
   onChangeBodyWeightInput,
   onChangeUnits,
   onChangeBlqPolicy,
   onSelectPreset,
-  onImportRawText,
-  onUpdateImportMapping,
-  onSelectImportSubjectId,
-  onDismissImport,
   onUpdateDraft,
   onAddObservation,
   onDeleteObservation,
@@ -113,13 +104,7 @@ export function InputDoseStage({
       <div className="pk-stack">
         <PresetSelector activePresetId={activePresetId} onSelectPreset={onSelectPreset} />
 
-        <TabularImportPanel
-          activeImport={activeImport}
-          onImportRawText={onImportRawText}
-          onUpdateMapping={onUpdateImportMapping}
-          onSelectSubjectId={onSelectImportSubjectId}
-          onDismissImport={onDismissImport}
-        />
+        <TabularImportPanel controller={tabularImport} />
 
         <div className="md-surface-card">
           <div className="pk-card-header">

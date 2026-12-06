@@ -910,6 +910,16 @@ body {
   color: var(--md-sys-color-on-surface-variant);
 }
 
+.pk-file-upload-control {
+  display: inline-flex;
+  position: relative;
+}
+
+.pk-file-upload-control:focus-within .pk-file-trigger {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
 .pk-file-trigger {
   margin-top: 4px;
 }
@@ -1023,10 +1033,6 @@ body {
   font-size: 0.8rem;
   color: var(--md-sys-color-on-surface-variant);
   font-variant-numeric: tabular-nums;
-}
-
-.pk-stage-blq-strip {
-  margin-bottom: 16px;
 }
 
 /* Responsive Breakpoints */

@@ -26,7 +26,6 @@ export interface ParsedTabularData {
   readonly headers: readonly string[];
   readonly rows: readonly (readonly string[])[];
   readonly suggestedMapping: TabularColumnMapping;
-  readonly detectedUnits: Partial<ProfileUnits>;
 }
 
 export interface SubjectOption {
@@ -34,14 +33,17 @@ export interface SubjectOption {
   readonly rowCount: number;
 }
 
-export interface BuildProfileFromTableOptions {
-  readonly mapping: TabularColumnMapping;
+export interface BaseTabularImportOptions {
   readonly selectedSubjectId?: string | null;
   readonly fallbackUnits?: ProfileUnits;
   readonly fallbackSubjectId?: string;
   readonly fallbackDose?: number | null;
   readonly blqPolicy?: BlqPolicy;
   readonly label?: string;
+}
+
+export interface BuildProfileFromTableOptions extends BaseTabularImportOptions {
+  readonly mapping: TabularColumnMapping;
 }
 
 export interface TabularImportResult {
@@ -54,15 +56,9 @@ export interface TabularImportResult {
   readonly warnings: readonly string[];
 }
 
-export interface ImportProfileOptions {
+export interface ImportProfileOptions extends BaseTabularImportOptions {
   readonly sourceName?: string;
   readonly mapping?: Partial<TabularColumnMapping>;
-  readonly selectedSubjectId?: string | null;
-  readonly fallbackUnits?: ProfileUnits;
-  readonly fallbackSubjectId?: string;
-  readonly fallbackDose?: number | null;
-  readonly blqPolicy?: BlqPolicy;
-  readonly label?: string;
 }
 
 const DEFAULT_FALLBACK_UNITS: ProfileUnits = {
@@ -80,6 +76,10 @@ function stripBom(text: string): string {
 function isCommentLine(line: string): boolean {
   const trimmed = line.trim();
   return trimmed.startsWith('#') || trimmed.startsWith('//');
+}
+
+function isMissingCell(cell: string): boolean {
+  return MISSING_CELL_TOKENS.has(cell.trim().toLowerCase());
 }
 
 function splitDelimitedLine(line: string, delimiter: TabularDelimiter): string[] {
@@ -112,26 +112,6 @@ function splitDelimitedLine(line: string, delimiter: TabularDelimiter): string[]
   return cells;
 }
 
-function countUnquotedDelimiters(line: string, delimiter: TabularDelimiter): number {
-  let count = 0;
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i]!;
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        i += 1;
-      } else {
-        inQuotes = !inQuotes;
-      }
-      continue;
-    }
-    if (ch === delimiter && !inQuotes) {
-      count += 1;
-    }
-  }
-  return count;
-}
-
 function detectDelimiter(lines: readonly string[]): TabularDelimiter {
   const sample = lines.slice(0, 10);
   const candidates: readonly TabularDelimiter[] = ['\t', ',', ';'];
@@ -140,7 +120,7 @@ function detectDelimiter(lines: readonly string[]): TabularDelimiter {
   let bestScore = -1;
 
   for (const candidate of candidates) {
-    const counts = sample.map((line) => countUnquotedDelimiters(line, candidate));
+    const counts = sample.map((line) => splitDelimitedLine(line, candidate).length - 1);
     const nonZeroLines = counts.filter((c) => c > 0);
     if (nonZeroLines.length === 0) {
       continue;
@@ -161,10 +141,10 @@ function detectDelimiter(lines: readonly string[]): TabularDelimiter {
   return bestDelimiter;
 }
 
-function isDataLikeCell(cell: string): boolean {
+function isNumericOrBlqCell(cell: string): boolean {
   const trimmed = cell.trim();
   if (trimmed === '') {
-    return true;
+    return false;
   }
   const num = Number(trimmed);
   if (Number.isFinite(num)) {
@@ -181,13 +161,15 @@ function detectHasHeader(firstRow: readonly string[], hasMoreRows: boolean): boo
   if (nonEmpty.length === 0) {
     return false;
   }
-  // If every non-empty cell looks numeric or BLQ, treat row 0 as data (headerless paste)
-  const allDataLike = nonEmpty.every(isDataLikeCell);
-  if (allDataLike) {
+  const hasAnyNumericOrBlq = nonEmpty.some(isNumericOrBlqCell);
+  const allDataOrMissing = nonEmpty.every(
+    (cell) => isNumericOrBlqCell(cell) || isMissingCell(cell),
+  );
+  // If row 0 contains numeric/BLQ data (with optional missing tokens like '.' or 'NA') and no text headers, treat as headerless
+  if (hasAnyNumericOrBlq && allDataOrMissing) {
     return false;
   }
-  // If there is at least one text label, treat row 0 as header when data follows (or single-row header)
-  return hasMoreRows || !allDataLike;
+  return hasMoreRows || !allDataOrMissing;
 }
 
 function normalizeHeaderToken(header: string): string {
@@ -318,10 +300,8 @@ function detectConcentrationUnitFromHeader(header: string): ConcentrationUnit | 
     return 'µg/L';
   }
   if (normalized.includes('mg/l') || normalized.includes('mg_l')) return 'mg/L';
-  if (normalized.includes('nmol/l') || normalized.includes('nmol_l') || normalized.includes('nm')) {
-    if (normalized.includes('nmol/l') || normalized.includes('nmol_l')) {
-      return 'nmol/L';
-    }
+  if (normalized.includes('nmol/l') || normalized.includes('nmol_l')) {
+    return 'nmol/L';
   }
   return undefined;
 }
@@ -338,10 +318,7 @@ function detectDoseUnitFromHeader(header: string): DoseUnit | undefined {
   ) {
     return 'µg/kg';
   }
-  if (
-    /\((?:µg|μg|ug|mcg)\)/.test(normalized) ||
-    /_(?:µg|μg|ug|mcg)$/.test(normalized)
-  ) {
+  if (/\((?:µg|μg|ug|mcg)\)/.test(normalized) || /_(?:µg|μg|ug|mcg)$/.test(normalized)) {
     return 'µg';
   }
   if (/\(mg\)/.test(normalized) || /_mg$/.test(normalized)) {
@@ -353,16 +330,41 @@ function detectDoseUnitFromHeader(header: string): DoseUnit | undefined {
   return undefined;
 }
 
+function resolveUnitsForMapping(
+  table: ParsedTabularData,
+  mapping: TabularColumnMapping,
+  fallbackUnits: ProfileUnits,
+): ProfileUnits {
+  if (!table.hasHeader) {
+    return fallbackUnits;
+  }
+  return {
+    time:
+      mapping.timeColumn !== null
+        ? (detectTimeUnitFromHeader(table.headers[mapping.timeColumn]!) ?? fallbackUnits.time)
+        : fallbackUnits.time,
+    concentration:
+      mapping.concColumn !== null
+        ? (detectConcentrationUnitFromHeader(table.headers[mapping.concColumn]!) ??
+          fallbackUnits.concentration)
+        : fallbackUnits.concentration,
+    dose:
+      mapping.doseColumn !== null
+        ? (detectDoseUnitFromHeader(table.headers[mapping.doseColumn]!) ?? fallbackUnits.dose)
+        : fallbackUnits.dose,
+  };
+}
+
 function columnLooksNumeric(rows: readonly (readonly string[])[], colIdx: number): boolean {
   let validCount = 0;
   let totalNonEmpty = 0;
   for (const row of rows.slice(0, 20)) {
     const cell = (row[colIdx] ?? '').trim();
-    if (cell === '' || MISSING_CELL_TOKENS.has(cell.toLowerCase())) {
+    if (isMissingCell(cell)) {
       continue;
     }
     totalNonEmpty += 1;
-    if (isDataLikeCell(cell)) {
+    if (isNumericOrBlqCell(cell)) {
       validCount += 1;
     }
   }
@@ -455,7 +457,6 @@ export function parseDelimitedTable(rawText: string, sourceName?: string): Parse
         idColumn: null,
         doseColumn: null,
       },
-      detectedUnits: {},
     };
   }
 
@@ -473,27 +474,6 @@ export function parseDelimitedTable(rawText: string, sourceName?: string): Parse
   const rows = hasHeader ? padded.slice(1) : padded;
   const mapping = suggestMapping(headers, rows, hasHeader);
 
-  const detectedUnits: {
-    time?: TimeUnit;
-    concentration?: ConcentrationUnit;
-    dose?: DoseUnit;
-  } = {};
-
-  if (hasHeader) {
-    if (mapping.timeColumn !== null) {
-      const unit = detectTimeUnitFromHeader(headers[mapping.timeColumn]!);
-      if (unit) detectedUnits.time = unit;
-    }
-    if (mapping.concColumn !== null) {
-      const unit = detectConcentrationUnitFromHeader(headers[mapping.concColumn]!);
-      if (unit) detectedUnits.concentration = unit;
-    }
-    if (mapping.doseColumn !== null) {
-      const unit = detectDoseUnitFromHeader(headers[mapping.doseColumn]!);
-      if (unit) detectedUnits.dose = unit;
-    }
-  }
-
   return {
     ...(sourceName !== undefined ? { sourceName } : {}),
     delimiter,
@@ -501,7 +481,6 @@ export function parseDelimitedTable(rawText: string, sourceName?: string): Parse
     headers,
     rows,
     suggestedMapping: mapping,
-    detectedUnits,
   };
 }
 
@@ -516,7 +495,7 @@ export function extractSubjectIds(
   const counts = new Map<string, number>();
   for (const row of table.rows) {
     const rawId = (row[idColumn] ?? '').trim();
-    if (rawId === '' || MISSING_CELL_TOKENS.has(rawId.toLowerCase())) {
+    if (isMissingCell(rawId)) {
       continue;
     }
     counts.set(rawId, (counts.get(rawId) ?? 0) + 1);
@@ -527,7 +506,7 @@ export function extractSubjectIds(
 
 function parseOptionalPositiveNumber(raw: string): number | null {
   const trimmed = raw.trim();
-  if (trimmed === '' || MISSING_CELL_TOKENS.has(trimmed.toLowerCase())) {
+  if (isMissingCell(trimmed)) {
     return null;
   }
   const num = Number(trimmed);
@@ -557,6 +536,7 @@ export function buildProfileFromTable(
 
   const observations: Observation[] = [];
   let detectedDose: number | null = null;
+  let consumedDosingRecord = false;
   let skippedRowCount = 0;
 
   if (mapping.timeColumn === null || mapping.concColumn === null) {
@@ -573,15 +553,7 @@ export function buildProfileFromTable(
       const rawTime = (row[mapping.timeColumn!] ?? '').trim();
       const rawConc = (row[mapping.concColumn!] ?? '').trim();
 
-      // Classic NONMEM dosing event row (e.g. TIME=0, DV='.' or empty, AMT=320): capture dose without failing
-      if (
-        parsedRowDose !== null &&
-        (rawConc === '' || MISSING_CELL_TOKENS.has(rawConc.toLowerCase()))
-      ) {
-        return;
-      }
-
-      if (rawTime === '' || MISSING_CELL_TOKENS.has(rawTime.toLowerCase())) {
+      if (isMissingCell(rawTime)) {
         skippedRowCount += 1;
         warnings.push(`${rowLabel}: skipped missing time value.`);
         return;
@@ -594,7 +566,18 @@ export function buildProfileFromTable(
         return;
       }
 
-      if (rawConc === '' || MISSING_CELL_TOKENS.has(rawConc.toLowerCase())) {
+      // Single NONMEM-style dosing record at t=0 (AMT > 0, missing DV): capture dose without flagging as corrupt
+      if (
+        parsedTime === 0 &&
+        parsedRowDose !== null &&
+        !consumedDosingRecord &&
+        isMissingCell(rawConc)
+      ) {
+        consumedDosingRecord = true;
+        return;
+      }
+
+      if (isMissingCell(rawConc)) {
         skippedRowCount += 1;
         warnings.push(`${rowLabel}: skipped missing concentration at t=${rawTime}.`);
         return;
@@ -619,22 +602,11 @@ export function buildProfileFromTable(
     });
   }
 
-  const baseUnits = options.fallbackUnits ?? DEFAULT_FALLBACK_UNITS;
-  const resolvedUnits: ProfileUnits = {
-    time:
-      mapping.timeColumn !== null && table.hasHeader
-        ? (detectTimeUnitFromHeader(table.headers[mapping.timeColumn]!) ?? baseUnits.time)
-        : baseUnits.time,
-    concentration:
-      mapping.concColumn !== null && table.hasHeader
-        ? (detectConcentrationUnitFromHeader(table.headers[mapping.concColumn]!) ??
-          baseUnits.concentration)
-        : baseUnits.concentration,
-    dose:
-      mapping.doseColumn !== null && table.hasHeader
-        ? (detectDoseUnitFromHeader(table.headers[mapping.doseColumn]!) ?? baseUnits.dose)
-        : baseUnits.dose,
-  };
+  const resolvedUnits = resolveUnitsForMapping(
+    table,
+    mapping,
+    options.fallbackUnits ?? DEFAULT_FALLBACK_UNITS,
+  );
 
   const finalDose = detectedDose ?? options.fallbackDose ?? null;
   const subjectId = selectedSubjectId ?? options.fallbackSubjectId ?? 'SUBJ-01';
@@ -667,37 +639,23 @@ export function importProfile(
   rawText: string,
   options?: ImportProfileOptions,
 ): TabularImportResult {
-  const table = parseDelimitedTable(rawText, options?.sourceName);
+  const { sourceName, mapping: mappingOverrides, ...restOptions } = options ?? {};
+  const table = parseDelimitedTable(rawText, sourceName);
   const mapping: TabularColumnMapping = {
-    timeColumn:
-      options?.mapping?.timeColumn !== undefined
-        ? options.mapping.timeColumn
-        : table.suggestedMapping.timeColumn,
-    concColumn:
-      options?.mapping?.concColumn !== undefined
-        ? options.mapping.concColumn
-        : table.suggestedMapping.concColumn,
+    timeColumn: mappingOverrides?.timeColumn ?? table.suggestedMapping.timeColumn,
+    concColumn: mappingOverrides?.concColumn ?? table.suggestedMapping.concColumn,
     idColumn:
-      options?.mapping?.idColumn !== undefined
-        ? options.mapping.idColumn
+      mappingOverrides?.idColumn !== undefined
+        ? mappingOverrides.idColumn
         : table.suggestedMapping.idColumn,
     doseColumn:
-      options?.mapping?.doseColumn !== undefined
-        ? options.mapping.doseColumn
+      mappingOverrides?.doseColumn !== undefined
+        ? mappingOverrides.doseColumn
         : table.suggestedMapping.doseColumn,
   };
 
   return buildProfileFromTable(table, {
+    ...restOptions,
     mapping,
-    ...(options?.selectedSubjectId !== undefined
-      ? { selectedSubjectId: options.selectedSubjectId }
-      : {}),
-    ...(options?.fallbackUnits !== undefined ? { fallbackUnits: options.fallbackUnits } : {}),
-    ...(options?.fallbackSubjectId !== undefined
-      ? { fallbackSubjectId: options.fallbackSubjectId }
-      : {}),
-    ...(options?.fallbackDose !== undefined ? { fallbackDose: options.fallbackDose } : {}),
-    ...(options?.blqPolicy !== undefined ? { blqPolicy: options.blqPolicy } : {}),
-    ...(options?.label !== undefined ? { label: options.label } : {}),
   });
 }

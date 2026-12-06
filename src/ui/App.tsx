@@ -97,12 +97,13 @@ export function App({ storage }: AppProps) {
     mapping: TabularColumnMapping,
     selectedSubjectId?: string | null,
   ) => {
+    // Never carry prior profile's dose or subjectId across an import, subject switch, or unmapping
     const built = buildProfileFromTable(table, {
       mapping,
       selectedSubjectId: selectedSubjectId ?? null,
       fallbackUnits: state.profile.units,
-      fallbackSubjectId: state.profile.subjectId,
-      fallbackDose: state.profile.dosingEvents[0]?.amount ?? null,
+      fallbackSubjectId: 'SUBJ-01',
+      fallbackDose: null,
       blqPolicy: state.profile.blqPolicy,
     });
 
@@ -154,6 +155,7 @@ export function App({ storage }: AppProps) {
   };
 
   const handleChangeSubjectId = (subjectId: string) => {
+    setActivePresetId(null);
     commitState({
       ...state,
       profile: { ...state.profile, subjectId },
@@ -161,6 +163,7 @@ export function App({ storage }: AppProps) {
   };
 
   const handleChangeDoseInput = (raw: string) => {
+    setActivePresetId(null);
     const parsedDose = parseOptionalFiniteNumber(raw);
     commitState({
       ...state,
@@ -170,6 +173,7 @@ export function App({ storage }: AppProps) {
   };
 
   const handleChangeBodyWeightInput = (raw: string) => {
+    setActivePresetId(null);
     const parsedWeight = parseOptionalFiniteNumber(raw);
     commitState({
       ...state,
@@ -179,6 +183,7 @@ export function App({ storage }: AppProps) {
   };
 
   const handleChangeUnits = (patch: Partial<ProfileUnits>) => {
+    setActivePresetId(null);
     commitState({
       ...state,
       profile: {
@@ -192,6 +197,7 @@ export function App({ storage }: AppProps) {
     id: string,
     patch: Partial<Pick<ObservationDraft, 'timeInput' | 'concentrationInput' | 'excluded'>>,
   ) => {
+    setActivePresetId(null);
     const nextDrafts = state.drafts.map((draft) =>
       draft.id === id ? { ...draft, ...patch } : draft,
     );
@@ -206,6 +212,7 @@ export function App({ storage }: AppProps) {
   };
 
   const handleAddObservation = (afterId?: string) => {
+    setActivePresetId(null);
     const newDraft = createEmptyDraft(getNextObservationId(state.drafts));
     const nextDrafts = [...state.drafts];
     if (afterId === undefined) {
@@ -225,6 +232,7 @@ export function App({ storage }: AppProps) {
   };
 
   const handleDeleteObservation = (id: string) => {
+    setActivePresetId(null);
     const remaining = state.drafts.filter((draft) => draft.id !== id);
     const nextDrafts = remaining.length > 0 ? remaining : [createEmptyDraft('obs-1')];
     commitState({
@@ -282,17 +290,19 @@ export function App({ storage }: AppProps) {
             bodyWeightInput={state.bodyWeightInput}
             gate={gate}
             activePresetId={activePresetId}
-            activeImport={activeImport}
+            tabularImport={{
+              activeImport,
+              onImportRawText: handleImportRawText,
+              onUpdateMapping: handleUpdateImportMapping,
+              onSelectSubjectId: handleSelectImportSubjectId,
+              onDismissImport: () => setActiveImport(null),
+            }}
             onChangeSubjectId={handleChangeSubjectId}
             onChangeDoseInput={handleChangeDoseInput}
             onChangeBodyWeightInput={handleChangeBodyWeightInput}
             onChangeUnits={handleChangeUnits}
             onChangeBlqPolicy={handleChangeBlqPolicy}
             onSelectPreset={handleSelectPreset}
-            onImportRawText={handleImportRawText}
-            onUpdateImportMapping={handleUpdateImportMapping}
-            onSelectImportSubjectId={handleSelectImportSubjectId}
-            onDismissImport={() => setActiveImport(null)}
             onUpdateDraft={handleUpdateDraft}
             onAddObservation={handleAddObservation}
             onDeleteObservation={handleDeleteObservation}
@@ -305,7 +315,6 @@ export function App({ storage }: AppProps) {
           <PlotModelIdStage
             profile={state.profile}
             gate={gate}
-            onChangeBlqPolicy={handleChangeBlqPolicy}
             onReturnToInput={() => setActiveStage('input-dose')}
           />
         )}

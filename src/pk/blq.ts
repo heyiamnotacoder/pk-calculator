@@ -13,6 +13,23 @@ export function isBlqPolicy(value: unknown): value is BlqPolicy {
   return typeof value === 'string' && (BLQ_POLICIES as readonly string[]).includes(value);
 }
 
+export function sortObservationsByTime(observations: readonly Observation[]): readonly Observation[] {
+  return observations
+    .map((obs, index) => ({ obs, index }))
+    .sort((a, b) => {
+      const aValid = Number.isFinite(a.obs.time);
+      const bValid = Number.isFinite(b.obs.time);
+      if (aValid && bValid && a.obs.time !== b.obs.time) {
+        return a.obs.time - b.obs.time;
+      }
+      if (aValid !== bValid) {
+        return aValid ? -1 : 1;
+      }
+      return a.index - b.index;
+    })
+    .map(({ obs }) => obs);
+}
+
 export interface ResolvedBlqObservation {
   readonly observation: Observation;
   readonly position: BlqObservationPosition;
@@ -51,8 +68,8 @@ export interface BlqResolutionResult {
   readonly cMax: number | null;
   readonly entries: readonly ResolvedBlqObservation[];
   readonly summary: BlqPolicySummary;
-  readonly trapezoidalSeries: readonly TrapezoidalPoint[];
-  readonly logLinearSeries: readonly LogLinearPoint[];
+  readonly trapezoidalPoints: readonly TrapezoidalPoint[];
+  readonly logLinearPoints: readonly LogLinearPoint[];
 }
 
 function isQuantifiableObservation(obs: Observation): boolean {
@@ -67,28 +84,11 @@ function isQuantifiableObservation(obs: Observation): boolean {
   );
 }
 
-function sortByTimeStable(observations: readonly Observation[]): readonly Observation[] {
-  return observations
-    .map((obs, index) => ({ obs, index }))
-    .sort((a, b) => {
-      const aValid = Number.isFinite(a.obs.time);
-      const bValid = Number.isFinite(b.obs.time);
-      if (aValid && bValid && a.obs.time !== b.obs.time) {
-        return a.obs.time - b.obs.time;
-      }
-      if (aValid !== bValid) {
-        return aValid ? -1 : 1;
-      }
-      return a.index - b.index;
-    })
-    .map(({ obs }) => obs);
-}
-
 export function resolveBlqPolicy(
   observations: readonly Observation[],
   policy: BlqPolicy = DEFAULT_BLQ_POLICY,
 ): BlqResolutionResult {
-  const ordered = sortByTimeStable(observations);
+  const ordered = sortObservationsByTime(observations);
   const quantifiable = ordered.filter(isQuantifiableObservation);
 
   let cMax: number | null = null;
@@ -106,8 +106,8 @@ export function resolveBlqPolicy(
     quantifiable.length > 0 ? quantifiable[quantifiable.length - 1]!.time : null;
 
   const entries: ResolvedBlqObservation[] = [];
-  const trapezoidalSeries: TrapezoidalPoint[] = [];
-  const logLinearSeries: LogLinearPoint[] = [];
+  const trapezoidalPoints: TrapezoidalPoint[] = [];
+  const logLinearPoints: LogLinearPoint[] = [];
 
   let totalBlq = 0;
   let zeroForAucCount = 0;
@@ -163,7 +163,7 @@ export function resolveBlqPolicy(
             'Pre-Tmax BLQ treated as 0 for trapezoidal AUC and omitted from log-linear regression (regulatory BLQ Policy).',
         });
         if (Number.isFinite(obs.time) && obs.time >= 0) {
-          trapezoidalSeries.push({
+          trapezoidalPoints.push({
             id: obs.id,
             time: obs.time,
             concentration: 0,
@@ -172,16 +172,19 @@ export function resolveBlqPolicy(
         }
       } else {
         omittedBlqCount += 1;
+        const reason =
+          policy === 'omit-all'
+            ? 'BLQ omitted from trapezoidal AUC and log-linear regression (omit-all BLQ Policy).'
+            : tMax === null
+              ? 'BLQ omitted (no quantifiable peak Tmax available yet).'
+              : 'Post-Tmax BLQ omitted from trapezoidal AUC and log-linear regression (regulatory BLQ Policy).';
         entries.push({
           observation: obs,
           position,
           disposition: 'blq-omitted',
           trapezoidalConcentration: null,
           logLinearConcentration: null,
-          reason:
-            policy === 'omit-all'
-              ? 'BLQ omitted from trapezoidal AUC and log-linear regression (omit-all BLQ Policy).'
-              : 'Post-Tmax BLQ omitted from trapezoidal AUC and log-linear regression (regulatory BLQ Policy).',
+          reason,
         });
       }
       continue;
@@ -197,13 +200,13 @@ export function resolveBlqPolicy(
         logLinearConcentration: conc,
         reason: 'Quantifiable positive Observation.',
       });
-      trapezoidalSeries.push({
+      trapezoidalPoints.push({
         id: obs.id,
         time: obs.time,
         concentration: conc,
         fromBlq: false,
       });
-      logLinearSeries.push({
+      logLinearPoints.push({
         id: obs.id,
         time: obs.time,
         concentration: conc,
@@ -235,7 +238,7 @@ export function resolveBlqPolicy(
       embeddedBlqCount,
       trailingBlqCount,
     },
-    trapezoidalSeries,
-    logLinearSeries,
+    trapezoidalPoints,
+    logLinearPoints,
   };
 }

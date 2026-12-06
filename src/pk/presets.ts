@@ -150,7 +150,7 @@ export const TEXTBOOK_PRESETS: readonly TextbookPreset[] = [
       { time: 18, value: 1.1876 },
       { time: 20, value: 0.5167 },
       { time: 24, value: 0.078032 },
-      { time: 28, value: '<0.1' },
+      { time: 28, value: '<0.05' },
     ],
   },
 ];

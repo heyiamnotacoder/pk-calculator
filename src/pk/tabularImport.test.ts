@@ -187,4 +187,30 @@ describe('Tabular CSV & Spreadsheet Paste Ingestion (Seam 1)', () => {
     expect(result.skippedRowCount).toBe(3);
     expect(result.warnings.length).toBeGreaterThan(0);
   });
+
+  it('flags missing post-dose concentrations even when Dose is repeated on every row, and preserves headerless rows with missing tokens', () => {
+    const repeatedDoseCsv = [
+      'time,conc,dose',
+      '0.5,18.0,500',
+      '2,NA,500',
+      '4,9.5,500',
+      '8,4.2,500',
+    ].join('\n');
+
+    const repeatedResult = importProfile(repeatedDoseCsv);
+    expect(repeatedResult.profile.dosingEvents[0]?.amount).toBe(500);
+    expect(repeatedResult.profile.observations.map((o) => o.time)).toEqual([0.5, 4, 8]);
+    expect(repeatedResult.skippedRowCount).toBe(1);
+    expect(repeatedResult.warnings[0]).toMatch(/missing concentration/i);
+
+    const headerlessWithMissing = '0\tNA\n1\t14.0\n2\t9.0\n6\t3.5\n';
+    const headerlessResult = importProfile(headerlessWithMissing);
+    expect(headerlessResult.table.hasHeader).toBe(false);
+    expect(headerlessResult.skippedRowCount).toBe(1);
+    expect(headerlessResult.profile.observations.map((o) => [o.time, o.concentration])).toEqual([
+      [1, 14],
+      [2, 9],
+      [6, 3.5],
+    ]);
+  });
 });

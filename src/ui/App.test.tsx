@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { PROFILE_STORAGE_KEY, createMemoryStorageAdapter } from '../storage/profileStorage';
@@ -194,17 +194,17 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
       'SUBJ-A,0.5,22.0,11.0,500',
       'SUBJ-A,2,14.0,7.0,500',
       'SUBJ-A,6,6.0,3.0,500',
-      'SUBJ-B,0,BLQ,BLQ,800',
-      'SUBJ-B,1,30.0,15.0,800',
-      'SUBJ-B,4,18.0,9.0,800',
-      'SUBJ-B,8,8.0,4.0,800',
+      'SUBJ-B,0,BLQ,BLQ,',
+      'SUBJ-B,1,30.0,15.0,',
+      'SUBJ-B,4,18.0,9.0,',
+      'SUBJ-B,8,8.0,4.0,',
     ].join('\n');
 
     const file = new File([multiSubjectCsv], 'multi-subject-study.csv', { type: 'text/csv' });
-    const fileInput = screen.getByLabelText(/upload csv file/i);
-    await user.upload(fileInput, file);
+    const dropzone = screen.getByTestId('csv-dropzone');
+    fireEvent.drop(dropzone, { dataTransfer: { files: [file] } });
 
-    // Multi-subject ID filter appears once the async CSV read finishes
+    // Multi-subject ID filter appears once the async CSV drop finishes
     const subjectFilter = await screen.findByLabelText(/subject id filter/i);
 
     // Loads first subject automatically with detected dose and unlocks plots
@@ -212,10 +212,10 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     expect(screen.getByLabelText(/^dose$/i)).toHaveValue('500');
     expect(screen.getByRole('figure', { name: /linear concentration–time plot/i })).toBeInTheDocument();
 
-    // Multi-subject ID filter switches cleanly to SUBJ-B without pre-splitting the file
+    // Switching to SUBJ-B (which has no dose in CSV) must NOT leak SUBJ-A's dose
     await user.selectOptions(subjectFilter, 'SUBJ-B');
     expect(screen.getByLabelText(/^subject id$/i)).toHaveValue('SUBJ-B');
-    expect(screen.getByLabelText(/^dose$/i)).toHaveValue('800');
+    expect(screen.getByLabelText(/^dose$/i)).toHaveValue('');
 
     // Manual column mapping override switches concentration column from CONC_PRIMARY to CONC_ALT
     const concColumnSelect = screen.getByLabelText(/concentration column/i);
@@ -226,6 +226,17 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     expect(concInputs[1]).toHaveValue('15.0');
     expect(concInputs[2]).toHaveValue('9.0');
     expect(concInputs[3]).toHaveValue('4.0');
+
+    // Unmapping Subject ID column resets Subject ID back to default instead of leaking SUBJ-B
+    await user.selectOptions(screen.getByLabelText(/subject id column/i), '');
+    expect(screen.getByLabelText(/^subject id$/i)).toHaveValue('SUBJ-01');
+
+    // File-picker upload replaces the table cleanly with a fresh single-subject CSV
+    const pickerFile = new File(['time,conc,dose\n1,20,250\n3,10,250\n6,5,250\n'], 'single.csv', {
+      type: 'text/csv',
+    });
+    await user.upload(screen.getByLabelText(/upload csv file/i), pickerFile);
+    expect(await screen.findByDisplayValue('250')).toBeInTheDocument();
   });
 
   it('imports tab-delimited spreadsheet clipboard paste with BLQ tokens and updates plots reactively on BLQ Policy toggle', async () => {
@@ -314,6 +325,12 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
       expect(screen.getByRole('figure', { name: /linear concentration–time plot/i })).toBeInTheDocument();
       expect(screen.getByRole('figure', { name: /semi-log concentration–time plot/i })).toBeInTheDocument();
     }
+
+    // Editing a loaded preset clears its active preset banner so metadata never goes stale
+    expect(screen.getByTestId('active-preset-summary')).toBeInTheDocument();
+    await user.clear(screen.getByLabelText(/^dose$/i));
+    await user.type(screen.getByLabelText(/^dose$/i), '750');
+    expect(screen.queryByTestId('active-preset-summary')).not.toBeInTheDocument();
 
     // Loading presets still never exposes upfront Administration Route, T_inf, or bioavailability F
     expect(screen.queryByLabelText(/administration route/i)).not.toBeInTheDocument();

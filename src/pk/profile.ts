@@ -1,4 +1,5 @@
-import { resolveBlqPolicy } from './blq';
+import { resolveBlqPolicy, sortObservationsByTime } from './blq';
+export { sortObservationsByTime };
 import {
   DEFAULT_BLQ_POLICY,
   type BlqPolicy,
@@ -152,23 +153,6 @@ export function createBlankProfile(
     observations: overrides?.observations ? sortObservationsByTime(overrides.observations) : [],
     covariates: overrides?.covariates ?? {},
   };
-}
-
-export function sortObservationsByTime(observations: readonly Observation[]): readonly Observation[] {
-  return observations
-    .map((obs, index) => ({ obs, index }))
-    .sort((a, b) => {
-      const aValid = Number.isFinite(a.obs.time);
-      const bValid = Number.isFinite(b.obs.time);
-      if (aValid && bValid && a.obs.time !== b.obs.time) {
-        return a.obs.time - b.obs.time;
-      }
-      if (aValid !== bValid) {
-        return aValid ? -1 : 1;
-      }
-      return a.index - b.index;
-    })
-    .map(({ obs }) => obs);
 }
 
 export function insertObservation(

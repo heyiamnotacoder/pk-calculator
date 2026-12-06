@@ -98,8 +98,8 @@ describe('BLQ Policy & Assay Token Parsing (Seam 1)', () => {
       trailingBlqCount: 1,
     });
 
-    // Trapezoidal series keeps pre-Tmax BLQ as 0 and omits post-Tmax BLQ
-    expect(resolved.trapezoidalSeries.map((pt) => [pt.id, pt.concentration, pt.fromBlq])).toEqual([
+    // Trapezoidal points keep pre-Tmax BLQ as 0 and omit post-Tmax BLQ
+    expect(resolved.trapezoidalPoints.map((pt) => [pt.id, pt.concentration, pt.fromBlq])).toEqual([
       ['o-lead', 0, true],
       ['o-rise', 4.0, false],
       ['o-emb-pre', 0, true],
@@ -108,14 +108,14 @@ describe('BLQ Policy & Assay Token Parsing (Seam 1)', () => {
       ['o-post-2', 3.0, false],
     ]);
 
-    // Log-linear series contains strictly positive points with finite ln(C) — never ln(0) or NaN
-    expect(resolved.logLinearSeries.map((pt) => pt.id)).toEqual([
+    // Log-linear points contain strictly positive points with finite ln(C) — never ln(0) or NaN
+    expect(resolved.logLinearPoints.map((pt) => pt.id)).toEqual([
       'o-rise',
       'o-peak',
       'o-post-1',
       'o-post-2',
     ]);
-    for (const pt of resolved.logLinearSeries) {
+    for (const pt of resolved.logLinearPoints) {
       expect(pt.concentration).toBeGreaterThan(0);
       expect(Number.isFinite(pt.lnConcentration)).toBe(true);
       expect(pt.lnConcentration).toBeCloseTo(Math.log(pt.concentration), 12);
@@ -140,8 +140,8 @@ describe('BLQ Policy & Assay Token Parsing (Seam 1)', () => {
       embeddedBlqCount: 0,
       trailingBlqCount: 1,
     });
-    expect(resolved.trapezoidalSeries.map((pt) => pt.id)).toEqual(['o-peak', 'o-mid']);
-    expect(resolved.logLinearSeries.map((pt) => pt.id)).toEqual(['o-peak', 'o-mid']);
+    expect(resolved.trapezoidalPoints.map((pt) => pt.id)).toEqual(['o-peak', 'o-mid']);
+    expect(resolved.logLinearPoints.map((pt) => pt.id)).toEqual(['o-peak', 'o-mid']);
   });
 
   it('treats manually excluded Observations as excluded rather than BLQ and breaks Cmax ties at earliest time', () => {

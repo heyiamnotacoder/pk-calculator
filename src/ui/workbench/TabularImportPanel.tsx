@@ -15,13 +15,51 @@ export interface ActiveTabularImport {
   readonly warnings: readonly string[];
 }
 
-export interface TabularImportPanelProps {
+export interface TabularImportController {
   readonly activeImport: ActiveTabularImport | null;
   readonly onImportRawText: (rawText: string, sourceName?: string) => void;
   readonly onUpdateMapping: (patch: Partial<TabularColumnMapping>) => void;
   readonly onSelectSubjectId: (subjectId: string) => void;
   readonly onDismissImport: () => void;
 }
+
+export interface TabularImportPanelProps {
+  readonly controller: TabularImportController;
+}
+
+interface MappingFieldConfig {
+  readonly key: keyof TabularColumnMapping;
+  readonly label: string;
+  readonly ariaLabel: string;
+  readonly emptyOptionLabel: string;
+}
+
+const MAPPING_FIELDS: readonly MappingFieldConfig[] = [
+  {
+    key: 'timeColumn',
+    label: 'Time column',
+    ariaLabel: 'Time column',
+    emptyOptionLabel: 'Unmapped',
+  },
+  {
+    key: 'concColumn',
+    label: 'Concentration column',
+    ariaLabel: 'Concentration column',
+    emptyOptionLabel: 'Unmapped',
+  },
+  {
+    key: 'idColumn',
+    label: 'Subject ID column (optional)',
+    ariaLabel: 'Subject ID column',
+    emptyOptionLabel: 'None (single subject)',
+  },
+  {
+    key: 'doseColumn',
+    label: 'Dose column (optional)',
+    ariaLabel: 'Dose column',
+    emptyOptionLabel: 'None (enter manually)',
+  },
+];
 
 const DELIMITER_LABELS: Readonly<Record<ParsedTabularData['delimiter'], string>> = {
   ',': 'Comma-delimited (CSV)',
@@ -49,13 +87,14 @@ function parseColumnIndex(value: string): number | null {
   return Number.isInteger(idx) && idx >= 0 ? idx : null;
 }
 
-export function TabularImportPanel({
-  activeImport,
-  onImportRawText,
-  onUpdateMapping,
-  onSelectSubjectId,
-  onDismissImport,
-}: TabularImportPanelProps) {
+export function TabularImportPanel({ controller }: TabularImportPanelProps) {
+  const {
+    activeImport,
+    onImportRawText,
+    onUpdateMapping,
+    onSelectSubjectId,
+    onDismissImport,
+  } = controller;
   const fileInputId = useId();
   const pasteInputId = useId();
   const [pasteText, setPasteText] = useState('');
@@ -136,6 +175,7 @@ export function TabularImportPanel({
 
       <div className="pk-import-grid">
         <div
+          data-testid="csv-dropzone"
           className={isDragging ? 'pk-dropzone pk-dropzone-active' : 'pk-dropzone'}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -143,17 +183,19 @@ export function TabularImportPanel({
         >
           <p className="pk-dropzone-title">Drop CSV or TSV file here</p>
           <p className="pk-dropzone-hint">Supports multi-subject tables, BLQ, &lt;LLOQ, &lt;0.1, 0</p>
-          <label htmlFor={fileInputId} className="md-btn md-btn-tonal pk-file-trigger">
-            Upload CSV file
-          </label>
-          <input
-            id={fileInputId}
-            type="file"
-            accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
-            className="pk-sr-only"
-            aria-label="Upload CSV file"
-            onChange={handleFileInputChange}
-          />
+          <span className="pk-file-upload-control">
+            <label htmlFor={fileInputId} className="md-btn md-btn-tonal pk-file-trigger">
+              Upload CSV file
+            </label>
+            <input
+              id={fileInputId}
+              type="file"
+              accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
+              className="pk-sr-only"
+              aria-label="Upload CSV file"
+              onChange={handleFileInputChange}
+            />
+          </span>
         </div>
 
         <div className="pk-paste-box">
@@ -231,97 +273,29 @@ export function TabularImportPanel({
           )}
 
           <div className="pk-mapping-grid">
-            <label className="md-field">
-              <span className="md-field-label">Time column</span>
-              <select
-                className="md-select"
-                aria-label="Time column"
-                value={
-                  activeImport.mapping.timeColumn !== null
-                    ? String(activeImport.mapping.timeColumn)
-                    : ''
-                }
-                onChange={(event) =>
-                  onUpdateMapping({ timeColumn: parseColumnIndex(event.target.value) })
-                }
-              >
-                <option value="">Unmapped</option>
-                {activeImport.table.headers.map((header, idx) => (
-                  <option key={`${header}-${idx}`} value={String(idx)}>
-                    {header}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="md-field">
-              <span className="md-field-label">Concentration column</span>
-              <select
-                className="md-select"
-                aria-label="Concentration column"
-                value={
-                  activeImport.mapping.concColumn !== null
-                    ? String(activeImport.mapping.concColumn)
-                    : ''
-                }
-                onChange={(event) =>
-                  onUpdateMapping({ concColumn: parseColumnIndex(event.target.value) })
-                }
-              >
-                <option value="">Unmapped</option>
-                {activeImport.table.headers.map((header, idx) => (
-                  <option key={`${header}-${idx}`} value={String(idx)}>
-                    {header}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="md-field">
-              <span className="md-field-label">Subject ID column (optional)</span>
-              <select
-                className="md-select"
-                aria-label="Subject ID column"
-                value={
-                  activeImport.mapping.idColumn !== null
-                    ? String(activeImport.mapping.idColumn)
-                    : ''
-                }
-                onChange={(event) =>
-                  onUpdateMapping({ idColumn: parseColumnIndex(event.target.value) })
-                }
-              >
-                <option value="">None (single subject)</option>
-                {activeImport.table.headers.map((header, idx) => (
-                  <option key={`${header}-${idx}`} value={String(idx)}>
-                    {header}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="md-field">
-              <span className="md-field-label">Dose column (optional)</span>
-              <select
-                className="md-select"
-                aria-label="Dose column"
-                value={
-                  activeImport.mapping.doseColumn !== null
-                    ? String(activeImport.mapping.doseColumn)
-                    : ''
-                }
-                onChange={(event) =>
-                  onUpdateMapping({ doseColumn: parseColumnIndex(event.target.value) })
-                }
-              >
-                <option value="">None (enter manually)</option>
-                {activeImport.table.headers.map((header, idx) => (
-                  <option key={`${header}-${idx}`} value={String(idx)}>
-                    {header}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {MAPPING_FIELDS.map((field) => {
+              const currentValue = activeImport.mapping[field.key];
+              return (
+                <label key={field.key} className="md-field">
+                  <span className="md-field-label">{field.label}</span>
+                  <select
+                    className="md-select"
+                    aria-label={field.ariaLabel}
+                    value={currentValue !== null ? String(currentValue) : ''}
+                    onChange={(event) =>
+                      onUpdateMapping({ [field.key]: parseColumnIndex(event.target.value) })
+                    }
+                  >
+                    <option value="">{field.emptyOptionLabel}</option>
+                    {activeImport.table.headers.map((header, idx) => (
+                      <option key={`${header}-${idx}`} value={String(idx)}>
+                        {header}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
           </div>
 
           {activeImport.warnings.length > 0 && (

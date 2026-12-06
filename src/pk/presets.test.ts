@@ -41,10 +41,17 @@ describe('Five Built-In Textbook Verification Presets (Seam 1)', () => {
       expect(normalized.dosingEvents[0]?.amountMg).toBeGreaterThan(0);
       expect(normalized.observations.length).toBeGreaterThanOrEqual(8);
 
-      // Log-linear series must never produce NaN/Infinity
+      // Log-linear points must never produce NaN/Infinity, and any numeric <LLOQ threshold must be below positive observations
       const blq = resolveBlqPolicy(profile.observations, profile.blqPolicy);
-      for (const pt of blq.logLinearSeries) {
+      const minPositive = Math.min(...blq.logLinearPoints.map((pt) => pt.concentration));
+      for (const pt of blq.logLinearPoints) {
         expect(Number.isFinite(pt.lnConcentration)).toBe(true);
+      }
+      for (const obs of profile.observations) {
+        const match = /^<=?\s*(\d*\.?\d+(?:e[+-]?\d+)?)$/i.exec(obs.rawConcentration ?? '');
+        if (match?.[1]) {
+          expect(Number(match[1])).toBeLessThan(minPositive);
+        }
       }
 
       // Deterministic fresh copy across repeated loads

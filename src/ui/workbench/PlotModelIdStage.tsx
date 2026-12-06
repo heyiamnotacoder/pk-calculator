@@ -1,33 +1,21 @@
-import { useMemo, useState } from 'react';
-import {
-  resolveBlqPolicy,
-  type BlqPolicy,
-  type ConcentrationTimeProfile,
-  type ProfileGateResult,
-} from '../../pk';
+import { useState } from 'react';
+import { type ConcentrationTimeProfile, type ProfileGateResult } from '../../pk';
 import { ConcentrationTimePlot } from '../charts/ConcentrationTimePlot';
-import { BlqPolicyControl } from './BlqPolicyControl';
 
 type PlotViewLayout = 'dual' | 'linear' | 'semi-log';
 
 export interface PlotModelIdStageProps {
   readonly profile: ConcentrationTimeProfile;
   readonly gate: ProfileGateResult;
-  readonly onChangeBlqPolicy: (policy: BlqPolicy) => void;
   readonly onReturnToInput: () => void;
 }
 
 export function PlotModelIdStage({
   profile,
   gate,
-  onChangeBlqPolicy,
   onReturnToInput,
 }: PlotModelIdStageProps) {
   const [layout, setLayout] = useState<PlotViewLayout>('dual');
-  const blqResolution = useMemo(
-    () => resolveBlqPolicy(profile.observations, profile.blqPolicy),
-    [profile.observations, profile.blqPolicy],
-  );
 
   if (!gate.ready) {
     return (
@@ -100,16 +88,6 @@ export function PlotModelIdStage({
           </button>
         </div>
       </div>
-
-      {blqResolution.summary.totalBlq > 0 && (
-        <div className="pk-stage-blq-strip">
-          <BlqPolicyControl
-            policy={profile.blqPolicy}
-            summary={blqResolution.summary}
-            onChangePolicy={onChangeBlqPolicy}
-          />
-        </div>
-      )}
 
       <div className={layout === 'dual' ? 'pk-plots-dual-wide' : 'pk-plots-pair'}>
         {(layout === 'dual' || layout === 'linear') && (

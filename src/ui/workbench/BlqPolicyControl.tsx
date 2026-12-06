@@ -11,6 +11,8 @@ export function BlqPolicyControl({
   summary,
   onChangePolicy,
 }: BlqPolicyControlProps) {
+  const obsLabel = `${summary.totalBlq} BLQ Observation${summary.totalBlq === 1 ? '' : 's'}`;
+
   return (
     <div className="pk-blq-bar">
       <div className="pk-blq-control-row">
@@ -45,12 +47,9 @@ export function BlqPolicyControl({
 
       {summary.totalBlq > 0 && (
         <p className="pk-blq-summary" data-testid="blq-policy-summary">
-          {summary.totalBlq} BLQ Observation{summary.totalBlq === 1 ? '' : 's'}:{' '}
-          {summary.zeroForAucCount > 0
-            ? `${summary.zeroForAucCount} pre-Tmax as 0 (AUC)`
-            : '0 as 0 (AUC)'}
-          {' · '}
-          {summary.omittedBlqCount} omitted from regression
+          {policy === 'omit-all'
+            ? `${obsLabel}: all ${summary.totalBlq} omitted from trapezoidal AUC & log-linear regression`
+            : `${obsLabel}: ${summary.zeroForAucCount} pre-Tmax as 0 for AUC · ${summary.omittedBlqCount} post-Tmax omitted from AUC · all ${summary.totalBlq} omitted from log-linear regression`}
         </p>
       )}
     </div>
