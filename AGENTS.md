@@ -10,7 +10,7 @@
 - If a component needs more than ~8 props, group them (a controller object or `dispatch`) instead of adding another callback.
 - If a file goes past ~400 lines, split it by responsibility before adding more.
 - Parsers for standard formats (CSV and so on) must handle the format's edge cases (quoted delimiters and newlines), each covered by a test.
-- One behaviour per test (`it` block).
+- One behaviour per test (`it` block) for Seam 1 / pure unit tests; Seam 2 UI tests may cover one coherent user workflow per `it` block.
 
 ## Suggestion
 - For web searches and scraping live public sites, use Firecrawl MCP (`firecrawl-local` with `FIRECRAWL_CLOUD=search`: scrapes/crawls run locally for 0 credits, web searches use cloud).
