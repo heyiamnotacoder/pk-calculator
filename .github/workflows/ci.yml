@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, Lint, Test & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for Node workspace
+        id: check-node
+        run: |
+          if [ -f package.json ]; then
+            echo "has_package=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_package=false" >> "$GITHUB_OUTPUT"
+            echo "No package.json present yet; Node checks will activate once V1.1 scaffolds the app."
+          fi
+
+      - name: Setup Node.js
+        if: steps.check-node.outputs.has_package == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.check-node.outputs.has_package == 'true'
+        run: npm ci
+
+      - name: Typecheck
+        if: steps.check-node.outputs.has_package == 'true'
+        run: npm run typecheck
+
+      - name: Lint
+        if: steps.check-node.outputs.has_package == 'true'
+        run: npm run lint
+
+      - name: Run unit and integration tests
+        if: steps.check-node.outputs.has_package == 'true'
+        run: npm test
+
+      - name: Build production bundle
+        if: steps.check-node.outputs.has_package == 'true'
+        run: npm run build
