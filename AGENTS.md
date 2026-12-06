@@ -1,6 +1,7 @@
 ## Global Rules
 - Never accidentally delete any infrastructure, before deleting always think can this deletion recoverable? If NO ask user for advide.
 - Always build code cleanly, modularly, and with proper architecture and separation of concerns. Never simply bolt on a feature because I asked for it. If you can’t find an easy way to build it naturally, and you'd recommend a refactor to make the whole thing cleanly, stop your work ahead of time and say so.
+- Before implementing any future milestone in `docs/roadmap.md` (V2 multi-dose/2-comp oral, V3 PopPK & Virtual Trial Simulation, V4 Bayesian Precision Dosing, V5 PBPK), always run `/grill-with-docs` first to lock down requirements, glossary terms, and ADRs.
 
 ## Suggestion
 - For web searches and scraping live public sites, use Firecrawl MCP (`firecrawl-local` with `FIRECRAWL_CLOUD=search`: scrapes/crawls run locally for 0 credits, web searches use cloud).
