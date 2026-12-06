@@ -337,4 +337,155 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     expect(screen.queryByLabelText(/infusion duration|t_inf/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/bioavailability/i)).not.toBeInTheDocument();
   });
+
+  it('switches Trapezoidal Rule between Linear-Up / Log-Down and Linear Trapezoidal with live NCA updates and persistence', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorageAdapter();
+
+    const { unmount } = render(<App storage={storage} />);
+
+    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
+    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
+
+    const ncaPanel = screen.getByTestId('nca-metrics-panel');
+    expect(within(ncaPanel).getByTestId('nca-metric-aucLast')).toHaveTextContent('mg/L·h');
+    expect(within(ncaPanel).getByTestId('nca-metric-cl')).toHaveTextContent('L/h');
+    expect(within(ncaPanel).getByTestId('nca-metric-vz')).toHaveTextContent('L');
+    expect(within(ncaPanel).getByTestId('nca-metric-vss')).toHaveTextContent('L');
+
+    const initialAucLastText = within(ncaPanel).getByTestId('nca-metric-aucLast').textContent;
+
+    const trapGroup = screen.getByRole('group', { name: /trapezoidal rule/i });
+    expect(
+      within(trapGroup).getByRole('button', { name: /linear-up \/ log-down/i }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(within(trapGroup).getByRole('button', { name: /linear trapezoidal/i }));
+    expect(
+      within(trapGroup).getByRole('button', { name: /linear trapezoidal/i }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(within(ncaPanel).getByTestId('nca-metric-aucLast').textContent).not.toBe(
+      initialAucLastText,
+    );
+
+    // Selected Trapezoidal Rule persists across reload
+    unmount();
+    render(<App storage={storage} />);
+    await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
+    expect(
+      within(screen.getByRole('group', { name: /trapezoidal rule/i })).getByRole('button', {
+        name: /linear trapezoidal/i,
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('excludes and re-includes outliers by clicking plot points while keeping excluded markers visible and updating NCA live', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorageAdapter();
+
+    render(<App storage={storage} />);
+
+    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
+    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
+
+    const ncaPanel = screen.getByTestId('nca-metrics-panel');
+    const linearPlot = screen.getByRole('figure', { name: /linear concentration–time plot/i });
+    const semiLogPlot = screen.getByRole('figure', { name: /semi-log concentration–time plot/i });
+    const initialAucLastText = within(ncaPanel).getByTestId('nca-metric-aucLast').textContent;
+
+    await user.click(within(linearPlot).getByTestId('obs-point-active-obs-12'));
+
+    expect(within(linearPlot).getByTestId('obs-point-excluded-obs-12')).toBeInTheDocument();
+    expect(within(semiLogPlot).getByTestId('obs-point-excluded-obs-12')).toBeInTheDocument();
+    expect(within(ncaPanel).getByTestId('nca-metric-aucLast').textContent).not.toBe(
+      initialAucLastText,
+    );
+
+    // Clicking the excluded marker re-includes it and restores AUC
+    await user.click(within(linearPlot).getByTestId('obs-point-excluded-obs-12'));
+    expect(within(linearPlot).getByTestId('obs-point-active-obs-12')).toBeInTheDocument();
+    expect(within(ncaPanel).getByTestId('nca-metric-aucLast').textContent).toBe(initialAucLastText);
+  });
+
+  it('overrides Terminal Phase membership by clicking plot points, updates lambdaZ live, and resets to Auto', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorageAdapter();
+
+    render(<App storage={storage} />);
+
+    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
+    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
+
+    const ncaPanel = screen.getByTestId('nca-metrics-panel');
+    const semiLogPlot = screen.getByRole('figure', { name: /semi-log concentration–time plot/i });
+    expect(within(semiLogPlot).getByTestId('terminal-regression-line')).toBeInTheDocument();
+    const initialLambdaZText = within(ncaPanel).getByTestId('nca-metric-lambdaZ').textContent;
+
+    const clickModeGroup = screen.getByRole('group', { name: /plot click mode/i });
+    await user.click(
+      within(clickModeGroup).getByRole('button', { name: /toggle terminal phase/i }),
+    );
+    await user.click(within(semiLogPlot).getByTestId('obs-point-active-obs-3'));
+
+    expect(within(semiLogPlot).getByTestId('obs-point-active-obs-3')).toHaveAttribute(
+      'data-terminal',
+      'true',
+    );
+    expect(within(ncaPanel).getByTestId('nca-metric-lambdaZ').textContent).not.toBe(
+      initialLambdaZText,
+    );
+
+    await user.click(screen.getByRole('button', { name: /reset terminal phase to auto/i }));
+    expect(within(semiLogPlot).getByTestId('obs-point-active-obs-3')).toHaveAttribute(
+      'data-terminal',
+      'false',
+    );
+    expect(within(ncaPanel).getByTestId('nca-metric-lambdaZ').textContent).toBe(initialLambdaZText);
+  });
+
+  it('displays an NCA warning when fewer than 3 post-Cmax positive Observations exist', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorageAdapter();
+
+    render(<App storage={storage} />);
+
+    await user.type(screen.getByLabelText(/^dose$/i), '500');
+    const times = screen.getAllByLabelText(/observation time/i);
+    const concs = screen.getAllByLabelText(/observation concentration/i);
+    await user.type(times[0]!, '0.5');
+    await user.type(concs[0]!, '18.555');
+    await user.type(times[1]!, '2');
+    await user.type(concs[1]!, '14.816');
+    await user.type(times[2]!, '6');
+    await user.type(concs[2]!, '8.1314');
+
+    await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
+    expect(screen.getByTestId('nca-warnings')).toHaveTextContent(/fewer than 3 post-cmax/i);
+  });
+
+  it('displays a regulatory warning when %AUC_extrap exceeds 20%', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorageAdapter();
+
+    render(<App storage={storage} />);
+
+    await user.type(screen.getByLabelText(/^dose$/i), '500');
+    await user.click(screen.getByRole('button', { name: /add observation/i }));
+    const times = screen.getAllByLabelText(/observation time/i);
+    const concs = screen.getAllByLabelText(/observation concentration/i);
+    await user.type(times[0]!, '0.5');
+    await user.type(concs[0]!, '18.555');
+    await user.type(times[1]!, '2');
+    await user.type(concs[1]!, '14.816');
+    await user.type(times[2]!, '4');
+    await user.type(concs[2]!, '10.976');
+    await user.type(times[3]!, '6');
+    await user.type(concs[3]!, '8.1314');
+
+    await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
+    expect(screen.getByTestId('nca-warnings')).toHaveTextContent(/exceeds the 20% regulatory threshold/i);
+  });
 });

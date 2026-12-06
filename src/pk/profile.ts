@@ -2,6 +2,7 @@ import { resolveBlqPolicy, sortObservationsByTime } from './blq';
 export { sortObservationsByTime };
 import {
   DEFAULT_BLQ_POLICY,
+  DEFAULT_TRAPEZOIDAL_RULE,
   type BlqPolicy,
   type ConcentrationTimeProfile,
   type Covariates,
@@ -15,6 +16,7 @@ import {
   type ProfileGateResult,
   type ProfileUnits,
   type TerminalPhaseOverride,
+  type TrapezoidalRule,
 } from './types';
 import {
   getDerivedDisplayUnits,
@@ -131,6 +133,7 @@ export function createBlankProfile(
     readonly label: string;
     readonly units: ProfileUnits;
     readonly blqPolicy: BlqPolicy;
+    readonly trapezoidalRule: TrapezoidalRule;
     readonly dosingEvents: readonly DosingEvent[];
     readonly bodyWeightKg: number | null;
     readonly molecularWeightGPerMol: number | null;
@@ -145,6 +148,7 @@ export function createBlankProfile(
     ...(overrides?.label !== undefined ? { label: overrides.label } : {}),
     units: overrides?.units ?? { ...DEFAULT_UNITS },
     blqPolicy: overrides?.blqPolicy ?? DEFAULT_BLQ_POLICY,
+    trapezoidalRule: overrides?.trapezoidalRule ?? DEFAULT_TRAPEZOIDAL_RULE,
     dosingEvents: overrides?.dosingEvents ?? [{ id: 'dose-1', time: 0, amount: null }],
     bodyWeightKg: overrides?.bodyWeightKg ?? null,
     ...(overrides?.molecularWeightGPerMol !== undefined

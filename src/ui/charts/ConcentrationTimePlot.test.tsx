@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { createBlankProfile, createObservation } from '../../pk';
+import { describe, expect, it, vi } from 'vitest';
+import { computeNca, createBlankProfile, createObservation, loadPresetProfile } from '../../pk';
 import { ConcentrationTimePlot } from './ConcentrationTimePlot';
 
 describe('ConcentrationTimePlot (D3/SVG Linear & Semi-Log)', () => {
@@ -108,5 +108,42 @@ describe('ConcentrationTimePlot (D3/SVG Linear & Semi-Log)', () => {
     expect(trailSemiLog).toHaveAttribute('data-blq-disposition', 'blq-omitted');
     expect(leadSemiLog.getAttribute('transform')).not.toContain('NaN');
     expect(trailSemiLog.getAttribute('transform')).not.toContain('NaN');
+  });
+
+  it('highlights Terminal Phase observations alongside the terminal regression line and supports click-to-toggle interactions', () => {
+    const profile = loadPresetProfile('2comp-iv-bolus');
+    const nca = computeNca(profile);
+    const onClickObservation = vi.fn();
+
+    render(
+      <ConcentrationTimePlot
+        profile={profile}
+        scale="semi-log"
+        terminalPhase={nca.terminalPhase}
+        interactionMode="outlier"
+        onClickObservation={onClickObservation}
+      />,
+    );
+
+    // Terminal regression line renders with finite SVG path
+    const regLine = screen.getByTestId('terminal-regression-line');
+    expect(regLine).toBeInTheDocument();
+    expect(regLine.getAttribute('d')).toBeTruthy();
+    expect(regLine.getAttribute('d')).not.toContain('NaN');
+
+    // Terminal Phase points carry data-terminal="true", early distribution points carry "false"
+    const terminalId = nca.terminalPhase.selectedIds[0]!;
+    const terminalPoint = screen.getByTestId(`obs-point-active-${terminalId}`);
+    const earlyPoint = screen.getByTestId('obs-point-active-obs-1');
+    expect(terminalPoint).toHaveAttribute('data-terminal', 'true');
+    expect(earlyPoint).toHaveAttribute('data-terminal', 'false');
+
+    // Clicking a point triggers onClickObservation with the observation ID
+    fireEvent.click(earlyPoint);
+    expect(onClickObservation).toHaveBeenCalledWith('obs-1');
+
+    // Keyboard activation (Enter) also triggers onClickObservation
+    fireEvent.keyDown(terminalPoint, { key: 'Enter' });
+    expect(onClickObservation).toHaveBeenCalledWith(terminalId);
   });
 });

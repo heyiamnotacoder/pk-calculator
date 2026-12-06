@@ -9,9 +9,11 @@ import {
   type BlqDisposition,
   type BlqPolicy,
   type Observation,
+  type TerminalPhaseResult,
 } from '../../pk';
 
 export type PlotScaleMode = 'linear' | 'semi-log';
+export type PlotInteractionMode = 'outlier' | 'terminal';
 
 export interface PlotDimensions {
   readonly width: number;
@@ -31,6 +33,7 @@ export interface PlottedObservation {
   readonly kind: 'active' | 'blq' | 'excluded';
   readonly blqDisposition: BlqDisposition;
   readonly blqReason: string;
+  readonly inTerminalPhase: boolean;
   readonly cx: number;
   readonly cy: number;
 }
@@ -43,6 +46,7 @@ export interface PlotGeometry {
   readonly yMajorTicks: readonly number[];
   readonly yMinorTicks: readonly number[];
   readonly activeLinePath: string | null;
+  readonly terminalLinePath: string | null;
   readonly points: readonly PlottedObservation[];
   readonly hasBlqPoints: boolean;
   readonly blqRailY: number;
@@ -88,6 +92,7 @@ export function computePlotGeometry(
   width = 560,
   height = 330,
   blqPolicy: BlqPolicy = DEFAULT_BLQ_POLICY,
+  terminalPhase?: TerminalPhaseResult | null,
 ): PlotGeometry {
   const ordered = sortObservationsByTime(observations).filter(
     (obs) => Number.isFinite(obs.time) && obs.time >= 0,
@@ -96,6 +101,7 @@ export function computePlotGeometry(
   const resolutionById = new Map(
     blqResolution.entries.map((entry) => [entry.observation.id, entry]),
   );
+  const terminalIdSet = new Set(terminalPhase?.selectedIds ?? []);
 
   const margin = DEFAULT_MARGIN;
   const innerWidth = Math.max(120, width - margin.left - margin.right);
@@ -176,6 +182,7 @@ export function computePlotGeometry(
         kind: 'blq',
         blqDisposition,
         blqReason,
+        inTerminalPhase: false,
         cx,
         cy: blqRailY,
       });
@@ -191,6 +198,7 @@ export function computePlotGeometry(
           kind: 'excluded',
           blqDisposition,
           blqReason,
+          inTerminalPhase: false,
           cx,
           cy: blqRailY,
         });
@@ -200,7 +208,15 @@ export function computePlotGeometry(
 
     const cy = yScale(conc);
     if (Number.isFinite(cy)) {
-      points.push({ observation: obs, kind, blqDisposition, blqReason, cx, cy });
+      points.push({
+        observation: obs,
+        kind,
+        blqDisposition,
+        blqReason,
+        inTerminalPhase: kind === 'active' && terminalIdSet.has(obs.id),
+        cx,
+        cy,
+      });
     }
   }
 
@@ -217,6 +233,34 @@ export function computePlotGeometry(
 
   const activeLinePath = connectedPoints.length >= 2 ? lineBuilder(connectedPoints) : null;
 
+  let terminalLinePath: string | null = null;
+  if (terminalPhase?.status === 'valid' && terminalPhase.regressionDisplay !== null) {
+    const { interceptLn, lambdaZ, tStart, tEnd } = terminalPhase.regressionDisplay;
+    if (Number.isFinite(tStart) && Number.isFinite(tEnd) && tEnd > tStart) {
+      const sampleCount = scale === 'semi-log' ? 2 : 36;
+      const coords: Array<{ readonly x: number; readonly y: number }> = [];
+      for (let i = 0; i < sampleCount; i += 1) {
+        const frac = i / (sampleCount - 1);
+        const t = tStart + frac * (tEnd - tStart);
+        const predictedConc = Math.exp(interceptLn - lambdaZ * t);
+        if (!Number.isFinite(predictedConc) || predictedConc <= 0) {
+          continue;
+        }
+        const px = xScale(t);
+        const py = yScale(predictedConc);
+        if (Number.isFinite(px) && Number.isFinite(py)) {
+          coords.push({ x: px, y: py });
+        }
+      }
+      if (coords.length >= 2) {
+        terminalLinePath =
+          line<{ readonly x: number; readonly y: number }>()
+            .x((pt) => pt.x)
+            .y((pt) => pt.y)(coords) ?? null;
+      }
+    }
+  }
+
   return {
     dimensions,
     xScale,
@@ -225,6 +269,7 @@ export function computePlotGeometry(
     yMajorTicks,
     yMinorTicks,
     activeLinePath,
+    terminalLinePath,
     points,
     hasBlqPoints: points.some((pt) => pt.kind === 'blq'),
     blqRailY,

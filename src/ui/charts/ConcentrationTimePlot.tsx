@@ -1,10 +1,12 @@
-import { useId, useMemo, useState } from 'react';
-import { type ConcentrationTimeProfile } from '../../pk';
+import { Fragment, useId, useMemo, useState, type KeyboardEvent } from 'react';
+import { type ConcentrationTimeProfile, type TerminalPhaseResult } from '../../pk';
 import { formatNumericValue } from '../format';
+import { PlotLegend, PlotTooltip } from './PlotOverlayChrome';
 import {
   computePlotGeometry,
   formatScientificTick,
   type PlottedObservation,
+  type PlotInteractionMode,
   type PlotScaleMode,
 } from './plotScales';
 
@@ -12,6 +14,9 @@ export interface ConcentrationTimePlotProps {
   readonly profile: ConcentrationTimeProfile;
   readonly scale: PlotScaleMode;
   readonly compact?: boolean;
+  readonly terminalPhase?: TerminalPhaseResult | null;
+  readonly interactionMode?: PlotInteractionMode;
+  readonly onClickObservation?: (observationId: string) => void;
 }
 
 const STATUS_LABELS: Readonly<Record<PlottedObservation['kind'], string>> = {
@@ -24,20 +29,41 @@ export function ConcentrationTimePlot({
   profile,
   scale,
   compact = false,
+  terminalPhase = null,
+  interactionMode = 'outlier',
+  onClickObservation,
 }: ConcentrationTimePlotProps) {
   const [hovered, setHovered] = useState<PlottedObservation | null>(null);
   const tooltipId = useId();
+  const clipId = useId();
 
   const width = compact ? 520 : 580;
   const height = compact ? 290 : 340;
 
   const geometry = useMemo(
-    () => computePlotGeometry(profile.observations, scale, width, height, profile.blqPolicy),
-    [profile.observations, profile.blqPolicy, scale, width, height],
+    () =>
+      computePlotGeometry(
+        profile.observations,
+        scale,
+        width,
+        height,
+        profile.blqPolicy,
+        terminalPhase,
+      ),
+    [profile.observations, profile.blqPolicy, scale, width, height, terminalPhase],
   );
 
-  const { dimensions, xScale, yScale, xTicks, yMajorTicks, yMinorTicks, activeLinePath, points } =
-    geometry;
+  const {
+    dimensions,
+    xScale,
+    yScale,
+    xTicks,
+    yMajorTicks,
+    yMinorTicks,
+    activeLinePath,
+    terminalLinePath,
+    points,
+  } = geometry;
   const { margin, innerWidth, innerHeight } = dimensions;
 
   const isSemiLog = scale === 'semi-log';
@@ -56,22 +82,67 @@ export function ConcentrationTimePlot({
       }
     : null;
 
+  const isPointClickable = (pt: PlottedObservation): boolean => {
+    if (!onClickObservation) {
+      return false;
+    }
+    if (interactionMode === 'terminal') {
+      return pt.kind === 'active';
+    }
+    return true;
+  };
+
+  const getClickActionHint = (pt: PlottedObservation): string | null => {
+    if (!isPointClickable(pt)) {
+      return null;
+    }
+    if (interactionMode === 'terminal') {
+      return pt.inTerminalPhase
+        ? 'Click to remove from Terminal Phase'
+        : 'Click to add to Terminal Phase';
+    }
+    return pt.kind === 'excluded'
+      ? 'Click to re-include Observation'
+      : 'Click to exclude as outlier';
+  };
+
   const getMarkerInteractionProps = (pt: PlottedObservation) => {
     const isSelected = hovered?.observation.id === pt.observation.id;
+    const clickable = isPointClickable(pt);
+    const terminalTag = pt.inTerminalPhase ? ', Terminal Phase' : '';
     const ariaLabel = `Observation at t=${formatNumericValue(pt.observation.time)} ${profile.units.time}, ${
       pt.kind === 'blq'
         ? 'BLQ'
         : `C=${formatNumericValue(pt.observation.concentration ?? 0)} ${profile.units.concentration}`
-    }, ${STATUS_LABELS[pt.kind]}`;
+    }, ${STATUS_LABELS[pt.kind]}${terminalTag}`;
+
+    const handleActivate = () => {
+      if (clickable && onClickObservation) {
+        onClickObservation(pt.observation.id);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent<SVGElement>) => {
+      if (!clickable) {
+        return;
+      }
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        handleActivate();
+      }
+    };
 
     return {
       tabIndex: 0,
+      role: clickable ? ('button' as const) : undefined,
       'aria-label': ariaLabel,
       'aria-describedby': isSelected ? tooltipId : undefined,
       onMouseEnter: () => setHovered(pt),
       onMouseLeave: () => setHovered(null),
       onFocus: () => setHovered(pt),
       onBlur: () => setHovered(null),
+      onClick: clickable ? handleActivate : undefined,
+      onKeyDown: clickable ? handleKeyDown : undefined,
     };
   };
 
@@ -94,6 +165,11 @@ export function ConcentrationTimePlot({
           aria-roledescription="chart"
           aria-label={plotTitle}
         >
+          <defs>
+            <clipPath id={clipId}>
+              <rect x={0} y={0} width={innerWidth} height={innerHeight} />
+            </clipPath>
+          </defs>
           <g transform={`translate(${margin.left}, ${margin.top})`}>
             {/* Subtle plot surface */}
             <rect
@@ -233,6 +309,18 @@ export function ConcentrationTimePlot({
               />
             )}
 
+            {/* Terminal Phase regression line */}
+            {terminalLinePath && (
+              <g clipPath={`url(#${clipId})`}>
+                <path
+                  data-testid="terminal-regression-line"
+                  className="pk-plot-terminal-line"
+                  d={terminalLinePath}
+                  fill="none"
+                />
+              </g>
+            )}
+
             {/* Observation markers */}
             {points.map((pt) => {
               const isSelected = hovered?.observation.id === pt.observation.id;
@@ -281,94 +369,56 @@ export function ConcentrationTimePlot({
                 );
               }
 
+              const activePointClass = [
+                'pk-plot-point-active',
+                isSemiLog ? 'pk-plot-point-semilog' : '',
+                pt.inTerminalPhase ? 'pk-plot-point-terminal' : '',
+                isSelected ? 'pk-plot-point-focused' : '',
+              ]
+                .filter(Boolean)
+                .join(' ');
+
               return (
-                <circle
-                  key={pt.observation.id}
-                  data-testid={`obs-point-active-${pt.observation.id}`}
-                  className={
-                    isSelected
-                      ? isSemiLog
-                        ? 'pk-plot-point-active pk-plot-point-semilog pk-plot-point-focused'
-                        : 'pk-plot-point-active pk-plot-point-focused'
-                      : isSemiLog
-                        ? 'pk-plot-point-active pk-plot-point-semilog'
-                        : 'pk-plot-point-active'
-                  }
-                  cx={pt.cx}
-                  cy={pt.cy}
-                  r={isSelected ? 6.5 : 4.5}
-                  {...interactionProps}
-                />
+                <Fragment key={pt.observation.id}>
+                  {pt.inTerminalPhase && (
+                    <circle
+                      className="pk-plot-point-terminal-ring"
+                      cx={pt.cx}
+                      cy={pt.cy}
+                      r={isSelected ? 9.5 : 8}
+                      pointerEvents="none"
+                    />
+                  )}
+                  <circle
+                    data-testid={`obs-point-active-${pt.observation.id}`}
+                    data-terminal={pt.inTerminalPhase ? 'true' : 'false'}
+                    data-terminal-override={pt.observation.flags.terminalOverride ?? 'none'}
+                    className={activePointClass}
+                    cx={pt.cx}
+                    cy={pt.cy}
+                    r={isSelected ? 6.5 : 4.5}
+                    {...interactionProps}
+                  />
+                </Fragment>
               );
             })}
           </g>
         </svg>
 
         {hovered && tooltipPosition && (
-          <div
+          <PlotTooltip
             id={tooltipId}
-            className="pk-plot-tooltip"
-            role="tooltip"
-            style={{
-              left: `${tooltipPosition.leftPct}%`,
-              top: `${tooltipPosition.topPct}%`,
-            }}
-          >
-            <div className="pk-plot-tooltip-status">{STATUS_LABELS[hovered.kind]} Observation</div>
-            <div className="pk-plot-tooltip-row">
-              <span>Time:</span>{' '}
-              <strong>
-                {formatNumericValue(hovered.observation.time)} {profile.units.time}
-              </strong>
-            </div>
-            <div className="pk-plot-tooltip-row">
-              <span>Concentration:</span>{' '}
-              <strong>
-                {hovered.kind === 'blq'
-                  ? hovered.observation.rawConcentration || 'BLQ'
-                  : `${formatNumericValue(hovered.observation.concentration ?? 0)} ${profile.units.concentration}`}
-              </strong>
-            </div>
-            {hovered.kind === 'blq' && hovered.blqReason && (
-              <div className="pk-plot-tooltip-note">{hovered.blqReason}</div>
-            )}
-            {isSemiLog &&
-              hovered.kind !== 'blq' &&
-              hovered.observation.concentration !== null &&
-              hovered.observation.concentration > 0 && (
-                <div className="pk-plot-tooltip-row">
-                  <span>log₁₀(C):</span>{' '}
-                  <strong>{Math.log10(hovered.observation.concentration).toFixed(3)}</strong>
-                </div>
-              )}
-          </div>
+            hovered={hovered}
+            position={tooltipPosition}
+            profile={profile}
+            isSemiLog={isSemiLog}
+            terminalPhase={terminalPhase}
+            clickActionHint={getClickActionHint(hovered)}
+          />
         )}
       </div>
 
-      <div className="pk-plot-legend" aria-label="Plot legend">
-        <span className="pk-legend-item">
-          <span
-            className={
-              isSemiLog
-                ? 'pk-legend-swatch pk-legend-swatch-semilog'
-                : 'pk-legend-swatch pk-legend-swatch-active'
-            }
-          />
-          Active
-        </span>
-        <span className="pk-legend-item">
-          <span className="pk-legend-swatch pk-legend-swatch-blq-zero" />
-          BLQ (0 AUC)
-        </span>
-        <span className="pk-legend-item">
-          <span className="pk-legend-swatch pk-legend-swatch-blq" />
-          BLQ (Omit)
-        </span>
-        <span className="pk-legend-item">
-          <span className="pk-legend-swatch pk-legend-swatch-excluded" />
-          Excluded
-        </span>
-      </div>
+      <PlotLegend isSemiLog={isSemiLog} showTerminalPhase={terminalPhase !== null} />
     </figure>
   );
 }
