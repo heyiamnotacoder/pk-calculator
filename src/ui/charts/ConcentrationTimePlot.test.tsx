@@ -68,4 +68,45 @@ describe('ConcentrationTimePlot (D3/SVG Linear & Semi-Log)', () => {
     fireEvent.mouseLeave(point);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
+
+  it('distinguishes pre-Tmax (0 for AUC) vs omitted BLQ markers reactively when BLQ Policy changes', () => {
+    const profileWithPreAndPostBlq = createBlankProfile({
+      subjectId: 'PT-BLQ',
+      blqPolicy: 'regulatory',
+      units: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+      dosingEvents: [{ id: 'dose-1', time: 0, amount: 320 }],
+      observations: [
+        createObservation({ id: 'o-lead', time: 0, concentration: 0, blq: true, rawConcentration: 'BLQ' }),
+        createObservation({ id: 'o-1', time: 1, concentration: 8 }),
+        createObservation({ id: 'o-peak', time: 2, concentration: 14 }),
+        createObservation({ id: 'o-3', time: 6, concentration: 5 }),
+        createObservation({ id: 'o-trail', time: 12, concentration: 0, blq: true, rawConcentration: '<0.1' }),
+      ],
+    });
+
+    const { rerender } = render(
+      <ConcentrationTimePlot profile={profileWithPreAndPostBlq} scale="linear" />,
+    );
+
+    const leadMarker = screen.getByTestId('obs-point-blq-o-lead');
+    const trailMarker = screen.getByTestId('obs-point-blq-o-trail');
+    expect(leadMarker).toHaveAttribute('data-blq-disposition', 'blq-zero-for-auc');
+    expect(trailMarker).toHaveAttribute('data-blq-disposition', 'blq-omitted');
+
+    // Hover leading BLQ marker -> tooltip explains regulatory pre-Tmax 0 for AUC rule
+    fireEvent.mouseEnter(leadMarker);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/0 for trapezoidal auc/i);
+    fireEvent.mouseLeave(leadMarker);
+
+    // Switch to omit-all -> both markers remain auditable and both switch to blq-omitted
+    const omitAllProfile = { ...profileWithPreAndPostBlq, blqPolicy: 'omit-all' as const };
+    rerender(<ConcentrationTimePlot profile={omitAllProfile} scale="semi-log" />);
+
+    const leadSemiLog = screen.getByTestId('obs-point-blq-o-lead');
+    const trailSemiLog = screen.getByTestId('obs-point-blq-o-trail');
+    expect(leadSemiLog).toHaveAttribute('data-blq-disposition', 'blq-omitted');
+    expect(trailSemiLog).toHaveAttribute('data-blq-disposition', 'blq-omitted');
+    expect(leadSemiLog.getAttribute('transform')).not.toContain('NaN');
+    expect(trailSemiLog.getAttribute('transform')).not.toContain('NaN');
+  });
 });

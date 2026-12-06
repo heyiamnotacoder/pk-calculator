@@ -1,4 +1,6 @@
 import {
+  DEFAULT_BLQ_POLICY,
+  isBlqPolicy,
   isConcentrationUnit,
   isDoseUnit,
   isTimeUnit,
@@ -221,6 +223,7 @@ export function loadPersistedProfile(adapter: StorageAdapter): ConcentrationTime
       concentration: parsed.units.concentration,
       dose: parsed.units.dose,
     },
+    blqPolicy: isBlqPolicy(parsed.blqPolicy) ? parsed.blqPolicy : DEFAULT_BLQ_POLICY,
     dosingEvents,
     bodyWeightKg,
     ...(parsed.molecularWeightGPerMol === null || typeof parsed.molecularWeightGPerMol === 'number'

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { PROFILE_STORAGE_KEY, createMemoryStorageAdapter } from '../storage/profileStorage';
@@ -181,5 +181,160 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     expect(screen.getByLabelText(/subject id/i)).toHaveValue('SUBJ-01');
     expect(screen.getByLabelText(/^dose$/i)).toHaveValue('');
     expect(screen.queryByRole('figure', { name: /linear concentration–time plot/i })).not.toBeInTheDocument();
+  });
+
+  it('uploads a multi-subject CSV, filters by Subject ID, and allows manual column-mapping overrides', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorageAdapter();
+
+    render(<App storage={storage} />);
+
+    const multiSubjectCsv = [
+      'ID,TIME (h),CONC_PRIMARY (mg/L),CONC_ALT (mg/L),DOSE (mg)',
+      'SUBJ-A,0.5,22.0,11.0,500',
+      'SUBJ-A,2,14.0,7.0,500',
+      'SUBJ-A,6,6.0,3.0,500',
+      'SUBJ-B,0,BLQ,BLQ,',
+      'SUBJ-B,1,30.0,15.0,',
+      'SUBJ-B,4,18.0,9.0,',
+      'SUBJ-B,8,8.0,4.0,',
+    ].join('\n');
+
+    const file = new File([multiSubjectCsv], 'multi-subject-study.csv', { type: 'text/csv' });
+    const dropzone = screen.getByTestId('csv-dropzone');
+    fireEvent.drop(dropzone, { dataTransfer: { files: [file] } });
+
+    // Multi-subject ID filter appears once the async CSV drop finishes
+    const subjectFilter = await screen.findByLabelText(/subject id filter/i);
+
+    // Loads first subject automatically with detected dose and unlocks plots
+    expect(screen.getByLabelText(/^subject id$/i)).toHaveValue('SUBJ-A');
+    expect(screen.getByLabelText(/^dose$/i)).toHaveValue('500');
+    expect(screen.getByRole('figure', { name: /linear concentration–time plot/i })).toBeInTheDocument();
+
+    // Switching to SUBJ-B (which has no dose in CSV) must NOT leak SUBJ-A's dose
+    await user.selectOptions(subjectFilter, 'SUBJ-B');
+    expect(screen.getByLabelText(/^subject id$/i)).toHaveValue('SUBJ-B');
+    expect(screen.getByLabelText(/^dose$/i)).toHaveValue('');
+
+    // Manual column mapping override switches concentration column from CONC_PRIMARY to CONC_ALT
+    const concColumnSelect = screen.getByLabelText(/concentration column/i);
+    await user.selectOptions(concColumnSelect, '3');
+
+    const concInputs = screen.getAllByLabelText(/observation concentration/i);
+    expect(concInputs[0]).toHaveValue('BLQ');
+    expect(concInputs[1]).toHaveValue('15.0');
+    expect(concInputs[2]).toHaveValue('9.0');
+    expect(concInputs[3]).toHaveValue('4.0');
+
+    // Unmapping Subject ID column resets Subject ID back to default instead of leaking SUBJ-B
+    await user.selectOptions(screen.getByLabelText(/subject id column/i), '');
+    expect(screen.getByLabelText(/^subject id$/i)).toHaveValue('SUBJ-01');
+
+    // File-picker upload replaces the table cleanly with a fresh single-subject CSV
+    const pickerFile = new File(['time,conc,dose\n1,20,250\n3,10,250\n6,5,250\n'], 'single.csv', {
+      type: 'text/csv',
+    });
+    await user.upload(screen.getByLabelText(/upload csv file/i), pickerFile);
+    expect(await screen.findByDisplayValue('250')).toBeInTheDocument();
+  });
+
+  it('imports tab-delimited spreadsheet clipboard paste with BLQ tokens and updates plots reactively on BLQ Policy toggle', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorageAdapter();
+
+    const { unmount } = render(<App storage={storage} />);
+
+    const tsvPaste = [
+      'Time\tConc',
+      '0\tBLQ',
+      '1\t8.5',
+      '2\t14.2',
+      '6\t5.4',
+      '12\t<0.1',
+    ].join('\n');
+
+    const pasteBox = screen.getByLabelText(/paste spreadsheet data/i);
+    await user.click(pasteBox);
+    await user.paste(tsvPaste);
+
+    // Enter dose to unlock plots
+    await user.type(screen.getByLabelText(/^dose$/i), '320');
+
+    // Default BLQ Policy is regulatory (pre-Tmax = 0 for AUC, post-Tmax omitted)
+    const blqPolicyGroup = screen.getByRole('group', { name: /blq policy/i });
+    expect(
+      within(blqPolicyGroup).getByRole('button', { name: /regulatory/i }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    const linearPlot = screen.getByRole('figure', { name: /linear concentration–time plot/i });
+    const semiLogPlot = screen.getByRole('figure', { name: /semi-log concentration–time plot/i });
+
+    const linearBlqPoints = within(linearPlot).getAllByTestId(/^obs-point-blq-/);
+    expect(linearBlqPoints).toHaveLength(2);
+    expect(linearBlqPoints[0]).toHaveAttribute('data-blq-disposition', 'blq-zero-for-auc');
+    expect(linearBlqPoints[1]).toHaveAttribute('data-blq-disposition', 'blq-omitted');
+
+    // Semi-log plot renders BLQ markers cleanly with zero NaN
+    const semiLogBlqPoints = within(semiLogPlot).getAllByTestId(/^obs-point-blq-/);
+    expect(semiLogBlqPoints).toHaveLength(2);
+    expect(semiLogBlqPoints[0]?.getAttribute('transform')).not.toContain('NaN');
+
+    // Toggle BLQ Policy to Omit all BLQ -> pre-Tmax BLQ switches reactively to blq-omitted
+    await user.click(within(blqPolicyGroup).getByRole('button', { name: /omit all blq/i }));
+
+    expect(
+      within(blqPolicyGroup).getByRole('button', { name: /omit all blq/i }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    const updatedLinearBlq = within(linearPlot).getAllByTestId(/^obs-point-blq-/);
+    expect(updatedLinearBlq[0]).toHaveAttribute('data-blq-disposition', 'blq-omitted');
+    expect(updatedLinearBlq[1]).toHaveAttribute('data-blq-disposition', 'blq-omitted');
+
+    // BLQ Policy persists across reloads
+    unmount();
+    render(<App storage={storage} />);
+    expect(
+      within(screen.getByRole('group', { name: /blq policy/i })).getByRole('button', {
+        name: /omit all blq/i,
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('loads all five built-in textbook verification presets in one click with accurate units and doses', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorageAdapter();
+
+    render(<App storage={storage} />);
+
+    const expectedPresets = [
+      { button: /1-comp iv bolus/i, subjectId: 'PRESET-IV1', dose: '500', concUnit: 'mg/L' },
+      { button: /2-comp iv bolus/i, subjectId: 'PRESET-IV2', dose: '500', concUnit: 'mg/L' },
+      { button: /iv infusion/i, subjectId: 'PRESET-INF', dose: '1000', concUnit: 'µg/mL' },
+      { button: /1-comp oral/i, subjectId: 'PRESET-ORAL', dose: '320', concUnit: 'µg/mL' },
+      { button: /michaelis–menten/i, subjectId: 'PRESET-MM', dose: '1000', concUnit: 'mg/L' },
+    ] as const;
+
+    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
+
+    for (const preset of expectedPresets) {
+      await user.click(within(presetGroup).getByRole('button', { name: preset.button }));
+
+      expect(screen.getByLabelText(/^subject id$/i)).toHaveValue(preset.subjectId);
+      expect(screen.getByLabelText(/^dose$/i)).toHaveValue(preset.dose);
+      expect(screen.getByLabelText(/concentration unit/i)).toHaveValue(preset.concUnit);
+      expect(screen.getByRole('figure', { name: /linear concentration–time plot/i })).toBeInTheDocument();
+      expect(screen.getByRole('figure', { name: /semi-log concentration–time plot/i })).toBeInTheDocument();
+    }
+
+    // Editing a loaded preset clears its active preset banner so metadata never goes stale
+    expect(screen.getByTestId('active-preset-summary')).toBeInTheDocument();
+    await user.clear(screen.getByLabelText(/^dose$/i));
+    await user.type(screen.getByLabelText(/^dose$/i), '750');
+    expect(screen.queryByTestId('active-preset-summary')).not.toBeInTheDocument();
+
+    // Loading presets still never exposes upfront Administration Route, T_inf, or bioavailability F
+    expect(screen.queryByLabelText(/administration route/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/infusion duration|t_inf/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/bioavailability/i)).not.toBeInTheDocument();
   });
 });

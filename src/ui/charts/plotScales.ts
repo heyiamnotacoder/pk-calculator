@@ -2,7 +2,14 @@ import { max, min } from 'd3-array';
 import { format } from 'd3-format';
 import { scaleLinear, scaleLog, type ScaleLinear, type ScaleLogarithmic } from 'd3-scale';
 import { line } from 'd3-shape';
-import { sortObservationsByTime, type Observation } from '../../pk';
+import {
+  DEFAULT_BLQ_POLICY,
+  resolveBlqPolicy,
+  sortObservationsByTime,
+  type BlqDisposition,
+  type BlqPolicy,
+  type Observation,
+} from '../../pk';
 
 export type PlotScaleMode = 'linear' | 'semi-log';
 
@@ -22,6 +29,8 @@ export interface PlotDimensions {
 export interface PlottedObservation {
   readonly observation: Observation;
   readonly kind: 'active' | 'blq' | 'excluded';
+  readonly blqDisposition: BlqDisposition;
+  readonly blqReason: string;
   readonly cx: number;
   readonly cy: number;
 }
@@ -78,9 +87,14 @@ export function computePlotGeometry(
   scale: PlotScaleMode,
   width = 560,
   height = 330,
+  blqPolicy: BlqPolicy = DEFAULT_BLQ_POLICY,
 ): PlotGeometry {
   const ordered = sortObservationsByTime(observations).filter(
     (obs) => Number.isFinite(obs.time) && obs.time >= 0,
+  );
+  const blqResolution = resolveBlqPolicy(ordered, blqPolicy);
+  const resolutionById = new Map(
+    blqResolution.entries.map((entry) => [entry.observation.id, entry]),
   );
 
   const margin = DEFAULT_MARGIN;
@@ -150,8 +164,21 @@ export function computePlotGeometry(
       continue;
     }
 
+    const resolved = resolutionById.get(obs.id);
+    const blqDisposition: BlqDisposition =
+      resolved?.disposition ??
+      (kind === 'excluded' ? 'excluded' : kind === 'blq' ? 'blq-omitted' : 'active');
+    const blqReason = resolved?.reason ?? '';
+
     if (kind === 'blq') {
-      points.push({ observation: obs, kind: 'blq', cx, cy: blqRailY });
+      points.push({
+        observation: obs,
+        kind: 'blq',
+        blqDisposition,
+        blqReason,
+        cx,
+        cy: blqRailY,
+      });
       continue;
     }
 
@@ -159,23 +186,36 @@ export function computePlotGeometry(
     if (conc === null || !Number.isFinite(conc) || conc <= 0) {
       // Excluded BLQ/non-positive point stays excluded on the baseline rail
       if (kind === 'excluded' && obs.flags.blq) {
-        points.push({ observation: obs, kind: 'excluded', cx, cy: blqRailY });
+        points.push({
+          observation: obs,
+          kind: 'excluded',
+          blqDisposition,
+          blqReason,
+          cx,
+          cy: blqRailY,
+        });
       }
       continue;
     }
 
     const cy = yScale(conc);
     if (Number.isFinite(cy)) {
-      points.push({ observation: obs, kind, cx, cy });
+      points.push({ observation: obs, kind, blqDisposition, blqReason, cx, cy });
     }
   }
 
-  const activePoints = points.filter((pt) => pt.kind === 'active');
+  // On Linear scale, regulatory pre-Tmax BLQ (0 for AUC) participates in the trapezoidal trajectory;
+  // on Semi-Log scale, only strictly positive active observations are connected.
+  const connectedPoints = points.filter(
+    (pt) =>
+      pt.kind === 'active' ||
+      (scale === 'linear' && pt.kind === 'blq' && pt.blqDisposition === 'blq-zero-for-auc'),
+  );
   const lineBuilder = line<PlottedObservation>()
     .x((pt) => pt.cx)
     .y((pt) => pt.cy);
 
-  const activeLinePath = activePoints.length >= 2 ? lineBuilder(activePoints) : null;
+  const activeLinePath = connectedPoints.length >= 2 ? lineBuilder(connectedPoints) : null;
 
   return {
     dimensions,

@@ -1,0 +1,216 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildProfileFromTable,
+  evaluateProfileGate,
+  extractSubjectIds,
+  importProfile,
+  parseDelimitedTable,
+} from './index';
+
+describe('Tabular CSV & Spreadsheet Paste Ingestion (Seam 1)', () => {
+  it('parses messy comma-delimited CSV with UTF-8 BOM, CRLF, comment lines, quoted fields, units in headers, and BLQ tokens', () => {
+    const messyCsv = [
+      '\uFEFF# Clinical PK Study 104',
+      '',
+      'Subject_ID,"Time (min)","Plasma Conc (ng/mL)","Dose (mg)",Notes',
+      '"PT, 01",0,BLQ,500,"pre-dose, baseline"',
+      '"PT, 01",30,1850,500,"peak"',
+      '"PT, 01",90,1120,500,""',
+      '"PT, 01",240,420,500,""',
+      '"PT, 01",480,<0.1,500,"below assay limit"',
+      '',
+    ].join('\r\n');
+
+    const result = importProfile(messyCsv, { sourceName: 'study-104.csv' });
+
+    expect(result.table.delimiter).toBe(',');
+    expect(result.table.hasHeader).toBe(true);
+    expect(result.table.suggestedMapping).toEqual({
+      timeColumn: 1,
+      concColumn: 2,
+      idColumn: 0,
+      doseColumn: 3,
+    });
+    expect(result.profile.subjectId).toBe('PT, 01');
+    expect(result.profile.units).toEqual({
+      time: 'min',
+      concentration: 'ng/mL',
+      dose: 'mg',
+    });
+    expect(result.profile.dosingEvents[0]?.amount).toBe(500);
+    // Must never spoil Administration Route, T_inf, or F upfront
+    expect(result.profile.dosingEvents[0]?.route).toBeUndefined();
+    expect(result.profile.dosingEvents[0]?.infusionDuration).toBeUndefined();
+    expect(result.profile.dosingEvents[0]?.bioavailability).toBeUndefined();
+
+    expect(result.profile.observations).toHaveLength(5);
+    expect(result.profile.observations[0]).toMatchObject({
+      time: 0,
+      concentration: 0,
+      rawConcentration: 'BLQ',
+      flags: { blq: true, active: false },
+    });
+    expect(result.profile.observations[4]).toMatchObject({
+      time: 480,
+      concentration: 0,
+      rawConcentration: '<0.1',
+      flags: { blq: true, active: false },
+    });
+    expect(evaluateProfileGate(result.profile).ready).toBe(true);
+  });
+
+  it('parses tab-delimited spreadsheet clipboard paste both with headers and headerless', () => {
+    const headerlessPaste = '0.5\t18.4\n2\t11.2\n6\t4.1\n12\t<LLOQ\n';
+    const result = importProfile(headerlessPaste, {
+      fallbackUnits: { time: 'h', concentration: 'µg/mL', dose: 'mg' },
+    });
+
+    expect(result.table.delimiter).toBe('\t');
+    expect(result.table.hasHeader).toBe(false);
+    expect(result.table.headers).toEqual(['Column 1', 'Column 2']);
+    expect(result.table.suggestedMapping).toEqual({
+      timeColumn: 0,
+      concColumn: 1,
+      idColumn: null,
+      doseColumn: null,
+    });
+    expect(result.profile.observations.map((o) => [o.time, o.concentration, o.flags.blq])).toEqual([
+      [0.5, 18.4, false],
+      [2, 11.2, false],
+      [6, 4.1, false],
+      [12, 0, true],
+    ]);
+  });
+
+  it('supports arbitrary column headers with manual column-mapping overrides', () => {
+    const arbitraryCsv = [
+      'visit_code,elapsed_col,assay_col,alt_assay',
+      'V1,1,100,25.0',
+      'V2,3,90,14.5',
+      'V3,6,80,7.2',
+      'V4,12,70,2.8',
+    ].join('\n');
+
+    const parsed = parseDelimitedTable(arbitraryCsv);
+    const built = buildProfileFromTable(parsed, {
+      mapping: {
+        timeColumn: 1,
+        concColumn: 3,
+        idColumn: null,
+        doseColumn: null,
+      },
+      fallbackUnits: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+    });
+
+    expect(built.profile.observations.map((o) => [o.time, o.concentration])).toEqual([
+      [1, 25.0],
+      [3, 14.5],
+      [6, 7.2],
+      [12, 2.8],
+    ]);
+  });
+
+  it('extracts unique Subject IDs from a multi-subject CSV and filters to one subject cleanly', () => {
+    const multiSubjectCsv = [
+      'ID,TIME,DV,AMT',
+      'S01,0,.,320',
+      'S01,0.5,6.2,.',
+      'S01,2,10.5,.',
+      'S01,6,7.1,.',
+      'S01,12,3.4,.',
+      'S02,0,0,400',
+      'S02,1,12.8,.',
+      'S02,4,8.9,.',
+      'S02,8,5.0,.',
+      'S02,24,BLQ,.',
+    ].join('\n');
+
+    const parsed = parseDelimitedTable(multiSubjectCsv);
+    const subjects = extractSubjectIds(parsed, parsed.suggestedMapping.idColumn);
+
+    expect(subjects).toEqual([
+      { id: 'S01', rowCount: 5 },
+      { id: 'S02', rowCount: 5 },
+    ]);
+
+    const s01 = buildProfileFromTable(parsed, {
+      mapping: parsed.suggestedMapping,
+      selectedSubjectId: 'S01',
+      fallbackUnits: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+    });
+    expect(s01.selectedSubjectId).toBe('S01');
+    expect(s01.profile.subjectId).toBe('S01');
+    expect(s01.profile.dosingEvents[0]?.amount).toBe(320);
+    // NONMEM dosing record (time=0, DV='.', AMT=320) supplies dose without emitting an empty observation
+    expect(s01.profile.observations.map((o) => [o.time, o.concentration])).toEqual([
+      [0.5, 6.2],
+      [2, 10.5],
+      [6, 7.1],
+      [12, 3.4],
+    ]);
+
+    const s02 = buildProfileFromTable(parsed, {
+      mapping: parsed.suggestedMapping,
+      selectedSubjectId: 'S02',
+      fallbackUnits: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+    });
+    expect(s02.selectedSubjectId).toBe('S02');
+    expect(s02.profile.subjectId).toBe('S02');
+    expect(s02.profile.dosingEvents[0]?.amount).toBe(400);
+    expect(s02.profile.observations.map((o) => [o.time, o.flags.blq])).toEqual([
+      [0, true],
+      [1, false],
+      [4, false],
+      [8, false],
+      [24, true],
+    ]);
+  });
+
+  it('skips malformed or negative-time rows safely with auditable warnings instead of crashing', () => {
+    const raggedCsv = [
+      'time,conc',
+      'bad_time,12.0',
+      '-1,10.0',
+      '0.5,14.2',
+      '2,9.8',
+      '6,4.5',
+      '8,not_a_number',
+    ].join('\n');
+
+    const result = importProfile(raggedCsv);
+
+    expect(result.profile.observations.map((o) => [o.time, o.concentration])).toEqual([
+      [0.5, 14.2],
+      [2, 9.8],
+      [6, 4.5],
+    ]);
+    expect(result.skippedRowCount).toBe(3);
+    expect(result.warnings.length).toBeGreaterThan(0);
+  });
+
+  it('flags missing post-dose concentrations even when Dose is repeated on every row, and preserves headerless rows with missing tokens', () => {
+    const repeatedDoseCsv = [
+      'time,conc,dose',
+      '0.5,18.0,500',
+      '2,NA,500',
+      '4,9.5,500',
+      '8,4.2,500',
+    ].join('\n');
+
+    const repeatedResult = importProfile(repeatedDoseCsv);
+    expect(repeatedResult.profile.dosingEvents[0]?.amount).toBe(500);
+    expect(repeatedResult.profile.observations.map((o) => o.time)).toEqual([0.5, 4, 8]);
+    expect(repeatedResult.skippedRowCount).toBe(1);
+    expect(repeatedResult.warnings[0]).toMatch(/missing concentration/i);
+
+    const headerlessWithMissing = '0\tNA\n1\t14.0\n2\t9.0\n6\t3.5\n';
+    const headerlessResult = importProfile(headerlessWithMissing);
+    expect(headerlessResult.table.hasHeader).toBe(false);
+    expect(headerlessResult.skippedRowCount).toBe(1);
+    expect(headerlessResult.profile.observations.map((o) => [o.time, o.concentration])).toEqual([
+      [1, 14],
+      [2, 9],
+      [6, 3.5],
+    ]);
+  });
+});

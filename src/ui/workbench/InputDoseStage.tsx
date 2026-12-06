@@ -1,18 +1,25 @@
+import { useMemo } from 'react';
 import {
   CONCENTRATION_UNITS,
   DOSE_UNITS,
   TIME_UNITS,
   isWeightBasedDoseUnit,
   normalizeDoseToMg,
+  resolveBlqPolicy,
+  type BlqPolicy,
   type ConcentrationTimeProfile,
   type ConcentrationUnit,
   type DoseUnit,
+  type PresetId,
   type ProfileGateResult,
   type ProfileUnits,
   type TimeUnit,
 } from '../../pk';
 import { ConcentrationTimePlot } from '../charts/ConcentrationTimePlot';
 import { formatNumericValue } from '../format';
+import { BlqPolicyControl } from './BlqPolicyControl';
+import { PresetSelector } from './PresetSelector';
+import { TabularImportPanel, type TabularImportController } from './TabularImportPanel';
 import {
   getDraftStatus,
   type DraftObservationStatus,
@@ -25,10 +32,14 @@ export interface InputDoseStageProps {
   readonly doseInput: string;
   readonly bodyWeightInput: string;
   readonly gate: ProfileGateResult;
+  readonly activePresetId: PresetId | null;
+  readonly tabularImport: TabularImportController;
   readonly onChangeSubjectId: (subjectId: string) => void;
   readonly onChangeDoseInput: (raw: string) => void;
   readonly onChangeBodyWeightInput: (raw: string) => void;
   readonly onChangeUnits: (patch: Partial<ProfileUnits>) => void;
+  readonly onChangeBlqPolicy: (policy: BlqPolicy) => void;
+  readonly onSelectPreset: (presetId: PresetId) => void;
   readonly onUpdateDraft: (
     id: string,
     patch: Partial<Pick<ObservationDraft, 'timeInput' | 'concentrationInput' | 'excluded'>>,
@@ -56,10 +67,14 @@ export function InputDoseStage({
   doseInput,
   bodyWeightInput,
   gate,
+  activePresetId,
+  tabularImport,
   onChangeSubjectId,
   onChangeDoseInput,
   onChangeBodyWeightInput,
   onChangeUnits,
+  onChangeBlqPolicy,
+  onSelectPreset,
   onUpdateDraft,
   onAddObservation,
   onDeleteObservation,
@@ -68,6 +83,14 @@ export function InputDoseStage({
 }: InputDoseStageProps) {
   const requiresWeight = isWeightBasedDoseUnit(profile.units.dose);
   const primaryDose = profile.dosingEvents[0]?.amount ?? null;
+  const blqResolution = useMemo(
+    () => resolveBlqPolicy(profile.observations, profile.blqPolicy),
+    [profile.observations, profile.blqPolicy],
+  );
+  const blqEntryById = useMemo(
+    () => new Map(blqResolution.entries.map((entry) => [entry.observation.id, entry])),
+    [blqResolution.entries],
+  );
 
   const computedTotalMassMg =
     primaryDose !== null &&
@@ -79,6 +102,10 @@ export function InputDoseStage({
   return (
     <section className="pk-input-grid" aria-label="Input and Dose">
       <div className="pk-stack">
+        <PresetSelector activePresetId={activePresetId} onSelectPreset={onSelectPreset} />
+
+        <TabularImportPanel controller={tabularImport} />
+
         <div className="md-surface-card">
           <div className="pk-card-header">
             <div>
@@ -216,6 +243,12 @@ export function InputDoseStage({
             </div>
           </div>
 
+          <BlqPolicyControl
+            policy={profile.blqPolicy}
+            summary={blqResolution.summary}
+            onChangePolicy={onChangeBlqPolicy}
+          />
+
           <div className="pk-table-wrap">
             <table className="pk-obs-table">
               <thead>
@@ -231,6 +264,17 @@ export function InputDoseStage({
                 {drafts.map((draft, index) => {
                   const status = getDraftStatus(draft);
                   const statusMeta = DRAFT_STATUS_META[status];
+                  const blqEntry = status === 'blq' ? blqEntryById.get(draft.id) : undefined;
+                  const statusLabel =
+                    status === 'blq' && blqEntry
+                      ? blqEntry.disposition === 'blq-zero-for-auc'
+                        ? 'BLQ · 0 (AUC)'
+                        : 'BLQ · Omit'
+                      : statusMeta.label;
+                  const statusClassName =
+                    status === 'blq' && blqEntry?.disposition === 'blq-zero-for-auc'
+                      ? 'pk-obs-badge pk-obs-badge-blq-zero'
+                      : statusMeta.className;
                   const canToggleExclude =
                     status === 'active' || status === 'blq' || status === 'excluded';
 
@@ -265,17 +309,18 @@ export function InputDoseStage({
                       <td>
                         <button
                           type="button"
-                          className={statusMeta.className}
+                          className={statusClassName}
                           disabled={!canToggleExclude}
                           aria-pressed={draft.excluded}
+                          title={blqEntry?.reason}
                           aria-label={
                             draft.excluded
                               ? `Include observation ${index + 1} (currently Excluded)`
-                              : `Exclude observation ${index + 1} (currently ${statusMeta.label})`
+                              : `Exclude observation ${index + 1} (currently ${statusLabel})`
                           }
                           onClick={() => onUpdateDraft(draft.id, { excluded: !draft.excluded })}
                         >
-                          {statusMeta.label}
+                          {statusLabel}
                         </button>
                       </td>
                       <td>

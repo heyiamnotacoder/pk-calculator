@@ -32,8 +32,8 @@ export function ConcentrationTimePlot({
   const height = compact ? 290 : 340;
 
   const geometry = useMemo(
-    () => computePlotGeometry(profile.observations, scale, width, height),
-    [profile.observations, scale, width, height],
+    () => computePlotGeometry(profile.observations, scale, width, height, profile.blqPolicy),
+    [profile.observations, profile.blqPolicy, scale, width, height],
   );
 
   const { dimensions, xScale, yScale, xTicks, yMajorTicks, yMinorTicks, activeLinePath, points } =
@@ -239,14 +239,21 @@ export function ConcentrationTimePlot({
               const interactionProps = getMarkerInteractionProps(pt);
 
               if (pt.kind === 'blq') {
+                const isZeroForAuc = pt.blqDisposition === 'blq-zero-for-auc';
+                const blqClassName = [
+                  'pk-plot-point-blq',
+                  isZeroForAuc ? 'pk-plot-point-blq-zero' : 'pk-plot-point-blq-omitted',
+                  isSelected ? 'pk-plot-point-focused' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ');
                 return (
                   <g
                     key={pt.observation.id}
                     data-testid={`obs-point-blq-${pt.observation.id}`}
+                    data-blq-disposition={pt.blqDisposition}
                     transform={`translate(${pt.cx}, ${pt.cy})`}
-                    className={
-                      isSelected ? 'pk-plot-point-blq pk-plot-point-focused' : 'pk-plot-point-blq'
-                    }
+                    className={blqClassName}
                     {...interactionProps}
                   >
                     <polygon points="0,-6 6,0 0,6 -6,0" />
@@ -322,6 +329,9 @@ export function ConcentrationTimePlot({
                   : `${formatNumericValue(hovered.observation.concentration ?? 0)} ${profile.units.concentration}`}
               </strong>
             </div>
+            {hovered.kind === 'blq' && hovered.blqReason && (
+              <div className="pk-plot-tooltip-note">{hovered.blqReason}</div>
+            )}
             {isSemiLog &&
               hovered.kind !== 'blq' &&
               hovered.observation.concentration !== null &&
@@ -347,8 +357,12 @@ export function ConcentrationTimePlot({
           Active
         </span>
         <span className="pk-legend-item">
+          <span className="pk-legend-swatch pk-legend-swatch-blq-zero" />
+          BLQ (0 AUC)
+        </span>
+        <span className="pk-legend-item">
           <span className="pk-legend-swatch pk-legend-swatch-blq" />
-          BLQ / 0
+          BLQ (Omit)
         </span>
         <span className="pk-legend-item">
           <span className="pk-legend-swatch pk-legend-swatch-excluded" />
