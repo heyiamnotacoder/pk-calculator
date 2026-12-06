@@ -1,3 +1,4 @@
+import { isQuantifiableObservation, sortObservationsByTime } from './observation';
 import {
   BLQ_POLICIES,
   DEFAULT_BLQ_POLICY,
@@ -11,23 +12,6 @@ export { BLQ_POLICIES, DEFAULT_BLQ_POLICY };
 
 export function isBlqPolicy(value: unknown): value is BlqPolicy {
   return typeof value === 'string' && (BLQ_POLICIES as readonly string[]).includes(value);
-}
-
-export function sortObservationsByTime(observations: readonly Observation[]): readonly Observation[] {
-  return observations
-    .map((obs, index) => ({ obs, index }))
-    .sort((a, b) => {
-      const aValid = Number.isFinite(a.obs.time);
-      const bValid = Number.isFinite(b.obs.time);
-      if (aValid && bValid && a.obs.time !== b.obs.time) {
-        return a.obs.time - b.obs.time;
-      }
-      if (aValid !== bValid) {
-        return aValid ? -1 : 1;
-      }
-      return a.index - b.index;
-    })
-    .map(({ obs }) => obs);
 }
 
 export interface ResolvedBlqObservation {
@@ -70,18 +54,6 @@ export interface BlqResolutionResult {
   readonly summary: BlqPolicySummary;
   readonly trapezoidalPoints: readonly TrapezoidalPoint[];
   readonly logLinearPoints: readonly LogLinearPoint[];
-}
-
-function isQuantifiableObservation(obs: Observation): boolean {
-  return (
-    !obs.flags.excluded &&
-    !obs.flags.blq &&
-    obs.concentration !== null &&
-    Number.isFinite(obs.concentration) &&
-    obs.concentration > 0 &&
-    Number.isFinite(obs.time) &&
-    obs.time >= 0
-  );
 }
 
 export function resolveBlqPolicy(

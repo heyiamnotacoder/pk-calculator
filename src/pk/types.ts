@@ -38,8 +38,9 @@ export type BlqDisposition =
 
 export type TerminalPhaseOverride = 'include' | 'exclude' | null;
 
+export const PROFILE_SCHEMA_VERSION = 2 as const;
+
 export interface ObservationStatusFlags {
-  readonly active: boolean;
   readonly blq: boolean;
   readonly excluded: boolean;
   readonly terminalOverride: TerminalPhaseOverride;
@@ -72,7 +73,7 @@ export interface ProfileUnits {
 }
 
 export interface ConcentrationTimeProfile {
-  readonly schemaVersion: 1;
+  readonly schemaVersion: typeof PROFILE_SCHEMA_VERSION;
   readonly id: string;
   readonly subjectId: string;
   readonly label?: string;

@@ -1,3 +1,4 @@
+import { isQuantifiableObservation } from './observation';
 import { updateObservation } from './profile';
 import { type ConcentrationTimeProfile, type TerminalPhaseOverride } from './types';
 
@@ -37,7 +38,7 @@ export function toggleObservationTerminalPhase(
   selection: TerminalPhaseSelectionSnapshot,
 ): ConcentrationTimeProfile {
   const target = profile.observations.find((obs) => obs.id === observationId);
-  if (!target || !target.flags.active || target.flags.blq || target.flags.excluded) {
+  if (!target || !isQuantifiableObservation(target)) {
     return profile;
   }
   return updateObservation(profile, observationId, {

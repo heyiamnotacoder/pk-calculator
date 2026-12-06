@@ -4,6 +4,7 @@ import {
   TEXTBOOK_PRESETS,
   evaluateProfileGate,
   getPresetById,
+  isQuantifiableObservation,
   loadPresetProfile,
   normalizeProfile,
   resolveBlqPolicy,
@@ -64,7 +65,7 @@ describe('Five Built-In Textbook Verification Presets (Seam 1)', () => {
   it('encodes distinct textbook kinetic signatures (linear, concave 2-comp, rising infusion, oral peak, convex MM)', () => {
     // 1-comp IV bolus: constant semi-log slope = -0.15 h^-1
     const iv1 = loadPresetProfile('1comp-iv-bolus');
-    const iv1Pos = iv1.observations.filter((o) => o.flags.active);
+    const iv1Pos = iv1.observations.filter(isQuantifiableObservation);
     const slopeEarly =
       (Math.log(iv1Pos[3]!.concentration!) - Math.log(iv1Pos[0]!.concentration!)) /
       (iv1Pos[3]!.time - iv1Pos[0]!.time);
@@ -76,7 +77,7 @@ describe('Five Built-In Textbook Verification Presets (Seam 1)', () => {
 
     // 2-comp IV bolus: steep early semi-log slope -> flatter terminal slope (concave upward)
     const iv2 = loadPresetProfile('2comp-iv-bolus');
-    const iv2Pos = iv2.observations.filter((o) => o.flags.active);
+    const iv2Pos = iv2.observations.filter(isQuantifiableObservation);
     const iv2EarlySlope =
       (Math.log(iv2Pos[2]!.concentration!) - Math.log(iv2Pos[0]!.concentration!)) /
       (iv2Pos[2]!.time - iv2Pos[0]!.time);
@@ -99,7 +100,7 @@ describe('Five Built-In Textbook Verification Presets (Seam 1)', () => {
 
     // 1-comp Michaelis-Menten: shallow early semi-log slope -> steep late semi-log slope (convex downward)
     const mm = loadPresetProfile('1comp-michaelis-menten');
-    const mmPos = mm.observations.filter((o) => o.flags.active);
+    const mmPos = mm.observations.filter(isQuantifiableObservation);
     const mmEarlySlope =
       (Math.log(mmPos[3]!.concentration!) - Math.log(mmPos[0]!.concentration!)) /
       (mmPos[3]!.time - mmPos[0]!.time);

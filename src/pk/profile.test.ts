@@ -5,18 +5,19 @@ import {
   deleteObservation,
   evaluateProfileGate,
   insertObservation,
+  isQuantifiableObservation,
   normalizeProfile,
   parseConcentrationInput,
   setPrimaryDose,
   sortObservationsByTime,
   updateObservation,
-} from './profile';
+} from './index';
 
 describe('Concentration–Time Profile Domain Schema & Mandatory Gate (Seam 1)', () => {
   it('creates an extensible V2/V3-ready profile without requiring Administration Route, T_inf, or F', () => {
     const profile = createBlankProfile();
 
-    expect(profile.schemaVersion).toBe(1);
+    expect(profile.schemaVersion).toBe(2);
     expect(profile.subjectId).toBe('SUBJ-01');
     expect(profile.dosingEvents).toHaveLength(1);
     expect(profile.dosingEvents[0]?.route).toBeUndefined();
@@ -54,7 +55,7 @@ describe('Concentration–Time Profile Domain Schema & Mandatory Gate (Seam 1)',
     });
   });
 
-  it('inserts, edits, deletes, and orders Observations with active, blq, excluded, and terminalOverride flags', () => {
+  it('inserts, edits, deletes, and orders Observations with blq, excluded, and terminalOverride flags while deriving quantifiable status', () => {
     let profile = createBlankProfile();
     const obsLate = createObservation({ id: 'o-3', time: 6, concentration: 4.1 });
     const obsEarly = createObservation({ id: 'o-1', time: 1, concentration: 18.5 });
@@ -74,23 +75,33 @@ describe('Concentration–Time Profile Domain Schema & Mandatory Gate (Seam 1)',
       'o-2',
       'o-3',
     ]);
-    expect(profile.observations.find((o) => o.id === 'o-2')?.flags).toEqual({
-      active: true,
+    const midBefore = profile.observations.find((o) => o.id === 'o-2')!;
+    expect(midBefore.flags).toEqual({
       blq: false,
       excluded: false,
       terminalOverride: 'include',
     });
+    expect(isQuantifiableObservation(midBefore)).toBe(true);
 
     profile = updateObservation(profile, 'o-2', { excluded: true });
-    expect(profile.observations.find((o) => o.id === 'o-2')?.flags).toEqual({
-      active: false,
+    const midAfter = profile.observations.find((o) => o.id === 'o-2')!;
+    expect(midAfter.flags).toEqual({
       blq: false,
       excluded: true,
       terminalOverride: 'include',
     });
+    expect(isQuantifiableObservation(midAfter)).toBe(false);
 
     profile = deleteObservation(profile, 'o-2');
     expect(profile.observations.map((o) => o.id)).toEqual(['o-1', 'o-3']);
+  });
+
+  it('derives quantifiable/active observation status consistently across positive, BLQ, excluded, incomplete, and invalid-time observations', () => {
+    expect(isQuantifiableObservation(createObservation({ id: 'a', time: 1, concentration: 10 }))).toBe(true);
+    expect(isQuantifiableObservation(createObservation({ id: 'b', time: 1, concentration: 0, blq: true }))).toBe(false);
+    expect(isQuantifiableObservation(createObservation({ id: 'c', time: 1, concentration: 10, excluded: true }))).toBe(false);
+    expect(isQuantifiableObservation(createObservation({ id: 'd', time: 1, concentration: null }))).toBe(false);
+    expect(isQuantifiableObservation(createObservation({ id: 'e', time: -1, concentration: 10 }))).toBe(false);
   });
 
   it('blocks modeling until >= 3 positive non-BLQ Observations and Dose > 0 are entered', () => {
