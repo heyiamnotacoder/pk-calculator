@@ -1,9 +1,11 @@
 import {
   estimateMmExtravascularPeak,
   solveMichaelisMentenExtravascular,
+} from './michaelisMentenExtravascularOde';
+import {
   solveMichaelisMentenIvBolus,
   solveMichaelisMentenIvInfusion,
-} from './michaelisMentenOde';
+} from './michaelisMentenIvOde';
 
 export type ModelCurveParameters =
   | {

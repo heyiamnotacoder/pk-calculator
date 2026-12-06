@@ -98,7 +98,7 @@ export function ModelIdentificationPanel({
   const feathering = selectActiveFeathering(modeling, activeCandidate) ?? modeling.feathering;
   const isAbsorptionFeathering = feathering.status === 'valid-absorption';
   const isFlipFlop = isCandidateFlipFlop(activeCandidate);
-  const nonLinearAlert = deriveNonLinearEliminationAlert(modeling, activeCandidate);
+  const nonLinearAlert = deriveNonLinearEliminationAlert(modeling);
 
   return (
     <section

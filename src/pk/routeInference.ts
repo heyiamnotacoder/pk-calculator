@@ -1,7 +1,7 @@
 import { MIN_MM_IV_OBSERVATIONS, MIN_TWO_COMP_OBSERVATIONS } from './compartmentalTypes';
 import { solveIvInfusionOneCompCore } from './ivInfusionOneComp';
 import { buildTwoCompInfusionSeeds, solveIvInfusionTwoCompCore } from './ivInfusionTwoComp';
-import { solveIvInfusionMichaelisMentenCore } from './michaelisMentenFitters';
+import { solveIvInfusionMichaelisMentenCore } from './michaelisMentenIvFitters';
 import { computeObservationWeight } from './modelDiagnostics';
 import { type QuantifiablePoint, type TerminalPhaseResult } from './terminalPhase';
 import {
@@ -152,6 +152,37 @@ function computeRelativeRms(sse: number, activePoints: readonly QuantifiablePoin
   return sumWY2 > 0 ? Math.sqrt(sse / sumWY2) : 0;
 }
 
+function refineInfusionCuspCandidate(args: {
+  readonly tPeak: number;
+  readonly tInf1c: number;
+  readonly tLow: number;
+  readonly tHigh: number;
+  readonly activePoints: readonly QuantifiablePoint[];
+  readonly sqrtWeights: readonly number[];
+  readonly iterations: number;
+  readonly evaluateSse: (tInf: number) => number;
+}): { readonly tInf: number; readonly sse: number; readonly exactAtPeak: boolean } {
+  const { tPeak, tInf1c, tLow, tHigh, activePoints, sqrtWeights, iterations, evaluateSse } = args;
+  const peakSse = evaluateSse(tPeak);
+  const peakRelRms = computeRelativeRms(peakSse, activePoints, sqrtWeights);
+  if (peakRelRms < 1e-4) {
+    return { tInf: tPeak, sse: peakSse, exactAtPeak: true };
+  }
+
+  const at1cSse = evaluateSse(tInf1c);
+  const refined = goldenSectionMinimize(tLow, tHigh, evaluateSse, iterations);
+  let bestT = refined.x;
+  let bestSse = refined.value;
+  if (peakSse <= bestSse * 1.001) {
+    bestT = tPeak;
+    bestSse = peakSse;
+  } else if (at1cSse <= bestSse * 1.001) {
+    bestT = tInf1c;
+    bestSse = at1cSse;
+  }
+  return { tInf: bestT, sse: bestSse, exactAtPeak: false };
+}
+
 /**
  * Deterministic Stage-1 estimation of IV Infusion duration T_inf (in hours) from the profile cusp.
  * Tests the observed peak time T_max directly first (exact when peak is sampled), then refines
@@ -242,82 +273,61 @@ export function estimateInfusionDurationBase(args: {
   let bestSse = sse1c;
 
   if (activePoints.length >= MIN_TWO_COMP_OBSERVATIONS) {
-    const eval2c = (tInf: number) => {
-      const seeds = buildTwoCompInfusionSeeds({
-        feathering: null,
-        oneCompBase: { A: best1cFit.A, alpha: best1cFit.k, B: null, beta: null },
-        tInfBase: tInf,
-      });
-      return solveIvInfusionTwoCompCore({
-        activePoints,
-        tInfBase: tInf,
-        sqrtWeights,
-        seeds,
-        maxIterations: 90,
-      });
-    };
-
-    const atPeak2c = eval2c(tPeak);
-    const peak2cRelRms = computeRelativeRms(atPeak2c.lm.sse, activePoints, sqrtWeights);
-    if (peak2cRelRms < 1e-4 && atPeak2c.lm.sse < sse1c * 0.25) {
+    const twoCompCusp = refineInfusionCuspCandidate({
+      tPeak,
+      tInf1c,
+      tLow,
+      tHigh,
+      activePoints,
+      sqrtWeights,
+      iterations: 18,
+      evaluateSse: (tInf) => {
+        const seeds = buildTwoCompInfusionSeeds({
+          feathering: null,
+          oneCompBase: { A: best1cFit.A, alpha: best1cFit.k, B: null, beta: null },
+          tInfBase: tInf,
+        });
+        return solveIvInfusionTwoCompCore({
+          activePoints,
+          tInfBase: tInf,
+          sqrtWeights,
+          seeds,
+          maxIterations: 90,
+        }).lm.sse;
+      },
+    });
+    if (twoCompCusp.exactAtPeak && twoCompCusp.sse < sse1c * 0.25) {
       return tPeak;
     }
-
-    const at1cEst2c = eval2c(tInf1c);
-    const refined2c = goldenSectionMinimize(
-      tLow,
-      tHigh,
-      (tInf) => eval2c(tInf).lm.sse,
-      18,
-    );
-    let tInf2c = refined2c.x;
-    let sse2c = refined2c.value;
-    if (atPeak2c.lm.sse <= sse2c * 1.001) {
-      tInf2c = tPeak;
-      sse2c = atPeak2c.lm.sse;
-    } else if (at1cEst2c.lm.sse <= sse2c * 1.001) {
-      tInf2c = tInf1c;
-      sse2c = at1cEst2c.lm.sse;
-    }
-
-    if (sse2c < bestSse * 0.25) {
-      bestTInf = tInf2c;
-      bestSse = sse2c;
+    if (twoCompCusp.sse < bestSse * 0.25) {
+      bestTInf = twoCompCusp.tInf;
+      bestSse = twoCompCusp.sse;
     }
   }
 
-  // Check if 1-Comp Michaelis–Menten IV Infusion explains convex residual curvature around the cusp
-  const evalMm = (tInf: number) =>
-    solveIvInfusionMichaelisMentenCore({
-      activePoints,
-      tInfBase: tInf,
-      kTermFallback: kInit,
-      sqrtWeights,
-      maxIterations: 80,
-    });
-
-  const atPeakMm = evalMm(tPeak);
-  const peakMmRelRms = computeRelativeRms(atPeakMm.lm.sse, activePoints, sqrtWeights);
-  if (peakMmRelRms < 1e-4 && atPeakMm.lm.sse < bestSse * 0.25) {
+  // Unconditionally refine 1-Comp MM IV Infusion cusp when linear 1-comp leaves residuals
+  const mmCusp = refineInfusionCuspCandidate({
+    tPeak,
+    tInf1c,
+    tLow,
+    tHigh,
+    activePoints,
+    sqrtWeights,
+    iterations: 16,
+    evaluateSse: (tInf) =>
+      solveIvInfusionMichaelisMentenCore({
+        activePoints,
+        tInfBase: tInf,
+        kTermFallback: kInit,
+        sqrtWeights,
+        maxIterations: 80,
+      }).lm.sse,
+  });
+  if (mmCusp.exactAtPeak && mmCusp.sse < bestSse * 0.25) {
     return tPeak;
   }
-
-  if (atPeakMm.lm.sse < sse1c * 0.25) {
-    const refinedMm = goldenSectionMinimize(
-      tLow,
-      tHigh,
-      (tInf) => evalMm(tInf).lm.sse,
-      16,
-    );
-    let tInfMm = refinedMm.x;
-    let sseMm = refinedMm.value;
-    if (atPeakMm.lm.sse <= sseMm * 1.001) {
-      tInfMm = tPeak;
-      sseMm = atPeakMm.lm.sse;
-    }
-    if (sseMm < bestSse * 0.25) {
-      bestTInf = tInfMm;
-    }
+  if (mmCusp.sse < bestSse * 0.25) {
+    bestTInf = mmCusp.tInf;
   }
 
   return bestTInf;

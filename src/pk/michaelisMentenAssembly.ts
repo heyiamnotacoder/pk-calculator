@@ -7,10 +7,14 @@ import {
   type ModelCandidateResult,
   type ModelCurveParameters,
 } from './compartmentalTypes';
-import { type LevenbergMarquardtResult } from './levenbergMarquardt';
-import { type MmSensitivityResult } from './michaelisMentenOde';
+import {
+  runMultiSeedLevenbergMarquardt,
+  solveLevenbergMarquardt,
+  type LevenbergMarquardtResult,
+} from './levenbergMarquardt';
 import { buildResiduals, computeFitMetrics, computeRunsTest } from './modelDiagnostics';
 import { computeParameterCovariance, toParameterMap } from './parameterUncertainty';
+import { type MmSensitivityResult } from './rk4Solver';
 import { type QuantifiablePoint } from './terminalPhase';
 import {
   type AdministrationRoute,
@@ -27,52 +31,98 @@ export function getKmUpperLogBound(cMaxBase: number): number {
   return Math.log(Math.max(cMaxBase * 200, 1e4));
 }
 
-export function assembleMmCandidateResult(args: {
+/** Shared deterministic log-space multi-seed LM runner for Michaelis–Menten ODE models. */
+export function runLogSpaceMmLm<TSeed extends readonly number[]>(args: {
+  readonly seeds: readonly TSeed[];
+  readonly lowerBounds: readonly number[];
+  readonly upperBounds: readonly number[];
+  readonly activePoints: readonly QuantifiablePoint[];
+  readonly sqrtWeights: readonly number[];
+  readonly maxIterations?: number;
+  readonly evaluateConcentrations: (naturalParams: readonly number[]) => readonly number[];
+  readonly evaluateSensitivities: (naturalParams: readonly number[]) => MmSensitivityResult;
+}): LevenbergMarquardtResult {
+  const {
+    seeds,
+    lowerBounds,
+    upperBounds,
+    activePoints,
+    sqrtWeights,
+    maxIterations,
+    evaluateConcentrations,
+    evaluateSensitivities,
+  } = args;
+
+  return runMultiSeedLevenbergMarquardt(seeds, (seed) =>
+    solveLevenbergMarquardt({
+      initialParams: seed.map((v) => Math.log(Math.max(v, 1e-10))),
+      lowerBounds,
+      upperBounds,
+      maxIterations,
+      evaluateResiduals: (lnParams) => {
+        const natural = lnParams.map((v) => Math.exp(v));
+        const preds = evaluateConcentrations(natural);
+        return activePoints.map((pt, i) => sqrtWeights[i]! * (pt.concentrationBase - preds[i]!));
+      },
+      evaluateJacobian: (lnParams) => {
+        const natural = lnParams.map((v) => Math.exp(v));
+        const { sensitivities } = evaluateSensitivities(natural);
+        return sensitivities.map((row, i) => {
+          const sw = sqrtWeights[i]!;
+          return row.map((deriv, j) => -sw * natural[j]! * deriv);
+        });
+      },
+    }),
+  );
+}
+
+export interface MmCandidateDescriptor {
   readonly modelId: StructuralModelId;
   readonly route: AdministrationRoute;
   readonly label: string;
   readonly shortLabel: string;
+  readonly apparentParameters: boolean;
+  readonly fittedParamCount: number;
+  readonly icParamCount: number;
+}
+
+export interface MmCandidateFitContext {
   readonly activePoints: readonly QuantifiablePoint[];
   readonly sqrtWeights: readonly number[];
   readonly weightingScheme: WeightingScheme;
   readonly displayUnits: DerivedDisplayUnits;
   readonly effectiveDoseMg: number;
-  readonly apparentParameters: boolean;
-  readonly fittedParamCount: number;
-  readonly icParamCount: number;
+  readonly cMax: number;
+}
+
+export interface MmCandidateSolution {
   readonly scale: number;
   readonly vm: number;
   readonly km: number;
   readonly ka?: number;
-  readonly cMax: number;
   readonly lm: LevenbergMarquardtResult;
   readonly curveBase: ModelCurveParameters;
   readonly curveDisplay: ModelCurveParameters;
   readonly solved: MmSensitivityResult;
-}): ModelCandidateResult {
+}
+
+export function assembleMmCandidateResult(
+  descriptor: MmCandidateDescriptor,
+  context: MmCandidateFitContext,
+  solution: MmCandidateSolution,
+): ModelCandidateResult {
   const {
     modelId,
     route,
     label,
     shortLabel,
-    activePoints,
-    sqrtWeights,
-    weightingScheme,
-    displayUnits,
-    effectiveDoseMg,
     apparentParameters,
     fittedParamCount,
     icParamCount,
-    scale,
-    vm,
-    km,
-    ka,
-    cMax,
-    lm,
-    curveBase,
-    curveDisplay,
-    solved,
-  } = args;
+  } = descriptor;
+  const { activePoints, sqrtWeights, weightingScheme, displayUnits, effectiveDoseMg, cMax } =
+    context;
+  const { scale, vm, km, ka, lm, curveBase, curveDisplay, solved } = solution;
 
   const residuals = buildResiduals(
     activePoints,

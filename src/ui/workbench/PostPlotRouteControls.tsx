@@ -2,6 +2,7 @@ import { useId, type Dispatch } from 'react';
 import {
   getCandidateInfusionDurationDisplay,
   isCandidateFlipFlop,
+  isCandidateMichaelisMenten,
   type AdministrationRoute,
   type ModelCandidateResult,
   type ModelIdentificationResult,
@@ -47,6 +48,9 @@ export function PostPlotRouteControls({
   const isViewingAlternateRoute =
     !isManualRoute && activeCandidate !== null && activeCandidate.route !== routeInference.resolvedRoute;
   const flipFlopActive = isCandidateFlipFlop(activeCandidate);
+  const isMichaelisMenten = isCandidateMichaelisMenten(activeCandidate);
+  const apparentParamLabels = isMichaelisMenten ? 'Vmax/F, Vd/F' : 'CL/F, Vd/F';
+  const trueParamLabels = isMichaelisMenten ? 'Vmax and Vd' : 'CL and Vd';
 
   const hasInfusionText = inputs.infusionDurationInput.trim() !== '';
   const infusionValid = parseOptionalPositiveNumber(inputs.infusionDurationInput) !== null;
@@ -180,7 +184,7 @@ export function PostPlotRouteControls({
               <span className="pk-post-plot-mode-tag">
                 {routeInference.bioavailability !== null
                   ? `Known (F = ${formatNumericValue(routeInference.bioavailability)})`
-                  : 'Apparent (CL/F, Vd/F)'}
+                  : `Apparent (${apparentParamLabels})`}
               </span>
             </div>
 
@@ -216,29 +220,31 @@ export function PostPlotRouteControls({
             ) : (
               <p className="pk-post-plot-helper">
                 {routeInference.bioavailability !== null
-                  ? `Converting Apparent Parameters to true CL and Vd using F = ${formatNumericValue(routeInference.bioavailability)}.`
-                  : 'Reporting Apparent Parameters (CL/F, Vd/F) by default; never silently assumes F = 1.'}
+                  ? `Converting Apparent Parameters to true ${trueParamLabels} using F = ${formatNumericValue(routeInference.bioavailability)}.`
+                  : `Reporting Apparent Parameters (${apparentParamLabels}) by default; never silently assumes F = 1.`}
               </p>
             )}
           </div>
 
-          <div className="pk-post-plot-section">
-            <div className="pk-post-plot-field-header">
-              <span className="pk-post-plot-label">Absorption vs. Elimination Branch</span>
+          {!isMichaelisMenten && (
+            <div className="pk-post-plot-section">
+              <div className="pk-post-plot-field-header">
+                <span className="pk-post-plot-label">Absorption vs. Elimination Branch</span>
+              </div>
+              <button
+                type="button"
+                aria-pressed={inputs.flipFlopMode}
+                className={
+                  inputs.flipFlopMode
+                    ? 'md-btn md-btn-tonal pk-feather-toggle-active'
+                    : 'md-btn md-btn-outlined'
+                }
+                onClick={() => dispatch({ type: 'TOGGLE_FLIP_FLOP_MODE' })}
+              >
+                Flip-Flop Kinetics (ka &lt; ke)
+              </button>
             </div>
-            <button
-              type="button"
-              aria-pressed={inputs.flipFlopMode}
-              className={
-                inputs.flipFlopMode
-                  ? 'md-btn md-btn-tonal pk-feather-toggle-active'
-                  : 'md-btn md-btn-outlined'
-              }
-              onClick={() => dispatch({ type: 'TOGGLE_FLIP_FLOP_MODE' })}
-            >
-              Flip-Flop Kinetics (ka &lt; ke)
-            </button>
-          </div>
+          )}
 
           {flipFlopActive && (
             <div

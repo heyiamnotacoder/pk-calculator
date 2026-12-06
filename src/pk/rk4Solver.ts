@@ -8,6 +8,14 @@ export interface MmSensitivityResult {
   readonly sensitivities: readonly (readonly number[])[];
 }
 
+export interface Rk4IntervalConfig {
+  readonly vm: number;
+  readonly km: number;
+  readonly maxStep: number;
+  readonly zeroFloor: number;
+  readonly stepBudget: { count: number };
+}
+
 export function mmEliminationRate(c: number, vm: number, km: number): number {
   const cPos = c > 0 ? c : 0;
   return (vm * cPos) / (km + cPos);
@@ -104,31 +112,42 @@ export function buildSortedTimeOrder(times: readonly number[]): {
   return { sortedIndices, maxTime };
 }
 
+function isAtInfusionEquilibrium(c: number, k0: number, vm: number, km: number): boolean {
+  if (!(k0 > 0) || !(k0 < vm)) {
+    return false;
+  }
+  const cEq = (k0 * km) / (vm - k0);
+  return Math.abs(c - cEq) <= 1e-12 * Math.max(cEq, 1e-12);
+}
+
 export function advanceScalarInterval(args: {
   readonly tStart: number;
   readonly tEnd: number;
   readonly cInit: number;
-  readonly vm: number;
-  readonly km: number;
   readonly zeroOrderInputRate: number;
-  readonly maxStep: number;
-  readonly zeroFloor: number;
-  readonly stepBudget: { count: number };
+  readonly config: Rk4IntervalConfig;
 }): number {
-  const { tStart, tEnd, vm, km, zeroOrderInputRate, maxStep, zeroFloor, stepBudget } = args;
+  const { tStart, tEnd, zeroOrderInputRate, config } = args;
+  const { vm, km, maxStep, zeroFloor, stepBudget } = config;
   let t = tStart;
   let c = args.cInit;
   const rhs = (cVal: number) => zeroOrderInputRate - mmEliminationRate(cVal, vm, km);
 
   while (t < tEnd - 1e-15) {
+    if (!Number.isFinite(c)) {
+      return Number.NaN;
+    }
     if (zeroOrderInputRate === 0 && c <= zeroFloor) {
       return 0;
     }
-    const remaining = tEnd - t;
-    if (stepBudget.count >= MAX_TOTAL_RK4_STEPS) {
-      return rk4StepScalar(c, remaining, rhs);
+    if (isAtInfusionEquilibrium(c, zeroOrderInputRate, vm, km)) {
+      return (zeroOrderInputRate * km) / (vm - zeroOrderInputRate);
     }
-    const h = controlledStepSize(remaining, maxStep, c, vm, km, 0);
+    if (stepBudget.count >= MAX_TOTAL_RK4_STEPS) {
+      // Never violate the RK4 stability bound with a giant fallback step; signal non-finite so LM rejects.
+      return Number.NaN;
+    }
+    const h = controlledStepSize(tEnd - t, maxStep, c, vm, km, 0);
     c = rk4StepScalar(c, h, rhs);
     t += h;
     stepBudget.count += 1;
@@ -140,25 +159,12 @@ export function advanceIvSensitivityInterval(args: {
   readonly tStart: number;
   readonly tEnd: number;
   readonly stateInit: readonly number[];
-  readonly vm: number;
-  readonly km: number;
   readonly zeroOrderInputRate: number;
   readonly inputScaleSens: number;
-  readonly maxStep: number;
-  readonly zeroFloor: number;
-  readonly stepBudget: { count: number };
+  readonly config: Rk4IntervalConfig;
 }): number[] {
-  const {
-    tStart,
-    tEnd,
-    vm,
-    km,
-    zeroOrderInputRate,
-    inputScaleSens,
-    maxStep,
-    zeroFloor,
-    stepBudget,
-  } = args;
+  const { tStart, tEnd, zeroOrderInputRate, inputScaleSens, config } = args;
+  const { vm, km, maxStep, zeroFloor, stepBudget } = config;
   let t = tStart;
   let y = [...args.stateInit];
 
@@ -174,14 +180,28 @@ export function advanceIvSensitivityInterval(args: {
   };
 
   while (t < tEnd - 1e-15) {
+    if (!Number.isFinite(y[0]!)) {
+      return [Number.NaN, Number.NaN, Number.NaN, Number.NaN];
+    }
     if (zeroOrderInputRate === 0 && y[0]! <= zeroFloor) {
       return [0, 0, 0, 0];
     }
-    const remaining = tEnd - t;
-    if (stepBudget.count >= MAX_TOTAL_RK4_STEPS) {
-      return rk4StepVector(y, remaining, rhs, 1);
+    if (isAtInfusionEquilibrium(y[0]!, zeroOrderInputRate, vm, km)) {
+      const deriv = rhs(y);
+      const maxDeriv = Math.max(
+        Math.abs(deriv[1]!),
+        Math.abs(deriv[2]!),
+        Math.abs(deriv[3]!),
+      );
+      const maxState = Math.max(1, Math.abs(y[1]!), Math.abs(y[2]!), Math.abs(y[3]!));
+      if (maxDeriv <= 1e-11 * maxState) {
+        return y;
+      }
     }
-    const h = controlledStepSize(remaining, maxStep, y[0]!, vm, km, 0);
+    if (stepBudget.count >= MAX_TOTAL_RK4_STEPS) {
+      return [Number.NaN, Number.NaN, Number.NaN, Number.NaN];
+    }
+    const h = controlledStepSize(tEnd - t, maxStep, y[0]!, vm, km, 0);
     y = rk4StepVector(y, h, rhs, 1);
     t += h;
     stepBudget.count += 1;

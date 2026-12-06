@@ -73,6 +73,35 @@ describe('V1.6 Non-Linear Elimination (Michaelis–Menten) Workbench (Seam 2 —
     expect(curvatureBar).toHaveTextContent(/concave/i);
     expect(curvatureBar).toHaveTextContent(/2-compartment/i);
     expect(screen.queryByTestId('nonlinear-elimination-banner')).not.toBeInTheDocument();
+
+    // Manually inspecting MM on a linear profile must not fire the Non-Linear Elimination alert
+    const modelTable = screen.getByRole('table', { name: /model identification comparison/i });
+    const mmRow = within(modelTable).getByTestId('model-row-1comp-mm-iv-bolus');
+    await user.click(within(mmRow).getByRole('button', { name: /select/i }));
+    expect(screen.queryByTestId('nonlinear-elimination-banner')).not.toBeInTheDocument();
+  });
+
+  it('shows Apparent Vmax/F & Vd/F bioavailability labels and hides linear Flip-Flop control when viewing Extravascular MM', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorageAdapter();
+
+    render(<App storage={storage} />);
+
+    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
+    await user.click(within(presetGroup).getByRole('button', { name: /1-comp oral/i }));
+    await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
+
+    const postPlotPanel = screen.getByTestId('post-plot-route-controls');
+    expect(within(postPlotPanel).getByRole('button', { name: /flip-flop kinetics/i })).toBeInTheDocument();
+
+    const modelTable = screen.getByRole('table', { name: /model identification comparison/i });
+    const mmOralRow = within(modelTable).getByTestId('model-row-1comp-mm-extravascular');
+    await user.click(within(mmOralRow).getByRole('button', { name: /select/i }));
+
+    expect(postPlotPanel).toHaveTextContent(/vmax\/f, vd\/f/i);
+    expect(
+      within(postPlotPanel).queryByRole('button', { name: /flip-flop kinetics/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('updates Vmax (mass/time) and Km (concentration) explicit display units reactively when profile units change', async () => {

@@ -121,35 +121,19 @@ export function analyzeSemiLogCurvature(args: {
   const uVals = decayPoints.map((pt) => (2 * (pt.timeHours - tStart)) / span - 1);
   const yVals = decayPoints.map((pt) => pt.lnConcBase);
 
-  // Linear baseline fit ln(C) = a0 + a1 * u
-  let sumU = 0;
+  // Reuse affine-invariant log-linear OLS for linearR2; compute total sum of squares for quadratic R2
+  const linearReg = fitLogLinearRegression(decayPoints);
   let sumY = 0;
   for (let i = 0; i < n; i += 1) {
-    sumU += uVals[i]!;
     sumY += yVals[i]!;
   }
-  const meanU = sumU / n;
   const meanY = sumY / n;
-
-  let sUU = 0;
-  let sUY = 0;
   let sst = 0;
   for (let i = 0; i < n; i += 1) {
-    const du = uVals[i]! - meanU;
     const dy = yVals[i]! - meanY;
-    sUU += du * du;
-    sUY += du * dy;
     sst += dy * dy;
   }
-  const a1 = sUU > 0 ? sUY / sUU : 0;
-  const a0 = meanY - a1 * meanU;
-
-  let sseLin = 0;
-  for (let i = 0; i < n; i += 1) {
-    const err = yVals[i]! - (a0 + a1 * uVals[i]!);
-    sseLin += err * err;
-  }
-  const linearR2 = sst > 0 ? Math.max(0, Math.min(1, 1 - sseLin / sst)) : 1;
+  const linearR2 = linearReg ? Math.max(0, Math.min(1, linearReg.rSquared)) : 1;
 
   // Quadratic OLS fit ln(C) = c0 + c1*u + c2*u^2 via exact normal equations
   const design = uVals.map((u) => [1, u, u * u]);
@@ -268,7 +252,7 @@ export function analyzeSemiLogCurvature(args: {
 
 export interface NonLinearEliminationAlert {
   readonly active: boolean;
-  readonly reason: 'mm-model-won' | 'mm-model-selected' | 'strong-convexity' | null;
+  readonly reason: 'mm-model-won' | 'strong-convexity' | null;
   readonly headline: string;
   readonly message: string;
   readonly mmCandidate: ModelCandidateResult | null;
@@ -276,12 +260,11 @@ export interface NonLinearEliminationAlert {
 
 /**
  * Pure selector deriving whether the prominent Non-Linear Elimination alert should be surfaced:
- * active whenever a Michaelis–Menten Structural Model wins Model Identification, is selected
- * manually, or strong semi-log convexity is detected in the post-peak decay curve.
+ * active whenever a Michaelis–Menten Structural Model wins Model Identification or strong
+ * semi-log convexity is detected in the post-peak decay curve.
  */
 export function deriveNonLinearEliminationAlert(
   modeling: ModelIdentificationResult | null,
-  activeCandidate: ModelCandidateResult | null,
 ): NonLinearEliminationAlert {
   if (!modeling) {
     return {
@@ -294,11 +277,10 @@ export function deriveNonLinearEliminationAlert(
   }
 
   const mmWon = isMichaelisMentenModelId(modeling.recommendedModelId);
-  const mmSelected = isCandidateMichaelisMenten(activeCandidate);
   const strongConvexity =
     modeling.curvature.classification === 'convex' && modeling.curvature.strength === 'strong';
 
-  if (!mmWon && !mmSelected && !strongConvexity) {
+  if (!mmWon && !strongConvexity) {
     return {
       active: false,
       reason: null,
@@ -309,7 +291,6 @@ export function deriveNonLinearEliminationAlert(
   }
 
   const mmCandidate =
-    (mmSelected ? activeCandidate : null) ??
     modeling.candidates.find(
       (c) => c.modelId === modeling.recommendedModelId && isCandidateMichaelisMenten(c),
     ) ??
@@ -318,16 +299,12 @@ export function deriveNonLinearEliminationAlert(
 
   const reason: NonLinearEliminationAlert['reason'] = mmWon
     ? 'mm-model-won'
-    : mmSelected
-      ? 'mm-model-selected'
-      : 'strong-convexity';
+    : 'strong-convexity';
 
   const headline =
     reason === 'mm-model-won'
       ? 'Non-Linear Elimination Identified (Michaelis–Menten Capacity-Limited Kinetics)'
-      : reason === 'mm-model-selected'
-        ? 'Viewing Non-Linear Elimination Model (Michaelis–Menten Capacity-Limited Kinetics)'
-        : 'Strong Semi-Log Convexity Detected (Possible Non-Linear Elimination)';
+      : 'Strong Semi-Log Convexity Detected (Possible Non-Linear Elimination)';
 
   const message =
     'Linear clearance (CL) and elimination half-life (t½) are concentration-dependent and not constant because elimination saturates at higher concentrations (CL(C) = Vmax / (Km + C)). Use Vmax and Km for dosing calculations; small dose increases can cause disproportionate rises in plasma concentration.';

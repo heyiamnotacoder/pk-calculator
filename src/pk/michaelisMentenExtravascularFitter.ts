@@ -4,16 +4,16 @@ import {
   type ModelCandidateResult,
 } from './compartmentalTypes';
 import { type FeatheringResult } from './feathering';
-import { runMultiSeedLevenbergMarquardt, solveLevenbergMarquardt } from './levenbergMarquardt';
 import {
   assembleMmCandidateResult,
   convertVmBaseToDisplay,
   getKmUpperLogBound,
+  runLogSpaceMmLm,
 } from './michaelisMentenAssembly';
 import {
   solveMichaelisMentenExtravascular,
   solveMichaelisMentenExtravascularWithSensitivities,
-} from './michaelisMentenOde';
+} from './michaelisMentenExtravascularOde';
 import { buildMmExtravascularSeeds } from './michaelisMentenSeeds';
 import { computeObservationWeight } from './modelDiagnostics';
 import { type PeakSummary } from './routeInference';
@@ -58,7 +58,6 @@ export function fitExtravascularMichaelisMenten(args: {
 
   const times = activePoints.map((pt) => pt.timeHours);
   const cMax = Math.max(...activePoints.map((pt) => pt.concentrationBase));
-  const lnKmMax = getKmUpperLogBound(cMax);
   const sqrtWeights = activePoints.map((pt) =>
     Math.sqrt(computeObservationWeight(pt.concentrationBase, weightingScheme)),
   );
@@ -69,72 +68,58 @@ export function fitExtravascularMichaelisMenten(args: {
     tMaxBase: peak.tMaxBase,
   });
 
-  const bestLm = runMultiSeedLevenbergMarquardt(seeds, (seed) =>
-    solveLevenbergMarquardt({
-      initialParams: seed.map((v) => Math.log(Math.max(v, 1e-10))),
-      lowerBounds: [-30, -20, -20, -15],
-      upperBounds: [30, 20, lnKmMax, 10],
-      evaluateResiduals: ([lnScale, lnVm, lnKm, lnKa]) => {
-        const preds = solveMichaelisMentenExtravascular(
-          {
-            doseOverVd: Math.exp(lnScale!),
-            vm: Math.exp(lnVm!),
-            km: Math.exp(lnKm!),
-            ka: Math.exp(lnKa!),
-          },
-          times,
-        );
-        return activePoints.map((pt, i) => sqrtWeights[i]! * (pt.concentrationBase - preds[i]!));
-      },
-      evaluateJacobian: ([lnScale, lnVm, lnKm, lnKa]) => {
-        const doseOverVd = Math.exp(lnScale!);
-        const vm = Math.exp(lnVm!);
-        const km = Math.exp(lnKm!);
-        const ka = Math.exp(lnKa!);
-        const { sensitivities } = solveMichaelisMentenExtravascularWithSensitivities(
-          { doseOverVd, vm, km, ka },
-          times,
-        );
-        return sensitivities.map((s, i) => {
-          const sw = sqrtWeights[i]!;
-          return [-sw * doseOverVd * s[0]!, -sw * vm * s[1]!, -sw * km * s[2]!, -sw * ka * s[3]!];
-        });
-      },
-    }),
-  );
+  const bestLm = runLogSpaceMmLm({
+    seeds,
+    lowerBounds: [-30, -20, -20, -15],
+    upperBounds: [30, 20, getKmUpperLogBound(cMax), 10],
+    activePoints,
+    sqrtWeights,
+    evaluateConcentrations: ([doseOverVd, vm, km, ka]) =>
+      solveMichaelisMentenExtravascular(
+        { doseOverVd: doseOverVd!, vm: vm!, km: km!, ka: ka! },
+        times,
+      ),
+    evaluateSensitivities: ([doseOverVd, vm, km, ka]) =>
+      solveMichaelisMentenExtravascularWithSensitivities(
+        { doseOverVd: doseOverVd!, vm: vm!, km: km!, ka: ka! },
+        times,
+      ),
+  });
 
   const doseOverVd = Math.exp(bestLm.params[0]!);
   const vm = Math.exp(bestLm.params[1]!);
   const km = Math.exp(bestLm.params[2]!);
   const ka = Math.exp(bestLm.params[3]!);
 
-  return assembleMmCandidateResult({
-    modelId: '1comp-mm-extravascular',
-    route: 'extravascular',
-    label,
-    shortLabel,
-    activePoints,
-    sqrtWeights,
-    weightingScheme,
-    displayUnits,
-    effectiveDoseMg,
-    apparentParameters,
-    fittedParamCount: 4,
-    icParamCount: 4,
-    scale: doseOverVd,
-    vm,
-    km,
-    ka,
-    cMax,
-    lm: bestLm,
-    curveBase: { kind: 'mm-extravascular', doseOverVd, vm, km, ka },
-    curveDisplay: {
-      kind: 'mm-extravascular',
-      doseOverVd: displayUnits.concentration.fromBase(doseOverVd),
-      vm: convertVmBaseToDisplay(vm, displayUnits),
-      km: displayUnits.concentration.fromBase(km),
-      ka: displayUnits.rateConstant.fromBase(ka),
+  return assembleMmCandidateResult(
+    {
+      modelId: '1comp-mm-extravascular',
+      route: 'extravascular',
+      label,
+      shortLabel,
+      apparentParameters,
+      fittedParamCount: 4,
+      icParamCount: 4,
     },
-    solved: solveMichaelisMentenExtravascularWithSensitivities({ doseOverVd, vm, km, ka }, times),
-  });
+    { activePoints, sqrtWeights, weightingScheme, displayUnits, effectiveDoseMg, cMax },
+    {
+      scale: doseOverVd,
+      vm,
+      km,
+      ka,
+      lm: bestLm,
+      curveBase: { kind: 'mm-extravascular', doseOverVd, vm, km, ka },
+      curveDisplay: {
+        kind: 'mm-extravascular',
+        doseOverVd: displayUnits.concentration.fromBase(doseOverVd),
+        vm: convertVmBaseToDisplay(vm, displayUnits),
+        km: displayUnits.concentration.fromBase(km),
+        ka: displayUnits.rateConstant.fromBase(ka),
+      },
+      solved: solveMichaelisMentenExtravascularWithSensitivities(
+        { doseOverVd, vm, km, ka },
+        times,
+      ),
+    },
+  );
 }

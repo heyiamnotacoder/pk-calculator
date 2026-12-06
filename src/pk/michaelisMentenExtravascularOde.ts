@@ -7,6 +7,7 @@ import {
   rk4StepVector,
   ZERO_CONC_FLOOR_FACTOR,
   type MmSensitivityResult,
+  type Rk4IntervalConfig,
 } from './rk4Solver';
 
 export interface MmExtravascularParams {
@@ -14,6 +15,45 @@ export interface MmExtravascularParams {
   readonly vm: number;
   readonly km: number;
   readonly ka: number;
+}
+
+/** Shared controlled-step RK4 interval advancer for Extravascular 2-ODE scalar & sensitivity states. */
+function advanceExtravascularInterval(args: {
+  readonly tStart: number;
+  readonly tEnd: number;
+  readonly stateInit: readonly number[];
+  readonly ka: number;
+  readonly config: Rk4IntervalConfig;
+  readonly rhs: (s: readonly number[]) => readonly number[];
+  readonly onGutDepleted?: (s: number[]) => void;
+}): number[] {
+  const { tStart, tEnd, ka, config, rhs, onGutDepleted } = args;
+  const { vm, km, maxStep, zeroFloor, stepBudget } = config;
+  let t = tStart;
+  let state = [...args.stateInit];
+
+  while (t < tEnd - 1e-15) {
+    if (!Number.isFinite(state[0]!) || !Number.isFinite(state[1]!)) {
+      return state.map(() => Number.NaN);
+    }
+    if (state[0]! <= zeroFloor) {
+      state[0] = 0;
+      onGutDepleted?.(state);
+      if (state[1]! <= zeroFloor) {
+        return state.map(() => 0);
+      }
+    }
+    if (stepBudget.count >= MAX_TOTAL_RK4_STEPS) {
+      // Never violate the RK4 stability bound with a giant fallback step; signal non-finite so LM rejects.
+      return state.map(() => Number.NaN);
+    }
+    const extraRate = state[0]! > 0 ? ka : 0;
+    const h = controlledStepSize(tEnd - t, maxStep, state[1]!, vm, km, extraRate);
+    state = rk4StepVector(state, h, rhs, 2);
+    t += h;
+    stepBudget.count += 1;
+  }
+  return state;
 }
 
 /**
@@ -36,11 +76,10 @@ export function solveMichaelisMentenExtravascular(
   const zeroFloor = ZERO_CONC_FLOOR_FACTOR * Math.max(doseOverVd, km, 1);
   const stepBudget = { count: 0 };
 
-  const rhs = (s: readonly number[]): readonly number[] => {
-    const g = s[0]!;
-    const c = s[1]!;
-    return [-ka * g, ka * g - mmEliminationRate(c, vm, km)];
-  };
+  const rhs = (s: readonly number[]): readonly number[] => [
+    -ka * s[0]!,
+    ka * s[0]! - mmEliminationRate(s[1]!, vm, km),
+  ];
 
   let tCur = 0;
   let state = [doseOverVd, 0];
@@ -51,27 +90,17 @@ export function solveMichaelisMentenExtravascular(
       out[idx] = 0;
       continue;
     }
-    const segMax = Math.min(maxStep, Math.max((target - tCur) / 4, 1e-9));
-    while (tCur < target - 1e-15) {
-      if (state[0]! <= zeroFloor) {
-        state[0] = 0;
-        if (state[1]! <= zeroFloor) {
-          state[1] = 0;
-          tCur = target;
-          break;
-        }
-      }
-      const remaining = target - tCur;
-      if (stepBudget.count >= MAX_TOTAL_RK4_STEPS) {
-        state = rk4StepVector(state, remaining, rhs, 2);
-        tCur = target;
-        break;
-      }
-      const extraRate = state[0]! > 0 ? ka : 0;
-      const h = controlledStepSize(remaining, segMax, state[1]!, vm, km, extraRate);
-      state = rk4StepVector(state, h, rhs, 2);
-      tCur += h;
-      stepBudget.count += 1;
+    if (target > tCur) {
+      const segMax = Math.min(maxStep, Math.max((target - tCur) / 4, 1e-9));
+      state = advanceExtravascularInterval({
+        tStart: tCur,
+        tEnd: target,
+        stateInit: state,
+        ka,
+        config: { vm, km, maxStep: segMax, zeroFloor, stepBudget },
+        rhs,
+      });
+      tCur = target;
     }
     out[idx] = state[1]!;
   }
@@ -127,28 +156,20 @@ export function solveMichaelisMentenExtravascularWithSensitivities(
       sensitivities[idx] = [0, 0, 0, 0];
       continue;
     }
-    const segMax = Math.min(maxStep, Math.max((target - tCur) / 4, 1e-9));
-    while (tCur < target - 1e-15) {
-      if (state[0]! <= zeroFloor) {
-        state[0] = 0;
-        state[2] = 0;
-        if (state[1]! <= zeroFloor) {
-          state = [0, 0, 0, 0, 0, 0, 0];
-          tCur = target;
-          break;
-        }
-      }
-      const remaining = target - tCur;
-      if (stepBudget.count >= MAX_TOTAL_RK4_STEPS) {
-        state = rk4StepVector(state, remaining, rhs, 2);
-        tCur = target;
-        break;
-      }
-      const extraRate = state[0]! > 0 ? ka : 0;
-      const h = controlledStepSize(remaining, segMax, state[1]!, vm, km, extraRate);
-      state = rk4StepVector(state, h, rhs, 2);
-      tCur += h;
-      stepBudget.count += 1;
+    if (target > tCur) {
+      const segMax = Math.min(maxStep, Math.max((target - tCur) / 4, 1e-9));
+      state = advanceExtravascularInterval({
+        tStart: tCur,
+        tEnd: target,
+        stateInit: state,
+        ka,
+        config: { vm, km, maxStep: segMax, zeroFloor, stepBudget },
+        rhs,
+        onGutDepleted: (s) => {
+          s[2] = 0;
+        },
+      });
+      tCur = target;
     }
     concentrations[idx] = state[1]!;
     sensitivities[idx] = [state[3]!, state[4]!, state[5]!, state[6]!];

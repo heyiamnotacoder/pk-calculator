@@ -53,12 +53,8 @@ export function solveMichaelisMentenIvBolus(
         tStart: tCur,
         tEnd: target,
         cInit: cCur,
-        vm,
-        km,
         zeroOrderInputRate: 0,
-        maxStep: segMax,
-        zeroFloor,
-        stepBudget,
+        config: { vm, km, maxStep: segMax, zeroFloor, stepBudget },
       });
       tCur = target;
     }
@@ -102,13 +98,9 @@ export function solveMichaelisMentenIvBolusWithSensitivities(
         tStart: tCur,
         tEnd: target,
         stateInit: state,
-        vm,
-        km,
         zeroOrderInputRate: 0,
         inputScaleSens: 0,
-        maxStep: segMax,
-        zeroFloor,
-        stepBudget,
+        config: { vm, km, maxStep: segMax, zeroFloor, stepBudget },
       });
       tCur = target;
     }
@@ -156,12 +148,8 @@ export function solveMichaelisMentenIvInfusion(
         tStart: tCur,
         tEnd: infEnd,
         cInit: cCur,
-        vm,
-        km,
         zeroOrderInputRate: k0,
-        maxStep: segMax,
-        zeroFloor,
-        stepBudget,
+        config: { vm, km, maxStep: segMax, zeroFloor, stepBudget },
       });
       tCur = infEnd;
     }
@@ -171,12 +159,8 @@ export function solveMichaelisMentenIvInfusion(
         tStart: tCur,
         tEnd: target,
         cInit: cCur,
-        vm,
-        km,
         zeroOrderInputRate: 0,
-        maxStep: segMax,
-        zeroFloor,
-        stepBudget,
+        config: { vm, km, maxStep: segMax, zeroFloor, stepBudget },
       });
       tCur = target;
     }
@@ -225,13 +209,9 @@ export function solveMichaelisMentenIvInfusionWithSensitivities(
         tStart: tCur,
         tEnd: infEnd,
         stateInit: state,
-        vm,
-        km,
         zeroOrderInputRate: k0,
         inputScaleSens: invTInf,
-        maxStep: segMax,
-        zeroFloor,
-        stepBudget,
+        config: { vm, km, maxStep: segMax, zeroFloor, stepBudget },
       });
       tCur = infEnd;
     }
@@ -241,13 +221,9 @@ export function solveMichaelisMentenIvInfusionWithSensitivities(
         tStart: tCur,
         tEnd: target,
         stateInit: state,
-        vm,
-        km,
         zeroOrderInputRate: 0,
         inputScaleSens: 0,
-        maxStep: segMax,
-        zeroFloor,
-        stepBudget,
+        config: { vm, km, maxStep: segMax, zeroFloor, stepBudget },
       });
       tCur = target;
     }

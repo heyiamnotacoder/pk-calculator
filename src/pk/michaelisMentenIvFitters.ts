@@ -4,22 +4,19 @@ import {
   type ModelCandidateResult,
 } from './compartmentalTypes';
 import { type FeatheringResult } from './feathering';
-import {
-  runMultiSeedLevenbergMarquardt,
-  solveLevenbergMarquardt,
-  type LevenbergMarquardtResult,
-} from './levenbergMarquardt';
+import { type LevenbergMarquardtResult } from './levenbergMarquardt';
 import {
   assembleMmCandidateResult,
   convertVmBaseToDisplay,
   getKmUpperLogBound,
+  runLogSpaceMmLm,
 } from './michaelisMentenAssembly';
 import {
   solveMichaelisMentenIvBolus,
   solveMichaelisMentenIvBolusWithSensitivities,
   solveMichaelisMentenIvInfusion,
   solveMichaelisMentenIvInfusionWithSensitivities,
-} from './michaelisMentenOde';
+} from './michaelisMentenIvOde';
 import { buildMmIvBolusSeeds, buildMmIvInfusionSeeds } from './michaelisMentenSeeds';
 import { computeObservationWeight } from './modelDiagnostics';
 import { type QuantifiablePoint } from './terminalPhase';
@@ -43,42 +40,26 @@ export function solveIvInfusionMichaelisMentenCore(args: {
   const { activePoints, tInfBase, kTermFallback, sqrtWeights, maxIterations } = args;
   const times = activePoints.map((pt) => pt.timeHours);
   const cMax = Math.max(...activePoints.map((pt) => pt.concentrationBase));
-  const lnKmMax = getKmUpperLogBound(cMax);
   const seeds = buildMmIvInfusionSeeds({ activePoints, tInfBase, kTermFallback });
 
-  const bestLm = runMultiSeedLevenbergMarquardt(seeds, (seed) =>
-    solveLevenbergMarquardt({
-      initialParams: seed.map((v) => Math.log(Math.max(v, 1e-10))),
-      lowerBounds: [-30, -20, -20],
-      upperBounds: [30, 20, lnKmMax],
-      maxIterations,
-      evaluateResiduals: ([lnScale, lnVm, lnKm]) => {
-        const preds = solveMichaelisMentenIvInfusion(
-          {
-            doseOverVd: Math.exp(lnScale!),
-            vm: Math.exp(lnVm!),
-            km: Math.exp(lnKm!),
-            infusionDuration: tInfBase,
-          },
-          times,
-        );
-        return activePoints.map((pt, i) => sqrtWeights[i]! * (pt.concentrationBase - preds[i]!));
-      },
-      evaluateJacobian: ([lnScale, lnVm, lnKm]) => {
-        const doseOverVd = Math.exp(lnScale!);
-        const vm = Math.exp(lnVm!);
-        const km = Math.exp(lnKm!);
-        const { sensitivities } = solveMichaelisMentenIvInfusionWithSensitivities(
-          { doseOverVd, vm, km, infusionDuration: tInfBase },
-          times,
-        );
-        return sensitivities.map((s, i) => {
-          const sw = sqrtWeights[i]!;
-          return [-sw * doseOverVd * s[0]!, -sw * vm * s[1]!, -sw * km * s[2]!];
-        });
-      },
-    }),
-  );
+  const bestLm = runLogSpaceMmLm({
+    seeds,
+    lowerBounds: [-30, -20, -20],
+    upperBounds: [30, 20, getKmUpperLogBound(cMax)],
+    activePoints,
+    sqrtWeights,
+    maxIterations,
+    evaluateConcentrations: ([doseOverVd, vm, km]) =>
+      solveMichaelisMentenIvInfusion(
+        { doseOverVd: doseOverVd!, vm: vm!, km: km!, infusionDuration: tInfBase },
+        times,
+      ),
+    evaluateSensitivities: ([doseOverVd, vm, km]) =>
+      solveMichaelisMentenIvInfusionWithSensitivities(
+        { doseOverVd: doseOverVd!, vm: vm!, km: km!, infusionDuration: tInfBase },
+        times,
+      ),
+  });
 
   return {
     doseOverVd: Math.exp(bestLm.params[0]!),
@@ -112,71 +93,53 @@ export function fitIvBolusMichaelisMenten(args: {
 
   const times = activePoints.map((pt) => pt.timeHours);
   const cMax = Math.max(...activePoints.map((pt) => pt.concentrationBase));
-  const lnKmMax = getKmUpperLogBound(cMax);
   const sqrtWeights = activePoints.map((pt) =>
     Math.sqrt(computeObservationWeight(pt.concentrationBase, weightingScheme)),
   );
   const seeds = buildMmIvBolusSeeds({ activePoints, feathering });
 
-  const bestLm = runMultiSeedLevenbergMarquardt(seeds, (seed) =>
-    solveLevenbergMarquardt({
-      initialParams: seed.map((v) => Math.log(Math.max(v, 1e-10))),
-      lowerBounds: [-30, -20, -20],
-      upperBounds: [30, 20, lnKmMax],
-      evaluateResiduals: ([lnC0, lnVm, lnKm]) => {
-        const preds = solveMichaelisMentenIvBolus(
-          { c0: Math.exp(lnC0!), vm: Math.exp(lnVm!), km: Math.exp(lnKm!) },
-          times,
-        );
-        return activePoints.map((pt, i) => sqrtWeights[i]! * (pt.concentrationBase - preds[i]!));
-      },
-      evaluateJacobian: ([lnC0, lnVm, lnKm]) => {
-        const c0 = Math.exp(lnC0!);
-        const vm = Math.exp(lnVm!);
-        const km = Math.exp(lnKm!);
-        const { sensitivities } = solveMichaelisMentenIvBolusWithSensitivities(
-          { c0, vm, km },
-          times,
-        );
-        return sensitivities.map((s, i) => {
-          const sw = sqrtWeights[i]!;
-          return [-sw * c0 * s[0]!, -sw * vm * s[1]!, -sw * km * s[2]!];
-        });
-      },
-    }),
-  );
+  const bestLm = runLogSpaceMmLm({
+    seeds,
+    lowerBounds: [-30, -20, -20],
+    upperBounds: [30, 20, getKmUpperLogBound(cMax)],
+    activePoints,
+    sqrtWeights,
+    evaluateConcentrations: ([c0, vm, km]) =>
+      solveMichaelisMentenIvBolus({ c0: c0!, vm: vm!, km: km! }, times),
+    evaluateSensitivities: ([c0, vm, km]) =>
+      solveMichaelisMentenIvBolusWithSensitivities({ c0: c0!, vm: vm!, km: km! }, times),
+  });
 
   const c0 = Math.exp(bestLm.params[0]!);
   const vm = Math.exp(bestLm.params[1]!);
   const km = Math.exp(bestLm.params[2]!);
 
-  return assembleMmCandidateResult({
-    modelId: '1comp-mm-iv-bolus',
-    route: 'iv-bolus',
-    label,
-    shortLabel,
-    activePoints,
-    sqrtWeights,
-    weightingScheme,
-    displayUnits,
-    effectiveDoseMg,
-    apparentParameters: false,
-    fittedParamCount: 3,
-    icParamCount: 3,
-    scale: c0,
-    vm,
-    km,
-    cMax,
-    lm: bestLm,
-    curveBase: { kind: 'mm-iv-bolus', c0, vm, km },
-    curveDisplay: {
-      kind: 'mm-iv-bolus',
-      c0: displayUnits.concentration.fromBase(c0),
-      vm: convertVmBaseToDisplay(vm, displayUnits),
-      km: displayUnits.concentration.fromBase(km),
+  return assembleMmCandidateResult(
+    {
+      modelId: '1comp-mm-iv-bolus',
+      route: 'iv-bolus',
+      label,
+      shortLabel,
+      apparentParameters: false,
+      fittedParamCount: 3,
+      icParamCount: 3,
     },
-    solved: solveMichaelisMentenIvBolusWithSensitivities({ c0, vm, km }, times),
-  });
+    { activePoints, sqrtWeights, weightingScheme, displayUnits, effectiveDoseMg, cMax },
+    {
+      scale: c0,
+      vm,
+      km,
+      lm: bestLm,
+      curveBase: { kind: 'mm-iv-bolus', c0, vm, km },
+      curveDisplay: {
+        kind: 'mm-iv-bolus',
+        c0: displayUnits.concentration.fromBase(c0),
+        vm: convertVmBaseToDisplay(vm, displayUnits),
+        km: displayUnits.concentration.fromBase(km),
+      },
+      solved: solveMichaelisMentenIvBolusWithSensitivities({ c0, vm, km }, times),
+    },
+  );
 }
 
 export function fitIvInfusionMichaelisMenten(args: {
@@ -227,35 +190,34 @@ export function fitIvInfusionMichaelisMenten(args: {
     sqrtWeights,
   });
 
-  return assembleMmCandidateResult({
-    modelId: '1comp-mm-iv-infusion',
-    route: 'iv-infusion',
-    label,
-    shortLabel,
-    activePoints,
-    sqrtWeights,
-    weightingScheme,
-    displayUnits,
-    effectiveDoseMg,
-    apparentParameters: false,
-    fittedParamCount: 3,
-    icParamCount,
-    scale: doseOverVd,
-    vm,
-    km,
-    cMax,
-    lm,
-    curveBase: { kind: 'mm-iv-infusion', doseOverVd, vm, km, infusionDuration: tInfBase },
-    curveDisplay: {
-      kind: 'mm-iv-infusion',
-      doseOverVd: displayUnits.concentration.fromBase(doseOverVd),
-      vm: convertVmBaseToDisplay(vm, displayUnits),
-      km: displayUnits.concentration.fromBase(km),
-      infusionDuration: displayUnits.time.fromBase(tInfBase),
+  return assembleMmCandidateResult(
+    {
+      modelId: '1comp-mm-iv-infusion',
+      route: 'iv-infusion',
+      label,
+      shortLabel,
+      apparentParameters: false,
+      fittedParamCount: 3,
+      icParamCount,
     },
-    solved: solveMichaelisMentenIvInfusionWithSensitivities(
-      { doseOverVd, vm, km, infusionDuration: tInfBase },
-      times,
-    ),
-  });
+    { activePoints, sqrtWeights, weightingScheme, displayUnits, effectiveDoseMg, cMax },
+    {
+      scale: doseOverVd,
+      vm,
+      km,
+      lm,
+      curveBase: { kind: 'mm-iv-infusion', doseOverVd, vm, km, infusionDuration: tInfBase },
+      curveDisplay: {
+        kind: 'mm-iv-infusion',
+        doseOverVd: displayUnits.concentration.fromBase(doseOverVd),
+        vm: convertVmBaseToDisplay(vm, displayUnits),
+        km: displayUnits.concentration.fromBase(km),
+        infusionDuration: displayUnits.time.fromBase(tInfBase),
+      },
+      solved: solveMichaelisMentenIvInfusionWithSensitivities(
+        { doseOverVd, vm, km, infusionDuration: tInfBase },
+        times,
+      ),
+    },
+  );
 }

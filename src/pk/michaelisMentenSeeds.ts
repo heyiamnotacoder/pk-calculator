@@ -1,4 +1,5 @@
 import { type FeatheringResult } from './feathering';
+import { mmEliminationRate } from './rk4Solver';
 import { type QuantifiablePoint } from './terminalPhase';
 
 export interface IntegratedMmEstimate {
@@ -95,13 +96,12 @@ function estimateDoseOverVdByMassBalance(
   vm: number,
   km: number,
 ): number {
-  const mmRate = (c: number) => (vm * c) / (km + c);
   let eliminated = 0;
   let prevT = 0;
   let prevR = 0;
 
   for (const pt of activePoints) {
-    const r = mmRate(pt.concentrationBase);
+    const r = mmEliminationRate(pt.concentrationBase, vm, km);
     if (pt.timeHours > prevT) {
       eliminated += 0.5 * (prevR + r) * (pt.timeHours - prevT);
     }

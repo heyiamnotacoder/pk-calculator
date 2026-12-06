@@ -14,11 +14,11 @@ import { fitIvBolusOneCompartment } from './ivBolusOneComp';
 import { fitIvBolusTwoCompartment } from './ivBolusTwoComp';
 import { fitIvInfusionOneCompartment } from './ivInfusionOneComp';
 import { fitIvInfusionTwoCompartment } from './ivInfusionTwoComp';
+import { fitExtravascularMichaelisMenten } from './michaelisMentenExtravascularFitter';
 import {
-  fitExtravascularMichaelisMenten,
   fitIvBolusMichaelisMenten,
   fitIvInfusionMichaelisMenten,
-} from './michaelisMentenFitters';
+} from './michaelisMentenIvFitters';
 import {
   compareCandidates,
   isManualModelOverride,
