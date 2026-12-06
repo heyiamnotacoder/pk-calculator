@@ -67,22 +67,32 @@ function applyTabularBuild(
 }
 
 /**
- * Single centralized rule for leaving preset mode: editing any profile field or importing
+ * Exhaustive compile-time map governing preset mode: editing any profile field or importing
  * tabular data clears activePresetId; navigation and analysis-policy toggles preserve it.
  */
-const PRESET_CLEARING_ACTIONS: ReadonlySet<WorkbenchAction['type']> = new Set([
-  'IMPORT_RAW_TEXT',
-  'UPDATE_IMPORT_MAPPING',
-  'SELECT_IMPORT_SUBJECT_ID',
-  'SET_SUBJECT_ID',
-  'SET_DOSE_INPUT',
-  'SET_BODY_WEIGHT_INPUT',
-  'UPDATE_UNITS',
-  'UPDATE_DRAFT',
-  'ADD_OBSERVATION',
-  'DELETE_OBSERVATION',
-  'RESET_PROFILE',
-]);
+const CLEARS_ACTIVE_PRESET: Readonly<Record<WorkbenchAction['type'], boolean>> = {
+  SELECT_STAGE: false,
+  IMPORT_RAW_TEXT: true,
+  UPDATE_IMPORT_MAPPING: true,
+  SELECT_IMPORT_SUBJECT_ID: true,
+  DISMISS_IMPORT: false,
+  SELECT_PRESET: false,
+  SET_BLQ_POLICY: false,
+  SET_TRAPEZOIDAL_RULE: false,
+  SET_SUBJECT_ID: true,
+  SET_DOSE_INPUT: true,
+  SET_BODY_WEIGHT_INPUT: true,
+  UPDATE_UNITS: true,
+  UPDATE_DRAFT: true,
+  ADD_OBSERVATION: true,
+  DELETE_OBSERVATION: true,
+  SORT_OBSERVATIONS: false,
+  TOGGLE_OBSERVATION_EXCLUSION: false,
+  TOGGLE_OBSERVATION_TERMINAL_PHASE: false,
+  RESET_TERMINAL_PHASE: false,
+  REINCLUDE_ALL_EXCLUDED: false,
+  RESET_PROFILE: true,
+};
 
 function applyWorkbenchTransition(
   state: WorkbenchState,
@@ -270,7 +280,10 @@ export function workbenchReducer(
   action: WorkbenchAction,
 ): WorkbenchState {
   const next = applyWorkbenchTransition(state, action);
-  if (PRESET_CLEARING_ACTIONS.has(action.type) && next.activePresetId !== null) {
+  if (next === state) {
+    return state;
+  }
+  if (CLEARS_ACTIVE_PRESET[action.type] && next.activePresetId !== null) {
     return { ...next, activePresetId: null };
   }
   return next;

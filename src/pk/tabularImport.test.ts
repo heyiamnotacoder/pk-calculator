@@ -253,4 +253,17 @@ describe('Tabular CSV & Spreadsheet Paste Ingestion (Seam 1)', () => {
     expect(result.table.rows[0]?.[3]).toBe('a\tb\tc;d;e');
     expect(result.profile.observations).toHaveLength(3);
   });
+
+  it('does not crash or mis-score headers that match Object.prototype property names', () => {
+    const csv = ['constructor,toString,time,conc', 'x,y,1,20', 'x,y,2,10', 'x,y,4,5'].join('\n');
+    const result = importProfile(csv);
+
+    expect(result.table.suggestedMapping).toEqual({
+      timeColumn: 2,
+      concColumn: 3,
+      idColumn: null,
+      doseColumn: null,
+    });
+    expect(result.profile.observations).toHaveLength(3);
+  });
 });

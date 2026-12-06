@@ -1,4 +1,5 @@
-import { createBlankProfile, createObservation, parseConcentrationInput } from './profile';
+import { createObservation, parseConcentrationInput } from './observation';
+import { createBlankProfile } from './profile';
 import {
   DEFAULT_BLQ_POLICY,
   type ConcentrationTimeProfile,

@@ -1,13 +1,9 @@
 import { resolveBlqPolicy } from './blq';
 import {
   DEFAULT_UNITS,
-  buildObservationFlags,
   createObservation,
   isQuantifiableObservation,
-  parseConcentrationInput,
   sortObservationsByTime,
-  type CreateObservationInput,
-  type ParsedConcentration,
 } from './observation';
 import {
   DEFAULT_BLQ_POLICY,
@@ -37,16 +33,6 @@ import {
   normalizeDoseToMg,
   normalizeTimeToHours,
 } from './units';
-
-export {
-  DEFAULT_UNITS,
-  createObservation,
-  isQuantifiableObservation,
-  parseConcentrationInput,
-  sortObservationsByTime,
-  type CreateObservationInput,
-  type ParsedConcentration,
-};
 
 export const MIN_ACTIVE_OBSERVATIONS = 3;
 
@@ -127,18 +113,15 @@ export function updateObservation(
     const nextRaw =
       patch.rawConcentration !== undefined ? patch.rawConcentration : obs.rawConcentration;
 
-    return {
+    return createObservation({
       id: obs.id,
       time: patch.time !== undefined ? patch.time : obs.time,
       concentration: nextConcentration,
       ...(nextRaw !== undefined ? { rawConcentration: nextRaw } : {}),
-      flags: buildObservationFlags({
-        concentration: nextConcentration,
-        blq: nextBlq,
-        excluded: nextExcluded,
-        terminalOverride: nextTerminalOverride,
-      }),
-    };
+      blq: nextBlq,
+      excluded: nextExcluded,
+      terminalOverride: nextTerminalOverride,
+    });
   });
 
   return {

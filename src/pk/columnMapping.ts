@@ -14,79 +14,79 @@ export interface TabularColumnMapping {
 }
 
 interface HeaderScoreSpec {
-  readonly exact: Readonly<Record<string, number>>;
+  readonly exact: ReadonlyMap<string, number>;
   readonly patterns?: readonly { readonly match: (norm: string) => boolean; readonly score: number }[];
 }
 
 const TIME_HEADER_SPEC: HeaderScoreSpec = {
-  exact: {
-    time: 100,
-    t: 100,
-    time_h: 95,
-    time_hr: 95,
-    time_hrs: 95,
-    time_min: 95,
-    time_day: 95,
-    tad: 95,
-    ntim: 95,
-    atim: 95,
-    actual_time: 95,
-    nominal_time: 95,
-    elapsed_time: 95,
-    hr: 70,
-    hrs: 70,
-    hour: 70,
-    hours: 70,
-    min: 70,
-  },
+  exact: new Map([
+    ['time', 100],
+    ['t', 100],
+    ['time_h', 95],
+    ['time_hr', 95],
+    ['time_hrs', 95],
+    ['time_min', 95],
+    ['time_day', 95],
+    ['tad', 95],
+    ['ntim', 95],
+    ['atim', 95],
+    ['actual_time', 95],
+    ['nominal_time', 95],
+    ['elapsed_time', 95],
+    ['hr', 70],
+    ['hrs', 70],
+    ['hour', 70],
+    ['hours', 70],
+    ['min', 70],
+  ]),
   patterns: [
     { match: (norm) => norm.startsWith('time_') || norm.endsWith('_time'), score: 85 },
   ],
 };
 
 const CONC_HEADER_SPEC: HeaderScoreSpec = {
-  exact: {
-    conc: 100,
-    concentration: 100,
-    dv: 100,
-    cp: 100,
-    c: 100,
-    plasma_level: 90,
-    drug_level: 90,
-    measured: 90,
-    assay: 90,
-    obs: 65,
-    result: 65,
-    level: 65,
-    value: 65,
-  },
+  exact: new Map([
+    ['conc', 100],
+    ['concentration', 100],
+    ['dv', 100],
+    ['cp', 100],
+    ['c', 100],
+    ['plasma_level', 90],
+    ['drug_level', 90],
+    ['measured', 90],
+    ['assay', 90],
+    ['obs', 65],
+    ['result', 65],
+    ['level', 65],
+    ['value', 65],
+  ]),
   patterns: [{ match: (norm) => norm.includes('conc'), score: 90 }],
 };
 
 const ID_HEADER_SPEC: HeaderScoreSpec = {
-  exact: {
-    id: 100,
-    subject_id: 100,
-    subjid: 100,
-    usubjid: 100,
-    subject: 100,
-    patient_id: 100,
-    patient: 100,
-    ptid: 100,
-    subj: 80,
-    participant: 80,
-    animal: 80,
-  },
+  exact: new Map([
+    ['id', 100],
+    ['subject_id', 100],
+    ['subjid', 100],
+    ['usubjid', 100],
+    ['subject', 100],
+    ['patient_id', 100],
+    ['patient', 100],
+    ['ptid', 100],
+    ['subj', 80],
+    ['participant', 80],
+    ['animal', 80],
+  ]),
   patterns: [{ match: (norm) => norm.endsWith('_id'), score: 80 }],
 };
 
 const DOSE_HEADER_SPEC: HeaderScoreSpec = {
-  exact: {
-    dose: 100,
-    amt: 100,
-    amount: 100,
-    administered_dose: 90,
-  },
+  exact: new Map([
+    ['dose', 100],
+    ['amt', 100],
+    ['amount', 100],
+    ['administered_dose', 90],
+  ]),
   patterns: [
     { match: (norm) => norm.startsWith('dose_') || norm.endsWith('_dose'), score: 90 },
   ],
@@ -129,7 +129,7 @@ function normalizeHeaderToken(header: string): string {
 
 function scoreHeader(rawHeader: string, spec: HeaderScoreSpec): number {
   const norm = normalizeHeaderToken(rawHeader);
-  const exactScore = spec.exact[norm];
+  const exactScore = spec.exact.get(norm);
   if (exactScore !== undefined) {
     return exactScore;
   }

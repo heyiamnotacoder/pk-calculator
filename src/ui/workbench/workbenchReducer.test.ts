@@ -34,7 +34,30 @@ describe('workbenchReducer (pure state transitions & single-source profile selec
     expect(profile.dosingEvents[0]?.amount).toBe(750);
   });
 
-  it('clears activePresetId when any profile-editing action is dispatched', () => {
+  it('updates bodyWeightKg via SET_BODY_WEIGHT_INPUT', () => {
+    const state = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'SET_BODY_WEIGHT_INPUT',
+      raw: '72.5',
+    });
+
+    expect(state.bodyWeightInput).toBe('72.5');
+    expect(selectActiveProfile(state).bodyWeightKg).toBe(72.5);
+  });
+
+  it('updates profile units via UPDATE_UNITS', () => {
+    const state = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'UPDATE_UNITS',
+      patch: { time: 'min', concentration: 'ng/mL', dose: 'mg/kg' },
+    });
+
+    expect(selectActiveProfile(state).units).toEqual({
+      time: 'min',
+      concentration: 'ng/mL',
+      dose: 'mg/kg',
+    });
+  });
+
+  it('clears activePresetId when any profile-editing action changes state', () => {
     const presetLoaded = workbenchReducer(createInitialWorkbenchState(null), {
       type: 'SELECT_PRESET',
       presetId: '1comp-iv-bolus',
@@ -54,39 +77,64 @@ describe('workbenchReducer (pure state transitions & single-source profile selec
     ];
 
     for (const action of editingActions) {
-      const next = workbenchReducer(presetLoaded, action);
-      expect(next.activePresetId).toBeNull();
+      expect(workbenchReducer(presetLoaded, action).activePresetId).toBeNull();
     }
   });
 
-  it('preserves activePresetId when switching stage or analysis policies', () => {
+  it('preserves activePresetId on no-op import actions when no import is active', () => {
     const presetLoaded = workbenchReducer(createInitialWorkbenchState(null), {
       type: 'SELECT_PRESET',
       presetId: '1comp-iv-bolus',
     });
 
-    const afterStage = workbenchReducer(presetLoaded, {
-      type: 'SELECT_STAGE',
-      stage: 'plot-model-id',
+    const afterMappingNoop = workbenchReducer(presetLoaded, {
+      type: 'UPDATE_IMPORT_MAPPING',
+      patch: { concColumn: 2 },
     });
-    const afterBlq = workbenchReducer(afterStage, {
-      type: 'SET_BLQ_POLICY',
-      blqPolicy: 'omit-all',
-    });
-    const afterRule = workbenchReducer(afterBlq, {
-      type: 'SET_TRAPEZOIDAL_RULE',
-      trapezoidalRule: 'linear',
+    const afterSubjectNoop = workbenchReducer(presetLoaded, {
+      type: 'SELECT_IMPORT_SUBJECT_ID',
+      subjectId: 'S2',
     });
 
-    expect(afterRule.activePresetId).toBe('1comp-iv-bolus');
-    expect(afterRule.activeStage).toBe('plot-model-id');
-    expect(selectActiveProfile(afterRule).blqPolicy).toBe('omit-all');
-    expect(selectActiveProfile(afterRule).trapezoidalRule).toBe('linear');
+    expect(afterMappingNoop).toBe(presetLoaded);
+    expect(afterSubjectNoop).toBe(presetLoaded);
+    expect(afterMappingNoop.activePresetId).toBe('1comp-iv-bolus');
   });
 
-  it('imports tabular text, updates column mapping, switches subjects, and dismisses the import panel', () => {
+  it('switches stages via SELECT_STAGE without clearing activePresetId', () => {
+    const presetLoaded = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'SELECT_PRESET',
+      presetId: '1comp-iv-bolus',
+    });
+    const next = workbenchReducer(presetLoaded, { type: 'SELECT_STAGE', stage: 'plot-model-id' });
+
+    expect(next.activeStage).toBe('plot-model-id');
+    expect(next.activePresetId).toBe('1comp-iv-bolus');
+  });
+
+  it('updates BLQ Policy via SET_BLQ_POLICY without clearing activePresetId', () => {
+    const presetLoaded = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'SELECT_PRESET',
+      presetId: '1comp-oral',
+    });
+    const next = workbenchReducer(presetLoaded, { type: 'SET_BLQ_POLICY', blqPolicy: 'omit-all' });
+
+    expect(selectActiveProfile(next).blqPolicy).toBe('omit-all');
+    expect(next.activePresetId).toBe('1comp-oral');
+  });
+
+  it('updates Trapezoidal Rule and preserves it when loading a preset', () => {
+    let state = createInitialWorkbenchState(null);
+    state = workbenchReducer(state, { type: 'SET_TRAPEZOIDAL_RULE', trapezoidalRule: 'linear' });
+    state = workbenchReducer(state, { type: 'SELECT_PRESET', presetId: '1comp-iv-bolus' });
+
+    expect(selectActiveProfile(state).trapezoidalRule).toBe('linear');
+    expect(state.activePresetId).toBe('1comp-iv-bolus');
+  });
+
+  it('imports tabular text via IMPORT_RAW_TEXT', () => {
     const csv = 'ID,time,conc_a,conc_b\nS1,1,20,10\nS1,2,10,5\nS2,1,40,20\nS2,2,20,10';
-    let state = workbenchReducer(createInitialWorkbenchState(null), {
+    const state = workbenchReducer(createInitialWorkbenchState(null), {
       type: 'IMPORT_RAW_TEXT',
       rawText: csv,
       sourceName: 'study.csv',
@@ -94,19 +142,60 @@ describe('workbenchReducer (pure state transitions & single-source profile selec
 
     expect(state.activeImport?.selectedSubjectId).toBe('S1');
     expect(selectActiveProfile(state).observations[0]?.concentration).toBe(20);
+  });
 
+  it('switches the active subject on a multi-subject import via SELECT_IMPORT_SUBJECT_ID', () => {
+    const csv = 'ID,time,conc\nS1,1,20\nS1,2,10\nS2,1,40\nS2,2,20';
+    let state = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'IMPORT_RAW_TEXT',
+      rawText: csv,
+    });
     state = workbenchReducer(state, { type: 'SELECT_IMPORT_SUBJECT_ID', subjectId: 'S2' });
+
     expect(selectActiveProfile(state).subjectId).toBe('S2');
     expect(selectActiveProfile(state).observations[0]?.concentration).toBe(40);
+  });
 
+  it('overrides mapped columns via UPDATE_IMPORT_MAPPING', () => {
+    const csv = 'ID,time,conc_a,conc_b\nS1,1,20,10\nS1,2,10,5';
+    let state = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'IMPORT_RAW_TEXT',
+      rawText: csv,
+    });
     state = workbenchReducer(state, { type: 'UPDATE_IMPORT_MAPPING', patch: { concColumn: 3 } });
-    expect(selectActiveProfile(state).observations[0]?.concentration).toBe(20);
 
+    expect(selectActiveProfile(state).observations[0]?.concentration).toBe(10);
+  });
+
+  it('dismisses the active import panel via DISMISS_IMPORT', () => {
+    let state = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'IMPORT_RAW_TEXT',
+      rawText: 'time,conc\n1,20\n2,10',
+    });
     state = workbenchReducer(state, { type: 'DISMISS_IMPORT' });
+
     expect(state.activeImport).toBeNull();
   });
 
-  it('adds, deletes, and sorts observation drafts cleanly', () => {
+  it('inserts an observation draft after a target row via ADD_OBSERVATION', () => {
+    const state = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'ADD_OBSERVATION',
+      afterId: 'obs-1',
+    });
+
+    expect(state.drafts[1]?.id).toBe('obs-4');
+  });
+
+  it('deletes an observation draft via DELETE_OBSERVATION', () => {
+    const state = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'DELETE_OBSERVATION',
+      id: 'obs-2',
+    });
+
+    expect(state.drafts.find((d) => d.id === 'obs-2')).toBeUndefined();
+  });
+
+  it('sorts observation drafts ascending by numeric time via SORT_OBSERVATIONS', () => {
     let state = createInitialWorkbenchState(null);
     state = workbenchReducer(state, {
       type: 'UPDATE_DRAFT',
@@ -118,13 +207,8 @@ describe('workbenchReducer (pure state transitions & single-source profile selec
       id: 'obs-2',
       patch: { timeInput: '1', concentrationInput: '20' },
     });
-    state = workbenchReducer(state, { type: 'ADD_OBSERVATION', afterId: 'obs-1' });
-    expect(state.drafts[1]?.id).toBe('obs-4');
-
-    state = workbenchReducer(state, { type: 'DELETE_OBSERVATION', id: 'obs-4' });
-    expect(state.drafts.find((d) => d.id === 'obs-4')).toBeUndefined();
-
     state = workbenchReducer(state, { type: 'SORT_OBSERVATIONS' });
+
     expect(state.drafts[0]?.timeInput).toBe('1');
     expect(state.drafts[1]?.timeInput).toBe('6');
   });

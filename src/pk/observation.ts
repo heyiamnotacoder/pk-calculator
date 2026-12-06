@@ -41,7 +41,7 @@ export function parseConcentrationInput(raw: string): ParsedConcentration {
   return { concentration: parsed, blq: false, rawConcentration: trimmed };
 }
 
-export function buildObservationFlags(params: {
+function buildObservationFlags(params: {
   readonly concentration: number | null;
   readonly blq: boolean;
   readonly excluded: boolean;

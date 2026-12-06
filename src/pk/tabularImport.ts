@@ -164,17 +164,17 @@ export function buildProfileFromTable(
 
   const observations: Observation[] = [];
   let detectedDose: number | null = null;
+  let consumedDosingRecord = false;
   let skippedRowCount = 0;
 
   if (mapping.timeColumn === null || mapping.concColumn === null) {
-    warnings.push(
-      'Could not map both Time and Concentration columns. Use the manual column selectors below.',
-    );
+    warnings.push('Map both a Time column and a Concentration column to import Observations.');
   } else {
     filteredRows.forEach((row, idx) => {
+      const rowLabel = `Row ${idx + 1}`;
       const rawDose = mapping.doseColumn !== null ? (row[mapping.doseColumn] ?? '') : '';
       const parsedRowDose = parseOptionalPositiveNumber(rawDose);
-      if (detectedDose === null && parsedRowDose !== null) {
+      if (parsedRowDose !== null && detectedDose === null) {
         detectedDose = parsedRowDose;
       }
 
@@ -183,31 +183,38 @@ export function buildProfileFromTable(
 
       if (isMissingCell(rawTime)) {
         skippedRowCount += 1;
-        warnings.push(`Row ${idx + 1}: missing time value.`);
+        warnings.push(`${rowLabel}: skipped missing time value.`);
         return;
       }
 
       const parsedTime = Number(rawTime);
       if (!Number.isFinite(parsedTime) || parsedTime < 0) {
         skippedRowCount += 1;
-        warnings.push(`Row ${idx + 1}: invalid time "${rawTime}".`);
+        warnings.push(`${rowLabel}: skipped invalid time "${rawTime}".`);
+        return;
+      }
+
+      // Single NONMEM-style dosing record at t=0 (AMT > 0, missing DV): capture dose without flagging as corrupt
+      if (
+        parsedTime === 0 &&
+        parsedRowDose !== null &&
+        !consumedDosingRecord &&
+        isMissingCell(rawConc)
+      ) {
+        consumedDosingRecord = true;
         return;
       }
 
       if (isMissingCell(rawConc)) {
-        // Classic NONMEM / WinNonlin dosing record (time = 0, DV = '.', AMT > 0) supplies dose only
-        if (parsedRowDose !== null && parsedTime === 0) {
-          return;
-        }
         skippedRowCount += 1;
-        warnings.push(`Row ${idx + 1}: missing concentration value.`);
+        warnings.push(`${rowLabel}: skipped missing concentration at t=${rawTime}.`);
         return;
       }
 
       const parsedConc = parseConcentrationInput(rawConc);
       if (parsedConc.concentration === null && !parsedConc.blq) {
         skippedRowCount += 1;
-        warnings.push(`Row ${idx + 1}: unrecognized concentration "${rawConc}".`);
+        warnings.push(`${rowLabel}: skipped unparseable concentration "${rawConc}".`);
         return;
       }
 
@@ -269,12 +276,12 @@ export function importProfile(
     timeColumn: mappingOverrides?.timeColumn ?? table.suggestedMapping.timeColumn,
     concColumn: mappingOverrides?.concColumn ?? table.suggestedMapping.concColumn,
     idColumn:
-      mappingOverrides && 'idColumn' in mappingOverrides
-        ? (mappingOverrides.idColumn ?? null)
+      mappingOverrides?.idColumn !== undefined
+        ? mappingOverrides.idColumn
         : table.suggestedMapping.idColumn,
     doseColumn:
-      mappingOverrides && 'doseColumn' in mappingOverrides
-        ? (mappingOverrides.doseColumn ?? null)
+      mappingOverrides?.doseColumn !== undefined
+        ? mappingOverrides.doseColumn
         : table.suggestedMapping.doseColumn,
   };
   return buildProfileFromTable(table, { ...restOptions, mapping });
