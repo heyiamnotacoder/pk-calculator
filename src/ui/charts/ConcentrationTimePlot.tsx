@@ -273,6 +273,17 @@ export function ConcentrationTimePlot({
               </g>
             )}
 
+            {modelOverlayGeometry.featheringAbsorptionPath && (
+              <g clipPath={`url(#${clipId})`}>
+                <path
+                  data-testid="feathering-absorption-line"
+                  className="pk-plot-feathering-distribution"
+                  d={modelOverlayGeometry.featheringAbsorptionPath}
+                  fill="none"
+                />
+              </g>
+            )}
+
             {modelOverlayGeometry.featheringPeeledPoints.length > 0 && (
               <g clipPath={`url(#${clipId})`}>
                 {modelOverlayGeometry.featheringPeeledPoints.map((pt) => (
@@ -337,9 +348,11 @@ export function ConcentrationTimePlot({
         }
         showFeathering={Boolean(
           modelOverlayGeometry.featheringTerminalPath ||
-            modelOverlayGeometry.featheringDistributionPath,
+            modelOverlayGeometry.featheringDistributionPath ||
+            modelOverlayGeometry.featheringAbsorptionPath,
         )}
         hasPeeledDistribution={Boolean(modelOverlayGeometry.featheringDistributionPath)}
+        hasPeeledAbsorption={Boolean(modelOverlayGeometry.featheringAbsorptionPath)}
       />
     </figure>
   );

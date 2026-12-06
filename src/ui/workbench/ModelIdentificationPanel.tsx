@@ -1,6 +1,7 @@
 import { type Dispatch } from 'react';
 import {
   isManualModelOverride,
+  selectActiveFeathering,
   type ModelCandidateResult,
   type ModelIdentificationResult,
   type StructuralModelId,
@@ -67,7 +68,7 @@ export function ModelIdentificationPanel({
 }: ModelIdentificationPanelProps) {
   const isManualOverride = isManualModelOverride(modeling, activeCandidate, modelOverride);
 
-  const { feathering } = modeling;
+  const feathering = selectActiveFeathering(modeling, activeCandidate) ?? modeling.feathering;
 
   return (
     <section
@@ -135,7 +136,7 @@ export function ModelIdentificationPanel({
         <div className="pk-terminal-bar-meta">
           <span
             className={
-              feathering.status === 'valid-2comp'
+              feathering.status === 'valid-2comp' || feathering.status === 'valid-absorption'
                 ? 'pk-meta-pill pk-meta-pill-auto'
                 : 'pk-meta-pill pk-meta-pill-manual'
             }
@@ -143,9 +144,11 @@ export function ModelIdentificationPanel({
             Stage 1 Feathering:{' '}
             {feathering.status === 'valid-2comp'
               ? 'Biexponential Peeled'
-              : feathering.status === 'terminal-only'
-                ? 'Terminal Line Only'
-                : 'Unavailable'}
+              : feathering.status === 'valid-absorption'
+                ? 'Absorption Peeled'
+                : feathering.status === 'terminal-only'
+                  ? 'Terminal Line Only'
+                  : 'Unavailable'}
           </span>
 
           {feathering.terminalLineDisplay && (
@@ -161,6 +164,12 @@ export function ModelIdentificationPanel({
               · Peeled Distribution ({feathering.peeledPoints.length} pts): A ={' '}
               {formatNumericValue(feathering.distributionLineDisplay.interceptDisplay)} {concUnit},
               α = {formatNumericValue(feathering.distributionLineDisplay.rateDisplay)} {rateUnit}
+            </span>
+          ) : feathering.absorptionLineDisplay ? (
+            <span className="pk-terminal-stats">
+              · Peeled Absorption ({feathering.peeledPoints.length} pts): I ={' '}
+              {formatNumericValue(feathering.absorptionLineDisplay.interceptDisplay)} {concUnit}, ka
+              = {formatNumericValue(feathering.absorptionLineDisplay.rateDisplay)} {rateUnit}
             </span>
           ) : (
             feathering.reason && <span className="pk-terminal-stats">· {feathering.reason}</span>

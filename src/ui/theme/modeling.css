@@ -202,3 +202,109 @@
   font-weight: 600;
   color: var(--md-sys-color-error);
 }
+
+/* V1.5 Post-Plot Route, T_inf & Bioavailability Controls beside the plot */
+.pk-plots-with-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1180px) {
+  .pk-plots-with-controls {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pk-post-plot-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pk-post-plot-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.pk-post-plot-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.pk-post-plot-rationale {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-post-plot-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.pk-post-plot-field-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.pk-post-plot-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.pk-post-plot-mode-tag {
+  font-size: 0.72rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-route-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pk-post-plot-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.pk-post-plot-input-row .md-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pk-post-plot-helper {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-post-plot-error {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--md-sys-color-error);
+  font-weight: 500;
+}
+
+.pk-flip-flop-banner {
+  padding: 10px 12px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}

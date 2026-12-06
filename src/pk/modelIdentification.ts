@@ -1,8 +1,23 @@
 import { type ModelCandidateResult } from './compartmentalTypes';
-import { computeIvBolusFeathering, type FeatheringResult } from './feathering';
+import { fitExtravascularOneCompartment } from './extravascularOneComp';
+import {
+  computeExtravascularFeathering,
+  computeIvBolusFeathering,
+  computeIvInfusionFeathering,
+  type FeatheringResult,
+} from './feathering';
 import { fitIvBolusOneCompartment } from './ivBolusOneComp';
 import { fitIvBolusTwoCompartment } from './ivBolusTwoComp';
+import { fitIvInfusionOneCompartment } from './ivInfusionOneComp';
+import { fitIvInfusionTwoCompartment } from './ivInfusionTwoComp';
 import { normalizeProfile } from './profile';
+import {
+  buildRouteRationale,
+  estimateInfusionDurationBase,
+  getCandidateRoutesForProfile,
+  summarizeTrajectoryPeak,
+  type TrajectoryShape,
+} from './routeInference';
 import {
   extractQuantifiablePoints,
   selectTerminalPhase,
@@ -10,21 +25,48 @@ import {
 } from './terminalPhase';
 import {
   DEFAULT_WEIGHTING_SCHEME,
+  type AdministrationRoute,
   type ConcentrationTimeProfile,
   type StructuralModelId,
   type WeightingScheme,
 } from './types';
 
-export interface IdentifyLinearIvModelsOptions {
+export interface IdentifyModelsOptions {
   readonly weightingScheme?: WeightingScheme;
   readonly terminalPhase?: TerminalPhaseResult;
+  readonly routeOverride?: AdministrationRoute;
+  readonly infusionDurationHours?: number;
+  readonly flipFlop?: boolean;
+}
+
+export type IdentifyLinearIvModelsOptions = IdentifyModelsOptions;
+
+export interface RouteInferenceSummary {
+  readonly mode: 'auto' | 'manual';
+  readonly trajectoryShape: TrajectoryShape;
+  readonly tFirstBase: number;
+  readonly tFirstDisplay: number;
+  readonly tMaxBase: number;
+  readonly tMaxDisplay: number;
+  readonly candidateRoutes: readonly AdministrationRoute[];
+  readonly resolvedRoute: AdministrationRoute;
+  readonly rationale: string;
+  readonly autoInfusionDurationBase: number | null;
+  readonly autoInfusionDurationDisplay: number | null;
+  readonly effectiveInfusionDurationBase: number | null;
+  readonly effectiveInfusionDurationDisplay: number | null;
+  readonly infusionDurationMode: 'auto' | 'manual' | null;
+  readonly bioavailability: number | null;
+  readonly flipFlopMode: boolean;
 }
 
 export interface ModelIdentificationResult {
   readonly weightingScheme: WeightingScheme;
   readonly observationCount: number;
+  readonly routeInference: RouteInferenceSummary;
   readonly terminalPhase: TerminalPhaseResult;
   readonly feathering: FeatheringResult;
+  readonly featheringByRoute: Readonly<Partial<Record<AdministrationRoute, FeatheringResult>>>;
   readonly candidates: readonly ModelCandidateResult[];
   readonly recommendedModelId: StructuralModelId | null;
 }
@@ -108,70 +150,174 @@ export function isManualModelOverride(
   );
 }
 
+/** Pure selector returning the Feathering result corresponding to the active candidate's route. */
+export function selectActiveFeathering(
+  modeling: ModelIdentificationResult | null,
+  activeCandidate: ModelCandidateResult | null,
+): FeatheringResult | null {
+  if (!modeling) {
+    return null;
+  }
+  if (activeCandidate) {
+    return modeling.featheringByRoute[activeCandidate.route] ?? modeling.feathering;
+  }
+  return modeling.feathering;
+}
+
 /**
- * Two-stage deterministic Linear Compartmental Modeling & Model Identification (ADR-0002):
- * Stage 1: Closed-form Feathering anchored on the active Terminal Phase.
- * Stage 2: Deterministic weighted Levenberg–Marquardt (1/C^2 default, 1/C, 1) with Jacobian SE/%CV/95% CI,
- * AICc/BIC ranking, residual runs diagnostics, and identifiability guardrails.
+ * Joint Administration Route & Structural Model Identification (ADR-0002):
+ * Infers route from curve trajectory (Tmax = t_first -> IV Bolus; Tmax > t_first -> competing
+ * IV Infusion & Extravascular), auto-estimates T_inf from the peak/cusp, runs Stage 1 Feathering
+ * and Stage 2 deterministic weighted Levenberg–Marquardt, and ranks candidates by AICc.
  */
-export function identifyLinearIvModels(
+export function identifyModels(
   profile: ConcentrationTimeProfile,
-  options?: IdentifyLinearIvModelsOptions,
+  options?: IdentifyModelsOptions,
 ): ModelIdentificationResult {
   const normalized = normalizeProfile(profile);
   const weightingScheme: WeightingScheme =
     options?.weightingScheme ?? profile.weightingScheme ?? DEFAULT_WEIGHTING_SCHEME;
   const { displayUnits } = normalized;
   const primaryDose = normalized.dosingEvents[0]!;
+  const activePoints = extractQuantifiablePoints(normalized.observations);
+  const peak = summarizeTrajectoryPeak(activePoints);
+
+  const terminalPhase =
+    options?.terminalPhase ??
+    selectTerminalPhase(activePoints, peak.tMaxBase, displayUnits).terminalPhase;
+
+  const manualRoute = options?.routeOverride ?? primaryDose.route ?? null;
+  const rawManualInfusion =
+    options?.infusionDurationHours !== undefined
+      ? options.infusionDurationHours
+      : primaryDose.infusionDurationHours;
+  const manualInfusionBase =
+    rawManualInfusion !== undefined && Number.isFinite(rawManualInfusion) && rawManualInfusion > 0
+      ? rawManualInfusion
+      : null;
+
   const bioavailability =
     primaryDose.bioavailability !== undefined &&
     Number.isFinite(primaryDose.bioavailability) &&
-    primaryDose.bioavailability > 0
+    primaryDose.bioavailability > 0 &&
+    primaryDose.bioavailability <= 1
       ? primaryDose.bioavailability
-      : 1;
-  const effectiveDoseMg = primaryDose.amountMg * bioavailability;
+      : null;
 
-  const activePoints = extractQuantifiablePoints(normalized.observations);
+  const implicitRouteFromParams: AdministrationRoute | null =
+    manualRoute !== null
+      ? manualRoute
+      : manualInfusionBase !== null
+        ? 'iv-infusion'
+        : bioavailability !== null
+          ? 'extravascular'
+          : null;
+  const routeMode: 'auto' | 'manual' = manualRoute !== null ? 'manual' : 'auto';
+  const candidateRoutes = getCandidateRoutesForProfile(
+    peak.trajectoryShape,
+    implicitRouteFromParams,
+  );
 
-  let terminalPhase = options?.terminalPhase;
-  if (!terminalPhase) {
-    let cMaxBase = activePoints[0]?.concentrationBase ?? 0;
-    let tMaxBase = activePoints[0]?.timeHours ?? 0;
-    for (const pt of activePoints) {
-      if (pt.concentrationBase > cMaxBase) {
-        cMaxBase = pt.concentrationBase;
-        tMaxBase = pt.timeHours;
-      }
-    }
-    terminalPhase = selectTerminalPhase(activePoints, tMaxBase, displayUnits).terminalPhase;
+  const flipFlopMode = options?.flipFlop ?? false;
+
+  const evaluatesInfusion = candidateRoutes.includes('iv-infusion');
+  const autoInfusionDurationBase = evaluatesInfusion
+    ? estimateInfusionDurationBase({
+        activePoints,
+        peak,
+        terminalPhase,
+        weightingScheme,
+      })
+    : null;
+  const effectiveInfusionDurationBase = evaluatesInfusion
+    ? (manualInfusionBase ?? autoInfusionDurationBase)
+    : null;
+  const infusionDurationMode: 'auto' | 'manual' | null = evaluatesInfusion
+    ? manualInfusionBase !== null
+      ? 'manual'
+      : 'auto'
+    : null;
+
+  const featheringByRoute: Partial<Record<AdministrationRoute, FeatheringResult>> = {};
+  const rawCandidates: ModelCandidateResult[] = [];
+
+  if (candidateRoutes.includes('iv-bolus')) {
+    const ivBolusFeathering = computeIvBolusFeathering(activePoints, terminalPhase, displayUnits);
+    featheringByRoute['iv-bolus'] = ivBolusFeathering;
+
+    const oneComp = fitIvBolusOneCompartment({
+      activePoints,
+      effectiveDoseMg: primaryDose.amountMg,
+      weightingScheme,
+      feathering: ivBolusFeathering,
+      displayUnits,
+    });
+    const twoComp = fitIvBolusTwoCompartment({
+      activePoints,
+      effectiveDoseMg: primaryDose.amountMg,
+      weightingScheme,
+      feathering: ivBolusFeathering,
+      oneCompBase: oneComp.macroBase,
+      displayUnits,
+    });
+    rawCandidates.push(oneComp, twoComp);
   }
 
-  const feathering = computeIvBolusFeathering(activePoints, terminalPhase, displayUnits);
+  if (evaluatesInfusion && effectiveInfusionDurationBase !== null) {
+    const ivInfusionFeathering = computeIvInfusionFeathering(
+      activePoints,
+      terminalPhase,
+      effectiveInfusionDurationBase,
+      displayUnits,
+    );
+    featheringByRoute['iv-infusion'] = ivInfusionFeathering;
 
-  const oneComp = fitIvBolusOneCompartment({
-    activePoints,
-    effectiveDoseMg,
-    weightingScheme,
-    feathering,
-    displayUnits,
-  });
+    const tInfAutoEstimated = infusionDurationMode === 'auto';
+    const oneCompInf = fitIvInfusionOneCompartment({
+      activePoints,
+      effectiveDoseMg: primaryDose.amountMg,
+      tInfBase: effectiveInfusionDurationBase,
+      tInfAutoEstimated,
+      weightingScheme,
+      feathering: ivInfusionFeathering,
+      displayUnits,
+    });
+    const twoCompInf = fitIvInfusionTwoCompartment({
+      activePoints,
+      effectiveDoseMg: primaryDose.amountMg,
+      tInfBase: effectiveInfusionDurationBase,
+      tInfAutoEstimated,
+      weightingScheme,
+      feathering: ivInfusionFeathering,
+      oneCompBase: oneCompInf.macroBase,
+      displayUnits,
+    });
+    rawCandidates.push(oneCompInf, twoCompInf);
+  }
 
-  const twoComp = fitIvBolusTwoCompartment({
-    activePoints,
-    effectiveDoseMg,
-    weightingScheme,
-    feathering,
-    oneCompBase: oneComp.macroBase,
-    displayUnits,
-  });
+  if (candidateRoutes.includes('extravascular')) {
+    const evFeathering = computeExtravascularFeathering(activePoints, terminalPhase, displayUnits);
+    featheringByRoute.extravascular = evFeathering;
 
-  const sorted = [oneComp, twoComp].sort(compareCandidates);
+    const oneCompEv = fitExtravascularOneCompartment({
+      activePoints,
+      doseMg: primaryDose.amountMg,
+      bioavailability,
+      flipFlop: flipFlopMode,
+      weightingScheme,
+      feathering: evFeathering,
+      displayUnits,
+    });
+    rawCandidates.push(oneCompEv);
+  }
 
-  // Recommend lowest-AICc identifiable candidate; fall back to lowest-AICc fitted candidate if none pass all guardrails
+  const sorted = [...rawCandidates].sort(compareCandidates);
   const fitted = sorted.filter((c) => c.status === 'fitted');
-  const recommendedCandidate =
-    fitted.find((c) => c.identifiable) ?? fitted[0] ?? null;
+  const recommendedCandidate = fitted.find((c) => c.identifiable) ?? fitted[0] ?? null;
   const recommendedModelId = recommendedCandidate?.modelId ?? null;
+
+  const resolvedRoute: AdministrationRoute =
+    manualRoute ?? recommendedCandidate?.route ?? candidateRoutes[0]!;
 
   const finiteAiccs = fitted
     .map((c) => c.metrics?.aicc)
@@ -195,12 +341,55 @@ export function identifyLinearIvModels(
     };
   });
 
+  const tFirstDisplay = displayUnits.time.fromBase(peak.tFirstBase);
+  const tMaxDisplay = displayUnits.time.fromBase(peak.tMaxBase);
+
+  const defaultFeathering =
+    featheringByRoute[resolvedRoute] ??
+    Object.values(featheringByRoute)[0] ??
+    computeIvBolusFeathering(activePoints, terminalPhase, displayUnits);
+
   return {
     weightingScheme,
     observationCount: activePoints.length,
+    routeInference: {
+      mode: routeMode,
+      trajectoryShape: peak.trajectoryShape,
+      tFirstBase: peak.tFirstBase,
+      tFirstDisplay,
+      tMaxBase: peak.tMaxBase,
+      tMaxDisplay,
+      candidateRoutes,
+      resolvedRoute,
+      rationale: buildRouteRationale({
+        mode: routeMode,
+        trajectoryShape: peak.trajectoryShape,
+        resolvedRoute,
+        tFirstDisplay,
+        tMaxDisplay,
+        timeUnit: displayUnits.time.label,
+      }),
+      autoInfusionDurationBase,
+      autoInfusionDurationDisplay:
+        autoInfusionDurationBase !== null
+          ? displayUnits.time.fromBase(autoInfusionDurationBase)
+          : null,
+      effectiveInfusionDurationBase,
+      effectiveInfusionDurationDisplay:
+        effectiveInfusionDurationBase !== null
+          ? displayUnits.time.fromBase(effectiveInfusionDurationBase)
+          : null,
+      infusionDurationMode,
+      bioavailability,
+      flipFlopMode,
+    },
     terminalPhase,
-    feathering,
+    feathering: defaultFeathering,
+    featheringByRoute,
     candidates: rankedCandidates,
     recommendedModelId,
   };
 }
+
+/** Backwards-compatible alias for identifyModels. */
+export const identifyLinearIvModels = identifyModels;

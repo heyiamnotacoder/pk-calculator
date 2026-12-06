@@ -194,6 +194,7 @@ export function computeFitMetrics(
   parameterCount: number,
   iterations: number,
   converged: boolean,
+  informationCriterionParamCount: number = parameterCount,
 ): ModelFitMetrics {
   const n = residuals.length;
   const degreesOfFreedom = n - parameterCount;
@@ -226,16 +227,15 @@ export function computeFitMetrics(
   const effectiveWrss = Math.max(weightedSse, wrssFloor);
   const logLikelihoodTerm = n * Math.log(effectiveWrss / n);
 
-  const aic = logLikelihoodTerm + 2 * parameterCount;
-  const bic = logLikelihoodTerm + parameterCount * Math.log(n);
+  const icP = informationCriterionParamCount;
+  const aic = logLikelihoodTerm + 2 * icP;
+  const bic = logLikelihoodTerm + icP * Math.log(n);
   const aicc =
-    n > parameterCount + 1
-      ? aic + (2 * parameterCount * (parameterCount + 1)) / (n - parameterCount - 1)
-      : null;
+    n > icP + 1 ? aic + (2 * icP * (icP + 1)) / (n - icP - 1) : null;
 
   return {
     observationCount: n,
-    parameterCount,
+    parameterCount: icP,
     degreesOfFreedom,
     weightedSse,
     weightedR2,

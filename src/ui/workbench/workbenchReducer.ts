@@ -54,6 +54,9 @@ function applyTabularBuild(
     doseInput: primaryAmount !== null ? String(primaryAmount) : '',
     bodyWeightInput:
       built.profile.bodyWeightKg !== null ? String(built.profile.bodyWeightKg) : '',
+    infusionDurationInput: '',
+    bioavailabilityInput: '',
+    flipFlopMode: false,
     drafts: observationsToDrafts(built.profile.observations),
     selectedModelOverride: null,
     activeImport: {
@@ -83,6 +86,12 @@ const CLEARS_ACTIVE_PRESET: Readonly<Record<WorkbenchAction['type'], boolean>> =
   SET_TRAPEZOIDAL_RULE: false,
   SET_WEIGHTING_SCHEME: false,
   SET_MODEL_OVERRIDE: false,
+  SET_ROUTE_OVERRIDE: false,
+  SET_INFUSION_DURATION_INPUT: false,
+  RESET_INFUSION_DURATION: false,
+  SET_BIOAVAILABILITY_INPUT: false,
+  RESET_BIOAVAILABILITY: false,
+  TOGGLE_FLIP_FLOP_MODE: false,
   TOGGLE_FEATHERING_OVERLAY: false,
   SET_SUBJECT_ID: true,
   SET_DOSE_INPUT: true,
@@ -153,6 +162,9 @@ function applyWorkbenchTransition(
         doseInput: primaryAmount !== null ? String(primaryAmount) : '',
         bodyWeightInput:
           presetProfile.bodyWeightKg !== null ? String(presetProfile.bodyWeightKg) : '',
+        infusionDurationInput: '',
+        bioavailabilityInput: '',
+        flipFlopMode: false,
         drafts: observationsToDrafts(presetProfile.observations),
         activePresetId: action.presetId,
         activeImport: null,
@@ -182,6 +194,53 @@ function applyWorkbenchTransition(
       return {
         ...state,
         selectedModelOverride: action.modelId,
+      };
+
+    case 'SET_ROUTE_OVERRIDE': {
+      const [firstDose, ...restDoses] = state.meta.dosingEvents;
+      const baseDose = firstDose ?? { id: 'dose-1', time: 0, amount: null };
+      const { route: _prevRoute, ...doseWithoutRoute } = baseDose;
+      void _prevRoute;
+      const nextPrimary =
+        action.route !== null ? { ...doseWithoutRoute, route: action.route } : doseWithoutRoute;
+      return {
+        ...state,
+        meta: {
+          ...state.meta,
+          dosingEvents: [nextPrimary, ...restDoses],
+        },
+        selectedModelOverride: null,
+      };
+    }
+
+    case 'SET_INFUSION_DURATION_INPUT':
+      return {
+        ...state,
+        infusionDurationInput: action.raw,
+      };
+
+    case 'RESET_INFUSION_DURATION':
+      return {
+        ...state,
+        infusionDurationInput: '',
+      };
+
+    case 'SET_BIOAVAILABILITY_INPUT':
+      return {
+        ...state,
+        bioavailabilityInput: action.raw,
+      };
+
+    case 'RESET_BIOAVAILABILITY':
+      return {
+        ...state,
+        bioavailabilityInput: '',
+      };
+
+    case 'TOGGLE_FLIP_FLOP_MODE':
+      return {
+        ...state,
+        flipFlopMode: !state.flipFlopMode,
       };
 
     case 'TOGGLE_FEATHERING_OVERLAY':

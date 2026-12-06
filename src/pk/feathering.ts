@@ -27,14 +27,19 @@ export interface PeeledResidualPoint {
   readonly residualDisplay: number;
 }
 
+export type FeatheringPhaseKind = 'distribution' | 'absorption';
+
 export interface FeatheringResult {
-  readonly status: 'valid-2comp' | 'terminal-only' | 'unavailable';
+  readonly status: 'valid-2comp' | 'valid-absorption' | 'terminal-only' | 'unavailable';
+  readonly phaseKind: FeatheringPhaseKind | null;
   readonly reason: string | null;
   readonly terminalObservationIds: readonly string[];
   readonly terminalLineBase: ExponentialLineBase | null;
   readonly terminalLineDisplay: FeatheringLineDisplay | null;
   readonly distributionLineBase: ExponentialLineBase | null;
   readonly distributionLineDisplay: FeatheringLineDisplay | null;
+  readonly absorptionLineBase: ExponentialLineBase | null;
+  readonly absorptionLineDisplay: FeatheringLineDisplay | null;
   readonly peeledPoints: readonly PeeledResidualPoint[];
   readonly oneCompInitialBase: { readonly A: number; readonly alpha: number } | null;
 }
@@ -69,7 +74,6 @@ function estimateOneCompInitial(
     }
   }
 
-  // Deterministic positive fallback when profile is flat or non-monotonic
   const first = activePoints[0]!;
   const last = activePoints[activePoints.length - 1]!;
   const span = Math.max(last.timeHours - first.timeHours, 1e-3);
@@ -81,16 +85,72 @@ function estimateOneCompInitial(
     : null;
 }
 
-/**
- * Stage 1 closed-form Feathering (method of residuals) anchored on the active Terminal Phase.
- * Extrapolates the terminal line B·exp(-β·t) back to t = 0 and peels earlier positive residuals
- * to estimate the distribution phase A·exp(-α·t).
- */
-export function computeIvBolusFeathering(
-  activePoints: readonly QuantifiablePoint[],
-  terminalPhase: TerminalPhaseResult,
-  displayUnits: DerivedDisplayUnits,
+function buildUnavailableFeathering(
+  oneCompInitialBase: { readonly A: number; readonly alpha: number } | null,
 ): FeatheringResult {
+  return {
+    status: 'unavailable',
+    phaseKind: null,
+    reason: 'A valid declining Terminal Phase (λz) is required to anchor Feathering.',
+    terminalObservationIds: [],
+    terminalLineBase: null,
+    terminalLineDisplay: null,
+    distributionLineBase: null,
+    distributionLineDisplay: null,
+    absorptionLineBase: null,
+    absorptionLineDisplay: null,
+    peeledPoints: [],
+    oneCompInitialBase,
+  };
+}
+
+function buildTerminalOnlyFeathering(args: {
+  readonly reason: string;
+  readonly terminalObservationIds: readonly string[];
+  readonly terminalLineBase: ExponentialLineBase;
+  readonly terminalLineDisplay: FeatheringLineDisplay;
+  readonly peeledPoints: readonly PeeledResidualPoint[];
+  readonly oneCompInitialBase: { readonly A: number; readonly alpha: number } | null;
+}): FeatheringResult {
+  return {
+    status: 'terminal-only',
+    phaseKind: null,
+    reason: args.reason,
+    terminalObservationIds: args.terminalObservationIds,
+    terminalLineBase: args.terminalLineBase,
+    terminalLineDisplay: args.terminalLineDisplay,
+    distributionLineBase: null,
+    distributionLineDisplay: null,
+    absorptionLineBase: null,
+    absorptionLineDisplay: null,
+    peeledPoints: args.peeledPoints,
+    oneCompInitialBase: args.oneCompInitialBase,
+  };
+}
+
+function runResidualPeeling(args: {
+  readonly activePoints: readonly QuantifiablePoint[];
+  readonly terminalPhase: TerminalPhaseResult;
+  readonly displayUnits: DerivedDisplayUnits;
+  readonly phaseKind: FeatheringPhaseKind;
+  readonly minTimeBase: number;
+  readonly lineStartBase: number;
+  readonly fewPointsReason: string;
+  readonly invalidSlopeReason: string;
+  readonly slowSlopeReason: string;
+}): FeatheringResult {
+  const {
+    activePoints,
+    terminalPhase,
+    displayUnits,
+    phaseKind,
+    minTimeBase,
+    lineStartBase,
+    fewPointsReason,
+    invalidSlopeReason,
+    slowSlopeReason,
+  } = args;
+
   const oneCompInitialBase = estimateOneCompInitial(activePoints, terminalPhase);
 
   if (
@@ -101,17 +161,7 @@ export function computeIvBolusFeathering(
     terminalPhase.selectedIds.length === 0 ||
     activePoints.length === 0
   ) {
-    return {
-      status: 'unavailable',
-      reason: 'A valid declining Terminal Phase (λz) is required to anchor Feathering.',
-      terminalObservationIds: [],
-      terminalLineBase: null,
-      terminalLineDisplay: null,
-      distributionLineBase: null,
-      distributionLineDisplay: null,
-      peeledPoints: [],
-      oneCompInitialBase,
-    };
+    return buildUnavailableFeathering(oneCompInitialBase);
   }
 
   const betaBase = -terminalPhase.slopeBase;
@@ -122,7 +172,7 @@ export function computeIvBolusFeathering(
   const terminalLineDisplay: FeatheringLineDisplay = {
     interceptDisplay: displayUnits.concentration.fromBase(bBase),
     rateDisplay: displayUnits.rateConstant.fromBase(betaBase),
-    tStartDisplay: 0,
+    tStartDisplay: displayUnits.time.fromBase(Math.min(lineStartBase, lastTimeBase)),
     tEndDisplay: displayUnits.time.fromBase(lastTimeBase),
   };
 
@@ -135,12 +185,20 @@ export function computeIvBolusFeathering(
   const peeledQuantifiable: QuantifiablePoint[] = [];
 
   for (const pt of activePoints) {
-    if (pt.timeHours >= terminalStartBase || terminalIdSet.has(pt.id)) {
+    if (
+      pt.timeHours < minTimeBase - 1e-6 ||
+      pt.timeHours >= terminalStartBase ||
+      terminalIdSet.has(pt.id)
+    ) {
       continue;
     }
     const extrapolated = bBase * Math.exp(-betaBase * pt.timeHours);
-    const residualBase = pt.concentrationBase - extrapolated;
-    // Ignore sub-noise positive residuals (< 0.5% of extrapolated terminal value)
+    const residualBase =
+      phaseKind === 'absorption'
+        ? extrapolated - pt.concentrationBase
+        : pt.concentrationBase - extrapolated;
+
+    // Ignore sub-noise residuals (< 0.5% of extrapolated terminal value)
     if (Number.isFinite(residualBase) && residualBase > 5e-3 * extrapolated) {
       peeledPoints.push({
         observationId: pt.id,
@@ -162,70 +220,163 @@ export function computeIvBolusFeathering(
   }
 
   if (peeledQuantifiable.length < 2) {
-    return {
-      status: 'terminal-only',
-      reason:
-        'Fewer than 2 positive pre-terminal peeled residuals exist; curve appears monoexponential with no separable distribution phase.',
+    return buildTerminalOnlyFeathering({
+      reason: fewPointsReason,
       terminalObservationIds: terminalPhase.selectedIds,
       terminalLineBase,
       terminalLineDisplay,
-      distributionLineBase: null,
-      distributionLineDisplay: null,
       peeledPoints,
       oneCompInitialBase,
-    };
+    });
   }
 
-  const distFit = fitLogLinearRegression(peeledQuantifiable);
-  if (!distFit || !distFit.validSlope) {
-    return {
-      status: 'terminal-only',
-      reason:
-        'Peeled pre-terminal residuals do not show a declining log-linear distribution slope.',
+  const peeledFit = fitLogLinearRegression(peeledQuantifiable);
+  if (!peeledFit || !peeledFit.validSlope) {
+    return buildTerminalOnlyFeathering({
+      reason: invalidSlopeReason,
       terminalObservationIds: terminalPhase.selectedIds,
       terminalLineBase,
       terminalLineDisplay,
-      distributionLineBase: null,
-      distributionLineDisplay: null,
       peeledPoints,
       oneCompInitialBase,
-    };
+    });
   }
 
-  const alphaBase = -distFit.slope;
-  const aBase = Math.exp(distFit.intercept);
-  if (!Number.isFinite(aBase) || aBase <= 0 || !Number.isFinite(alphaBase) || alphaBase <= betaBase * 1.05) {
-    return {
-      status: 'terminal-only',
-      reason:
-        'Peeled distribution slope is not faster than the Terminal Phase slope (α ≤ β).',
+  const peeledRateBase = -peeledFit.slope;
+  const peeledInterceptBase = Math.exp(peeledFit.intercept);
+  if (
+    !Number.isFinite(peeledInterceptBase) ||
+    peeledInterceptBase <= 0 ||
+    !Number.isFinite(peeledRateBase) ||
+    peeledRateBase <= betaBase * 1.05
+  ) {
+    return buildTerminalOnlyFeathering({
+      reason: slowSlopeReason,
       terminalObservationIds: terminalPhase.selectedIds,
       terminalLineBase,
       terminalLineDisplay,
-      distributionLineBase: null,
-      distributionLineDisplay: null,
       peeledPoints,
       oneCompInitialBase,
-    };
+    });
   }
 
   const lastPeeledTimeBase = peeledPoints[peeledPoints.length - 1]!.timeBase;
-  const distributionLineDisplay: FeatheringLineDisplay = {
-    interceptDisplay: displayUnits.concentration.fromBase(aBase),
-    rateDisplay: displayUnits.rateConstant.fromBase(alphaBase),
-    tStartDisplay: 0,
+  const peeledLineBase: ExponentialLineBase = {
+    intercept: peeledInterceptBase,
+    rate: peeledRateBase,
+  };
+  const peeledLineDisplay: FeatheringLineDisplay = {
+    interceptDisplay: displayUnits.concentration.fromBase(peeledInterceptBase),
+    rateDisplay: displayUnits.rateConstant.fromBase(peeledRateBase),
+    tStartDisplay: displayUnits.time.fromBase(lineStartBase),
     tEndDisplay: displayUnits.time.fromBase(lastPeeledTimeBase),
   };
 
+  if (phaseKind === 'absorption') {
+    return {
+      status: 'valid-absorption',
+      phaseKind: 'absorption',
+      reason: null,
+      terminalObservationIds: terminalPhase.selectedIds,
+      terminalLineBase,
+      terminalLineDisplay,
+      distributionLineBase: null,
+      distributionLineDisplay: null,
+      absorptionLineBase: peeledLineBase,
+      absorptionLineDisplay: peeledLineDisplay,
+      peeledPoints,
+      oneCompInitialBase,
+    };
+  }
+
   return {
     status: 'valid-2comp',
+    phaseKind: 'distribution',
     reason: null,
     terminalObservationIds: terminalPhase.selectedIds,
     terminalLineBase,
     terminalLineDisplay,
-    distributionLineBase: { intercept: aBase, rate: alphaBase },
-    distributionLineDisplay,
+    distributionLineBase: peeledLineBase,
+    distributionLineDisplay: peeledLineDisplay,
+    absorptionLineBase: null,
+    absorptionLineDisplay: null,
     peeledPoints,
     oneCompInitialBase,
   };
+}
+
+/**
+ * Stage 1 closed-form IV Bolus Feathering (method of residuals) anchored on the active Terminal Phase.
+ */
+export function computeIvBolusFeathering(
+  activePoints: readonly QuantifiablePoint[],
+  terminalPhase: TerminalPhaseResult,
+  displayUnits: DerivedDisplayUnits,
+): FeatheringResult {
+  return runResidualPeeling({
+    activePoints,
+    terminalPhase,
+    displayUnits,
+    phaseKind: 'distribution',
+    minTimeBase: 0,
+    lineStartBase: 0,
+    fewPointsReason:
+      'Fewer than 2 positive pre-terminal peeled residuals exist; curve appears monoexponential with no separable distribution phase.',
+    invalidSlopeReason:
+      'Peeled pre-terminal residuals do not show a declining log-linear distribution slope.',
+    slowSlopeReason: 'Peeled distribution slope is not faster than the Terminal Phase slope (α ≤ β).',
+  });
+}
+
+/**
+ * Stage 1 Post-Infusion Feathering (t >= T_inf) for 2-Comp IV Infusion seeding & visual inspection.
+ */
+export function computeIvInfusionFeathering(
+  activePoints: readonly QuantifiablePoint[],
+  terminalPhase: TerminalPhaseResult,
+  tInfBase: number,
+  displayUnits: DerivedDisplayUnits,
+): FeatheringResult {
+  if (!(tInfBase > 0)) {
+    return buildUnavailableFeathering(estimateOneCompInitial(activePoints, terminalPhase));
+  }
+  return runResidualPeeling({
+    activePoints,
+    terminalPhase,
+    displayUnits,
+    phaseKind: 'distribution',
+    minTimeBase: tInfBase,
+    lineStartBase: tInfBase,
+    fewPointsReason:
+      'Fewer than 2 positive post-infusion pre-terminal residuals exist; post-infusion decay appears monoexponential.',
+    invalidSlopeReason:
+      'Peeled post-infusion residuals do not show a declining log-linear distribution slope.',
+    slowSlopeReason: 'Peeled post-infusion slope is not faster than the Terminal Phase slope (α ≤ β).',
+  });
+}
+
+/**
+ * Stage 1 Extravascular Absorption Feathering (method of residuals):
+ * Extrapolates the terminal line I·exp(-ke·t) back to t = 0 and peels positive absorption
+ * residuals R(t) = I·exp(-ke·t) - C(t) to isolate the first-order absorption slope (-ka).
+ */
+export function computeExtravascularFeathering(
+  activePoints: readonly QuantifiablePoint[],
+  terminalPhase: TerminalPhaseResult,
+  displayUnits: DerivedDisplayUnits,
+): FeatheringResult {
+  return runResidualPeeling({
+    activePoints,
+    terminalPhase,
+    displayUnits,
+    phaseKind: 'absorption',
+    minTimeBase: 0,
+    lineStartBase: 0,
+    fewPointsReason:
+      'Fewer than 2 positive pre-terminal absorption residuals (C_term - C_obs) exist to peel the absorption phase.',
+    invalidSlopeReason:
+      'Peeled absorption residuals do not show a declining log-linear absorption slope.',
+    slowSlopeReason:
+      'Peeled absorption slope is not faster than the Terminal Phase slope; absorption and elimination rates are close.',
+  });
 }

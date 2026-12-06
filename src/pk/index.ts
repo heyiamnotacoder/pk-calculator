@@ -14,4 +14,8 @@ export * from './parameterUncertainty';
 export * from './compartmentalTypes';
 export * from './ivBolusOneComp';
 export * from './ivBolusTwoComp';
+export * from './ivInfusionOneComp';
+export * from './ivInfusionTwoComp';
+export * from './extravascularOneComp';
+export * from './routeInference';
 export * from './modelIdentification';

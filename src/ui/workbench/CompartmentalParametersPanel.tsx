@@ -76,6 +76,12 @@ export function CompartmentalParametersPanel({
           >
             {candidate.identifiable ? 'Identifiable' : 'Identifiability Warning'}
           </span>
+          {candidate.apparentParameters && (
+            <span className="pk-meta-pill pk-meta-pill-manual">Apparent (F unknown)</span>
+          )}
+          {candidate.flipFlopDetected && (
+            <span className="pk-meta-pill pk-meta-pill-warn">Flip-Flop (ka &lt; ke)</span>
+          )}
         </div>
       </div>
 

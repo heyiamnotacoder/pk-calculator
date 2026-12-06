@@ -79,6 +79,7 @@ export interface PlotLegendProps {
   readonly fittedModelLabel?: string | null;
   readonly showFeathering?: boolean;
   readonly hasPeeledDistribution?: boolean;
+  readonly hasPeeledAbsorption?: boolean;
 }
 
 export function PlotLegend({
@@ -87,6 +88,7 @@ export function PlotLegend({
   fittedModelLabel = null,
   showFeathering = false,
   hasPeeledDistribution = false,
+  hasPeeledAbsorption = false,
 }: PlotLegendProps) {
   return (
     <div className="pk-plot-legend" aria-label="Plot legend">
@@ -122,6 +124,12 @@ export function PlotLegend({
         <span className="pk-legend-item">
           <span className="pk-legend-swatch pk-legend-swatch-feather-dist" />
           Peeled Distribution (A·e⁻ᵅᵗ)
+        </span>
+      )}
+      {showFeathering && hasPeeledAbsorption && (
+        <span className="pk-legend-item">
+          <span className="pk-legend-swatch pk-legend-swatch-feather-dist" />
+          Peeled Absorption (I·e⁻ᵏᵃᵗ)
         </span>
       )}
       <span className="pk-legend-item">

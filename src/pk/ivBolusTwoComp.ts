@@ -1,8 +1,10 @@
 import {
+  buildTwoCompIvParameterList,
+  detectTwoCompCollapsedPhase,
+} from './compartmentalParams';
+import {
   buildDiagnosticWarnings,
   buildSkippedCandidate,
-  COLLAPSED_AMPLITUDE_FRACTION_THRESHOLD,
-  COLLAPSED_RATE_RATIO_THRESHOLD,
   evaluateIvBolusMacro,
   MIN_TWO_COMP_OBSERVATIONS,
   type ModelCandidateResult,
@@ -16,12 +18,7 @@ import {
   computeObservationWeight,
   computeRunsTest,
 } from './modelDiagnostics';
-import {
-  buildParameterEstimate,
-  computeParameterCovariance,
-  toParameterMap,
-  type ParameterEstimate,
-} from './parameterUncertainty';
+import { computeParameterCovariance, toParameterMap } from './parameterUncertainty';
 import { type QuantifiablePoint } from './terminalPhase';
 import { type DerivedDisplayUnits, type WeightingScheme } from './types';
 
@@ -47,7 +44,6 @@ function buildTwoCompInitialSeeds(
   const baseA = oneCompBase?.A ?? feathering.oneCompInitialBase?.A ?? 10;
   const baseK = oneCompBase?.alpha ?? feathering.oneCompInitialBase?.alpha ?? 0.1;
 
-  // Deterministic fallback seeds when Feathering cannot peel a distribution phase
   return [
     [0.65 * baseA, 4.0 * baseK, 0.35 * baseA, 0.65 * baseK],
     [0.8 * baseA, 10.0 * baseK, 0.2 * baseA, 0.45 * baseK],
@@ -109,6 +105,7 @@ export function fitIvBolusTwoCompartment(args: {
   if (activePoints.length < MIN_TWO_COMP_OBSERVATIONS) {
     return buildSkippedCandidate({
       modelId: '2comp-iv-bolus',
+      route: 'iv-bolus',
       label,
       shortLabel,
       parameterCount: 4,
@@ -163,185 +160,25 @@ export function fitIvBolusTwoCompartment(args: {
       -sw * B * pt.timeHours * expB,
     ];
   });
-
   const covAnalysis = computeParameterCovariance(
     weightedNaturalJacobian,
     metrics.weightedSse,
     metrics.degreesOfFreedom,
   );
 
-  const calcK21 = ([pA, pAlpha, pB, pBeta]: readonly number[]) =>
-    (pA! * pBeta! + pB! * pAlpha!) / (pA! + pB!);
-  const calcK10 = (p: readonly number[]) => (p[1]! * p[3]!) / calcK21(p);
-  const calcK12 = (p: readonly number[]) => p[1]! + p[3]! - calcK21(p) - calcK10(p);
-  const calcCl = ([pA, pAlpha, pB, pBeta]: readonly number[]) =>
-    effectiveDoseMg / (pA! / pAlpha! + pB! / pBeta!);
-  const calcVc = ([pA, , pB]: readonly number[]) => effectiveDoseMg / (pA! + pB!);
-  const calcVd = (p: readonly number[]) => calcCl(p) / p[3]!;
-  const calcVss = (p: readonly number[]) => calcVc(p) * (1 + calcK12(p) / calcK21(p));
+  const parameterList = buildTwoCompIvParameterList({
+    A,
+    alpha,
+    B,
+    beta,
+    effectiveDoseMg,
+    aName: 'Distribution intercept',
+    bName: 'Terminal intercept',
+    displayUnits,
+    covAnalysis,
+  });
 
-  const naturalParams = [A, alpha, B, beta] as const;
-  const concUnit = displayUnits.concentration.label;
-  const rateUnit = displayUnits.rateConstant.label;
-  const clUnit = displayUnits.clearance.label;
-  const volUnit = displayUnits.volume.label;
-  const halfLifeUnit = displayUnits.halfLife.label;
-
-  const parameterList: ParameterEstimate[] = [
-    buildParameterEstimate({
-      key: 'A',
-      symbol: 'A',
-      name: 'Distribution intercept',
-      unit: concUnit,
-      baseValue: A,
-      fromBase: displayUnits.concentration.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: ([pA]) => pA!,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'B',
-      symbol: 'B',
-      name: 'Terminal intercept',
-      unit: concUnit,
-      baseValue: B,
-      fromBase: displayUnits.concentration.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: ([, , pB]) => pB!,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'alpha',
-      symbol: 'α',
-      name: 'Distribution rate constant',
-      unit: rateUnit,
-      baseValue: alpha,
-      fromBase: displayUnits.rateConstant.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: ([, pAlpha]) => pAlpha!,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'beta',
-      symbol: 'β',
-      name: 'Terminal rate constant',
-      unit: rateUnit,
-      baseValue: beta,
-      fromBase: displayUnits.rateConstant.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: ([, , , pBeta]) => pBeta!,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'k10',
-      symbol: 'k₁₀',
-      name: 'Elimination rate constant',
-      unit: rateUnit,
-      baseValue: calcK10(naturalParams),
-      fromBase: displayUnits.rateConstant.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: calcK10,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'k12',
-      symbol: 'k₁₂',
-      name: 'Central-to-peripheral rate',
-      unit: rateUnit,
-      baseValue: calcK12(naturalParams),
-      fromBase: displayUnits.rateConstant.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: calcK12,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'k21',
-      symbol: 'k₂₁',
-      name: 'Peripheral-to-central rate',
-      unit: rateUnit,
-      baseValue: calcK21(naturalParams),
-      fromBase: displayUnits.rateConstant.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: calcK21,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'cl',
-      symbol: 'CL',
-      name: 'Systemic clearance',
-      unit: clUnit,
-      baseValue: calcCl(naturalParams),
-      fromBase: displayUnits.clearance.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: calcCl,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'vc',
-      symbol: 'Vc',
-      name: 'Central volume',
-      unit: volUnit,
-      baseValue: calcVc(naturalParams),
-      fromBase: displayUnits.volume.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: calcVc,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'vd',
-      symbol: 'Vd',
-      name: 'Terminal volume (Vd,β)',
-      unit: volUnit,
-      baseValue: calcVd(naturalParams),
-      fromBase: displayUnits.volume.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: calcVd,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'vss',
-      symbol: 'Vss',
-      name: 'Steady-state volume',
-      unit: volUnit,
-      baseValue: calcVss(naturalParams),
-      fromBase: displayUnits.volume.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: calcVss,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'tHalfAlpha',
-      symbol: 't½,α',
-      name: 'Distribution half-life',
-      unit: halfLifeUnit,
-      baseValue: Math.LN2 / alpha,
-      fromBase: displayUnits.halfLife.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: ([, pAlpha]) => Math.LN2 / pAlpha!,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'tHalfBeta',
-      symbol: 't½,β',
-      name: 'Terminal half-life',
-      unit: halfLifeUnit,
-      baseValue: Math.LN2 / beta,
-      fromBase: displayUnits.halfLife.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: ([, , , pBeta]) => Math.LN2 / pBeta!,
-      covarianceAnalysis: covAnalysis,
-    }),
-  ];
-
-  const rateRatio = beta > 0 ? alpha / beta : Infinity;
-  const minAmplitudeFraction = Math.min(A, B) / (A + B);
-  let collapsedPhaseReason: string | null = null;
-  if (rateRatio < COLLAPSED_RATE_RATIO_THRESHOLD) {
-    collapsedPhaseReason = `Collapsed exponential phases detected (α/β = ${rateRatio.toFixed(2)} < ${COLLAPSED_RATE_RATIO_THRESHOLD}); distribution and elimination phases are not separable.`;
-  } else if (minAmplitudeFraction < COLLAPSED_AMPLITUDE_FRACTION_THRESHOLD) {
-    collapsedPhaseReason = `Degenerate minor phase amplitude (${(minAmplitudeFraction * 100).toFixed(2)}% of C₀ < 1%); curve collapses toward 1-Compartment kinetics.`;
-  }
-
+  const collapsedPhaseReason = detectTwoCompCollapsedPhase(A, alpha, B, beta);
   const { warnings, identifiable } = buildDiagnosticWarnings(
     parameterList,
     covAnalysis.singularJacobian,
@@ -352,6 +189,7 @@ export function fitIvBolusTwoCompartment(args: {
 
   return {
     modelId: '2comp-iv-bolus',
+    route: 'iv-bolus',
     label,
     shortLabel,
     status: 'fitted',
@@ -359,6 +197,12 @@ export function fitIvBolusTwoCompartment(args: {
     parameterCount: 4,
     rank: null,
     identifiable,
+    apparentParameters: false,
+    infusionDurationBase: null,
+    infusionDurationDisplay: null,
+    flipFlopDetected: false,
+    curveBase: { kind: 'iv-bolus', ...macroBase },
+    curveDisplay: { kind: 'iv-bolus', ...macroDisplay },
     macroBase,
     macroDisplay,
     parameters: toParameterMap(parameterList),

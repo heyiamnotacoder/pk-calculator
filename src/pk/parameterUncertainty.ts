@@ -8,6 +8,7 @@ export const COMPARTMENTAL_PARAMETER_ORDER = [
   'B',
   'alpha',
   'beta',
+  'ka',
   'k10',
   'k12',
   'k21',
@@ -15,6 +16,7 @@ export const COMPARTMENTAL_PARAMETER_ORDER = [
   'vc',
   'vd',
   'vss',
+  'tHalfKa',
   'tHalfAlpha',
   'tHalfBeta',
 ] as const;

@@ -8,6 +8,7 @@ import {
 import {
   DEFAULT_TRAPEZOIDAL_RULE,
   TRAPEZOIDAL_RULES,
+  type AdministrationRoute,
   type ConcentrationTimeProfile,
   type DerivedDisplayUnits,
   type TrapezoidalRule,
@@ -87,6 +88,10 @@ export interface NcaResult {
 
 export interface ComputeNcaOptions {
   readonly trapezoidalRule?: TrapezoidalRule;
+  /** Inferred Administration Route used when profile.dosingEvents[0].route is omitted. */
+  readonly inferredRoute?: AdministrationRoute;
+  /** Inferred IV Infusion duration (hours) used when route is iv-infusion and infusionDuration is omitted. */
+  readonly inferredInfusionDurationHours?: number;
 }
 
 function integrateTrapezoidalSegment(
@@ -201,12 +206,14 @@ export function computeNca(
       (obs.blqDisposition === 'blq-omitted' || obs.blqDisposition === 'excluded'),
   );
 
+  const effectiveRoute = primaryDose.route ?? options?.inferredRoute;
+
   if (trapPoints.length > 0 && trapPoints[0]!.timeHours > 0 && !hasExplicitOmittedZero) {
     const firstActive = activePoints[0]!;
     const hasPreTmaxBlqZero = trapPoints[0]!.concentrationBase === 0;
     const isIvBolusShape =
-      primaryDose.route === 'iv-bolus' ||
-      (primaryDose.route === undefined && !hasPreTmaxBlqZero && tMaxBase === firstActive.timeHours);
+      effectiveRoute === 'iv-bolus' ||
+      (effectiveRoute === undefined && !hasPreTmaxBlqZero && tMaxBase === firstActive.timeHours);
 
     if (isIvBolusShape) {
       const p1 = activePoints[0]!;
@@ -278,13 +285,19 @@ export function computeNca(
       : null;
   const aumcInfBase = aumcExtrapBase !== null ? aumcLastBase + aumcExtrapBase : null;
 
-  const infusionDurationHours =
-    primaryDose.route === 'iv-infusion' &&
+  const rawInfusionDurationHours =
     primaryDose.infusionDurationHours !== undefined &&
     Number.isFinite(primaryDose.infusionDurationHours) &&
     primaryDose.infusionDurationHours > 0
       ? primaryDose.infusionDurationHours
-      : null;
+      : options?.inferredInfusionDurationHours !== undefined &&
+          Number.isFinite(options.inferredInfusionDurationHours) &&
+          options.inferredInfusionDurationHours > 0
+        ? options.inferredInfusionDurationHours
+        : null;
+
+  const infusionDurationHours =
+    effectiveRoute === 'iv-infusion' ? rawInfusionDurationHours : null;
 
   const infusionMrtAdjusted = infusionDurationHours !== null;
   const mrtBase =
@@ -292,15 +305,17 @@ export function computeNca(
       ? aumcInfBase / aucInfBase - (infusionDurationHours !== null ? infusionDurationHours / 2 : 0)
       : null;
 
+  const extravascularRoute = effectiveRoute === 'extravascular';
   const bioavailability =
     primaryDose.bioavailability !== undefined &&
     Number.isFinite(primaryDose.bioavailability) &&
-    primaryDose.bioavailability > 0
+    primaryDose.bioavailability > 0 &&
+    primaryDose.bioavailability <= 1
       ? primaryDose.bioavailability
       : null;
-  const extravascularRoute = primaryDose.route === 'extravascular';
   const apparentParameters = extravascularRoute && bioavailability === null;
-  const effectiveDoseMg = primaryDose.amountMg * (bioavailability ?? 1);
+  const effectiveDoseMg =
+    primaryDose.amountMg * (extravascularRoute ? (bioavailability ?? 1) : 1);
 
   const clBase = aucInfBase !== null && aucInfBase > 0 ? effectiveDoseMg / aucInfBase : null;
   const vzBase =

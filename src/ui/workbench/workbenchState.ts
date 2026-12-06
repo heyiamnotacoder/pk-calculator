@@ -4,6 +4,7 @@ import {
   DEFAULT_TRAPEZOIDAL_RULE,
   DEFAULT_WEIGHTING_SCHEME,
   PROFILE_SCHEMA_VERSION,
+  type AdministrationRoute,
   type BlqPolicy,
   type ConcentrationTimeProfile,
   type Covariates,
@@ -43,6 +44,9 @@ export interface WorkbenchState {
   readonly meta: ProfileMetaState;
   readonly doseInput: string;
   readonly bodyWeightInput: string;
+  readonly infusionDurationInput: string;
+  readonly bioavailabilityInput: string;
+  readonly flipFlopMode: boolean;
   readonly drafts: readonly ObservationDraft[];
   readonly activePresetId: PresetId | null;
   readonly activeImport: ActiveTabularImport | null;
@@ -61,6 +65,12 @@ export type WorkbenchAction =
   | { readonly type: 'SET_TRAPEZOIDAL_RULE'; readonly trapezoidalRule: TrapezoidalRule }
   | { readonly type: 'SET_WEIGHTING_SCHEME'; readonly weightingScheme: WeightingScheme }
   | { readonly type: 'SET_MODEL_OVERRIDE'; readonly modelId: StructuralModelId | null }
+  | { readonly type: 'SET_ROUTE_OVERRIDE'; readonly route: AdministrationRoute | null }
+  | { readonly type: 'SET_INFUSION_DURATION_INPUT'; readonly raw: string }
+  | { readonly type: 'RESET_INFUSION_DURATION' }
+  | { readonly type: 'SET_BIOAVAILABILITY_INPUT'; readonly raw: string }
+  | { readonly type: 'RESET_BIOAVAILABILITY' }
+  | { readonly type: 'TOGGLE_FLIP_FLOP_MODE' }
   | { readonly type: 'TOGGLE_FEATHERING_OVERLAY' }
   | { readonly type: 'SET_SUBJECT_ID'; readonly subjectId: string }
   | { readonly type: 'SET_DOSE_INPUT'; readonly raw: string }
@@ -93,6 +103,16 @@ export function parseOptionalFiniteNumber(raw: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+export function parseOptionalPositiveNumber(raw: string): number | null {
+  const parsed = parseOptionalFiniteNumber(raw);
+  return parsed !== null && parsed > 0 ? parsed : null;
+}
+
+export function parseOptionalBioavailability(raw: string): number | null {
+  const parsed = parseOptionalFiniteNumber(raw);
+  return parsed !== null && parsed > 0 && parsed <= 1 ? parsed : null;
+}
+
 export function profileToMeta(profile: ConcentrationTimeProfile): ProfileMetaState {
   return {
     id: profile.id,
@@ -114,12 +134,18 @@ export function createInitialWorkbenchState(
   persisted: ConcentrationTimeProfile | null,
 ): WorkbenchState {
   if (persisted) {
-    const primaryAmount = persisted.dosingEvents[0]?.amount ?? null;
+    const primaryDose = persisted.dosingEvents[0];
+    const primaryAmount = primaryDose?.amount ?? null;
     return {
       activeStage: 'input-dose',
       meta: profileToMeta(persisted),
       doseInput: primaryAmount !== null ? String(primaryAmount) : '',
       bodyWeightInput: persisted.bodyWeightKg !== null ? String(persisted.bodyWeightKg) : '',
+      infusionDurationInput:
+        primaryDose?.infusionDuration !== undefined ? String(primaryDose.infusionDuration) : '',
+      bioavailabilityInput:
+        primaryDose?.bioavailability !== undefined ? String(primaryDose.bioavailability) : '',
+      flipFlopMode: false,
       drafts: observationsToDrafts(persisted.observations),
       activePresetId: null,
       activeImport: null,
@@ -133,6 +159,9 @@ export function createInitialWorkbenchState(
     meta: profileToMeta(createBlankProfile()),
     doseInput: '',
     bodyWeightInput: '',
+    infusionDurationInput: '',
+    bioavailabilityInput: '',
+    flipFlopMode: false,
     drafts: createStarterDrafts(1),
     activePresetId: null,
     activeImport: null,
@@ -147,10 +176,17 @@ export function createInitialWorkbenchState(
  */
 export function selectActiveProfile(state: WorkbenchState): ConcentrationTimeProfile {
   const primaryAmount = parseOptionalFiniteNumber(state.doseInput);
+  const parsedInfusionDuration = parseOptionalPositiveNumber(state.infusionDurationInput);
+  const parsedBioavailability = parseOptionalBioavailability(state.bioavailabilityInput);
   const [firstDose, ...restDoses] = state.meta.dosingEvents;
-  const primaryDoseEvent: DosingEvent = firstDose
-    ? { ...firstDose, amount: primaryAmount }
-    : { id: 'dose-1', time: 0, amount: primaryAmount };
+  const primaryDoseEvent: DosingEvent = {
+    id: firstDose?.id ?? 'dose-1',
+    time: firstDose?.time ?? 0,
+    amount: primaryAmount,
+    ...(firstDose?.route !== undefined ? { route: firstDose.route } : {}),
+    ...(parsedInfusionDuration !== null ? { infusionDuration: parsedInfusionDuration } : {}),
+    ...(parsedBioavailability !== null ? { bioavailability: parsedBioavailability } : {}),
+  };
 
   return {
     schemaVersion: PROFILE_SCHEMA_VERSION,
