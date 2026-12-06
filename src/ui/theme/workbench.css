@@ -1,0 +1,832 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--md-sys-typescale-font-sans);
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.pk-workbench {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+}
+
+/* Top App Bar */
+.pk-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  padding: 10px 24px;
+  background-color: var(--md-sys-color-surface-container-low);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.pk-topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pk-brand-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  display: grid;
+  place-items: center;
+  font-family: var(--md-sys-typescale-font-mono);
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: -0.03em;
+}
+
+.pk-brand-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.pk-brand-subtitle {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-topbar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pk-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--md-sys-shape-corner-full);
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.pk-status-chip-ready {
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.pk-status-chip-blocked {
+  background-color: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* M3 Buttons */
+.md-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: var(--md-sys-shape-corner-full);
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.md-btn:focus-visible,
+.md-icon-btn:focus-visible,
+.md-nav-item:focus-visible,
+.md-segmented-btn:focus-visible,
+.pk-obs-badge:focus-visible,
+.md-input:focus-visible,
+.md-select:focus-visible,
+.pk-table-input:focus-visible,
+.pk-plot-point-active:focus-visible,
+.pk-plot-point-blq:focus-visible,
+.pk-plot-point-excluded:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.md-btn-filled {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.md-btn-filled:hover {
+  filter: brightness(1.06);
+}
+
+.md-btn-tonal {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.md-btn-tonal:hover {
+  filter: brightness(0.96);
+}
+
+.md-btn-outlined {
+  background-color: transparent;
+  color: var(--md-sys-color-primary);
+  border-color: var(--md-sys-color-outline);
+}
+
+.md-btn-outlined:hover {
+  background-color: var(--md-sys-color-surface-container-high);
+}
+
+.md-btn-text {
+  background-color: transparent;
+  color: var(--md-sys-color-primary);
+  padding: 0 12px;
+}
+
+.md-btn-text:hover {
+  background-color: var(--md-sys-color-surface-container-high);
+}
+
+.md-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--md-sys-shape-corner-full);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.md-icon-btn:hover {
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+.md-icon-btn-danger:hover {
+  background-color: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+
+/* Workbench Body with M3 Navigation Rail */
+.pk-shell-body {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  flex: 1;
+}
+
+.pk-nav-rail {
+  background-color: var(--md-sys-color-surface-container-low);
+  border-right: 1px solid var(--md-sys-color-outline-variant);
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.md-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.md-nav-item:hover {
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+.md-nav-item-active {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-weight: 600;
+}
+
+.md-nav-step {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.md-nav-item-active .md-nav-step {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.pk-stage-main {
+  padding: 24px;
+  max-width: 1480px;
+  width: 100%;
+}
+
+/* Surfaces & Cards */
+.md-surface-card {
+  background-color: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-large);
+  padding: 20px;
+  box-shadow: var(--md-sys-elevation-1);
+}
+
+.pk-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.pk-card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.pk-card-description {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* Stage 1: Input & Dose Layout */
+.pk-input-grid {
+  display: grid;
+  grid-template-columns: minmax(420px, 1.05fr) minmax(380px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.pk-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pk-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.pk-form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.md-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.md-field-label {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.md-input,
+.md-select {
+  height: 42px;
+  padding: 0 12px;
+  border-radius: var(--md-sys-shape-corner-small);
+  border: 1px solid var(--md-sys-color-outline);
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.md-input:hover,
+.md-select:hover {
+  border-color: var(--md-sys-color-on-surface);
+}
+
+.pk-helper-note {
+  margin: 12px 0 0;
+  font-size: 0.82rem;
+  color: var(--md-sys-color-on-surface-variant);
+  padding: 10px 12px;
+  border-radius: var(--md-sys-shape-corner-small);
+  background-color: var(--md-sys-color-surface-container-low);
+}
+
+.pk-weight-callout {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.pk-weight-callout .md-field-label {
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.pk-weight-summary {
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  padding-bottom: 10px;
+}
+
+/* Inline Observations Table */
+.pk-table-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pk-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+}
+
+.pk-obs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.pk-obs-table th {
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
+  background-color: var(--md-sys-color-surface-container-low);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  white-space: nowrap;
+}
+
+.pk-obs-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  vertical-align: middle;
+}
+
+.pk-obs-table tr:last-child td {
+  border-bottom: none;
+}
+
+.pk-obs-index {
+  width: 36px;
+  text-align: center;
+  color: var(--md-sys-color-on-surface-variant);
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 0.78rem;
+}
+
+.pk-table-input {
+  width: 100%;
+  min-width: 92px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--md-sys-shape-corner-small);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pk-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.pk-obs-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--md-sys-shape-corner-full);
+  font-size: 0.74rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+  background: transparent;
+}
+
+.pk-obs-badge-active {
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.pk-obs-badge-blq {
+  background-color: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+
+.pk-obs-badge-excluded {
+  background-color: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
+  text-decoration: line-through;
+}
+
+.pk-obs-badge-empty {
+  color: var(--md-sys-color-outline);
+  cursor: default;
+}
+
+/* Gate Status Banner */
+.pk-gate-banner {
+  border-radius: var(--md-sys-shape-corner-large);
+  padding: 18px 20px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.pk-gate-banner-blocked {
+  background-color: var(--md-sys-color-surface-container);
+}
+
+.pk-gate-banner-ready {
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  border-color: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pk-gate-title {
+  margin: 0 0 6px;
+  font-size: 0.96rem;
+  font-weight: 600;
+}
+
+.pk-gate-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 0.86rem;
+  color: var(--md-sys-color-on-surface-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Scientific D3/SVG Plots */
+.pk-plots-pair {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.pk-plots-dual-wide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.pk-plot-card {
+  margin: 0;
+  background-color: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-large);
+  padding: 16px;
+  box-shadow: var(--md-sys-elevation-1);
+}
+
+.pk-plot-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.pk-plot-title {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.pk-plot-subtitle {
+  font-size: 0.78rem;
+  color: var(--md-sys-color-on-surface-variant);
+  font-family: var(--md-sys-typescale-font-mono);
+}
+
+.pk-plot-canvas-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.pk-plot-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.pk-plot-bg {
+  fill: var(--md-sys-color-surface);
+}
+
+.pk-plot-grid-major {
+  stroke: var(--pk-plot-grid-major);
+  stroke-width: 1;
+}
+
+.pk-plot-grid-minor {
+  stroke: var(--pk-plot-grid-minor);
+  stroke-width: 0.75;
+}
+
+.pk-plot-axis-line {
+  stroke: var(--md-sys-color-outline);
+  stroke-width: 1.25;
+}
+
+.pk-plot-tick {
+  stroke: var(--md-sys-color-outline);
+  stroke-width: 1;
+}
+
+.pk-plot-tick-label {
+  fill: var(--md-sys-color-on-surface-variant);
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 11px;
+}
+
+.pk-plot-axis-label {
+  fill: var(--md-sys-color-on-surface);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pk-plot-blq-note {
+  fill: var(--md-sys-color-on-surface-variant);
+  font-size: 10.5px;
+  font-style: italic;
+}
+
+.pk-plot-crosshair line {
+  stroke: var(--md-sys-color-outline);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.pk-plot-line {
+  stroke: var(--pk-plot-linear);
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.pk-plot-line-semilog {
+  stroke: var(--pk-plot-semilog);
+}
+
+.pk-plot-point-active {
+  fill: var(--pk-plot-linear);
+  stroke: var(--md-sys-color-surface-container-lowest);
+  stroke-width: 1.75;
+  cursor: pointer;
+}
+
+.pk-plot-point-semilog {
+  fill: var(--pk-plot-semilog);
+}
+
+.pk-plot-point-blq polygon {
+  fill: var(--md-sys-color-surface-container-lowest);
+  stroke: var(--pk-plot-blq);
+  stroke-width: 2;
+  cursor: pointer;
+}
+
+.pk-plot-point-excluded circle {
+  fill: var(--md-sys-color-surface-container-lowest);
+  stroke: var(--pk-plot-excluded);
+  stroke-width: 1.75;
+  stroke-dasharray: 2 2;
+  cursor: pointer;
+}
+
+.pk-plot-point-excluded line {
+  stroke: var(--pk-plot-excluded);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.pk-plot-tooltip {
+  position: absolute;
+  transform: translate(-50%, -115%);
+  min-width: 175px;
+  padding: 10px 12px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  box-shadow: var(--md-sys-elevation-2);
+  pointer-events: none;
+  font-size: 0.78rem;
+  z-index: 10;
+}
+
+.pk-plot-tooltip-status {
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: var(--md-sys-color-primary);
+}
+
+.pk-plot-tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pk-plot-legend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 10px;
+  font-size: 0.78rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pk-legend-swatch {
+  width: 10px;
+  height: 10px;
+  display: inline-block;
+}
+
+.pk-legend-swatch-active {
+  border-radius: 50%;
+  background-color: var(--pk-plot-linear);
+}
+
+.pk-legend-swatch-semilog {
+  border-radius: 50%;
+  background-color: var(--pk-plot-semilog);
+}
+
+.pk-legend-swatch-blq {
+  border: 2px solid var(--pk-plot-blq);
+  transform: rotate(45deg);
+}
+
+.pk-legend-swatch-excluded {
+  border-radius: 50%;
+  border: 2px dashed var(--pk-plot-excluded);
+}
+
+/* Segmented Control (M3) */
+.pk-stage-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.md-segmented {
+  display: inline-flex;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-full);
+}
+
+.md-segmented-btn {
+  padding: 8px 16px;
+  border: none;
+  border-right: 1px solid var(--md-sys-color-outline);
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.md-segmented-btn:first-child {
+  border-top-left-radius: var(--md-sys-shape-corner-full);
+  border-bottom-left-radius: var(--md-sys-shape-corner-full);
+}
+
+.md-segmented-btn:last-child {
+  border-right: none;
+  border-top-right-radius: var(--md-sys-shape-corner-full);
+  border-bottom-right-radius: var(--md-sys-shape-corner-full);
+}
+
+.md-segmented-btn-active {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-weight: 600;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1120px) {
+  .pk-input-grid,
+  .pk-plots-dual-wide {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .pk-shell-body {
+    grid-template-columns: 1fr;
+  }
+
+  .pk-nav-rail {
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--md-sys-color-outline-variant);
+    padding: 8px 12px;
+  }
+
+  .md-nav-item {
+    width: auto;
+    white-space: nowrap;
+    padding: 8px 12px;
+  }
+
+  .pk-stage-main {
+    padding: 16px;
+  }
+
+  .pk-form-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

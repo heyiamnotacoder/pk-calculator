@@ -1,0 +1,247 @@
+import {
+  isConcentrationUnit,
+  isDoseUnit,
+  isTimeUnit,
+  sortObservationsByTime,
+  type ConcentrationTimeProfile,
+  type Covariates,
+  type DosingEvent,
+  type Observation,
+  type TerminalPhaseOverride,
+} from '../pk';
+
+export const PROFILE_STORAGE_KEY = 'pk-calculator:active-profile:v1';
+
+export interface StorageAdapter {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export function createMemoryStorageAdapter(
+  initial?: Readonly<Record<string, string>>,
+): StorageAdapter {
+  const store = new Map<string, string>(Object.entries(initial ?? {}));
+  return {
+    getItem(key) {
+      return store.get(key) ?? null;
+    },
+    setItem(key, value) {
+      store.set(key, value);
+    },
+    removeItem(key) {
+      store.delete(key);
+    },
+  };
+}
+
+export function createBrowserStorageAdapter(storage?: Storage): StorageAdapter {
+  const getTarget = (): Storage | null => {
+    if (storage) {
+      return storage;
+    }
+    if (typeof window === 'undefined') {
+      return null;
+    }
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  };
+
+  return {
+    getItem(key) {
+      try {
+        return getTarget()?.getItem(key) ?? null;
+      } catch {
+        return null;
+      }
+    },
+    setItem(key, value) {
+      try {
+        getTarget()?.setItem(key, value);
+      } catch {
+        // Ignore quota/private-mode storage errors silently
+      }
+    },
+    removeItem(key) {
+      try {
+        getTarget()?.removeItem(key);
+      } catch {
+        // Ignore private-mode storage errors silently
+      }
+    },
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isTerminalOverride(value: unknown): value is TerminalPhaseOverride {
+  return value === null || value === 'include' || value === 'exclude';
+}
+
+function parseObservation(raw: unknown): Observation | null {
+  if (
+    !isRecord(raw) ||
+    typeof raw.id !== 'string' ||
+    typeof raw.time !== 'number' ||
+    !Number.isFinite(raw.time)
+  ) {
+    return null;
+  }
+  const concentration =
+    raw.concentration === null || typeof raw.concentration === 'number' ? raw.concentration : null;
+  if (raw.concentration !== null && typeof raw.concentration !== 'number') {
+    return null;
+  }
+  if (!isRecord(raw.flags)) {
+    return null;
+  }
+  if (
+    typeof raw.flags.active !== 'boolean' ||
+    typeof raw.flags.blq !== 'boolean' ||
+    typeof raw.flags.excluded !== 'boolean' ||
+    !isTerminalOverride(raw.flags.terminalOverride)
+  ) {
+    return null;
+  }
+
+  return {
+    id: raw.id,
+    time: raw.time,
+    concentration,
+    ...(typeof raw.rawConcentration === 'string' ? { rawConcentration: raw.rawConcentration } : {}),
+    flags: {
+      active: raw.flags.active,
+      blq: raw.flags.blq,
+      excluded: raw.flags.excluded,
+      terminalOverride: raw.flags.terminalOverride,
+    },
+  };
+}
+
+function parseDosingEvent(raw: unknown): DosingEvent | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.time !== 'number') {
+    return null;
+  }
+  if (raw.amount !== null && typeof raw.amount !== 'number') {
+    return null;
+  }
+  const route =
+    raw.route === 'iv-bolus' || raw.route === 'iv-infusion' || raw.route === 'extravascular'
+      ? raw.route
+      : undefined;
+  return {
+    id: raw.id,
+    time: raw.time,
+    amount: raw.amount,
+    ...(route !== undefined ? { route } : {}),
+    ...(typeof raw.infusionDuration === 'number' ? { infusionDuration: raw.infusionDuration } : {}),
+    ...(typeof raw.bioavailability === 'number' ? { bioavailability: raw.bioavailability } : {}),
+  };
+}
+
+function parseCovariates(raw: unknown): Covariates {
+  if (!isRecord(raw)) {
+    return {};
+  }
+  const result: Record<string, number | string | boolean> = {};
+  for (const [key, val] of Object.entries(raw)) {
+    if (typeof val === 'number' || typeof val === 'string' || typeof val === 'boolean') {
+      result[key] = val;
+    }
+  }
+  return result;
+}
+
+export function loadPersistedProfile(adapter: StorageAdapter): ConcentrationTimeProfile | null {
+  const serialized = adapter.getItem(PROFILE_STORAGE_KEY);
+  if (!serialized) {
+    return null;
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(serialized);
+  } catch {
+    return null;
+  }
+
+  if (!isRecord(parsed) || parsed.schemaVersion !== 1) {
+    return null;
+  }
+  if (typeof parsed.id !== 'string' || typeof parsed.subjectId !== 'string') {
+    return null;
+  }
+  if (
+    !isRecord(parsed.units) ||
+    !isTimeUnit(parsed.units.time) ||
+    !isConcentrationUnit(parsed.units.concentration) ||
+    !isDoseUnit(parsed.units.dose)
+  ) {
+    return null;
+  }
+  if (!Array.isArray(parsed.dosingEvents) || !Array.isArray(parsed.observations)) {
+    return null;
+  }
+
+  const dosingEvents: DosingEvent[] = [];
+  for (const item of parsed.dosingEvents) {
+    const event = parseDosingEvent(item);
+    if (!event) {
+      return null;
+    }
+    dosingEvents.push(event);
+  }
+
+  const observations: Observation[] = [];
+  for (const item of parsed.observations) {
+    const obs = parseObservation(item);
+    if (!obs) {
+      return null;
+    }
+    observations.push(obs);
+  }
+
+  const bodyWeightKg =
+    parsed.bodyWeightKg === null || typeof parsed.bodyWeightKg === 'number'
+      ? parsed.bodyWeightKg
+      : null;
+
+  return {
+    schemaVersion: 1,
+    id: parsed.id,
+    subjectId: parsed.subjectId,
+    ...(typeof parsed.label === 'string' ? { label: parsed.label } : {}),
+    units: {
+      time: parsed.units.time,
+      concentration: parsed.units.concentration,
+      dose: parsed.units.dose,
+    },
+    dosingEvents,
+    bodyWeightKg,
+    ...(parsed.molecularWeightGPerMol === null || typeof parsed.molecularWeightGPerMol === 'number'
+      ? { molecularWeightGPerMol: parsed.molecularWeightGPerMol }
+      : {}),
+    observations: sortObservationsByTime(observations),
+    covariates: parseCovariates(parsed.covariates),
+  };
+}
+
+export function savePersistedProfile(
+  adapter: StorageAdapter,
+  profile: ConcentrationTimeProfile,
+): void {
+  const serializableProfile: ConcentrationTimeProfile = {
+    ...profile,
+    observations: profile.observations.filter((obs) => Number.isFinite(obs.time)),
+  };
+  adapter.setItem(PROFILE_STORAGE_KEY, JSON.stringify(serializableProfile));
+}
+
+export function clearPersistedProfile(adapter: StorageAdapter): void {
+  adapter.removeItem(PROFILE_STORAGE_KEY);
+}

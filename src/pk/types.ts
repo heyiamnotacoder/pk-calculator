@@ -1,0 +1,128 @@
+export const TIME_UNITS = ['min', 'h', 'day'] as const;
+export type TimeUnit = (typeof TIME_UNITS)[number];
+
+export const CONCENTRATION_UNITS = ['ng/mL', 'µg/mL', 'mg/L', 'µg/L', 'nmol/L'] as const;
+export type ConcentrationUnit = (typeof CONCENTRATION_UNITS)[number];
+
+export const DOSE_UNITS = ['µg', 'mg', 'g', 'mg/kg', 'µg/kg'] as const;
+export type DoseUnit = (typeof DOSE_UNITS)[number];
+
+export type CanonicalConcentrationUnit = 'mg/L' | 'nmol/L';
+export type ConcentrationDimension = 'mass-per-volume' | 'molar';
+
+export type AdministrationRoute = 'iv-bolus' | 'iv-infusion' | 'extravascular';
+
+export type TerminalPhaseOverride = 'include' | 'exclude' | null;
+
+export interface ObservationStatusFlags {
+  readonly active: boolean;
+  readonly blq: boolean;
+  readonly excluded: boolean;
+  readonly terminalOverride: TerminalPhaseOverride;
+}
+
+export interface Observation {
+  readonly id: string;
+  readonly time: number;
+  readonly concentration: number | null;
+  readonly rawConcentration?: string;
+  readonly flags: ObservationStatusFlags;
+}
+
+export interface DosingEvent {
+  readonly id: string;
+  readonly time: number;
+  readonly amount: number | null;
+  readonly route?: AdministrationRoute;
+  readonly infusionDuration?: number;
+  readonly bioavailability?: number;
+}
+
+export type CovariateValue = number | string | boolean;
+export type Covariates = Readonly<Record<string, CovariateValue>>;
+
+export interface ProfileUnits {
+  readonly time: TimeUnit;
+  readonly concentration: ConcentrationUnit;
+  readonly dose: DoseUnit;
+}
+
+export interface ConcentrationTimeProfile {
+  readonly schemaVersion: 1;
+  readonly id: string;
+  readonly subjectId: string;
+  readonly label?: string;
+  readonly units: ProfileUnits;
+  readonly dosingEvents: readonly DosingEvent[];
+  readonly bodyWeightKg: number | null;
+  readonly molecularWeightGPerMol?: number | null;
+  readonly observations: readonly Observation[];
+  readonly covariates: Covariates;
+}
+
+export type GateRequirementCode =
+  | 'EXPLICIT_UNITS'
+  | 'POSITIVE_DOSE'
+  | 'BODY_WEIGHT_REQUIRED'
+  | 'MIN_OBSERVATIONS'
+  | 'VALID_OBSERVATION_TIMES';
+
+export interface GateIssue {
+  readonly code: GateRequirementCode;
+  readonly message: string;
+}
+
+export interface ProfileGateResult {
+  readonly ready: boolean;
+  readonly activeObservationCount: number;
+  readonly requiresBodyWeight: boolean;
+  readonly issues: readonly GateIssue[];
+}
+
+export interface DisplayUnitConversion {
+  readonly label: string;
+  readonly fromBase: (baseValue: number) => number;
+  readonly toBase: (displayValue: number) => number;
+}
+
+export interface DerivedDisplayUnits {
+  readonly time: DisplayUnitConversion;
+  readonly concentration: DisplayUnitConversion;
+  readonly dose: DisplayUnitConversion;
+  readonly auc: DisplayUnitConversion;
+  readonly aumc: DisplayUnitConversion;
+  readonly clearance: DisplayUnitConversion;
+  readonly volume: DisplayUnitConversion;
+  readonly rateConstant: DisplayUnitConversion;
+  readonly halfLife: DisplayUnitConversion;
+}
+
+export interface NormalizedObservation {
+  readonly id: string;
+  readonly timeHours: number;
+  readonly concentrationBase: number | null;
+  readonly concentrationUnit: CanonicalConcentrationUnit;
+  readonly flags: ObservationStatusFlags;
+}
+
+export interface NormalizedDosingEvent {
+  readonly id: string;
+  readonly timeHours: number;
+  readonly amountMg: number;
+  readonly route?: AdministrationRoute;
+  readonly infusionDurationHours?: number;
+  readonly bioavailability?: number;
+}
+
+export interface NormalizedProfile {
+  readonly profileId: string;
+  readonly subjectId: string;
+  readonly canonicalUnits: {
+    readonly time: 'h';
+    readonly dose: 'mg';
+    readonly concentration: CanonicalConcentrationUnit;
+  };
+  readonly dosingEvents: readonly NormalizedDosingEvent[];
+  readonly observations: readonly NormalizedObservation[];
+  readonly displayUnits: DerivedDisplayUnits;
+}
