@@ -111,21 +111,32 @@
   gap: 6px;
 }
 
-.md-chip {
+.pk-interval-chip {
   border: 1px solid var(--md-sys-color-outline-variant);
   background-color: var(--md-sys-color-surface-container-low);
   color: var(--md-sys-color-on-surface-variant);
   border-radius: var(--md-sys-shape-corner-small);
   padding: 4px 10px;
+  font-family: inherit;
   font-size: 0.78rem;
   font-weight: 500;
   cursor: pointer;
 }
 
-.md-chip-active {
+.pk-interval-chip:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.pk-interval-chip-active {
   background-color: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
   border-color: var(--md-sys-color-primary);
+}
+
+.pk-regimen-hit-area:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
 }
 
 .pk-dosing-checkbox {

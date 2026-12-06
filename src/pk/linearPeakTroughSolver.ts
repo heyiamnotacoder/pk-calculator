@@ -8,6 +8,7 @@ import {
 import { isPositiveFinite, makeQuantity } from './linearClinicalParams';
 import {
   buildBaseLinearAssumptions,
+  computeBolusOrInfusionUnitExtrema,
   computeIntermittentSteadyStateExtrema,
   formatCompactCleanNumber,
   resolveEffectiveInfusionDurationHours,
@@ -193,19 +194,11 @@ export function solveTargetPeakTrough(
   }
 
   const oneMinusExpKeTau = -Math.expm1(-params.keBase * selectedIntervalHours);
-  let fPeakPerMg: number;
-  let fTroughPerMg: number;
-
-  if (params.route === 'iv-infusion' && tInfHours > 0) {
-    const oneMinusExpKeTinf = -Math.expm1(-params.keBase * tInfHours);
-    fPeakPerMg =
-      (params.bioavailability / (params.clBase * tInfHours)) *
-      (oneMinusExpKeTinf / oneMinusExpKeTau);
-    fTroughPerMg = fPeakPerMg * Math.exp(-params.keBase * (selectedIntervalHours - tInfHours));
-  } else {
-    fPeakPerMg = params.bioavailability / (params.vdBase * oneMinusExpKeTau);
-    fTroughPerMg = fPeakPerMg * Math.exp(-params.keBase * selectedIntervalHours);
-  }
+  const { peakPerMg: fPeakPerMg, troughPerMg: fTroughPerMg } = computeBolusOrInfusionUnitExtrema(
+    params,
+    selectedIntervalHours,
+    tInfHours > 0 ? tInfHours : null,
+  );
 
   const mdMaxBase = peakBase / fPeakPerMg;
   const mdMinBase = troughBase / fTroughPerMg;

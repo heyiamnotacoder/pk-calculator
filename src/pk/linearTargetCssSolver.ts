@@ -137,9 +137,9 @@ export function solveTargetCssAvg(
   }
 
   const mdBase = (params.clBase * targetCssBase * intervalHours) / params.bioavailability;
-  const ldBase = (params.vdBase * targetCssBase) / params.bioavailability;
   const avgRateBase = mdBase / intervalHours;
   const accumulationFactor = 1 / -Math.expm1(-params.keBase * intervalHours);
+  const ldBase = mdBase * accumulationFactor;
 
   const extrema = computeIntermittentSteadyStateExtrema(
     params,

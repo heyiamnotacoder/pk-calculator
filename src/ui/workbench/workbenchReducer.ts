@@ -13,6 +13,7 @@ import {
   observationsToDrafts,
 } from './observationDrafts';
 import {
+  CLEARS_ACTIVE_PRESET,
   createInitialWorkbenchState,
   parseOptionalFiniteNumber,
   parseOptionalPositiveNumber,
@@ -72,44 +73,6 @@ function applyTabularBuild(
     },
   };
 }
-
-/**
- * Exhaustive compile-time map governing preset mode: editing any profile field or importing
- * tabular data clears activePresetId; navigation and analysis-policy toggles preserve it.
- */
-const CLEARS_ACTIVE_PRESET: Readonly<Record<WorkbenchAction['type'], boolean>> = {
-  SELECT_STAGE: false,
-  IMPORT_RAW_TEXT: true,
-  UPDATE_IMPORT_MAPPING: true,
-  SELECT_IMPORT_SUBJECT_ID: true,
-  DISMISS_IMPORT: false,
-  SELECT_PRESET: false,
-  SET_BLQ_POLICY: false,
-  SET_TRAPEZOIDAL_RULE: false,
-  SET_WEIGHTING_SCHEME: false,
-  SET_MODEL_OVERRIDE: false,
-  SET_ROUTE_OVERRIDE: false,
-  SET_INFUSION_DURATION_INPUT: false,
-  RESET_INFUSION_DURATION: false,
-  SET_BIOAVAILABILITY_INPUT: false,
-  RESET_BIOAVAILABILITY: false,
-  TOGGLE_FLIP_FLOP_MODE: false,
-  TOGGLE_FEATHERING_OVERLAY: false,
-  SET_SUBJECT_ID: true,
-  SET_DOSE_INPUT: true,
-  SET_BODY_WEIGHT_INPUT: true,
-  UPDATE_UNITS: true,
-  UPDATE_DRAFT: true,
-  ADD_OBSERVATION: true,
-  DELETE_OBSERVATION: true,
-  SORT_OBSERVATIONS: false,
-  TOGGLE_OBSERVATION_EXCLUSION: false,
-  TOGGLE_OBSERVATION_TERMINAL_PHASE: false,
-  RESET_TERMINAL_PHASE: false,
-  REINCLUDE_ALL_EXCLUDED: false,
-  CLINICAL_DOSING: false,
-  RESET_PROFILE: true,
-};
 
 function applyWorkbenchTransition(
   state: WorkbenchState,

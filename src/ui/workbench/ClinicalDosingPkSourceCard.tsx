@@ -2,10 +2,10 @@ import { ADMINISTRATION_ROUTE_LABELS } from '../../pk';
 import { formatNumericValue } from '../format';
 import { ClinicalDosingStandaloneForm } from './ClinicalDosingStandaloneForm';
 import {
-  type ActiveClinicalDosingView,
   type ClinicalDosingAction,
   type ClinicalDosingState,
 } from './clinicalDosingReducer';
+import { type ActiveClinicalDosingView } from './clinicalDosingViewSelector';
 
 export interface ClinicalDosingPkSourceCardProps {
   readonly state: ClinicalDosingState;
@@ -40,7 +40,11 @@ export function ClinicalDosingPkSourceCard({
       <div className="md-segmented" role="group" aria-label="Parameter source mode">
         <button
           type="button"
-          className={effectiveSource === 'linked' ? 'md-seg-btn md-seg-btn-active' : 'md-seg-btn'}
+          className={
+            effectiveSource === 'linked'
+              ? 'md-segmented-btn md-segmented-btn-active'
+              : 'md-segmented-btn'
+          }
           aria-pressed={effectiveSource === 'linked'}
           onClick={() => onAction({ type: 'SET_SOURCE_PREFERENCE', source: 'linked' })}
         >
@@ -49,7 +53,9 @@ export function ClinicalDosingPkSourceCard({
         <button
           type="button"
           className={
-            effectiveSource === 'standalone' ? 'md-seg-btn md-seg-btn-active' : 'md-seg-btn'
+            effectiveSource === 'standalone'
+              ? 'md-segmented-btn md-segmented-btn-active'
+              : 'md-segmented-btn'
           }
           aria-pressed={effectiveSource === 'standalone'}
           onClick={() => onAction({ type: 'SET_SOURCE_PREFERENCE', source: 'standalone' })}

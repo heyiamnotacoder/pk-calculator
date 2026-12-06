@@ -23,15 +23,15 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
     expect(linkedSummary).toHaveTextContent(/25\s*L/i);
     expect(linkedSummary).toHaveTextContent(/0\.15\s*h⁻¹/i);
 
-    // 1. Target Css,avg = 10 mg/L q8h -> MD = 3.75 * 10 * 8 = 300 mg q8h, LD = 25 * 10 = 250 mg
-    await user.type(screen.getByLabelText(/target css,avg/i), '10');
+    // 1. Target Css,avg = 10 mg/L q8h -> MD = 300 mg q8h, LD = 300 / (1 - exp(-0.15 * 8)) = 429.3 mg
+    await user.type(screen.getByRole('textbox', { name: /target css,avg/i }), '10');
     const intervalInput = screen.getByLabelText(/dosing interval τ/i);
     await user.clear(intervalInput);
     await user.type(intervalInput, '8');
 
     const cssOutput = screen.getByTestId('target-css-output');
     expect(cssOutput).toHaveTextContent(/300\s*mg q8h/i);
-    expect(cssOutput).toHaveTextContent(/250\s*mg/i);
+    expect(cssOutput).toHaveTextContent(/429\.\d+\s*mg/i);
 
     // Regimen Preview Plot renders with simulated curve & target line
     const previewPlot = screen.getByTestId('regimen-preview-plot');
@@ -78,7 +78,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
 
     render(<App storage={storage} />);
 
-    // Jump straight to Clinical Dosing on a blank workbench (no curve uploaded)
+    // Jump straight to Clinical Dosing on a blank workbench (no Concentration–Time Profile uploaded)
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
 
     const standaloneForm = screen.getByTestId('clinical-dosing-standalone-form');
@@ -95,11 +95,11 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
     // Derived ke & t1/2 update live
     expect(screen.getByTestId('standalone-derived-pk')).toHaveTextContent(/0\.08\s*h⁻¹/i);
 
-    // Target Css,avg = 12 mg/L q12h -> MD = 504 mg q12h, LD = 525 mg
-    await user.type(screen.getByLabelText(/target css,avg/i), '12');
+    // Target Css,avg = 12 mg/L q12h -> MD = 504 mg q12h, LD = 504 / (1 - exp(-0.96)) = 816.71 mg
+    await user.type(screen.getByRole('textbox', { name: /target css,avg/i }), '12');
     const cssOutput = screen.getByTestId('target-css-output');
     expect(cssOutput).toHaveTextContent(/504\s*mg q12h/i);
-    expect(cssOutput).toHaveTextContent(/525\s*mg/i);
+    expect(cssOutput).toHaveTextContent(/816\.7\d*\s*mg/i);
     expect(screen.getByTestId('regimen-preview-plot')).toBeInTheDocument();
 
     // Switch parameterization to t1/2 & Vd (IV Bolus, t1/2 = 8 h, Vd = 35 L) and test infeasible Peak/Trough

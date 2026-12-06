@@ -1,4 +1,4 @@
-import { useMemo, type Dispatch } from 'react';
+import { useId, useMemo, type Dispatch, type KeyboardEvent } from 'react';
 import {
   extractLinkedLinearParameters,
   type ConcentrationTimeProfile,
@@ -9,10 +9,10 @@ import { ClinicalDosingPkSourceCard } from './ClinicalDosingPkSourceCard';
 import { ClinicalDosingQueryCard } from './ClinicalDosingQueryCard';
 import { ClinicalDosingResultsPanel } from './ClinicalDosingResultsPanel';
 import {
-  selectActiveClinicalDosingView,
   type ClinicalDosingAction,
   type ClinicalDosingState,
 } from './clinicalDosingReducer';
+import { selectActiveClinicalDosingView } from './clinicalDosingViewSelector';
 import { type WorkbenchAction } from './workbenchReducer';
 
 export interface ClinicalDosingStageProps {
@@ -39,6 +39,7 @@ export function ClinicalDosingStage({
   clinicalDosing,
   dispatch,
 }: ClinicalDosingStageProps) {
+  const idPrefix = useId();
   const linkedExtraction = useMemo(
     () => extractLinkedLinearParameters(hasReadyProfile ? profile : null, activeCandidate),
     [hasReadyProfile, profile, activeCandidate],
@@ -51,6 +52,19 @@ export function ClinicalDosingStage({
 
   const onDosingAction = (action: ClinicalDosingAction) =>
     dispatch({ type: 'CLINICAL_DOSING', action });
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') {
+      return;
+    }
+    event.preventDefault();
+    const delta = event.key === 'ArrowRight' ? 1 : -1;
+    const nextIndex = (currentIndex + delta + MODE_TABS.length) % MODE_TABS.length;
+    onDosingAction({ type: 'SET_MODE', mode: MODE_TABS[nextIndex]!.id });
+  };
+
+  const panelId = `${idPrefix}-panel`;
+  const activeTabId = `${idPrefix}-tab-${clinicalDosing.mode}`;
 
   return (
     <section className="pk-stack" aria-label="Clinical Dosing Target-to-Dose Queries">
@@ -72,17 +86,27 @@ export function ClinicalDosingStage({
           </button>
         </div>
 
-        <div className="md-segmented pk-dosing-mode-tabs" role="tablist" aria-label="Linear Target-to-Dose mode">
-          {MODE_TABS.map((tab) => {
+        <div
+          className="md-segmented pk-dosing-mode-tabs"
+          role="tablist"
+          aria-label="Linear Target-to-Dose mode"
+        >
+          {MODE_TABS.map((tab, idx) => {
             const isActive = clinicalDosing.mode === tab.id;
             return (
               <button
                 key={tab.id}
+                id={`${idPrefix}-tab-${tab.id}`}
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                className={isActive ? 'md-seg-btn md-seg-btn-active' : 'md-seg-btn'}
+                aria-controls={panelId}
+                tabIndex={isActive ? 0 : -1}
+                className={
+                  isActive ? 'md-segmented-btn md-segmented-btn-active' : 'md-segmented-btn'
+                }
                 onClick={() => onDosingAction({ type: 'SET_MODE', mode: tab.id })}
+                onKeyDown={(e) => handleTabKeyDown(e, idx)}
               >
                 {tab.label}
               </button>
@@ -91,7 +115,12 @@ export function ClinicalDosingStage({
         </div>
       </div>
 
-      <div className="pk-dosing-layout">
+      <div
+        id={panelId}
+        role="tabpanel"
+        aria-labelledby={activeTabId}
+        className="pk-dosing-layout"
+      >
         <div className="pk-stack">
           <ClinicalDosingPkSourceCard
             state={clinicalDosing}
@@ -99,11 +128,7 @@ export function ClinicalDosingStage({
             onAction={onDosingAction}
             onGoToInputStage={() => dispatch({ type: 'SELECT_STAGE', stage: 'input-dose' })}
           />
-          <ClinicalDosingQueryCard
-            state={clinicalDosing}
-            view={view}
-            onAction={onDosingAction}
-          />
+          <ClinicalDosingQueryCard state={clinicalDosing} view={view} onAction={onDosingAction} />
         </div>
 
         <ClinicalDosingResultsPanel state={clinicalDosing} view={view} />

@@ -1,12 +1,13 @@
 import { bisector } from 'd3-array';
 import { scaleLinear } from 'd3-scale';
 import { line } from 'd3-shape';
-import { useId, useMemo, useState, type MouseEvent } from 'react';
+import { useId, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import {
   type LinearRegimenSimulationResult,
   type RegimenSimulationPoint,
 } from '../../pk';
 import { formatNumericValue } from '../format';
+import { RegimenReferenceOverlays } from './RegimenReferenceOverlays';
 import { formatScientificTick } from './plotScales';
 
 export interface RegimenPreviewPlotProps {
@@ -26,7 +27,7 @@ export function RegimenPreviewPlot({
   simulation,
   title = 'Regimen Preview Plot (Multi-Dose Simulation)',
 }: RegimenPreviewPlotProps) {
-  const [hovered, setHovered] = useState<RegimenSimulationPoint | null>(null);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const clipId = useId();
   const tooltipId = useId();
 
@@ -47,7 +48,8 @@ export function RegimenPreviewPlot({
     if (targetOverlay.troughTargetDisplay !== undefined) {
       candidateYValues.push(targetOverlay.troughTargetDisplay);
     }
-    const maxY = Math.max(...candidateYValues, 1);
+    const rawMaxY = Math.max(...candidateYValues, 0);
+    const maxY = rawMaxY > 0 ? rawMaxY : 1;
 
     const xScale = scaleLinear().domain([0, xMax]).range([0, INNER_WIDTH]);
     const yScale = scaleLinear().domain([0, maxY * 1.12]).nice().range([INNER_HEIGHT, 0]);
@@ -66,10 +68,14 @@ export function RegimenPreviewPlot({
   }, [simulation]);
 
   const { xScale, yScale, xTicks, yTicks, curvePath } = geometry;
-  const { targetOverlay } = simulation;
+  const { targetOverlay, points } = simulation;
+  const hovered =
+    activeIndex !== null && activeIndex >= 0 && activeIndex < points.length
+      ? points[activeIndex]!
+      : null;
 
   const handleMouseMove = (event: MouseEvent<SVGRectElement>) => {
-    if (simulation.points.length === 0) {
+    if (points.length === 0) {
       return;
     }
     const rect = event.currentTarget.getBoundingClientRect();
@@ -78,9 +84,24 @@ export function RegimenPreviewPlot({
     }
     const relX = ((event.clientX - rect.left) / rect.width) * INNER_WIDTH;
     const hoveredTime = xScale.invert(Math.max(0, Math.min(INNER_WIDTH, relX)));
-    const idx = timeBisector.center(simulation.points, hoveredTime);
-    const point = simulation.points[Math.max(0, Math.min(simulation.points.length - 1, idx))];
-    setHovered(point ?? null);
+    const idx = timeBisector.center(points, hoveredTime);
+    setActiveIndex(Math.max(0, Math.min(points.length - 1, idx)));
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<SVGRectElement>) => {
+    if (points.length === 0) {
+      return;
+    }
+    const step = Math.max(1, Math.round(points.length / 24));
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      setActiveIndex((prev) => (prev === null ? 0 : Math.min(points.length - 1, prev + step)));
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      setActiveIndex((prev) => (prev === null ? points.length - 1 : Math.max(0, prev - step)));
+    } else if (event.key === 'Escape') {
+      setActiveIndex(null);
+    }
   };
 
   const hoveredCx = hovered ? xScale(hovered.timeDisplay) : null;
@@ -127,137 +148,37 @@ export function RegimenPreviewPlot({
               rx={4}
             />
 
-            {yTicks.map((tick) => {
-              const y = yScale(tick);
-              return (
-                <line
-                  key={`y-grid-${tick}`}
-                  className="pk-plot-grid-major"
-                  x1={0}
-                  x2={INNER_WIDTH}
-                  y1={y}
-                  y2={y}
-                />
-              );
-            })}
+            {yTicks.map((tick) => (
+              <line
+                key={`y-grid-${tick}`}
+                className="pk-plot-grid-major"
+                x1={0}
+                x2={INNER_WIDTH}
+                y1={yScale(tick)}
+                y2={yScale(tick)}
+              />
+            ))}
 
-            {xTicks.map((tick) => {
-              const x = xScale(tick);
-              return (
-                <line
-                  key={`x-grid-${tick}`}
-                  className="pk-plot-grid-major"
-                  x1={x}
-                  x2={x}
-                  y1={0}
-                  y2={INNER_HEIGHT}
-                />
-              );
-            })}
+            {xTicks.map((tick) => (
+              <line
+                key={`x-grid-${tick}`}
+                className="pk-plot-grid-major"
+                x1={xScale(tick)}
+                x2={xScale(tick)}
+                y1={0}
+                y2={INNER_HEIGHT}
+              />
+            ))}
 
-            {/* Therapeutic window band (Peak & Trough mode) */}
-            {targetOverlay.kind === 'window' &&
-              targetOverlay.peakTargetDisplay !== undefined &&
-              targetOverlay.troughTargetDisplay !== undefined && (
-                <g clipPath={`url(#${clipId})`}>
-                  <rect
-                    data-testid="regimen-window-band"
-                    className="pk-regimen-window-band"
-                    x={0}
-                    y={yScale(targetOverlay.peakTargetDisplay)}
-                    width={INNER_WIDTH}
-                    height={Math.max(
-                      0,
-                      yScale(targetOverlay.troughTargetDisplay) -
-                        yScale(targetOverlay.peakTargetDisplay),
-                    )}
-                  />
-                  <line
-                    data-testid="regimen-peak-target-line"
-                    className="pk-regimen-window-bound"
-                    x1={0}
-                    x2={INNER_WIDTH}
-                    y1={yScale(targetOverlay.peakTargetDisplay)}
-                    y2={yScale(targetOverlay.peakTargetDisplay)}
-                  />
-                  <line
-                    data-testid="regimen-trough-target-line"
-                    className="pk-regimen-window-bound"
-                    x1={0}
-                    x2={INNER_WIDTH}
-                    y1={yScale(targetOverlay.troughTargetDisplay)}
-                    y2={yScale(targetOverlay.troughTargetDisplay)}
-                  />
-                  <text
-                    className="pk-regimen-ref-label"
-                    x={INNER_WIDTH - 6}
-                    y={Math.max(12, yScale(targetOverlay.peakTargetDisplay) - 4)}
-                    textAnchor="end"
-                  >
-                    Peak {formatNumericValue(targetOverlay.peakTargetDisplay)}{' '}
-                    {simulation.concentrationUnit}
-                  </text>
-                  <text
-                    className="pk-regimen-ref-label"
-                    x={INNER_WIDTH - 6}
-                    y={Math.min(INNER_HEIGHT - 4, yScale(targetOverlay.troughTargetDisplay) + 12)}
-                    textAnchor="end"
-                  >
-                    Trough {formatNumericValue(targetOverlay.troughTargetDisplay)}{' '}
-                    {simulation.concentrationUnit}
-                  </text>
-                </g>
-              )}
+            <RegimenReferenceOverlays
+              targetOverlay={targetOverlay}
+              yScale={yScale}
+              innerWidth={INNER_WIDTH}
+              innerHeight={INNER_HEIGHT}
+              concentrationUnit={simulation.concentrationUnit}
+              clipId={clipId}
+            />
 
-            {/* Observed baseline reference line (Dose Adjustment mode) */}
-            {targetOverlay.kind === 'single-target' &&
-              targetOverlay.observedDisplay !== undefined && (
-                <g clipPath={`url(#${clipId})`}>
-                  <line
-                    data-testid="regimen-observed-line"
-                    className="pk-regimen-observed-line"
-                    x1={0}
-                    x2={INNER_WIDTH}
-                    y1={yScale(targetOverlay.observedDisplay)}
-                    y2={yScale(targetOverlay.observedDisplay)}
-                  />
-                  <text
-                    className="pk-regimen-obs-label"
-                    x={INNER_WIDTH - 6}
-                    y={Math.min(INNER_HEIGHT - 4, yScale(targetOverlay.observedDisplay) + 12)}
-                    textAnchor="end"
-                  >
-                    Observed {formatNumericValue(targetOverlay.observedDisplay)}{' '}
-                    {simulation.concentrationUnit}
-                  </text>
-                </g>
-              )}
-
-            {/* Target Css line (Target Css & Dose Adjustment modes) */}
-            {targetOverlay.kind === 'single-target' &&
-              targetOverlay.targetDisplay !== undefined && (
-                <g clipPath={`url(#${clipId})`}>
-                  <line
-                    data-testid="regimen-target-line"
-                    className="pk-regimen-target-line"
-                    x1={0}
-                    x2={INNER_WIDTH}
-                    y1={yScale(targetOverlay.targetDisplay)}
-                    y2={yScale(targetOverlay.targetDisplay)}
-                  />
-                  <text
-                    className="pk-regimen-ref-label"
-                    x={INNER_WIDTH - 6}
-                    y={Math.max(12, yScale(targetOverlay.targetDisplay) - 4)}
-                    textAnchor="end"
-                  >
-                    Target {formatNumericValue(targetOverlay.targetDisplay)}{' '}
-                    {simulation.concentrationUnit}
-                  </text>
-                </g>
-              )}
-
-            {/* Dose administration event ticks along x-axis */}
             {simulation.doseTimesDisplay.map((tDose, idx) => {
               const x = xScale(tDose);
               return (
@@ -273,7 +194,6 @@ export function RegimenPreviewPlot({
               );
             })}
 
-            {/* Multi-dose simulated concentration curve */}
             {curvePath && (
               <g clipPath={`url(#${clipId})`}>
                 <path
@@ -285,7 +205,6 @@ export function RegimenPreviewPlot({
               </g>
             )}
 
-            {/* Hover crosshair & point marker */}
             {hovered && hoveredCx !== null && hoveredCy !== null && (
               <g className="pk-plot-crosshair" pointerEvents="none">
                 <line x1={hoveredCx} x2={hoveredCx} y1={0} y2={INNER_HEIGHT} />
@@ -294,7 +213,6 @@ export function RegimenPreviewPlot({
               </g>
             )}
 
-            {/* Axes */}
             <line
               className="pk-plot-axis-line"
               x1={0}
@@ -304,29 +222,23 @@ export function RegimenPreviewPlot({
             />
             <line className="pk-plot-axis-line" x1={0} x2={0} y1={0} y2={INNER_HEIGHT} />
 
-            {xTicks.map((tick) => {
-              const x = xScale(tick);
-              return (
-                <g key={`x-tick-${tick}`} transform={`translate(${x}, ${INNER_HEIGHT})`}>
-                  <line className="pk-plot-tick" y2={5} />
-                  <text className="pk-plot-tick-label" y={18} textAnchor="middle">
-                    {formatScientificTick(tick)}
-                  </text>
-                </g>
-              );
-            })}
+            {xTicks.map((tick) => (
+              <g key={`x-tick-${tick}`} transform={`translate(${xScale(tick)}, ${INNER_HEIGHT})`}>
+                <line className="pk-plot-tick" y2={5} />
+                <text className="pk-plot-tick-label" y={18} textAnchor="middle">
+                  {formatScientificTick(tick)}
+                </text>
+              </g>
+            ))}
 
-            {yTicks.map((tick) => {
-              const y = yScale(tick);
-              return (
-                <g key={`y-tick-${tick}`} transform={`translate(0, ${y})`}>
-                  <line className="pk-plot-tick" x2={-5} />
-                  <text className="pk-plot-tick-label" x={-10} dy="0.32em" textAnchor="end">
-                    {formatScientificTick(tick)}
-                  </text>
-                </g>
-              );
-            })}
+            {yTicks.map((tick) => (
+              <g key={`y-tick-${tick}`} transform={`translate(0, ${yScale(tick)})`}>
+                <line className="pk-plot-tick" x2={-5} />
+                <text className="pk-plot-tick-label" x={-10} dy="0.32em" textAnchor="end">
+                  {formatScientificTick(tick)}
+                </text>
+              </g>
+            ))}
 
             <text
               className="pk-plot-axis-label"
@@ -344,15 +256,23 @@ export function RegimenPreviewPlot({
               Concentration ({simulation.concentrationUnit})
             </text>
 
-            {/* Transparent pointer capture area for interactive hover */}
             <rect
+              className="pk-regimen-hit-area"
               x={0}
               y={0}
               width={INNER_WIDTH}
               height={INNER_HEIGHT}
               fill="transparent"
+              tabIndex={0}
+              role="slider"
+              aria-label="Inspect simulated concentration–time curve with pointer or arrow keys"
+              aria-valuemin={0}
+              aria-valuemax={simulation.horizonDisplay}
+              aria-valuenow={hovered?.timeDisplay ?? 0}
               onMouseMove={handleMouseMove}
-              onMouseLeave={() => setHovered(null)}
+              onMouseLeave={() => setActiveIndex(null)}
+              onBlur={() => setActiveIndex(null)}
+              onKeyDown={handleKeyDown}
             />
           </g>
         </svg>
@@ -364,13 +284,13 @@ export function RegimenPreviewPlot({
             role="status"
             style={{ left: `${tooltipPos.leftPct}%`, top: `${tooltipPos.topPct}%` }}
           >
-            <div className="pk-tooltip-row">
+            <div className="pk-plot-tooltip-row">
               <span>Time</span>
               <strong>
                 {formatNumericValue(hovered.timeDisplay)} {simulation.timeUnit}
               </strong>
             </div>
-            <div className="pk-tooltip-row">
+            <div className="pk-plot-tooltip-row">
               <span>Predicted C</span>
               <strong>
                 {formatNumericValue(hovered.concentrationDisplay)} {simulation.concentrationUnit}

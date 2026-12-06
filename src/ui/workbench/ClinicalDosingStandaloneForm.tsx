@@ -4,7 +4,6 @@ import {
   ADMINISTRATION_ROUTE_LABELS,
   CONCENTRATION_UNITS,
   DOSE_UNITS,
-  getDerivedDisplayUnits,
   isWeightBasedDoseUnit,
   TIME_UNITS,
   type ConcentrationUnit,
@@ -16,6 +15,7 @@ import {
 } from '../../pk';
 import { formatNumericValue } from '../format';
 import {
+  getStandaloneDisplayUnits,
   type ClinicalDosingAction,
   type ClinicalDosingState,
   type ClinicalDosingTextField,
@@ -45,16 +45,14 @@ export function ClinicalDosingStandaloneForm({
   const setField = (field: ClinicalDosingTextField, value: string) =>
     onAction({ type: 'SET_FIELD', field, value });
 
-  const displayUnits = getDerivedDisplayUnits(state.standaloneUnits, {
-    bodyWeightKg: Number(state.standaloneBodyWeightInput) || 70,
-  });
+  const displayUnits = getStandaloneDisplayUnits(state);
   const requiresWeight = isWeightBasedDoseUnit(state.standaloneUnits.dose);
 
   return (
     <div className="pk-dosing-standalone-form" data-testid="clinical-dosing-standalone-form">
       <div className="pk-dosing-units-grid">
         <div className="md-field">
-          <label className="md-label" htmlFor={`${idPrefix}-time-unit`}>
+          <label className="md-field-label" htmlFor={`${idPrefix}-time-unit`}>
             Time Unit
           </label>
           <select
@@ -77,7 +75,7 @@ export function ClinicalDosingStandaloneForm({
         </div>
 
         <div className="md-field">
-          <label className="md-label" htmlFor={`${idPrefix}-conc-unit`}>
+          <label className="md-field-label" htmlFor={`${idPrefix}-conc-unit`}>
             Concentration
           </label>
           <select
@@ -100,7 +98,7 @@ export function ClinicalDosingStandaloneForm({
         </div>
 
         <div className="md-field">
-          <label className="md-label" htmlFor={`${idPrefix}-dose-unit`}>
+          <label className="md-field-label" htmlFor={`${idPrefix}-dose-unit`}>
             Dose Unit
           </label>
           <select
@@ -125,7 +123,7 @@ export function ClinicalDosingStandaloneForm({
 
       {requiresWeight && (
         <div className="md-field">
-          <label className="md-label" htmlFor={`${idPrefix}-body-weight`}>
+          <label className="md-field-label" htmlFor={`${idPrefix}-body-weight`}>
             Body Weight (kg)
           </label>
           <input
@@ -141,14 +139,14 @@ export function ClinicalDosingStandaloneForm({
       )}
 
       <div className="md-field">
-        <span className="md-label">Administration Route</span>
+        <span className="md-field-label">Administration Route</span>
         <div className="md-segmented" role="group" aria-label="Standalone Administration Route">
           {ADMINISTRATION_ROUTES.map((route) => (
             <button
               key={route}
               type="button"
               className={
-                state.standaloneRoute === route ? 'md-seg-btn md-seg-btn-active' : 'md-seg-btn'
+                state.standaloneRoute === route ? 'md-segmented-btn md-segmented-btn-active' : 'md-segmented-btn'
               }
               aria-pressed={state.standaloneRoute === route}
               onClick={() => onAction({ type: 'SET_STANDALONE_ROUTE', route })}
@@ -160,7 +158,7 @@ export function ClinicalDosingStandaloneForm({
       </div>
 
       <div className="md-field">
-        <span className="md-label">Known PK Parameter Pair</span>
+        <span className="md-field-label">Known PK Parameter Pair</span>
         <div className="md-segmented" role="group" aria-label="Standalone PK parameterization">
           {PARAM_MODE_OPTIONS.map((opt) => (
             <button
@@ -168,8 +166,8 @@ export function ClinicalDosingStandaloneForm({
               type="button"
               className={
                 state.standaloneParamMode === opt.id
-                  ? 'md-seg-btn md-seg-btn-active'
-                  : 'md-seg-btn'
+                  ? 'md-segmented-btn md-segmented-btn-active'
+                  : 'md-segmented-btn'
               }
               aria-pressed={state.standaloneParamMode === opt.id}
               onClick={() => onAction({ type: 'SET_STANDALONE_PARAM_MODE', paramMode: opt.id })}
@@ -183,7 +181,7 @@ export function ClinicalDosingStandaloneForm({
       <div className="pk-dosing-field-grid">
         {(state.standaloneParamMode === 'cl-vd' || state.standaloneParamMode === 'cl-thalf') && (
           <div className="md-field">
-            <label className="md-label" htmlFor={`${idPrefix}-cl`}>
+            <label className="md-field-label" htmlFor={`${idPrefix}-cl`}>
               Clearance CL ({displayUnits.clearance.label})
             </label>
             <input
@@ -202,7 +200,7 @@ export function ClinicalDosingStandaloneForm({
           state.standaloneParamMode === 'ke-vd' ||
           state.standaloneParamMode === 'thalf-vd') && (
           <div className="md-field">
-            <label className="md-label" htmlFor={`${idPrefix}-vd`}>
+            <label className="md-field-label" htmlFor={`${idPrefix}-vd`}>
               Volume of Distribution Vd ({displayUnits.volume.label})
             </label>
             <input
@@ -219,7 +217,7 @@ export function ClinicalDosingStandaloneForm({
 
         {state.standaloneParamMode === 'ke-vd' && (
           <div className="md-field">
-            <label className="md-label" htmlFor={`${idPrefix}-ke`}>
+            <label className="md-field-label" htmlFor={`${idPrefix}-ke`}>
               Elimination Rate ke ({displayUnits.rateConstant.label})
             </label>
             <input
@@ -237,7 +235,7 @@ export function ClinicalDosingStandaloneForm({
         {(state.standaloneParamMode === 'thalf-vd' ||
           state.standaloneParamMode === 'cl-thalf') && (
           <div className="md-field">
-            <label className="md-label" htmlFor={`${idPrefix}-thalf`}>
+            <label className="md-field-label" htmlFor={`${idPrefix}-thalf`}>
               Half-Life t½ ({displayUnits.halfLife.label})
             </label>
             <input
@@ -255,7 +253,7 @@ export function ClinicalDosingStandaloneForm({
         {state.standaloneRoute === 'extravascular' && (
           <>
             <div className="md-field">
-              <label className="md-label" htmlFor={`${idPrefix}-bioavailability`}>
+              <label className="md-field-label" htmlFor={`${idPrefix}-bioavailability`}>
                 Bioavailability F (0–1)
               </label>
               <input
@@ -269,7 +267,7 @@ export function ClinicalDosingStandaloneForm({
               />
             </div>
             <div className="md-field">
-              <label className="md-label" htmlFor={`${idPrefix}-ka`}>
+              <label className="md-field-label" htmlFor={`${idPrefix}-ka`}>
                 Absorption Rate ka (optional, {displayUnits.rateConstant.label})
               </label>
               <input
@@ -287,7 +285,7 @@ export function ClinicalDosingStandaloneForm({
 
         {state.standaloneRoute === 'iv-infusion' && (
           <div className="md-field">
-            <label className="md-label" htmlFor={`${idPrefix}-tinf`}>
+            <label className="md-field-label" htmlFor={`${idPrefix}-tinf`}>
               Infusion Duration T_inf (optional, {displayUnits.time.label})
             </label>
             <input

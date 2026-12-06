@@ -1,5 +1,6 @@
 import { type ResolvedLinearPkParameters } from './clinicalDosingTypes';
 import { isPositiveFinite } from './linearClinicalParams';
+import { resolveValidInfusionDuration } from './types';
 
 export const STANDARD_CLINICAL_INTERVALS_HOURS = [
   1, 2, 3, 4, 6, 8, 12, 18, 24, 36, 48, 72, 96, 120, 168,
@@ -15,6 +16,10 @@ export function formatCompactCleanNumber(value: number): string {
   return String(Number(value.toPrecision(5)));
 }
 
+function formatIntervalSuffix(intervalDisplay: number | null, timeUnit: string): string {
+  return intervalDisplay !== null ? ` q${formatCompactCleanNumber(intervalDisplay)}${timeUnit}` : '';
+}
+
 /**
  * Format an exact signed dose or rate delta for bedside readability, e.g.,
  * "+150 mg q12h", "-200 mg q12h", "0 mg q12h", or "+25 mg/h".
@@ -27,9 +32,7 @@ export function formatSignedDoseDelta(
 ): string {
   const sign = deltaDisplay > 1e-12 ? '+' : deltaDisplay < -1e-12 ? '-' : '';
   const magnitude = formatCompactCleanNumber(Math.abs(deltaDisplay));
-  const suffix =
-    intervalDisplay !== null ? ` q${formatCompactCleanNumber(intervalDisplay)}${timeUnit}` : '';
-  return `${sign}${magnitude} ${unit}${suffix}`;
+  return `${sign}${magnitude} ${unit}${formatIntervalSuffix(intervalDisplay, timeUnit)}`;
 }
 
 export function formatRegimenLabel(
@@ -38,10 +41,7 @@ export function formatRegimenLabel(
   intervalDisplay: number | null,
   timeUnit: string,
 ): string {
-  const valueStr = formatCompactCleanNumber(doseOrRateDisplay);
-  const suffix =
-    intervalDisplay !== null ? ` q${formatCompactCleanNumber(intervalDisplay)}${timeUnit}` : '';
-  return `${valueStr} ${unit}${suffix}`;
+  return `${formatCompactCleanNumber(doseOrRateDisplay)} ${unit}${formatIntervalSuffix(intervalDisplay, timeUnit)}`;
 }
 
 /**
@@ -65,6 +65,37 @@ export function suggestPracticalDosingIntervalHours(
 }
 
 /**
+ * Unit-dose steady-state peak and trough concentration response (baseConc per mg)
+ * for 1-compartment IV bolus, rapid-absorption extravascular, or intermittent IV infusion.
+ */
+export function computeBolusOrInfusionUnitExtrema(
+  params: ResolvedLinearPkParameters,
+  intervalHours: number,
+  infusionDurationHours: number | null,
+): { readonly peakPerMg: number; readonly troughPerMg: number } {
+  const { clBase, vdBase, keBase, bioavailability, route } = params;
+  const oneMinusExpKeTau = -Math.expm1(-keBase * intervalHours);
+
+  if (
+    route === 'iv-infusion' &&
+    infusionDurationHours !== null &&
+    infusionDurationHours > 0 &&
+    infusionDurationHours < intervalHours
+  ) {
+    const oneMinusExpKeTinf = -Math.expm1(-keBase * infusionDurationHours);
+    const peakPerMg =
+      (bioavailability / (clBase * infusionDurationHours)) *
+      (oneMinusExpKeTinf / oneMinusExpKeTau);
+    const troughPerMg = peakPerMg * Math.exp(-keBase * (intervalHours - infusionDurationHours));
+    return { peakPerMg, troughPerMg };
+  }
+
+  const peakPerMg = bioavailability / (vdBase * oneMinusExpKeTau);
+  const troughPerMg = peakPerMg * Math.exp(-keBase * intervalHours);
+  return { peakPerMg, troughPerMg };
+}
+
+/**
  * Analytical steady-state peak, trough, and average concentration (in base units)
  * for an intermittent linear 1-compartment regimen (IV bolus, intermittent IV infusion,
  * or 1-compartment extravascular with optional first-order absorption ka).
@@ -77,25 +108,11 @@ export function computeIntermittentSteadyStateExtrema(
 ): { readonly peakBase: number; readonly troughBase: number; readonly avgBase: number } {
   const { clBase, vdBase, keBase, bioavailability, kaBase, route } = params;
   const avgBase = (bioavailability * maintenanceDoseMg) / (clBase * intervalHours);
-  const oneMinusExpKeTau = -Math.expm1(-keBase * intervalHours);
-
-  if (
-    route === 'iv-infusion' &&
-    infusionDurationHours !== null &&
-    infusionDurationHours > 0 &&
-    infusionDurationHours < intervalHours
-  ) {
-    const oneMinusExpKeTinf = -Math.expm1(-keBase * infusionDurationHours);
-    const peakBase =
-      ((bioavailability * maintenanceDoseMg) / (clBase * infusionDurationHours)) *
-      (oneMinusExpKeTinf / oneMinusExpKeTau);
-    const troughBase = peakBase * Math.exp(-keBase * (intervalHours - infusionDurationHours));
-    return { peakBase, troughBase, avgBase };
-  }
 
   if (route === 'extravascular' && kaBase !== null && kaBase > 0) {
     const scale = (bioavailability * maintenanceDoseMg) / vdBase;
     const delta = kaBase - keBase;
+    const oneMinusExpKeTau = -Math.expm1(-keBase * intervalHours);
     const oneMinusExpKaTau = -Math.expm1(-kaBase * intervalHours);
 
     if (Math.abs(delta) > 1e-6) {
@@ -136,9 +153,16 @@ export function computeIntermittentSteadyStateExtrema(
     };
   }
 
-  const peakBase = (bioavailability * maintenanceDoseMg) / (vdBase * oneMinusExpKeTau);
-  const troughBase = peakBase * Math.exp(-keBase * intervalHours);
-  return { peakBase, troughBase, avgBase };
+  const { peakPerMg, troughPerMg } = computeBolusOrInfusionUnitExtrema(
+    params,
+    intervalHours,
+    infusionDurationHours,
+  );
+  return {
+    peakBase: maintenanceDoseMg * peakPerMg,
+    troughBase: maintenanceDoseMg * troughPerMg,
+    avgBase,
+  };
 }
 
 export function resolveEffectiveInfusionDurationHours(
@@ -149,13 +173,14 @@ export function resolveEffectiveInfusionDurationHours(
     return { hours: null, error: null };
   }
   if (overrideDisplay !== undefined && overrideDisplay !== null) {
-    if (!isPositiveFinite(overrideDisplay)) {
+    const valid = resolveValidInfusionDuration(overrideDisplay);
+    if (valid === null) {
       return {
         hours: null,
         error: `Infusion duration T_inf must be positive (${params.displayUnits.time.label}).`,
       };
     }
-    return { hours: params.displayUnits.time.toBase(overrideDisplay), error: null };
+    return { hours: params.displayUnits.time.toBase(valid), error: null };
   }
   return { hours: params.infusionDurationBase, error: null };
 }

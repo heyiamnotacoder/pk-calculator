@@ -8,9 +8,11 @@ import {
 import {
   clinicalDosingReducer,
   createInitialClinicalDosingState,
+} from './clinicalDosingReducer';
+import {
   selectActiveClinicalDosingView,
   selectEffectiveSourceMode,
-} from './clinicalDosingReducer';
+} from './clinicalDosingViewSelector';
 
 describe('clinicalDosingReducer', () => {
   it('auto-selects standalone mode when no Concentration–Time Profile is loaded', () => {
@@ -93,5 +95,21 @@ describe('clinicalDosingReducer', () => {
     expect(view.simulation!.steadyStateAvgDisplay).toBeCloseTo(15, 4);
     const lastPt = view.simulation!.points[view.simulation!.points.length - 1]!;
     expect(lastPt.concentrationDisplay).toBeCloseTo(15, 0);
+  });
+
+  it('surfaces a validation error instead of falling back to defaults when optional override text is malformed', () => {
+    let state = createInitialClinicalDosingState();
+    state = clinicalDosingReducer(state, { type: 'SET_STANDALONE_ROUTE', route: 'extravascular' });
+    state = clinicalDosingReducer(state, { type: 'SET_FIELD', field: 'standaloneClInput', value: '3' });
+    state = clinicalDosingReducer(state, { type: 'SET_FIELD', field: 'standaloneVdInput', value: '35' });
+    state = clinicalDosingReducer(state, {
+      type: 'SET_FIELD',
+      field: 'standaloneBioavailabilityInput',
+      value: 'abc',
+    });
+
+    const view = selectActiveClinicalDosingView(state, extractLinkedLinearParameters(null, null));
+    expect(view.standaloneResolution?.valid).toBe(false);
+    expect(view.standaloneResolution?.errors.some((e) => /bioavailability/i.test(e))).toBe(true);
   });
 });

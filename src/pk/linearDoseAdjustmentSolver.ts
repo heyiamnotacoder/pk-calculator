@@ -79,6 +79,10 @@ export function solveLinearDoseAdjustment(
 
   const rateUnit = `${du.dose.label}/${du.time.label}`;
 
+  if (query.regimenStyle === 'continuous-infusion' && params?.route === 'extravascular') {
+    errors.push('Continuous IV infusion adjustment requires an IV Administration Route.');
+  }
+
   if (!isPositiveFinite(query.currentDoseOrRateDisplay)) {
     errors.push(
       query.regimenStyle === 'continuous-infusion'
@@ -125,7 +129,8 @@ export function solveLinearDoseAdjustment(
   const cTargetBase = du.concentration.toBase(query.targetCssDisplay!);
   const ratio = cTargetBase / cObsBase;
   const percentChange = (ratio - 1) * 100;
-  const bioavailability = params?.bioavailability ?? 1;
+  const bioavailability =
+    query.regimenStyle === 'continuous-infusion' ? 1 : (params?.bioavailability ?? 1);
 
   let currentQty: LinearDosingQuantity;
   let newQty: LinearDosingQuantity;

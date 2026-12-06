@@ -4,10 +4,8 @@ import {
 } from '../../pk';
 import { RegimenPreviewPlot } from '../charts/RegimenPreviewPlot';
 import { formatNumericValue } from '../format';
-import {
-  type ActiveClinicalDosingView,
-  type ClinicalDosingState,
-} from './clinicalDosingReducer';
+import { type ClinicalDosingState } from './clinicalDosingReducer';
+import { type ActiveClinicalDosingView } from './clinicalDosingViewSelector';
 
 export interface ClinicalDosingResultsPanelProps {
   readonly state: ClinicalDosingState;
@@ -119,7 +117,11 @@ export function ClinicalDosingResultsPanel({ state, view }: ClinicalDosingResult
                   {formatNumericValue(cssSolution.loadingDose.display)}{' '}
                   {cssSolution.loadingDose.unit}
                 </strong>
-                <span className="pk-dosing-hero-sub">LD = Vd × Css,avg / F</span>
+                <span className="pk-dosing-hero-sub">
+                  {cssSolution.regimenStyle === 'continuous-infusion'
+                    ? 'LD = Vd × Css'
+                    : 'LD = MD / (1 − e^(−ke·τ))'}
+                </span>
               </div>
             )}
 
