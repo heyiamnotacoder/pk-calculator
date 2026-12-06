@@ -1,6 +1,7 @@
 import { createBlankProfile, createObservation, parseConcentrationInput } from './profile';
 import {
   DEFAULT_BLQ_POLICY,
+  DEFAULT_TRAPEZOIDAL_RULE,
   type BlqPolicy,
   type ConcentrationTimeProfile,
   type ConcentrationUnit,
@@ -8,6 +9,7 @@ import {
   type Observation,
   type ProfileUnits,
   type TimeUnit,
+  type TrapezoidalRule,
 } from './types';
 
 export type TabularDelimiter = ',' | '\t' | ';';
@@ -39,6 +41,7 @@ export interface BaseTabularImportOptions {
   readonly fallbackSubjectId?: string;
   readonly fallbackDose?: number | null;
   readonly blqPolicy?: BlqPolicy;
+  readonly trapezoidalRule?: TrapezoidalRule;
   readonly label?: string;
 }
 
@@ -620,6 +623,7 @@ export function buildProfileFromTable(
         : {}),
     units: resolvedUnits,
     blqPolicy: options.blqPolicy ?? DEFAULT_BLQ_POLICY,
+    trapezoidalRule: options.trapezoidalRule ?? DEFAULT_TRAPEZOIDAL_RULE,
     dosingEvents: [{ id: 'dose-1', time: 0, amount: finalDose }],
     observations,
   });

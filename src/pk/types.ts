@@ -16,6 +16,10 @@ export const BLQ_POLICIES = ['regulatory', 'omit-all'] as const;
 export type BlqPolicy = (typeof BLQ_POLICIES)[number];
 export const DEFAULT_BLQ_POLICY: BlqPolicy = 'regulatory';
 
+export const TRAPEZOIDAL_RULES = ['linear-up-log-down', 'linear'] as const;
+export type TrapezoidalRule = (typeof TRAPEZOIDAL_RULES)[number];
+export const DEFAULT_TRAPEZOIDAL_RULE: TrapezoidalRule = 'linear-up-log-down';
+
 export type BlqObservationPosition =
   | 'leading'
   | 'embedded-pre-tmax'
@@ -74,6 +78,7 @@ export interface ConcentrationTimeProfile {
   readonly label?: string;
   readonly units: ProfileUnits;
   readonly blqPolicy: BlqPolicy;
+  readonly trapezoidalRule?: TrapezoidalRule;
   readonly dosingEvents: readonly DosingEvent[];
   readonly bodyWeightKg: number | null;
   readonly molecularWeightGPerMol?: number | null;

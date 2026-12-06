@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { createBlankProfile, createObservation } from '../../pk';
+import { describe, expect, it, vi } from 'vitest';
+import { computeNca, createBlankProfile, createObservation, loadPresetProfile } from '../../pk';
 import { ConcentrationTimePlot } from './ConcentrationTimePlot';
 
 describe('ConcentrationTimePlot (D3/SVG Linear & Semi-Log)', () => {
@@ -108,5 +108,69 @@ describe('ConcentrationTimePlot (D3/SVG Linear & Semi-Log)', () => {
     expect(trailSemiLog).toHaveAttribute('data-blq-disposition', 'blq-omitted');
     expect(leadSemiLog.getAttribute('transform')).not.toContain('NaN');
     expect(trailSemiLog.getAttribute('transform')).not.toContain('NaN');
+  });
+
+  it('highlights Terminal Phase observations alongside the terminal regression line', () => {
+    const profile = loadPresetProfile('2comp-iv-bolus');
+    const nca = computeNca(profile);
+
+    render(
+      <ConcentrationTimePlot
+        profile={profile}
+        scale="semi-log"
+        terminalPhase={nca.terminalPhase}
+      />,
+    );
+
+    const regLine = screen.getByTestId('terminal-regression-line');
+    expect(regLine).toBeInTheDocument();
+    expect(regLine.getAttribute('d')).toBeTruthy();
+    expect(regLine.getAttribute('d')).not.toContain('NaN');
+
+    const terminalId = nca.terminalPhase.selectedIds[0]!;
+    expect(screen.getByTestId(`obs-point-active-${terminalId}`)).toHaveAttribute(
+      'data-terminal',
+      'true',
+    );
+    expect(screen.getByTestId('obs-point-active-obs-1')).toHaveAttribute('data-terminal', 'false');
+  });
+
+  it('invokes onClickObservation when an Observation marker is clicked', () => {
+    const profile = loadPresetProfile('2comp-iv-bolus');
+    const nca = computeNca(profile);
+    const onClickObservation = vi.fn();
+
+    render(
+      <ConcentrationTimePlot
+        profile={profile}
+        scale="semi-log"
+        terminalPhase={nca.terminalPhase}
+        interactionMode="outlier"
+        onClickObservation={onClickObservation}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('obs-point-active-obs-1'));
+    expect(onClickObservation).toHaveBeenCalledWith('obs-1');
+  });
+
+  it('invokes onClickObservation when Enter is pressed on a focused Observation marker', () => {
+    const profile = loadPresetProfile('2comp-iv-bolus');
+    const nca = computeNca(profile);
+    const onClickObservation = vi.fn();
+
+    render(
+      <ConcentrationTimePlot
+        profile={profile}
+        scale="semi-log"
+        terminalPhase={nca.terminalPhase}
+        interactionMode="outlier"
+        onClickObservation={onClickObservation}
+      />,
+    );
+
+    const terminalId = nca.terminalPhase.selectedIds[0]!;
+    fireEvent.keyDown(screen.getByTestId(`obs-point-active-${terminalId}`), { key: 'Enter' });
+    expect(onClickObservation).toHaveBeenCalledWith(terminalId);
   });
 });
