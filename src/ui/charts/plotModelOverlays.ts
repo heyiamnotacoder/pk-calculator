@@ -2,6 +2,8 @@ import { type ScaleLinear, type ScaleLogarithmic } from 'd3-scale';
 import { line } from 'd3-shape';
 import {
   evaluateCandidateDisplay,
+  getCandidateInfusionDurationDisplay,
+  getCandidatePeakHintDisplay,
   type FeatheringLineDisplay,
   type FeatheringResult,
   type ModelCandidateResult,
@@ -72,23 +74,6 @@ function buildExponentialSemiLogPath(
   return buildCoordPath(coords) ?? null;
 }
 
-function getCandidatePeakHint(candidate: ModelCandidateResult): number | null {
-  const curve = candidate.curveDisplay;
-  if (!curve) {
-    return evaluateCandidateDisplay(candidate, 0);
-  }
-  if (curve.kind === 'iv-bolus') {
-    return evaluateCandidateDisplay(candidate, 0);
-  }
-  if (curve.kind === 'iv-infusion') {
-    return evaluateCandidateDisplay(candidate, curve.infusionDuration);
-  }
-  const delta = curve.ka - curve.ke;
-  const tPeak =
-    Math.abs(delta) > 1e-6 ? Math.log(curve.ka / curve.ke) / delta : 1 / Math.max(curve.ke, 1e-6);
-  return tPeak > 0 && Number.isFinite(tPeak) ? evaluateCandidateDisplay(candidate, tPeak) : null;
-}
-
 export function getFittedLinearUpperHint(
   modelOverlay: PlotModelOverlay | null | undefined,
   observedMax: number,
@@ -97,7 +82,7 @@ export function getFittedLinearUpperHint(
   if (!candidate || candidate.status !== 'fitted') {
     return observedMax;
   }
-  const peak = getCandidatePeakHint(candidate);
+  const peak = getCandidatePeakHintDisplay(candidate);
   if (peak !== null && Number.isFinite(peak) && peak > observedMax && peak <= observedMax * 2.5) {
     return peak;
   }
@@ -118,7 +103,7 @@ export function getOverlaySemiLogBounds(
 
   const candidate = modelOverlay.activeCandidate;
   if (candidate && candidate.status === 'fitted') {
-    const peak = getCandidatePeakHint(candidate);
+    const peak = getCandidatePeakHintDisplay(candidate);
     if (peak !== null && Number.isFinite(peak) && peak > maxConc && peak <= observedMax * 2.5) {
       maxConc = peak;
     }
@@ -152,7 +137,7 @@ function buildSampleTimes(maxTime: number, candidate: ModelCandidateResult): rea
     times.push((i / (sampleCount - 1)) * maxTime);
   }
   // Ensure the sharp IV infusion cusp at t = T_inf is sampled explicitly
-  const tInf = candidate.infusionDurationDisplay;
+  const tInf = getCandidateInfusionDurationDisplay(candidate);
   if (tInf !== null && Number.isFinite(tInf) && tInf > 0 && tInf < maxTime) {
     times.push(tInf);
     times.sort((a, b) => a - b);

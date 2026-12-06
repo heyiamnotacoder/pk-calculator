@@ -7,6 +7,8 @@ import {
 } from './terminalPhase';
 import {
   DEFAULT_TRAPEZOIDAL_RULE,
+  resolveValidBioavailability,
+  resolveValidInfusionDuration,
   TRAPEZOIDAL_RULES,
   type AdministrationRoute,
   type ConcentrationTimeProfile,
@@ -286,15 +288,8 @@ export function computeNca(
   const aumcInfBase = aumcExtrapBase !== null ? aumcLastBase + aumcExtrapBase : null;
 
   const rawInfusionDurationHours =
-    primaryDose.infusionDurationHours !== undefined &&
-    Number.isFinite(primaryDose.infusionDurationHours) &&
-    primaryDose.infusionDurationHours > 0
-      ? primaryDose.infusionDurationHours
-      : options?.inferredInfusionDurationHours !== undefined &&
-          Number.isFinite(options.inferredInfusionDurationHours) &&
-          options.inferredInfusionDurationHours > 0
-        ? options.inferredInfusionDurationHours
-        : null;
+    resolveValidInfusionDuration(primaryDose.infusionDurationHours) ??
+    resolveValidInfusionDuration(options?.inferredInfusionDurationHours);
 
   const infusionDurationHours =
     effectiveRoute === 'iv-infusion' ? rawInfusionDurationHours : null;
@@ -306,13 +301,7 @@ export function computeNca(
       : null;
 
   const extravascularRoute = effectiveRoute === 'extravascular';
-  const bioavailability =
-    primaryDose.bioavailability !== undefined &&
-    Number.isFinite(primaryDose.bioavailability) &&
-    primaryDose.bioavailability > 0 &&
-    primaryDose.bioavailability <= 1
-      ? primaryDose.bioavailability
-      : null;
+  const bioavailability = resolveValidBioavailability(primaryDose.bioavailability);
   const apparentParameters = extravascularRoute && bioavailability === null;
   const effectiveDoseMg =
     primaryDose.amountMg * (extravascularRoute ? (bioavailability ?? 1) : 1);

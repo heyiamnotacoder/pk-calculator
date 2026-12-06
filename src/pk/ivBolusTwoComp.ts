@@ -5,13 +5,18 @@ import {
 import {
   buildDiagnosticWarnings,
   buildSkippedCandidate,
-  evaluateIvBolusMacro,
+  evaluateCurveParameters,
   MIN_TWO_COMP_OBSERVATIONS,
   type ModelCandidateResult,
+  type ModelCurveParameters,
   type ModelMacroParameters,
 } from './compartmentalTypes';
 import { type FeatheringResult } from './feathering';
-import { solveLevenbergMarquardt, type LevenbergMarquardtResult } from './levenbergMarquardt';
+import {
+  runMultiSeedLevenbergMarquardt,
+  solveLevenbergMarquardt,
+  type LevenbergMarquardtResult,
+} from './levenbergMarquardt';
 import {
   buildResiduals,
   computeFitMetrics,
@@ -117,14 +122,9 @@ export function fitIvBolusTwoCompartment(args: {
     Math.sqrt(computeObservationWeight(pt.concentrationBase, weightingScheme)),
   );
   const seeds = buildTwoCompInitialSeeds(feathering, oneCompBase);
-
-  let bestLm = runTwoCompLm(seeds[0]!, activePoints, sqrtWeights);
-  for (let s = 1; s < seeds.length; s += 1) {
-    const candidateLm = runTwoCompLm(seeds[s]!, activePoints, sqrtWeights);
-    if (Number.isFinite(candidateLm.sse) && candidateLm.sse < bestLm.sse) {
-      bestLm = candidateLm;
-    }
-  }
+  const bestLm = runMultiSeedLevenbergMarquardt(seeds, (seed) =>
+    runTwoCompLm(seed, activePoints, sqrtWeights),
+  );
 
   let A = Math.exp(bestLm.params[0]!);
   let alpha = Math.exp(bestLm.params[1]!);
@@ -136,15 +136,16 @@ export function fitIvBolusTwoCompartment(args: {
     [alpha, beta] = [beta, alpha];
   }
 
-  const macroBase: ModelMacroParameters = { A, alpha, B, beta };
-  const macroDisplay: ModelMacroParameters = {
+  const curveBase: ModelCurveParameters = { kind: 'iv-bolus', A, alpha, B, beta };
+  const curveDisplay: ModelCurveParameters = {
+    kind: 'iv-bolus',
     A: displayUnits.concentration.fromBase(A),
     alpha: displayUnits.rateConstant.fromBase(alpha),
     B: displayUnits.concentration.fromBase(B),
     beta: displayUnits.rateConstant.fromBase(beta),
   };
 
-  const predictionsBase = activePoints.map((pt) => evaluateIvBolusMacro(macroBase, pt.timeHours));
+  const predictionsBase = activePoints.map((pt) => evaluateCurveParameters(curveBase, pt.timeHours));
   const residuals = buildResiduals(activePoints, predictionsBase, weightingScheme, displayUnits);
   const runsTest = computeRunsTest(residuals);
   const metrics = computeFitMetrics(residuals, 4, bestLm.iterations, bestLm.converged);
@@ -198,13 +199,8 @@ export function fitIvBolusTwoCompartment(args: {
     rank: null,
     identifiable,
     apparentParameters: false,
-    infusionDurationBase: null,
-    infusionDurationDisplay: null,
-    flipFlopDetected: false,
-    curveBase: { kind: 'iv-bolus', ...macroBase },
-    curveDisplay: { kind: 'iv-bolus', ...macroDisplay },
-    macroBase,
-    macroDisplay,
+    curveBase,
+    curveDisplay,
     parameters: toParameterMap(parameterList),
     metrics,
     residuals,

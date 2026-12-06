@@ -14,6 +14,7 @@ import {
 import {
   createInitialWorkbenchState,
   parseOptionalFiniteNumber,
+  parseOptionalPositiveNumber,
   profileToMeta,
   selectActiveProfile,
   type ProfileMetaState,
@@ -209,15 +210,31 @@ function applyWorkbenchTransition(
           ...state.meta,
           dosingEvents: [nextPrimary, ...restDoses],
         },
+        infusionDurationInput: action.route === 'iv-infusion' ? state.infusionDurationInput : '',
+        bioavailabilityInput: action.route === 'extravascular' ? state.bioavailabilityInput : '',
+        flipFlopMode: action.route === 'extravascular' ? state.flipFlopMode : false,
         selectedModelOverride: null,
       };
     }
 
-    case 'SET_INFUSION_DURATION_INPUT':
+    case 'SET_INFUSION_DURATION_INPUT': {
+      const [firstDose, ...restDoses] = state.meta.dosingEvents;
+      const baseDose = firstDose ?? { id: 'dose-1', time: 0, amount: null };
+      const shouldConfirmInfusionRoute =
+        baseDose.route === undefined && parseOptionalPositiveNumber(action.raw) !== null;
       return {
         ...state,
         infusionDurationInput: action.raw,
+        ...(shouldConfirmInfusionRoute
+          ? {
+              meta: {
+                ...state.meta,
+                dosingEvents: [{ ...baseDose, route: 'iv-infusion' as const }, ...restDoses],
+              },
+            }
+          : {}),
       };
+    }
 
     case 'RESET_INFUSION_DURATION':
       return {

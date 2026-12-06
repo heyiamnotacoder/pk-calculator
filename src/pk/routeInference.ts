@@ -3,7 +3,11 @@ import { solveIvInfusionOneCompCore } from './ivInfusionOneComp';
 import { buildTwoCompInfusionSeeds, solveIvInfusionTwoCompCore } from './ivInfusionTwoComp';
 import { computeObservationWeight } from './modelDiagnostics';
 import { type QuantifiablePoint, type TerminalPhaseResult } from './terminalPhase';
-import { type AdministrationRoute, type WeightingScheme } from './types';
+import {
+  ADMINISTRATION_ROUTE_LABELS,
+  type AdministrationRoute,
+  type WeightingScheme,
+} from './types';
 
 export type TrajectoryShape = 'monotonically-declining' | 'rising-then-declining';
 
@@ -63,12 +67,7 @@ export function buildRouteRationale(args: {
   readonly timeUnit: string;
 }): string {
   const { mode, trajectoryShape, resolvedRoute, tFirstDisplay, tMaxDisplay, timeUnit } = args;
-  const routeName =
-    resolvedRoute === 'iv-bolus'
-      ? 'IV Bolus'
-      : resolvedRoute === 'iv-infusion'
-        ? 'IV Infusion'
-        : 'Extravascular';
+  const routeName = ADMINISTRATION_ROUTE_LABELS[resolvedRoute];
 
   if (mode === 'manual') {
     return `Manual Administration Route override active (${routeName}); evaluating ${routeName} Structural Models.`;

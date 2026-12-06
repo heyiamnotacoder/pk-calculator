@@ -13,10 +13,26 @@ export type ConcentrationDimension = 'mass-per-volume' | 'molar';
 export const ADMINISTRATION_ROUTES = ['iv-bolus', 'iv-infusion', 'extravascular'] as const;
 export type AdministrationRoute = (typeof ADMINISTRATION_ROUTES)[number];
 
+export const ADMINISTRATION_ROUTE_LABELS: Readonly<Record<AdministrationRoute, string>> = {
+  'iv-bolus': 'IV Bolus',
+  'iv-infusion': 'IV Infusion',
+  extravascular: 'Extravascular',
+};
+
 export function isAdministrationRoute(value: unknown): value is AdministrationRoute {
   return (
     typeof value === 'string' && (ADMINISTRATION_ROUTES as readonly string[]).includes(value)
   );
+}
+
+/** Shared validator for positive finite infusion durations (> 0). */
+export function resolveValidInfusionDuration(value: number | undefined): number | null {
+  return value !== undefined && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** Shared validator for bioavailability F in (0, 1]. */
+export function resolveValidBioavailability(value: number | undefined): number | null {
+  return value !== undefined && Number.isFinite(value) && value > 0 && value <= 1 ? value : null;
 }
 
 export const BLQ_POLICIES = ['regulatory', 'omit-all'] as const;

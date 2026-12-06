@@ -27,11 +27,8 @@ export interface PeeledResidualPoint {
   readonly residualDisplay: number;
 }
 
-export type FeatheringPhaseKind = 'distribution' | 'absorption';
-
 export interface FeatheringResult {
   readonly status: 'valid-2comp' | 'valid-absorption' | 'terminal-only' | 'unavailable';
-  readonly phaseKind: FeatheringPhaseKind | null;
   readonly reason: string | null;
   readonly terminalObservationIds: readonly string[];
   readonly terminalLineBase: ExponentialLineBase | null;
@@ -90,7 +87,6 @@ function buildUnavailableFeathering(
 ): FeatheringResult {
   return {
     status: 'unavailable',
-    phaseKind: null,
     reason: 'A valid declining Terminal Phase (λz) is required to anchor Feathering.',
     terminalObservationIds: [],
     terminalLineBase: null,
@@ -114,7 +110,6 @@ function buildTerminalOnlyFeathering(args: {
 }): FeatheringResult {
   return {
     status: 'terminal-only',
-    phaseKind: null,
     reason: args.reason,
     terminalObservationIds: args.terminalObservationIds,
     terminalLineBase: args.terminalLineBase,
@@ -132,7 +127,7 @@ function runResidualPeeling(args: {
   readonly activePoints: readonly QuantifiablePoint[];
   readonly terminalPhase: TerminalPhaseResult;
   readonly displayUnits: DerivedDisplayUnits;
-  readonly phaseKind: FeatheringPhaseKind;
+  readonly phaseKind: 'distribution' | 'absorption';
   readonly minTimeBase: number;
   readonly lineStartBase: number;
   readonly fewPointsReason: string;
@@ -275,7 +270,6 @@ function runResidualPeeling(args: {
   if (phaseKind === 'absorption') {
     return {
       status: 'valid-absorption',
-      phaseKind: 'absorption',
       reason: null,
       terminalObservationIds: terminalPhase.selectedIds,
       terminalLineBase,
@@ -291,7 +285,6 @@ function runResidualPeeling(args: {
 
   return {
     status: 'valid-2comp',
-    phaseKind: 'distribution',
     reason: null,
     terminalObservationIds: terminalPhase.selectedIds,
     terminalLineBase,

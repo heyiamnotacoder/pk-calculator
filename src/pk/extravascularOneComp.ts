@@ -11,7 +11,12 @@ import {
   type ModelWarning,
 } from './compartmentalTypes';
 import { type FeatheringResult } from './feathering';
-import { solveLevenbergMarquardt, type LevenbergMarquardtResult } from './levenbergMarquardt';
+import {
+  estimateWeightedLinearScale,
+  runMultiSeedLevenbergMarquardt,
+  solveLevenbergMarquardt,
+  type LevenbergMarquardtResult,
+} from './levenbergMarquardt';
 import {
   buildResiduals,
   computeFitMetrics,
@@ -19,6 +24,7 @@ import {
   computeRunsTest,
 } from './modelDiagnostics';
 import { computeParameterCovariance, toParameterMap } from './parameterUncertainty';
+import { summarizeTrajectoryPeak } from './routeInference';
 import { type QuantifiablePoint } from './terminalPhase';
 import { type DerivedDisplayUnits, type WeightingScheme } from './types';
 
@@ -60,27 +66,6 @@ function evaluateBatemanDerivatives(
   return [factor, dCdKa, dCdKe];
 }
 
-function estimateDoseOverVdSeed(
-  activePoints: readonly QuantifiablePoint[],
-  ka: number,
-  ke: number,
-  sqrtWeights: readonly number[],
-): number {
-  let num = 0;
-  let den = 0;
-  for (let i = 0; i < activePoints.length; i += 1) {
-    const pt = activePoints[i]!;
-    const w = sqrtWeights[i]! * sqrtWeights[i]!;
-    const f = evaluateBatemanFactor(ka, ke, pt.timeHours);
-    num += w * pt.concentrationBase * f;
-    den += w * f * f;
-  }
-  if (den > 0 && Number.isFinite(num / den) && num / den > 0) {
-    return num / den;
-  }
-  return Math.max(activePoints[0]?.concentrationBase ?? 1, 1e-3);
-}
-
 function buildExtravascularSeeds(args: {
   readonly activePoints: readonly QuantifiablePoint[];
   readonly feathering: FeatheringResult;
@@ -93,7 +78,11 @@ function buildExtravascularSeeds(args: {
   const addSeed = (ka: number, ke: number) => {
     const clampedKa = Math.max(ka, 1e-4);
     const clampedKe = Math.max(ke, 1e-4);
-    const scale = estimateDoseOverVdSeed(activePoints, clampedKa, clampedKe, sqrtWeights);
+    const scale = estimateWeightedLinearScale(
+      activePoints,
+      (t) => evaluateBatemanFactor(clampedKa, clampedKe, t),
+      sqrtWeights,
+    );
     seeds.push([scale, clampedKa, clampedKe]);
   };
 
@@ -108,15 +97,8 @@ function buildExtravascularSeeds(args: {
   }
 
   const baseSlow = feathering.terminalLineBase?.rate ?? feathering.oneCompInitialBase?.alpha ?? 0.1;
-  let tMax = activePoints[0]!.timeHours;
-  let cMax = activePoints[0]!.concentrationBase;
-  for (const pt of activePoints) {
-    if (pt.concentrationBase > cMax) {
-      cMax = pt.concentrationBase;
-      tMax = pt.timeHours;
-    }
-  }
-  const approxFast = tMax > 0 ? Math.max(baseSlow * 2.5, 1.5 / tMax) : baseSlow * 5;
+  const { tMaxBase } = summarizeTrajectoryPeak(activePoints);
+  const approxFast = tMaxBase > 0 ? Math.max(baseSlow * 2.5, 1.5 / tMaxBase) : baseSlow * 5;
 
   if (flipFlop) {
     addSeed(baseSlow, approxFast);
@@ -206,13 +188,9 @@ export function fitExtravascularOneCompartment(args: {
     flipFlop,
   });
 
-  let bestLm = runExtravascularLm(seeds[0]!, activePoints, sqrtWeights);
-  for (let s = 1; s < seeds.length; s += 1) {
-    const candidateLm = runExtravascularLm(seeds[s]!, activePoints, sqrtWeights);
-    if (Number.isFinite(candidateLm.sse) && candidateLm.sse < bestLm.sse) {
-      bestLm = candidateLm;
-    }
-  }
+  const bestLm = runMultiSeedLevenbergMarquardt(seeds, (seed) =>
+    runExtravascularLm(seed, activePoints, sqrtWeights),
+  );
 
   let doseOverVd = Math.exp(bestLm.params[0]!);
   let ka = Math.exp(bestLm.params[1]!);
@@ -301,13 +279,8 @@ export function fitExtravascularOneCompartment(args: {
     rank: null,
     identifiable,
     apparentParameters,
-    infusionDurationBase: null,
-    infusionDurationDisplay: null,
-    flipFlopDetected,
     curveBase,
     curveDisplay,
-    macroBase: null,
-    macroDisplay: null,
     parameters: toParameterMap(parameterList),
     metrics,
     residuals,

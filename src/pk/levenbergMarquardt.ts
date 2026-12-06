@@ -204,3 +204,39 @@ export function solveLevenbergMarquardt(
     converged,
   };
 }
+
+/** Deterministically evaluate multiple starting seeds and return the lowest-SSE LM result. */
+export function runMultiSeedLevenbergMarquardt<TSeed>(
+  seeds: readonly TSeed[],
+  runSingle: (seed: TSeed) => LevenbergMarquardtResult,
+): LevenbergMarquardtResult {
+  let best = runSingle(seeds[0]!);
+  for (let i = 1; i < seeds.length; i += 1) {
+    const candidate = runSingle(seeds[i]!);
+    if (Number.isFinite(candidate.sse) && candidate.sse < best.sse) {
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+/** Closed-form weighted linear projection scale = (sum w_i y_i b_i) / (sum w_i b_i^2). */
+export function estimateWeightedLinearScale(
+  observations: readonly { readonly timeHours: number; readonly concentrationBase: number }[],
+  evaluateBasis: (timeHours: number) => number,
+  sqrtWeights: readonly number[],
+): number {
+  let num = 0;
+  let den = 0;
+  for (let i = 0; i < observations.length; i += 1) {
+    const pt = observations[i]!;
+    const w = sqrtWeights[i]! * sqrtWeights[i]!;
+    const basis = evaluateBasis(pt.timeHours);
+    num += w * pt.concentrationBase * basis;
+    den += w * basis * basis;
+  }
+  if (den > 0 && Number.isFinite(num / den) && num / den > 0) {
+    return num / den;
+  }
+  return Math.max(observations[0]?.concentrationBase ?? 1, 1e-3);
+}

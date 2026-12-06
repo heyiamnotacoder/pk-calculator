@@ -1,4 +1,4 @@
-import { type ModelCandidateResult } from './compartmentalTypes';
+import { getCandidateMacroBase, type ModelCandidateResult } from './compartmentalTypes';
 import { fitExtravascularOneCompartment } from './extravascularOneComp';
 import {
   computeExtravascularFeathering,
@@ -25,6 +25,8 @@ import {
 } from './terminalPhase';
 import {
   DEFAULT_WEIGHTING_SCHEME,
+  resolveValidBioavailability,
+  resolveValidInfusionDuration,
   type AdministrationRoute,
   type ConcentrationTimeProfile,
   type StructuralModelId,
@@ -187,36 +189,15 @@ export function identifyModels(
     selectTerminalPhase(activePoints, peak.tMaxBase, displayUnits).terminalPhase;
 
   const manualRoute = options?.routeOverride ?? primaryDose.route ?? null;
-  const rawManualInfusion =
+  const manualInfusionBase = resolveValidInfusionDuration(
     options?.infusionDurationHours !== undefined
       ? options.infusionDurationHours
-      : primaryDose.infusionDurationHours;
-  const manualInfusionBase =
-    rawManualInfusion !== undefined && Number.isFinite(rawManualInfusion) && rawManualInfusion > 0
-      ? rawManualInfusion
-      : null;
-
-  const bioavailability =
-    primaryDose.bioavailability !== undefined &&
-    Number.isFinite(primaryDose.bioavailability) &&
-    primaryDose.bioavailability > 0 &&
-    primaryDose.bioavailability <= 1
-      ? primaryDose.bioavailability
-      : null;
-
-  const implicitRouteFromParams: AdministrationRoute | null =
-    manualRoute !== null
-      ? manualRoute
-      : manualInfusionBase !== null
-        ? 'iv-infusion'
-        : bioavailability !== null
-          ? 'extravascular'
-          : null;
-  const routeMode: 'auto' | 'manual' = manualRoute !== null ? 'manual' : 'auto';
-  const candidateRoutes = getCandidateRoutesForProfile(
-    peak.trajectoryShape,
-    implicitRouteFromParams,
+      : primaryDose.infusionDurationHours,
   );
+  const bioavailability = resolveValidBioavailability(primaryDose.bioavailability);
+
+  const routeMode: 'auto' | 'manual' = manualRoute !== null ? 'manual' : 'auto';
+  const candidateRoutes = getCandidateRoutesForProfile(peak.trajectoryShape, manualRoute);
 
   const flipFlopMode = options?.flipFlop ?? false;
 
@@ -257,7 +238,7 @@ export function identifyModels(
       effectiveDoseMg: primaryDose.amountMg,
       weightingScheme,
       feathering: ivBolusFeathering,
-      oneCompBase: oneComp.macroBase,
+      oneCompBase: getCandidateMacroBase(oneComp),
       displayUnits,
     });
     rawCandidates.push(oneComp, twoComp);
@@ -289,7 +270,7 @@ export function identifyModels(
       tInfAutoEstimated,
       weightingScheme,
       feathering: ivInfusionFeathering,
-      oneCompBase: oneCompInf.macroBase,
+      oneCompBase: getCandidateMacroBase(oneCompInf),
       displayUnits,
     });
     rawCandidates.push(oneCompInf, twoCompInf);

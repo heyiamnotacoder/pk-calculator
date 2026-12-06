@@ -75,13 +75,8 @@ export interface ModelCandidateResult {
   readonly rank: number | null;
   readonly identifiable: boolean;
   readonly apparentParameters: boolean;
-  readonly infusionDurationBase: number | null;
-  readonly infusionDurationDisplay: number | null;
-  readonly flipFlopDetected: boolean;
   readonly curveBase: ModelCurveParameters | null;
   readonly curveDisplay: ModelCurveParameters | null;
-  readonly macroBase: ModelMacroParameters | null;
-  readonly macroDisplay: ModelMacroParameters | null;
   readonly parameters: Readonly<Record<CompartmentalParameterKey, ParameterEstimate>> | null;
   readonly metrics: ModelFitMetrics | null;
   readonly residuals: readonly ResidualPoint[];
@@ -99,12 +94,41 @@ export function getOrderedParameters(
   return COMPARTMENTAL_PARAMETER_ORDER.map((key) => candidate.parameters![key]);
 }
 
-export function evaluateIvBolusMacro(macro: ModelMacroParameters, time: number): number {
-  const firstTerm = macro.A * Math.exp(-macro.alpha * time);
-  if (macro.B !== null && macro.beta !== null) {
-    return firstTerm + macro.B * Math.exp(-macro.beta * time);
+/** Pure selector deriving macro parameters (A, alpha, B, beta) from an IV candidate's curveBase. */
+export function getCandidateMacroBase(
+  candidate: ModelCandidateResult | null,
+): ModelMacroParameters | null {
+  const curve = candidate?.curveBase;
+  if (!curve || (curve.kind !== 'iv-bolus' && curve.kind !== 'iv-infusion')) {
+    return null;
   }
-  return firstTerm;
+  return { A: curve.A, alpha: curve.alpha, B: curve.B, beta: curve.beta };
+}
+
+/** Pure selector deriving base infusion duration (h) from an IV infusion candidate. */
+export function getCandidateInfusionDurationBase(
+  candidate: ModelCandidateResult | null,
+): number | null {
+  return candidate?.curveBase?.kind === 'iv-infusion'
+    ? candidate.curveBase.infusionDuration
+    : null;
+}
+
+/** Pure selector deriving display-unit infusion duration from an IV infusion candidate. */
+export function getCandidateInfusionDurationDisplay(
+  candidate: ModelCandidateResult | null,
+): number | null {
+  return candidate?.curveDisplay?.kind === 'iv-infusion'
+    ? candidate.curveDisplay.infusionDuration
+    : null;
+}
+
+/** Pure selector deriving whether an Extravascular candidate exhibits flip-flop kinetics (ka < ke). */
+export function isCandidateFlipFlop(candidate: ModelCandidateResult | null): boolean {
+  return (
+    candidate?.curveBase?.kind === 'extravascular-1comp' &&
+    candidate.curveBase.ka < candidate.curveBase.ke
+  );
 }
 
 /**
@@ -156,7 +180,8 @@ export function evaluateBatemanFactor(ka: number, ke: number, time: number): num
   const expKe = Math.exp(-ke * time);
   const deltaT = delta * time;
   if (Math.abs(deltaT) < 1e-6) {
-    const h = time * expKe * (1 - 0.5 * deltaT + (deltaT * deltaT) / 6 - (deltaT * deltaT * deltaT) / 24);
+    const h =
+      time * expKe * (1 - 0.5 * deltaT + (deltaT * deltaT) / 6 - (deltaT * deltaT * deltaT) / 24);
     return ka * h;
   }
   return (ka / delta) * expKe * -Math.expm1(-deltaT);
@@ -195,18 +220,42 @@ export function evaluateCandidateDisplay(
   candidate: ModelCandidateResult,
   timeDisplay: number,
 ): number | null {
-  if (candidate.status !== 'fitted' || !Number.isFinite(timeDisplay) || timeDisplay < 0) {
+  if (
+    candidate.status !== 'fitted' ||
+    !candidate.curveDisplay ||
+    !Number.isFinite(timeDisplay) ||
+    timeDisplay < 0
+  ) {
     return null;
   }
-  if (candidate.curveDisplay) {
-    const value = evaluateCurveParameters(candidate.curveDisplay, timeDisplay);
-    return Number.isFinite(value) && value >= 0 ? value : null;
+  const value = evaluateCurveParameters(candidate.curveDisplay, timeDisplay);
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/**
+ * Pure PK helper returning the fitted candidate's analytical peak concentration in display units
+ * (C(0) for IV Bolus, C(T_inf) for IV Infusion, C(T_max) for 1-Comp Extravascular).
+ * Keeps plot scaling decoupled from compartmental math (ADR-0003).
+ */
+export function getCandidatePeakHintDisplay(candidate: ModelCandidateResult): number | null {
+  const curve = candidate.curveDisplay;
+  if (candidate.status !== 'fitted' || !curve) {
+    return null;
   }
-  if (candidate.macroDisplay) {
-    const value = evaluateIvBolusMacro(candidate.macroDisplay, timeDisplay);
-    return Number.isFinite(value) && value >= 0 ? value : null;
+  switch (curve.kind) {
+    case 'iv-bolus':
+      return evaluateCandidateDisplay(candidate, 0);
+    case 'iv-infusion':
+      return evaluateCandidateDisplay(candidate, curve.infusionDuration);
+    case 'extravascular-1comp': {
+      const delta = curve.ka - curve.ke;
+      const tPeak =
+        Math.abs(delta) > 1e-6
+          ? Math.log(curve.ka / curve.ke) / delta
+          : 1 / Math.max(curve.ke, 1e-6);
+      return tPeak > 0 && Number.isFinite(tPeak) ? evaluateCandidateDisplay(candidate, tPeak) : null;
+    }
   }
-  return null;
 }
 
 export function buildDiagnosticWarnings(
@@ -287,8 +336,6 @@ export function buildSkippedCandidate(args: {
   readonly parameterCount: number;
   readonly skipReason: string;
   readonly apparentParameters?: boolean;
-  readonly infusionDurationBase?: number | null;
-  readonly infusionDurationDisplay?: number | null;
 }): ModelCandidateResult {
   return {
     modelId: args.modelId,
@@ -301,13 +348,8 @@ export function buildSkippedCandidate(args: {
     rank: null,
     identifiable: false,
     apparentParameters: args.apparentParameters ?? false,
-    infusionDurationBase: args.infusionDurationBase ?? null,
-    infusionDurationDisplay: args.infusionDurationDisplay ?? null,
-    flipFlopDetected: false,
     curveBase: null,
     curveDisplay: null,
-    macroBase: null,
-    macroDisplay: null,
     parameters: null,
     metrics: null,
     residuals: [],

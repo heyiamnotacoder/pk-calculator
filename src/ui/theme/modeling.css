@@ -23,7 +23,8 @@
   pointer-events: none;
 }
 
-.pk-plot-feathering-distribution {
+.pk-plot-feathering-distribution,
+.pk-plot-feathering-absorption {
   stroke: var(--pk-plot-feather-dist);
   stroke-width: 2;
   stroke-dasharray: 4 3;
@@ -49,7 +50,8 @@
   background-color: var(--pk-plot-terminal);
 }
 
-.pk-legend-swatch-feather-dist {
+.pk-legend-swatch-feather-dist,
+.pk-legend-swatch-feather-abs {
   height: 2px;
   background-color: var(--pk-plot-feather-dist);
 }

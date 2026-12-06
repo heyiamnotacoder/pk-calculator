@@ -1,5 +1,7 @@
 import { useId, type Dispatch } from 'react';
 import {
+  getCandidateInfusionDurationDisplay,
+  isCandidateFlipFlop,
   type AdministrationRoute,
   type ModelCandidateResult,
   type ModelIdentificationResult,
@@ -41,7 +43,10 @@ export function PostPlotRouteControls({
   const { routeInference } = modeling;
   const activeRoute = activeCandidate?.route ?? routeInference.resolvedRoute;
   const isManualRoute = inputs.manualRoute !== null;
-  const activeRouteLabel = ADMINISTRATION_ROUTE_LABELS[activeRoute];
+  const inferredRouteLabel = ADMINISTRATION_ROUTE_LABELS[routeInference.resolvedRoute];
+  const isViewingAlternateRoute =
+    !isManualRoute && activeCandidate !== null && activeCandidate.route !== routeInference.resolvedRoute;
+  const flipFlopActive = isCandidateFlipFlop(activeCandidate);
 
   const hasInfusionText = inputs.infusionDurationInput.trim() !== '';
   const infusionValid = parseOptionalPositiveNumber(inputs.infusionDurationInput) !== null;
@@ -52,7 +57,8 @@ export function PostPlotRouteControls({
   const showBioavailabilityError = hasBioavailabilityText && !bioavailabilityValid;
 
   const effectiveTInfDisplay =
-    activeCandidate?.infusionDurationDisplay ?? routeInference.effectiveInfusionDurationDisplay;
+    getCandidateInfusionDurationDisplay(activeCandidate) ??
+    routeInference.effectiveInfusionDurationDisplay;
   const autoTInfDisplay = routeInference.autoInfusionDurationDisplay;
 
   return (
@@ -67,10 +73,17 @@ export function PostPlotRouteControls({
           className={
             isManualRoute ? 'pk-meta-pill pk-meta-pill-manual' : 'pk-meta-pill pk-meta-pill-auto'
           }
-          data-testid="detected-route-pill"
+          data-testid="inferred-route-pill"
         >
-          {isManualRoute ? `Manual: ${activeRouteLabel}` : `Auto-Detected: ${activeRouteLabel}`}
+          {inputs.manualRoute !== null
+            ? `Manual: ${ADMINISTRATION_ROUTE_LABELS[inputs.manualRoute]}`
+            : `Auto-Inferred: ${inferredRouteLabel}`}
         </span>
+        {isViewingAlternateRoute && (
+          <span className="pk-meta-pill pk-meta-pill-manual">
+            Viewing Model: {ADMINISTRATION_ROUTE_LABELS[activeRoute]}
+          </span>
+        )}
       </div>
 
       <p className="pk-post-plot-rationale">{routeInference.rationale}</p>
@@ -101,7 +114,7 @@ export function PostPlotRouteControls({
         </div>
       </div>
 
-      {(activeRoute === 'iv-infusion' || hasInfusionText) && (
+      {activeRoute === 'iv-infusion' && (
         <div className="pk-post-plot-section" data-testid="post-plot-tinf-section">
           <div className="pk-post-plot-field-header">
             <label htmlFor={tInfInputId} className="pk-post-plot-label">
@@ -157,7 +170,7 @@ export function PostPlotRouteControls({
         </div>
       )}
 
-      {(activeRoute === 'extravascular' || hasBioavailabilityText) && (
+      {activeRoute === 'extravascular' && (
         <>
           <div className="pk-post-plot-section" data-testid="post-plot-f-section">
             <div className="pk-post-plot-field-header">
@@ -227,7 +240,7 @@ export function PostPlotRouteControls({
             </button>
           </div>
 
-          {activeCandidate?.flipFlopDetected && (
+          {flipFlopActive && (
             <div
               className="pk-flip-flop-banner"
               role="status"

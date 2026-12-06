@@ -8,10 +8,13 @@ import {
   MIN_ONE_COMP_OBSERVATIONS,
   type ModelCandidateResult,
   type ModelCurveParameters,
-  type ModelMacroParameters,
 } from './compartmentalTypes';
 import { type FeatheringResult } from './feathering';
-import { solveLevenbergMarquardt, type LevenbergMarquardtResult } from './levenbergMarquardt';
+import {
+  estimateWeightedLinearScale,
+  solveLevenbergMarquardt,
+  type LevenbergMarquardtResult,
+} from './levenbergMarquardt';
 import {
   buildResiduals,
   computeFitMetrics,
@@ -28,27 +31,6 @@ export interface OneCompInfusionCoreFit {
   readonly lm: LevenbergMarquardtResult;
 }
 
-function estimateInfusionIntercept(
-  activePoints: readonly QuantifiablePoint[],
-  k: number,
-  tInfBase: number,
-  sqrtWeights: readonly number[],
-): number {
-  let num = 0;
-  let den = 0;
-  for (let i = 0; i < activePoints.length; i += 1) {
-    const pt = activePoints[i]!;
-    const w = sqrtWeights[i]! * sqrtWeights[i]!;
-    const basis = evaluateInfusionBasis(k, pt.timeHours, tInfBase);
-    num += w * pt.concentrationBase * basis;
-    den += w * basis * basis;
-  }
-  if (den > 0 && Number.isFinite(num / den) && num / den > 0) {
-    return num / den;
-  }
-  return Math.max(activePoints[0]?.concentrationBase ?? 1, 1e-3);
-}
-
 /** Deterministic Stage-2 LM core for 1-Comp IV Infusion at fixed infusion duration T_inf. */
 export function solveIvInfusionOneCompCore(args: {
   readonly activePoints: readonly QuantifiablePoint[];
@@ -59,7 +41,11 @@ export function solveIvInfusionOneCompCore(args: {
 }): OneCompInfusionCoreFit {
   const { activePoints, tInfBase, kInitial, sqrtWeights, maxIterations } = args;
   const kSeed = Math.max(kInitial, 1e-4);
-  const aSeed = estimateInfusionIntercept(activePoints, kSeed, tInfBase, sqrtWeights);
+  const aSeed = estimateWeightedLinearScale(
+    activePoints,
+    (t) => evaluateInfusionBasis(kSeed, t, tInfBase),
+    sqrtWeights,
+  );
 
   const lm = solveLevenbergMarquardt({
     initialParams: [Math.log(Math.max(aSeed, 1e-12)), Math.log(Math.max(kSeed, 1e-8))],
@@ -123,8 +109,6 @@ export function fitIvInfusionOneCompartment(args: {
       label,
       shortLabel,
       parameterCount: 2,
-      infusionDurationBase: tInfBase,
-      infusionDurationDisplay: tInfDisplay,
       skipReason: `1-Compartment IV Infusion model requires at least ${MIN_ONE_COMP_OBSERVATIONS} positive Observations (n > p, p = 2); only ${activePoints.length} available.`,
     });
   }
@@ -142,21 +126,20 @@ export function fitIvInfusionOneCompartment(args: {
     sqrtWeights,
   });
 
-  const macroBase: ModelMacroParameters = { A, alpha: k, B: null, beta: null };
-  const macroDisplay: ModelMacroParameters = {
-    A: displayUnits.concentration.fromBase(A),
-    alpha: displayUnits.rateConstant.fromBase(k),
-    B: null,
-    beta: null,
-  };
   const curveBase: ModelCurveParameters = {
     kind: 'iv-infusion',
-    ...macroBase,
+    A,
+    alpha: k,
+    B: null,
+    beta: null,
     infusionDuration: tInfBase,
   };
   const curveDisplay: ModelCurveParameters = {
     kind: 'iv-infusion',
-    ...macroDisplay,
+    A: displayUnits.concentration.fromBase(A),
+    alpha: displayUnits.rateConstant.fromBase(k),
+    B: null,
+    beta: null,
     infusionDuration: tInfDisplay,
   };
 
@@ -205,13 +188,8 @@ export function fitIvInfusionOneCompartment(args: {
     rank: null,
     identifiable,
     apparentParameters: false,
-    infusionDurationBase: tInfBase,
-    infusionDurationDisplay: tInfDisplay,
-    flipFlopDetected: false,
     curveBase,
     curveDisplay,
-    macroBase,
-    macroDisplay,
     parameters: toParameterMap(parameterList),
     metrics,
     residuals,

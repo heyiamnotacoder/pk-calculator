@@ -1,5 +1,9 @@
 import { useId, useMemo, useState } from 'react';
-import { type ConcentrationTimeProfile, type TerminalPhaseResult } from '../../pk';
+import {
+  isCandidateFlipFlop,
+  type ConcentrationTimeProfile,
+  type TerminalPhaseResult,
+} from '../../pk';
 import { PlotMarkers } from './PlotMarkers';
 import { PlotLegend, PlotTooltip } from './PlotOverlayChrome';
 import {
@@ -277,7 +281,7 @@ export function ConcentrationTimePlot({
               <g clipPath={`url(#${clipId})`}>
                 <path
                   data-testid="feathering-absorption-line"
-                  className="pk-plot-feathering-distribution"
+                  className="pk-plot-feathering-absorption"
                   d={modelOverlayGeometry.featheringAbsorptionPath}
                   fill="none"
                 />
@@ -353,6 +357,7 @@ export function ConcentrationTimePlot({
         )}
         hasPeeledDistribution={Boolean(modelOverlayGeometry.featheringDistributionPath)}
         hasPeeledAbsorption={Boolean(modelOverlayGeometry.featheringAbsorptionPath)}
+        isFlipFlop={isCandidateFlipFlop(modelOverlay?.activeCandidate ?? null)}
       />
     </figure>
   );

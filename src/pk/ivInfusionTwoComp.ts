@@ -14,7 +14,11 @@ import {
   type ModelMacroParameters,
 } from './compartmentalTypes';
 import { type FeatheringResult } from './feathering';
-import { solveLevenbergMarquardt, type LevenbergMarquardtResult } from './levenbergMarquardt';
+import {
+  runMultiSeedLevenbergMarquardt,
+  solveLevenbergMarquardt,
+  type LevenbergMarquardtResult,
+} from './levenbergMarquardt';
 import {
   buildResiduals,
   computeFitMetrics,
@@ -137,19 +141,9 @@ export function solveIvInfusionTwoCompCore(args: {
   readonly lm: LevenbergMarquardtResult;
 } {
   const { activePoints, tInfBase, sqrtWeights, seeds, maxIterations } = args;
-  let bestLm = runTwoCompInfusionLm(seeds[0]!, activePoints, tInfBase, sqrtWeights, maxIterations);
-  for (let s = 1; s < seeds.length; s += 1) {
-    const candidateLm = runTwoCompInfusionLm(
-      seeds[s]!,
-      activePoints,
-      tInfBase,
-      sqrtWeights,
-      maxIterations,
-    );
-    if (Number.isFinite(candidateLm.sse) && candidateLm.sse < bestLm.sse) {
-      bestLm = candidateLm;
-    }
-  }
+  const bestLm = runMultiSeedLevenbergMarquardt(seeds, (seed) =>
+    runTwoCompInfusionLm(seed, activePoints, tInfBase, sqrtWeights, maxIterations),
+  );
 
   let A = Math.exp(bestLm.params[0]!);
   let alpha = Math.exp(bestLm.params[1]!);
@@ -196,8 +190,6 @@ export function fitIvInfusionTwoCompartment(args: {
       label,
       shortLabel,
       parameterCount: 4,
-      infusionDurationBase: tInfBase,
-      infusionDurationDisplay: tInfDisplay,
       skipReason: `2-Compartment IV Infusion model skipped: requires at least ${MIN_TWO_COMP_OBSERVATIONS} positive Observations (n > p, p = 4); only ${activePoints.length} available.`,
     });
   }
@@ -213,21 +205,20 @@ export function fitIvInfusionTwoCompartment(args: {
     seeds,
   });
 
-  const macroBase: ModelMacroParameters = { A, alpha, B, beta };
-  const macroDisplay: ModelMacroParameters = {
-    A: displayUnits.concentration.fromBase(A),
-    alpha: displayUnits.rateConstant.fromBase(alpha),
-    B: displayUnits.concentration.fromBase(B),
-    beta: displayUnits.rateConstant.fromBase(beta),
-  };
   const curveBase: ModelCurveParameters = {
     kind: 'iv-infusion',
-    ...macroBase,
+    A,
+    alpha,
+    B,
+    beta,
     infusionDuration: tInfBase,
   };
   const curveDisplay: ModelCurveParameters = {
     kind: 'iv-infusion',
-    ...macroDisplay,
+    A: displayUnits.concentration.fromBase(A),
+    alpha: displayUnits.rateConstant.fromBase(alpha),
+    B: displayUnits.concentration.fromBase(B),
+    beta: displayUnits.rateConstant.fromBase(beta),
     infusionDuration: tInfDisplay,
   };
 
@@ -283,13 +274,8 @@ export function fitIvInfusionTwoCompartment(args: {
     rank: null,
     identifiable,
     apparentParameters: false,
-    infusionDurationBase: tInfBase,
-    infusionDurationDisplay: tInfDisplay,
-    flipFlopDetected: false,
     curveBase,
     curveDisplay,
-    macroBase,
-    macroDisplay,
     parameters: toParameterMap(parameterList),
     metrics,
     residuals,

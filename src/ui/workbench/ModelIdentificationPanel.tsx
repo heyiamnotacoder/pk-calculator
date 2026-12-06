@@ -1,5 +1,6 @@
 import { type Dispatch } from 'react';
 import {
+  isCandidateFlipFlop,
   isManualModelOverride,
   selectActiveFeathering,
   type ModelCandidateResult,
@@ -69,6 +70,8 @@ export function ModelIdentificationPanel({
   const isManualOverride = isManualModelOverride(modeling, activeCandidate, modelOverride);
 
   const feathering = selectActiveFeathering(modeling, activeCandidate) ?? modeling.feathering;
+  const isAbsorptionFeathering = feathering.status === 'valid-absorption';
+  const isFlipFlop = isCandidateFlipFlop(activeCandidate);
 
   return (
     <section
@@ -153,9 +156,9 @@ export function ModelIdentificationPanel({
 
           {feathering.terminalLineDisplay && (
             <span className="pk-terminal-stats">
-              Terminal: B = {formatNumericValue(feathering.terminalLineDisplay.interceptDisplay)}{' '}
-              {concUnit}, β = {formatNumericValue(feathering.terminalLineDisplay.rateDisplay)}{' '}
-              {rateUnit}
+              {isAbsorptionFeathering
+                ? `Terminal (${isFlipFlop ? 'ka' : 'ke'}): I = ${formatNumericValue(feathering.terminalLineDisplay.interceptDisplay)} ${concUnit}, ${isFlipFlop ? 'ka' : 'ke'} = ${formatNumericValue(feathering.terminalLineDisplay.rateDisplay)} ${rateUnit}`
+                : `Terminal: B = ${formatNumericValue(feathering.terminalLineDisplay.interceptDisplay)} ${concUnit}, β = ${formatNumericValue(feathering.terminalLineDisplay.rateDisplay)} ${rateUnit}`}
             </span>
           )}
 
@@ -167,9 +170,10 @@ export function ModelIdentificationPanel({
             </span>
           ) : feathering.absorptionLineDisplay ? (
             <span className="pk-terminal-stats">
-              · Peeled Absorption ({feathering.peeledPoints.length} pts): I ={' '}
-              {formatNumericValue(feathering.absorptionLineDisplay.interceptDisplay)} {concUnit}, ka
-              = {formatNumericValue(feathering.absorptionLineDisplay.rateDisplay)} {rateUnit}
+              · Peeled {isFlipFlop ? 'Elimination' : 'Absorption'} ({feathering.peeledPoints.length}{' '}
+              pts): I = {formatNumericValue(feathering.absorptionLineDisplay.interceptDisplay)}{' '}
+              {concUnit}, {isFlipFlop ? 'ke' : 'ka'} ={' '}
+              {formatNumericValue(feathering.absorptionLineDisplay.rateDisplay)} {rateUnit}
             </span>
           ) : (
             feathering.reason && <span className="pk-terminal-stats">· {feathering.reason}</span>

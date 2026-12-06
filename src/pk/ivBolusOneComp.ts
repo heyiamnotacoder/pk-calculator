@@ -2,10 +2,10 @@ import { buildOneCompIvParameterList } from './compartmentalParams';
 import {
   buildDiagnosticWarnings,
   buildSkippedCandidate,
-  evaluateIvBolusMacro,
+  evaluateCurveParameters,
   MIN_ONE_COMP_OBSERVATIONS,
   type ModelCandidateResult,
-  type ModelMacroParameters,
+  type ModelCurveParameters,
 } from './compartmentalTypes';
 import { type FeatheringResult } from './feathering';
 import { solveLevenbergMarquardt } from './levenbergMarquardt';
@@ -74,15 +74,16 @@ export function fitIvBolusOneCompartment(args: {
 
   const A = Math.exp(lm.params[0]!);
   const alpha = Math.exp(lm.params[1]!);
-  const macroBase: ModelMacroParameters = { A, alpha, B: null, beta: null };
-  const macroDisplay: ModelMacroParameters = {
+  const curveBase: ModelCurveParameters = { kind: 'iv-bolus', A, alpha, B: null, beta: null };
+  const curveDisplay: ModelCurveParameters = {
+    kind: 'iv-bolus',
     A: displayUnits.concentration.fromBase(A),
     alpha: displayUnits.rateConstant.fromBase(alpha),
     B: null,
     beta: null,
   };
 
-  const predictionsBase = activePoints.map((pt) => evaluateIvBolusMacro(macroBase, pt.timeHours));
+  const predictionsBase = activePoints.map((pt) => evaluateCurveParameters(curveBase, pt.timeHours));
   const residuals = buildResiduals(activePoints, predictionsBase, weightingScheme, displayUnits);
   const runsTest = computeRunsTest(residuals);
   const metrics = computeFitMetrics(residuals, 2, lm.iterations, lm.converged);
@@ -126,13 +127,8 @@ export function fitIvBolusOneCompartment(args: {
     rank: null,
     identifiable,
     apparentParameters: false,
-    infusionDurationBase: null,
-    infusionDurationDisplay: null,
-    flipFlopDetected: false,
-    curveBase: { kind: 'iv-bolus', ...macroBase },
-    curveDisplay: { kind: 'iv-bolus', ...macroDisplay },
-    macroBase,
-    macroDisplay,
+    curveBase,
+    curveDisplay,
     parameters: toParameterMap(parameterList),
     metrics,
     residuals,

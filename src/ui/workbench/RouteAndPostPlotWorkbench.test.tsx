@@ -18,9 +18,9 @@ describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€
 
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
-    // Post-plot controls show auto-detected IV Infusion and T_inf = 2
+    // Post-plot controls show auto-inferred IV Infusion and T_inf = 2
     const postPlotPanel = screen.getByTestId('post-plot-route-controls');
-    expect(postPlotPanel).toHaveTextContent(/auto-detected: iv infusion/i);
+    expect(postPlotPanel).toHaveTextContent(/auto-inferred: iv infusion/i);
     expect(postPlotPanel).toHaveTextContent(/2\s*h/i);
 
     const modelTable = screen.getByRole('table', { name: /model identification comparison/i });
@@ -60,7 +60,7 @@ describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     const postPlotPanel = screen.getByTestId('post-plot-route-controls');
-    expect(postPlotPanel).toHaveTextContent(/auto-detected: extravascular/i);
+    expect(postPlotPanel).toHaveTextContent(/auto-inferred: extravascular/i);
 
     const modelTable = screen.getByRole('table', { name: /model identification comparison/i });
     expect(within(modelTable).getByTestId('model-row-1comp-extravascular')).toHaveTextContent(
@@ -116,6 +116,7 @@ describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€
       /flip-flop kinetics/i,
     );
     expect(screen.getByTestId('model-warnings')).toHaveTextContent(/flip-flop kinetics/i);
+    expect(screen.getByTestId('feathering-summary-bar')).toHaveTextContent(/peeled elimination/i);
   });
 
   it('allows one-click post-plot override of Administration Route (IV Infusion, IV Bolus, Auto) with immediate recomputation', async () => {

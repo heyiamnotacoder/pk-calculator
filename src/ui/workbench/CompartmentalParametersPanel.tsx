@@ -1,5 +1,6 @@
 import {
   getOrderedParameters,
+  isCandidateFlipFlop,
   isHighUncertaintyParameter,
   type ModelCandidateResult,
   type WeightingScheme,
@@ -79,7 +80,7 @@ export function CompartmentalParametersPanel({
           {candidate.apparentParameters && (
             <span className="pk-meta-pill pk-meta-pill-manual">Apparent (F unknown)</span>
           )}
-          {candidate.flipFlopDetected && (
+          {isCandidateFlipFlop(candidate) && (
             <span className="pk-meta-pill pk-meta-pill-warn">Flip-Flop (ka &lt; ke)</span>
           )}
         </div>

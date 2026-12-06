@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import {
   computeNca,
   evaluateProfileGate,
+  getCandidateInfusionDurationBase,
   identifyModels,
   selectActiveModelCandidate,
 } from '../pk';
@@ -77,7 +78,7 @@ export function App({ storage }: AppProps) {
     const effectiveRoute = activeCandidate?.route ?? modeling.routeInference.resolvedRoute;
     const effectiveInfusionDurationHours =
       effectiveRoute === 'iv-infusion'
-        ? (activeCandidate?.infusionDurationBase ??
+        ? (getCandidateInfusionDurationBase(activeCandidate) ??
           modeling.routeInference.effectiveInfusionDurationBase ??
           undefined)
         : undefined;
