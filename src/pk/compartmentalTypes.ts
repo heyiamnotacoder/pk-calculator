@@ -4,6 +4,8 @@ import {
   type RunsTestResult,
 } from './modelDiagnostics';
 import {
+  COMPARTMENTAL_PARAMETER_ORDER,
+  isHighUncertaintyParameter,
   type CompartmentalParameterKey,
   type ParameterEstimate,
 } from './parameterUncertainty';
@@ -44,16 +46,24 @@ export interface ModelCandidateResult {
   readonly skipReason: string | null;
   readonly parameterCount: number;
   readonly rank: number | null;
-  readonly recommended: boolean;
   readonly identifiable: boolean;
   readonly macroBase: ModelMacroParameters | null;
   readonly macroDisplay: ModelMacroParameters | null;
   readonly parameters: Readonly<Record<CompartmentalParameterKey, ParameterEstimate>> | null;
-  readonly parameterList: readonly ParameterEstimate[];
   readonly metrics: ModelFitMetrics | null;
   readonly residuals: readonly ResidualPoint[];
   readonly runsTest: RunsTestResult | null;
   readonly warnings: readonly ModelWarning[];
+}
+
+/** Pure selector returning a candidate's parameters in canonical display order. */
+export function getOrderedParameters(
+  candidate: ModelCandidateResult | null,
+): readonly ParameterEstimate[] {
+  if (!candidate?.parameters) {
+    return [];
+  }
+  return COMPARTMENTAL_PARAMETER_ORDER.map((key) => candidate.parameters![key]);
 }
 
 export function evaluateIvBolusMacro(macro: ModelMacroParameters, time: number): number {
@@ -81,7 +91,6 @@ export function evaluateCandidateDisplay(
 
 export function buildDiagnosticWarnings(
   parameterList: readonly ParameterEstimate[],
-  primaryKeys: readonly CompartmentalParameterKey[],
   singularJacobian: boolean,
   collapsedPhaseReason: string | null,
   metrics: ModelFitMetrics,
@@ -109,12 +118,9 @@ export function buildDiagnosticWarnings(
     });
   }
 
-  const highCvParams = parameterList.filter((p) => p.highUncertainty);
+  const highCvParams = parameterList.filter(isHighUncertaintyParameter);
   if (highCvParams.length > 0) {
-    const primarySet = new Set(primaryKeys);
-    if (highCvParams.some((p) => primarySet.has(p.key))) {
-      identifiable = false;
-    }
+    identifiable = false;
     const labels = highCvParams
       .map((p) => `${p.symbol} (${p.cvPercent !== null ? `${p.cvPercent.toFixed(0)}%` : 'N/A'})`)
       .join(', ');
@@ -167,12 +173,10 @@ export function buildSkippedCandidate(args: {
     skipReason: args.skipReason,
     parameterCount: args.parameterCount,
     rank: null,
-    recommended: false,
     identifiable: false,
     macroBase: null,
     macroDisplay: null,
     parameters: null,
-    parameterList: [],
     metrics: null,
     residuals: [],
     runsTest: null,

@@ -131,13 +131,10 @@ export function fitIvBolusOneCompartment(args: {
     buildParameterEstimate({
       key: 'alpha',
       symbol: 'α',
-      name: 'Rate constant (k₁₀)',
+      name: 'Distribution rate constant',
       unit: rateUnit,
-      baseValue: alpha,
+      baseValue: null,
       fromBase: displayUnits.rateConstant.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: ([, pAlpha]) => pAlpha!,
-      covarianceAnalysis: covAnalysis,
     }),
     buildParameterEstimate({
       key: 'beta',
@@ -228,7 +225,7 @@ export function fitIvBolusOneCompartment(args: {
     }),
     buildParameterEstimate({
       key: 'tHalfBeta',
-      symbol: 't½,β',
+      symbol: 't½',
       name: 'Elimination half-life',
       unit: halfLifeUnit,
       baseValue: Math.LN2 / alpha,
@@ -241,7 +238,6 @@ export function fitIvBolusOneCompartment(args: {
 
   const { warnings, identifiable } = buildDiagnosticWarnings(
     parameterList,
-    ['A', 'alpha'],
     covAnalysis.singularJacobian,
     null,
     metrics,
@@ -256,12 +252,10 @@ export function fitIvBolusOneCompartment(args: {
     skipReason: null,
     parameterCount: 2,
     rank: null,
-    recommended: false,
     identifiable,
     macroBase,
     macroDisplay,
     parameters: toParameterMap(parameterList),
-    parameterList,
     metrics,
     residuals,
     runsTest,

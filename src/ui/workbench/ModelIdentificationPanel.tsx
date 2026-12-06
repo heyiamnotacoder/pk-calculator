@@ -1,11 +1,12 @@
 import { type Dispatch } from 'react';
 import {
+  isManualModelOverride,
   type ModelCandidateResult,
   type ModelIdentificationResult,
   type StructuralModelId,
-  type WeightingScheme,
 } from '../../pk';
 import { formatNumericValue } from '../format';
+import { WEIGHTING_SCHEME_OPTIONS } from './modelingLabels';
 import { type WorkbenchAction } from './workbenchReducer';
 
 export interface ModelIdentificationPanelProps {
@@ -17,15 +18,6 @@ export interface ModelIdentificationPanelProps {
   readonly rateUnit: string;
   readonly dispatch: Dispatch<WorkbenchAction>;
 }
-
-const WEIGHTING_OPTIONS: readonly {
-  readonly value: WeightingScheme;
-  readonly label: string;
-}[] = [
-  { value: '1/c2', label: '1/C²' },
-  { value: '1/c', label: '1/C' },
-  { value: '1', label: '1 (Uniform)' },
-];
 
 function formatCriterion(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
@@ -73,10 +65,7 @@ export function ModelIdentificationPanel({
   rateUnit,
   dispatch,
 }: ModelIdentificationPanelProps) {
-  const isManualOverride =
-    modelOverride !== null &&
-    activeCandidate?.modelId === modelOverride &&
-    modelOverride !== modeling.recommendedModelId;
+  const isManualOverride = isManualModelOverride(modeling, activeCandidate, modelOverride);
 
   const { feathering } = modeling;
 
@@ -97,7 +86,7 @@ export function ModelIdentificationPanel({
 
         <div className="pk-nca-controls">
           <div className="md-segmented" role="group" aria-label="Weighting Scheme">
-            {WEIGHTING_OPTIONS.map((option) => {
+            {WEIGHTING_SCHEME_OPTIONS.map((option) => {
               const pressed = modeling.weightingScheme === option.value;
               return (
                 <button
@@ -196,6 +185,7 @@ export function ModelIdentificationPanel({
           <tbody>
             {modeling.candidates.map((candidate) => {
               const isActive = activeCandidate?.modelId === candidate.modelId;
+              const isRecommended = candidate.modelId === modeling.recommendedModelId;
               const isSkipped = candidate.status !== 'fitted';
 
               return (
@@ -208,7 +198,7 @@ export function ModelIdentificationPanel({
                     <div className="pk-model-name-cell">
                       <strong>{candidate.label}</strong>
                       <div className="pk-model-badges">
-                        {candidate.recommended && (
+                        {isRecommended && (
                           <span className="pk-obs-badge pk-obs-badge-active">Recommended</span>
                         )}
                         {isActive && (

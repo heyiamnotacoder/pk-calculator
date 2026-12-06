@@ -1,21 +1,25 @@
-import { invertMatrix, studentTCritical95 } from './linearAlgebra';
+import { computeNormalEquations, invertMatrix } from './linearAlgebra';
+import { studentTCritical95 } from './statistics';
 
 export const HIGH_PARAMETER_CV_THRESHOLD_PCT = 100;
 
-export type CompartmentalParameterKey =
-  | 'A'
-  | 'B'
-  | 'alpha'
-  | 'beta'
-  | 'k10'
-  | 'k12'
-  | 'k21'
-  | 'cl'
-  | 'vc'
-  | 'vd'
-  | 'vss'
-  | 'tHalfAlpha'
-  | 'tHalfBeta';
+export const COMPARTMENTAL_PARAMETER_ORDER = [
+  'A',
+  'B',
+  'alpha',
+  'beta',
+  'k10',
+  'k12',
+  'k21',
+  'cl',
+  'vc',
+  'vd',
+  'vss',
+  'tHalfAlpha',
+  'tHalfBeta',
+] as const;
+
+export type CompartmentalParameterKey = (typeof COMPARTMENTAL_PARAMETER_ORDER)[number];
 
 export interface ParameterEstimate {
   readonly key: CompartmentalParameterKey;
@@ -29,7 +33,11 @@ export interface ParameterEstimate {
   readonly cvPercent: number | null;
   readonly ci95Base: readonly [number, number] | null;
   readonly ci95Display: readonly [number, number] | null;
-  readonly highUncertainty: boolean;
+}
+
+/** Pure selector deriving whether a parameter exceeds the 100% CV identifiability guardrail. */
+export function isHighUncertaintyParameter(param: ParameterEstimate): boolean {
+  return param.cvPercent !== null && param.cvPercent > HIGH_PARAMETER_CV_THRESHOLD_PCT;
 }
 
 export interface CovarianceAnalysis {
@@ -53,21 +61,7 @@ export function computeParameterCovariance(
     return { covariance: null, tCritical95: null, singularJacobian: true };
   }
 
-  const jtj: number[][] = Array.from({ length: p }, () => new Array<number>(p).fill(0));
-  for (let i = 0; i < n; i += 1) {
-    const row = weightedJacobian[i]!;
-    for (let j = 0; j < p; j += 1) {
-      for (let k = j; k < p; k += 1) {
-        jtj[j]![k] = jtj[j]![k]! + row[j]! * row[k]!;
-      }
-    }
-  }
-  for (let j = 0; j < p; j += 1) {
-    for (let k = 0; k < j; k += 1) {
-      jtj[j]![k] = jtj[k]![j]!;
-    }
-  }
-
+  const { jtj } = computeNormalEquations(weightedJacobian);
   const inverted = invertMatrix(jtj, 1e-12);
   if (!inverted) {
     return { covariance: null, tCritical95: null, singularJacobian: true };
@@ -120,7 +114,6 @@ export function buildParameterEstimate(args: {
       cvPercent: null,
       ci95Base: null,
       ci95Display: null,
-      highUncertainty: false,
     };
   }
 
@@ -144,7 +137,6 @@ export function buildParameterEstimate(args: {
       cvPercent: null,
       ci95Base: null,
       ci95Display: null,
-      highUncertainty: false,
     };
   }
 
@@ -193,7 +185,6 @@ export function buildParameterEstimate(args: {
     cvPercent,
     ci95Base,
     ci95Display,
-    highUncertainty: cvPercent !== null && cvPercent > HIGH_PARAMETER_CV_THRESHOLD_PCT,
   };
 }
 

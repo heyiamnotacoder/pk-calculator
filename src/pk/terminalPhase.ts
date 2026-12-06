@@ -1,7 +1,7 @@
-import {
-  type DerivedDisplayUnits,
-  type NormalizedObservation,
-} from './types';
+import { extractQuantifiablePoints, type QuantifiablePoint } from './observation';
+import { type DerivedDisplayUnits } from './types';
+
+export { extractQuantifiablePoints, type QuantifiablePoint };
 
 /**
  * Phoenix WinNonlin Best Fit tolerance: if adjusted R^2 of a smaller subset does not exceed
@@ -55,14 +55,6 @@ export interface TerminalPhaseResult {
   readonly timeRangeBase: readonly [number, number] | null;
   readonly timeRangeDisplay: readonly [number, number] | null;
   readonly regressionDisplay: TerminalRegressionDisplay | null;
-}
-
-export interface QuantifiablePoint {
-  readonly id: string;
-  readonly timeHours: number;
-  readonly concentrationBase: number;
-  readonly lnConcBase: number;
-  readonly terminalOverride: NormalizedObservation['flags']['terminalOverride'];
 }
 
 interface LogLinearFit {

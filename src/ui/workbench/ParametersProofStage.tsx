@@ -1,5 +1,6 @@
 import { type Dispatch } from 'react';
 import {
+  isManualModelOverride,
   type ConcentrationTimeProfile,
   type NcaResult,
   type ProfileGateResult,
@@ -52,10 +53,7 @@ export function ParametersProofStage({
   }
 
   const { modeling, activeCandidate, modelOverride } = modelingContext;
-  const isManualOverride =
-    modelOverride !== null &&
-    activeCandidate?.modelId === modelOverride &&
-    modelOverride !== modeling?.recommendedModelId;
+  const isManualOverride = isManualModelOverride(modeling, activeCandidate, modelOverride);
 
   return (
     <section className="pk-stack" aria-label="Parameters and Proof">

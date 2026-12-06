@@ -4,8 +4,8 @@ import { fitIvBolusOneCompartment } from './ivBolusOneComp';
 import { fitIvBolusTwoCompartment } from './ivBolusTwoComp';
 import { normalizeProfile } from './profile';
 import {
+  extractQuantifiablePoints,
   selectTerminalPhase,
-  type QuantifiablePoint,
   type TerminalPhaseResult,
 } from './terminalPhase';
 import {
@@ -93,6 +93,22 @@ export function selectActiveModelCandidate(
 }
 
 /**
+ * Pure selector deriving whether the user is actively viewing a manual Structural Model override
+ * (as opposed to the auto-recommended model).
+ */
+export function isManualModelOverride(
+  modeling: ModelIdentificationResult | null,
+  activeCandidate: ModelCandidateResult | null,
+  modelOverride: StructuralModelId | null,
+): boolean {
+  return (
+    modelOverride !== null &&
+    activeCandidate?.modelId === modelOverride &&
+    modelOverride !== modeling?.recommendedModelId
+  );
+}
+
+/**
  * Two-stage deterministic Linear Compartmental Modeling & Model Identification (ADR-0002):
  * Stage 1: Closed-form Feathering anchored on the active Terminal Phase.
  * Stage 2: Deterministic weighted Levenberg–Marquardt (1/C^2 default, 1/C, 1) with Jacobian SE/%CV/95% CI,
@@ -115,23 +131,7 @@ export function identifyLinearIvModels(
       : 1;
   const effectiveDoseMg = primaryDose.amountMg * bioavailability;
 
-  const activePoints: QuantifiablePoint[] = [];
-  for (const obs of normalized.observations) {
-    if (
-      obs.blqDisposition === 'active' &&
-      obs.concentrationBase !== null &&
-      Number.isFinite(obs.concentrationBase) &&
-      obs.concentrationBase > 0
-    ) {
-      activePoints.push({
-        id: obs.id,
-        timeHours: obs.timeHours,
-        concentrationBase: obs.concentrationBase,
-        lnConcBase: Math.log(obs.concentrationBase),
-        terminalOverride: obs.flags.terminalOverride,
-      });
-    }
-  }
+  const activePoints = extractQuantifiablePoints(normalized.observations);
 
   let terminalPhase = options?.terminalPhase;
   if (!terminalPhase) {
@@ -191,7 +191,6 @@ export function identifyLinearIvModels(
     return {
       ...candidate,
       rank: isFitted ? index + 1 : null,
-      recommended: candidate.modelId === recommendedModelId,
       metrics: candidate.metrics ? { ...candidate.metrics, deltaAicc } : null,
     };
   });

@@ -344,7 +344,6 @@ export function fitIvBolusTwoCompartment(args: {
 
   const { warnings, identifiable } = buildDiagnosticWarnings(
     parameterList,
-    ['A', 'alpha', 'B', 'beta'],
     covAnalysis.singularJacobian,
     collapsedPhaseReason,
     metrics,
@@ -359,12 +358,10 @@ export function fitIvBolusTwoCompartment(args: {
     skipReason: null,
     parameterCount: 4,
     rank: null,
-    recommended: false,
     identifiable,
     macroBase,
     macroDisplay,
     parameters: toParameterMap(parameterList),
-    parameterList,
     metrics,
     residuals,
     runsTest,

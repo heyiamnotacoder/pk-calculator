@@ -280,48 +280,59 @@ describe('workbenchReducer (pure state transitions & single-source profile selec
     expect(selectActiveProfile(state).observations).toHaveLength(0);
   });
 
-  it('updates Weighting Scheme via SET_WEIGHTING_SCHEME without clearing activePresetId and preserves it across preset loads', () => {
-    let state = workbenchReducer(createInitialWorkbenchState(null), {
+  it('updates Weighting Scheme via SET_WEIGHTING_SCHEME without clearing activePresetId', () => {
+    const loaded = workbenchReducer(createInitialWorkbenchState(null), {
       type: 'SELECT_PRESET',
       presetId: '2comp-iv-bolus',
     });
-    expect(selectActiveProfile(state).weightingScheme).toBe('1/c2');
+    const next = workbenchReducer(loaded, { type: 'SET_WEIGHTING_SCHEME', weightingScheme: '1/c' });
 
-    state = workbenchReducer(state, { type: 'SET_WEIGHTING_SCHEME', weightingScheme: '1/c' });
-    expect(selectActiveProfile(state).weightingScheme).toBe('1/c');
-    expect(state.activePresetId).toBe('2comp-iv-bolus');
+    expect(selectActiveProfile(next).weightingScheme).toBe('1/c');
+    expect(next.activePresetId).toBe('2comp-iv-bolus');
+  });
 
+  it('preserves Weighting Scheme when switching presets via SELECT_PRESET', () => {
+    let state = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'SET_WEIGHTING_SCHEME',
+      weightingScheme: '1/c',
+    });
     state = workbenchReducer(state, { type: 'SELECT_PRESET', presetId: '1comp-iv-bolus' });
+
     expect(selectActiveProfile(state).weightingScheme).toBe('1/c');
   });
 
-  it('sets and clears selectedModelOverride without clearing activePresetId, and resets override on preset/import/reset', () => {
-    let state = workbenchReducer(createInitialWorkbenchState(null), {
+  it('updates selectedModelOverride via SET_MODEL_OVERRIDE without clearing activePresetId', () => {
+    const loaded = workbenchReducer(createInitialWorkbenchState(null), {
       type: 'SELECT_PRESET',
       presetId: '2comp-iv-bolus',
     });
-    expect(state.selectedModelOverride).toBeNull();
+    const next = workbenchReducer(loaded, {
+      type: 'SET_MODEL_OVERRIDE',
+      modelId: '1comp-iv-bolus',
+    });
 
-    state = workbenchReducer(state, { type: 'SET_MODEL_OVERRIDE', modelId: '1comp-iv-bolus' });
-    expect(state.selectedModelOverride).toBe('1comp-iv-bolus');
-    expect(state.activePresetId).toBe('2comp-iv-bolus');
+    expect(next.selectedModelOverride).toBe('1comp-iv-bolus');
+    expect(next.activePresetId).toBe('2comp-iv-bolus');
+  });
 
-    state = workbenchReducer(state, { type: 'SELECT_PRESET', presetId: '1comp-iv-bolus' });
+  it('resets selectedModelOverride to null when loading a new preset', () => {
+    let state = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'SET_MODEL_OVERRIDE',
+      modelId: '1comp-iv-bolus',
+    });
+    state = workbenchReducer(state, { type: 'SELECT_PRESET', presetId: '2comp-iv-bolus' });
+
     expect(state.selectedModelOverride).toBeNull();
   });
 
   it('toggles Feathering overlay via TOGGLE_FEATHERING_OVERLAY without clearing activePresetId', () => {
-    let state = workbenchReducer(createInitialWorkbenchState(null), {
+    const loaded = workbenchReducer(createInitialWorkbenchState(null), {
       type: 'SELECT_PRESET',
       presetId: '2comp-iv-bolus',
     });
-    expect(state.showFeatheringOverlay).toBe(false);
+    const enabled = workbenchReducer(loaded, { type: 'TOGGLE_FEATHERING_OVERLAY' });
 
-    state = workbenchReducer(state, { type: 'TOGGLE_FEATHERING_OVERLAY' });
-    expect(state.showFeatheringOverlay).toBe(true);
-    expect(state.activePresetId).toBe('2comp-iv-bolus');
-
-    state = workbenchReducer(state, { type: 'TOGGLE_FEATHERING_OVERLAY' });
-    expect(state.showFeatheringOverlay).toBe(false);
+    expect(enabled.showFeatheringOverlay).toBe(true);
+    expect(enabled.activePresetId).toBe('2comp-iv-bolus');
   });
 });

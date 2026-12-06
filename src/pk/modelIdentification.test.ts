@@ -8,7 +8,7 @@ import {
   selectActiveModelCandidate,
   WEIGHTING_SCHEMES,
 } from './index';
-import { studentTCritical95 } from './linearAlgebra';
+import { studentTCritical95 } from './statistics';
 
 function relativeErrorPct(actual: number | null, expected: number): number {
   if (actual === null) {
@@ -42,7 +42,7 @@ describe('Two-Stage Linear Compartmental Engine & Model Identification (Seam 1)'
     expect(oneComp?.status).toBe('fitted');
     expect(oneComp?.parameters).not.toBeNull();
     expect(relativeErrorPct(oneComp!.parameters!.A.display, 20)).toBeLessThan(0.1);
-    expect(relativeErrorPct(oneComp!.parameters!.alpha.display, 0.15)).toBeLessThan(0.1);
+    expect(oneComp!.parameters!.alpha.display).toBeNull();
     expect(relativeErrorPct(oneComp!.parameters!.k10.display, 0.15)).toBeLessThan(0.1);
     expect(relativeErrorPct(oneComp!.parameters!.cl.display, 3.75)).toBeLessThan(0.1);
     expect(relativeErrorPct(oneComp!.parameters!.vc.display, 25)).toBeLessThan(0.1);
@@ -51,6 +51,7 @@ describe('Two-Stage Linear Compartmental Engine & Model Identification (Seam 1)'
     expect(relativeErrorPct(oneComp!.parameters!.tHalfBeta.display, Math.LN2 / 0.15)).toBeLessThan(
       0.1,
     );
+    expect(oneComp!.parameters!.tHalfBeta.symbol).toBe('t½');
     expect(oneComp!.parameters!.A.unit).toBe('mg/L');
     expect(oneComp!.parameters!.k10.unit).toBe('h⁻¹');
     expect(oneComp!.parameters!.cl.unit).toBe('L/h');
@@ -79,7 +80,6 @@ describe('Two-Stage Linear Compartmental Engine & Model Identification (Seam 1)'
 
     expect(result.recommendedModelId).toBe('2comp-iv-bolus');
     expect(twoComp?.status).toBe('fitted');
-    expect(twoComp?.recommended).toBe(true);
     expect(twoComp?.parameters).not.toBeNull();
 
     const p = twoComp!.parameters!;
@@ -342,6 +342,28 @@ describe('Two-Stage Linear Compartmental Engine & Model Identification (Seam 1)'
     expect(evaluateCandidateDisplay(twoComp, 0)).toBeCloseTo(50_000, 0);
   });
 
+  it('computes display-unit weighted residuals consistent with display concentration units under Uniform 1 weighting', () => {
+    const profile = createBlankProfile({
+      id: 'units-resid',
+      subjectId: 'RESID-NG',
+      units: { time: 'h', concentration: 'ng/mL', dose: 'mg' },
+      weightingScheme: '1',
+      dosingEvents: [{ id: 'dose-1', time: 0, amount: 500 }],
+      observations: [
+        createObservation({ id: 'obs-1', time: 1, concentration: 18_000 }),
+        createObservation({ id: 'obs-2', time: 4, concentration: 10_500 }),
+        createObservation({ id: 'obs-3', time: 8, concentration: 6_200 }),
+        createObservation({ id: 'obs-4', time: 16, concentration: 1_800 }),
+      ],
+    });
+
+    const result = identifyLinearIvModels(profile);
+    const oneComp = result.candidates.find((c) => c.modelId === '1comp-iv-bolus')!;
+    const firstRes = oneComp.residuals[0]!;
+    expect(firstRes.weightedResidualDisplay).toBeCloseTo(firstRes.residualDisplay, 8);
+    expect(firstRes.weightedResidualDisplay).toBeCloseTo(firstRes.weightedResidual * 1000, 5);
+  });
+
   it('produces bit-identical deterministic outputs across repeated runs', () => {
     const profile = loadPresetProfile('2comp-iv-bolus');
     const run1 = identifyLinearIvModels(profile);
@@ -351,13 +373,15 @@ describe('Two-Stage Linear Compartmental Engine & Model Identification (Seam 1)'
     expect(JSON.stringify(run1)).toBe(JSON.stringify(run2));
   });
 
-  it('respects manual model overrides via selectActiveModelCandidate and falls back cleanly if skipped', () => {
+  it('returns the manually overridden fitted Structural Model via selectActiveModelCandidate', () => {
     const twoCompResult = identifyLinearIvModels(loadPresetProfile('2comp-iv-bolus'));
     expect(selectActiveModelCandidate(twoCompResult, null)?.modelId).toBe('2comp-iv-bolus');
     expect(selectActiveModelCandidate(twoCompResult, '1comp-iv-bolus')?.modelId).toBe(
       '1comp-iv-bolus',
     );
+  });
 
+  it('falls back to the recommended Structural Model when a manual override target is skipped', () => {
     const sparseProfile = createBlankProfile({
       id: 'sparse-fallback',
       subjectId: 'SPARSE-FB',

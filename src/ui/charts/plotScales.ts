@@ -15,6 +15,7 @@ import {
 import {
   computePlotModelOverlayGeometry,
   getFittedLinearUpperHint,
+  getOverlaySemiLogBounds,
   type PlotModelOverlay,
   type PlotModelOverlayGeometry,
 } from './plotModelOverlays';
@@ -181,8 +182,9 @@ export function computePlotGeometry(
     yScale = linearY;
     yMajorTicks = linearY.ticks(5);
   } else {
-    const minConc = min(positiveConcentrations) ?? 1;
-    const maxConc = max(positiveConcentrations) ?? 10;
+    const observedMin = min(positiveConcentrations) ?? 1;
+    const observedMax = max(positiveConcentrations) ?? 10;
+    const { minConc, maxConc } = getOverlaySemiLogBounds(modelOverlay, observedMin, observedMax);
     let minExp = Math.floor(Math.log10(minConc));
     let maxExp = Math.ceil(Math.log10(maxConc));
     if (minExp === maxExp) {

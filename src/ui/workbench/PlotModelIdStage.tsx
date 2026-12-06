@@ -1,5 +1,6 @@
 import { useMemo, useState, type Dispatch } from 'react';
 import {
+  isManualModelOverride,
   type ConcentrationTimeProfile,
   type ModelCandidateResult,
   type ModelIdentificationResult,
@@ -111,10 +112,7 @@ export function PlotModelIdStage({
     );
   }
 
-  const isManualOverride =
-    modelOverride !== null &&
-    activeCandidate?.modelId === modelOverride &&
-    modelOverride !== modeling?.recommendedModelId;
+  const isManualOverride = isManualModelOverride(modeling, activeCandidate, modelOverride);
 
   return (
     <section className="pk-stack" aria-label="Plot and Model Identification">

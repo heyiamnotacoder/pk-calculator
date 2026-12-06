@@ -2,12 +2,14 @@ import { max } from 'd3-array';
 import { scaleLinear } from 'd3-scale';
 import { useId, useMemo, useState } from 'react';
 import {
+  getWeightedResidualUnitLabel,
   type ModelCandidateResult,
   type ProfileUnits,
   type ResidualPoint,
   type WeightingScheme,
 } from '../../pk';
 import { formatNumericValue } from '../format';
+import { WEIGHTING_SCHEME_LABELS } from '../workbench/modelingLabels';
 import { formatScientificTick } from './plotScales';
 
 export interface ResidualDiagnosticsPlotProps {
@@ -15,12 +17,6 @@ export interface ResidualDiagnosticsPlotProps {
   readonly weightingScheme: WeightingScheme;
   readonly units: ProfileUnits;
 }
-
-const WEIGHTING_LABELS: Readonly<Record<WeightingScheme, string>> = {
-  '1/c2': '1/C²',
-  '1/c': '1/C',
-  '1': 'Uniform (1)',
-};
 
 const RESIDUAL_MARGIN = { top: 16, right: 20, bottom: 44, left: 62 } as const;
 const SUBPLOT_WIDTH = 460;
@@ -30,6 +26,7 @@ interface SingleResidualChartProps {
   readonly mode: 'time' | 'predicted';
   readonly residuals: readonly ResidualPoint[];
   readonly xAxisLabel: string;
+  readonly yUnitLabel: string;
   readonly title: string;
   readonly units: ProfileUnits;
 }
@@ -38,6 +35,7 @@ function SingleResidualChart({
   mode,
   residuals,
   xAxisLabel,
+  yUnitLabel,
   title,
   units,
 }: SingleResidualChartProps) {
@@ -53,7 +51,7 @@ function SingleResidualChart({
     const xUpper = maxX > 0 ? maxX * 1.06 : 1;
     const xS = scaleLinear().domain([0, xUpper]).range([0, innerWidth]).nice(5);
 
-    const maxAbsY = max(residuals, (r) => Math.abs(r.weightedResidual)) ?? 0;
+    const maxAbsY = max(residuals, (r) => Math.abs(r.weightedResidualDisplay)) ?? 0;
     const yLimit = maxAbsY > 1e-12 ? maxAbsY * 1.2 : 1e-3;
     const yS = scaleLinear().domain([-yLimit, yLimit]).range([innerHeight, 0]).nice(4);
 
@@ -62,7 +60,7 @@ function SingleResidualChart({
       return {
         residual: r,
         cx: xS(xVal),
-        cy: yS(r.weightedResidual),
+        cy: yS(r.weightedResidualDisplay),
       };
     });
 
@@ -184,12 +182,12 @@ function SingleResidualChart({
               transform={`translate(${-46}, ${innerHeight / 2}) rotate(-90)`}
               textAnchor="middle"
             >
-              Weighted Residual
+              Weighted Residual ({yUnitLabel})
             </text>
 
             {points.map(({ residual, cx, cy }) => {
               const isHovered = hovered?.observationId === residual.observationId;
-              const isPositive = residual.weightedResidual >= 0;
+              const isPositive = residual.weightedResidualDisplay >= 0;
               return (
                 <g
                   key={residual.observationId}
@@ -197,7 +195,7 @@ function SingleResidualChart({
                   className="pk-residual-point-group"
                   tabIndex={0}
                   aria-describedby={isHovered ? tooltipId : undefined}
-                  aria-label={`Weighted residual at t=${formatNumericValue(residual.timeDisplay)} ${units.time}: ${formatNumericValue(residual.weightedResidual)}`}
+                  aria-label={`Weighted residual at t=${formatNumericValue(residual.timeDisplay)} ${units.time}: ${formatNumericValue(residual.weightedResidualDisplay)} ${yUnitLabel}`}
                   onMouseEnter={() => setHovered(residual)}
                   onMouseLeave={() => setHovered(null)}
                   onFocus={() => setHovered(residual)}
@@ -252,7 +250,9 @@ function SingleResidualChart({
             </div>
             <div className="pk-plot-tooltip-row">
               <span>Weighted Residual:</span>{' '}
-              <strong>{formatNumericValue(hovered.weightedResidual)}</strong>
+              <strong>
+                {formatNumericValue(hovered.weightedResidualDisplay)} {yUnitLabel}
+              </strong>
             </div>
           </div>
         )}
@@ -270,6 +270,7 @@ export function ResidualDiagnosticsPlot({
     return null;
   }
 
+  const yUnitLabel = getWeightedResidualUnitLabel(weightingScheme, units.concentration);
   const runs = candidate.runsTest;
   const runsBadgeClass =
     runs?.status === 'systematic-bias'
@@ -286,7 +287,7 @@ export function ResidualDiagnosticsPlot({
         <div>
           <h3 className="pk-card-title">Weighted Residual Diagnostics</h3>
           <p className="pk-card-description">
-            {candidate.label} · Weighting Scheme: {WEIGHTING_LABELS[weightingScheme]} ·{' '}
+            {candidate.label} · Weighting Scheme: {WEIGHTING_SCHEME_LABELS[weightingScheme]} ·{' '}
             {runs?.message ?? 'Inspecting weighted residuals around zero.'}
           </p>
         </div>
@@ -308,6 +309,7 @@ export function ResidualDiagnosticsPlot({
           mode="time"
           residuals={candidate.residuals}
           xAxisLabel={`Time (${units.time})`}
+          yUnitLabel={yUnitLabel}
           title="Weighted Residuals vs. Time"
           units={units}
         />
@@ -315,6 +317,7 @@ export function ResidualDiagnosticsPlot({
           mode="predicted"
           residuals={candidate.residuals}
           xAxisLabel={`Predicted Concentration (${units.concentration})`}
+          yUnitLabel={yUnitLabel}
           title="Weighted Residuals vs. Predicted Concentration"
           units={units}
         />

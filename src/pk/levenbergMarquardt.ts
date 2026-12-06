@@ -1,4 +1,4 @@
-import { solveLinearSystem } from './linearAlgebra';
+import { computeNormalEquations, solveLinearSystem } from './linearAlgebra';
 
 export interface LevenbergMarquardtProblem {
   readonly initialParams: readonly number[];
@@ -89,7 +89,6 @@ export function solveLevenbergMarquardt(
   const p = params.length;
   let residuals = problem.evaluateResiduals(params);
   let sse = sumOfSquares(residuals);
-  const n = residuals.length;
 
   let lambda = 1e-3;
   let nu = 2;
@@ -106,26 +105,7 @@ export function solveLevenbergMarquardt(
       ? problem.evaluateJacobian(params)
       : finiteDifferenceJacobian(params, problem.evaluateResiduals);
 
-    // Compute J^T J and g = J^T r
-    const jtj: number[][] = Array.from({ length: p }, () => new Array<number>(p).fill(0));
-    const grad = new Array<number>(p).fill(0);
-
-    for (let i = 0; i < n; i += 1) {
-      const row = jac[i]!;
-      const ri = residuals[i]!;
-      for (let j = 0; j < p; j += 1) {
-        const jij = row[j]!;
-        grad[j] = grad[j]! + jij * ri;
-        for (let k = j; k < p; k += 1) {
-          jtj[j]![k] = jtj[j]![k]! + jij * row[k]!;
-        }
-      }
-    }
-    for (let j = 0; j < p; j += 1) {
-      for (let k = 0; k < j; k += 1) {
-        jtj[j]![k] = jtj[k]![j]!;
-      }
-    }
+    const { jtj, gradient: grad } = computeNormalEquations(jac, residuals);
 
     let maxGrad = 0;
     for (let j = 0; j < p; j += 1) {

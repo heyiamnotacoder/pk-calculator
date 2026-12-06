@@ -1,4 +1,4 @@
-import { exactRunsLowerTailPValue } from './linearAlgebra';
+import { exactRunsLowerTailPValue } from './statistics';
 import { type QuantifiablePoint } from './terminalPhase';
 import {
   WEIGHTING_SCHEMES,
@@ -11,16 +11,30 @@ export function isWeightingScheme(value: unknown): value is WeightingScheme {
 }
 
 export function computeObservationWeight(
-  concentrationBase: number,
+  concentrationValue: number,
   scheme: WeightingScheme,
 ): number {
   switch (scheme) {
     case '1/c2':
-      return 1 / (concentrationBase * concentrationBase);
+      return 1 / (concentrationValue * concentrationValue);
     case '1/c':
-      return 1 / concentrationBase;
+      return 1 / concentrationValue;
     case '1':
       return 1;
+  }
+}
+
+export function getWeightedResidualUnitLabel(
+  scheme: WeightingScheme,
+  concUnit: string,
+): string {
+  switch (scheme) {
+    case '1/c2':
+      return 'rel.';
+    case '1/c':
+      return `(${concUnit})^½`;
+    case '1':
+      return concUnit;
   }
 }
 
@@ -36,6 +50,7 @@ export interface ResidualPoint {
   readonly residualDisplay: number;
   readonly weight: number;
   readonly weightedResidual: number;
+  readonly weightedResidualDisplay: number;
 }
 
 export interface RunsTestResult {
@@ -72,20 +87,26 @@ export function buildResiduals(
   return points.map((pt, i) => {
     const predictedBase = predictedBaseValues[i]!;
     const residualBase = pt.concentrationBase - predictedBase;
+    const observedDisplay = displayUnits.concentration.fromBase(pt.concentrationBase);
+    const predictedDisplay = displayUnits.concentration.fromBase(predictedBase);
+    const residualDisplay = observedDisplay - predictedDisplay;
     const weight = computeObservationWeight(pt.concentrationBase, scheme);
     const weightedResidual = Math.sqrt(weight) * residualBase;
+    const displayWeight = computeObservationWeight(observedDisplay, scheme);
+    const weightedResidualDisplay = Math.sqrt(displayWeight) * residualDisplay;
     return {
       observationId: pt.id,
       timeBase: pt.timeHours,
       timeDisplay: displayUnits.time.fromBase(pt.timeHours),
       observedBase: pt.concentrationBase,
-      observedDisplay: displayUnits.concentration.fromBase(pt.concentrationBase),
+      observedDisplay,
       predictedBase,
-      predictedDisplay: displayUnits.concentration.fromBase(predictedBase),
+      predictedDisplay,
       residualBase,
-      residualDisplay: displayUnits.concentration.fromBase(residualBase),
+      residualDisplay,
       weight,
       weightedResidual,
+      weightedResidualDisplay,
     };
   });
 }

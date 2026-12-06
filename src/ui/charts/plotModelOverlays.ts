@@ -86,6 +86,43 @@ export function getFittedLinearUpperHint(
   return observedMax;
 }
 
+export function getOverlaySemiLogBounds(
+  modelOverlay: PlotModelOverlay | null | undefined,
+  observedMin: number,
+  observedMax: number,
+): { readonly minConc: number; readonly maxConc: number } {
+  let minConc = observedMin;
+  let maxConc = observedMax;
+
+  if (!modelOverlay) {
+    return { minConc, maxConc };
+  }
+
+  const candidate = modelOverlay.activeCandidate;
+  if (candidate && candidate.status === 'fitted') {
+    const c0 = evaluateCandidateDisplay(candidate, 0);
+    if (c0 !== null && Number.isFinite(c0) && c0 > maxConc && c0 <= observedMax * 2.5) {
+      maxConc = c0;
+    }
+  }
+
+  if (modelOverlay.showFeathering && modelOverlay.feathering?.status === 'valid-2comp') {
+    const floor = observedMin * 0.05;
+    for (const pt of modelOverlay.feathering.peeledPoints) {
+      if (pt.residualDisplay > 0 && Number.isFinite(pt.residualDisplay)) {
+        if (pt.residualDisplay < minConc && pt.residualDisplay >= floor) {
+          minConc = pt.residualDisplay;
+        }
+        if (pt.residualDisplay > maxConc && pt.residualDisplay <= observedMax * 2.5) {
+          maxConc = pt.residualDisplay;
+        }
+      }
+    }
+  }
+
+  return { minConc, maxConc };
+}
+
 export function computePlotModelOverlayGeometry(args: {
   readonly modelOverlay?: PlotModelOverlay | null;
   readonly scale: PlotScaleMode;
