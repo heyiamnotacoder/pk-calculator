@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import {
+  PRESET_IDS,
+  TEXTBOOK_PRESETS,
+  evaluateProfileGate,
+  getPresetById,
+  loadPresetProfile,
+  normalizeProfile,
+  resolveBlqPolicy,
+} from './index';
+
+describe('Five Built-In Textbook Verification Presets (Seam 1)', () => {
+  it('exposes exactly the five required textbook verification presets with unique IDs', () => {
+    expect(PRESET_IDS).toEqual([
+      '1comp-iv-bolus',
+      '2comp-iv-bolus',
+      'iv-infusion',
+      '1comp-oral',
+      '1comp-michaelis-menten',
+    ]);
+    expect(TEXTBOOK_PRESETS).toHaveLength(5);
+    expect(TEXTBOOK_PRESETS.map((p) => p.id)).toEqual(PRESET_IDS);
+  });
+
+  it('every preset loads cleanly, passes mandatory gate & normalization, and omits upfront Route/T_inf/F', () => {
+    for (const presetId of PRESET_IDS) {
+      const preset = getPresetById(presetId);
+      expect(preset).toBeDefined();
+
+      const profile = loadPresetProfile(presetId);
+      const gate = evaluateProfileGate(profile);
+      expect(gate.ready, `preset ${presetId} must pass gate`).toBe(true);
+      expect(gate.activeObservationCount).toBeGreaterThanOrEqual(8);
+
+      // Must never spoil Administration Route, T_inf, or bioavailability F upfront
+      expect(profile.dosingEvents[0]?.route).toBeUndefined();
+      expect(profile.dosingEvents[0]?.infusionDuration).toBeUndefined();
+      expect(profile.dosingEvents[0]?.bioavailability).toBeUndefined();
+
+      const normalized = normalizeProfile(profile);
+      expect(normalized.dosingEvents[0]?.amountMg).toBeGreaterThan(0);
+      expect(normalized.observations.length).toBeGreaterThanOrEqual(8);
+
+      // Log-linear series must never produce NaN/Infinity
+      const blq = resolveBlqPolicy(profile.observations, profile.blqPolicy);
+      for (const pt of blq.logLinearSeries) {
+        expect(Number.isFinite(pt.lnConcentration)).toBe(true);
+      }
+
+      // Deterministic fresh copy across repeated loads
+      const profileAgain = loadPresetProfile(presetId);
+      expect(profileAgain).toEqual(profile);
+      expect(profileAgain).not.toBe(profile);
+    }
+  });
+
+  it('encodes distinct textbook kinetic signatures (linear, concave 2-comp, rising infusion, oral peak, convex MM)', () => {
+    // 1-comp IV bolus: constant semi-log slope = -0.15 h^-1
+    const iv1 = loadPresetProfile('1comp-iv-bolus');
+    const iv1Pos = iv1.observations.filter((o) => o.flags.active);
+    const slopeEarly =
+      (Math.log(iv1Pos[3]!.concentration!) - Math.log(iv1Pos[0]!.concentration!)) /
+      (iv1Pos[3]!.time - iv1Pos[0]!.time);
+    const slopeLate =
+      (Math.log(iv1Pos[iv1Pos.length - 1]!.concentration!) - Math.log(iv1Pos[4]!.concentration!)) /
+      (iv1Pos[iv1Pos.length - 1]!.time - iv1Pos[4]!.time);
+    expect(slopeEarly).toBeCloseTo(-0.15, 3);
+    expect(slopeLate).toBeCloseTo(-0.15, 3);
+
+    // 2-comp IV bolus: steep early semi-log slope -> flatter terminal slope (concave upward)
+    const iv2 = loadPresetProfile('2comp-iv-bolus');
+    const iv2Pos = iv2.observations.filter((o) => o.flags.active);
+    const iv2EarlySlope =
+      (Math.log(iv2Pos[2]!.concentration!) - Math.log(iv2Pos[0]!.concentration!)) /
+      (iv2Pos[2]!.time - iv2Pos[0]!.time);
+    const iv2LateSlope =
+      (Math.log(iv2Pos[iv2Pos.length - 1]!.concentration!) - Math.log(iv2Pos[7]!.concentration!)) /
+      (iv2Pos[iv2Pos.length - 1]!.time - iv2Pos[7]!.time);
+    expect(iv2EarlySlope).toBeLessThan(-0.8);
+    expect(iv2LateSlope).toBeCloseTo(-0.12, 2);
+
+    // IV infusion & 1-comp oral: rising-then-declining with Tmax > t_first and pre-dose BLQ at t=0
+    const inf = loadPresetProfile('iv-infusion');
+    const infBlq = resolveBlqPolicy(inf.observations, inf.blqPolicy);
+    expect(infBlq.tMax).toBe(2);
+    expect(infBlq.summary.leadingBlqCount).toBe(1);
+
+    const oral = loadPresetProfile('1comp-oral');
+    const oralBlq = resolveBlqPolicy(oral.observations, oral.blqPolicy);
+    expect(oralBlq.tMax).toBe(2);
+    expect(oralBlq.summary.leadingBlqCount).toBe(1);
+
+    // 1-comp Michaelis-Menten: shallow early semi-log slope -> steep late semi-log slope (convex downward)
+    const mm = loadPresetProfile('1comp-michaelis-menten');
+    const mmPos = mm.observations.filter((o) => o.flags.active);
+    const mmEarlySlope =
+      (Math.log(mmPos[3]!.concentration!) - Math.log(mmPos[0]!.concentration!)) /
+      (mmPos[3]!.time - mmPos[0]!.time);
+    const mmLateSlope =
+      (Math.log(mmPos[mmPos.length - 1]!.concentration!) - Math.log(mmPos[mmPos.length - 3]!.concentration!)) /
+      (mmPos[mmPos.length - 1]!.time - mmPos[mmPos.length - 3]!.time);
+    // Convex on semi-log: magnitude of negative slope increases dramatically as C drops below Km
+    expect(mmLateSlope).toBeLessThan(mmEarlySlope * 3);
+  });
+});

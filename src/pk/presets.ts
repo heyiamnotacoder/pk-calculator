@@ -1,0 +1,195 @@
+import { createBlankProfile, createObservation, parseConcentrationInput } from './profile';
+import {
+  DEFAULT_BLQ_POLICY,
+  type ConcentrationTimeProfile,
+  type ProfileUnits,
+} from './types';
+
+export const PRESET_IDS = [
+  '1comp-iv-bolus',
+  '2comp-iv-bolus',
+  'iv-infusion',
+  '1comp-oral',
+  '1comp-michaelis-menten',
+] as const;
+
+export type PresetId = (typeof PRESET_IDS)[number];
+
+interface RawPresetObservation {
+  readonly time: number;
+  readonly value: number | string;
+}
+
+export interface TextbookPreset {
+  readonly id: PresetId;
+  readonly name: string;
+  readonly shortLabel: string;
+  readonly summary: string;
+  readonly subjectId: string;
+  readonly dose: number;
+  readonly units: ProfileUnits;
+  readonly referenceNote: string;
+  readonly observations: readonly RawPresetObservation[];
+}
+
+export const TEXTBOOK_PRESETS: readonly TextbookPreset[] = [
+  {
+    id: '1comp-iv-bolus',
+    name: '1-Compartment IV Bolus',
+    shortLabel: '1-Comp IV Bolus',
+    summary: '500 mg · Monoexponential decay (Vd = 25 L, ke = 0.15 h⁻¹)',
+    subjectId: 'PRESET-IV1',
+    dose: 500,
+    units: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+    referenceNote: 'Exact 1-compartment linear IV bolus: C(t) = 20·e^(-0.15t), CL = 3.75 L/h, t½ = 4.62 h.',
+    observations: [
+      { time: 0.25, value: 19.264 },
+      { time: 0.5, value: 18.555 },
+      { time: 1, value: 17.214 },
+      { time: 2, value: 14.816 },
+      { time: 4, value: 10.976 },
+      { time: 6, value: 8.1314 },
+      { time: 8, value: 6.0239 },
+      { time: 12, value: 3.306 },
+      { time: 16, value: 1.8144 },
+      { time: 24, value: 0.54647 },
+    ],
+  },
+  {
+    id: '2comp-iv-bolus',
+    name: '2-Compartment IV Bolus',
+    shortLabel: '2-Comp IV Bolus',
+    summary: '500 mg · Biexponential distribution + elimination (α = 1.5, β = 0.12 h⁻¹)',
+    subjectId: 'PRESET-IV2',
+    dose: 500,
+    units: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+    referenceNote: 'Exact 2-compartment IV bolus: C(t) = 40·e^(-1.5t) + 10·e^(-0.12t), Vc = 10 L, CL = 4.55 L/h.',
+    observations: [
+      { time: 0.25, value: 37.196 },
+      { time: 0.5, value: 28.312 },
+      { time: 1, value: 17.794 },
+      { time: 1.5, value: 12.569 },
+      { time: 2, value: 9.8578 },
+      { time: 3, value: 7.4211 },
+      { time: 4, value: 6.287 },
+      { time: 6, value: 4.8725 },
+      { time: 8, value: 3.8292 },
+      { time: 12, value: 2.3693 },
+      { time: 16, value: 1.4661 },
+      { time: 24, value: 0.56135 },
+    ],
+  },
+  {
+    id: 'iv-infusion',
+    name: 'IV Infusion (Constant-Rate)',
+    shortLabel: 'IV Infusion',
+    summary: '1000 mg · 2 h zero-order infusion peak then monoexponential decay',
+    subjectId: 'PRESET-INF',
+    dose: 1000,
+    units: { time: 'h', concentration: 'µg/mL', dose: 'mg' },
+    referenceNote: 'Exact 1-compartment IV infusion: D = 1000 mg over Tinf = 2 h, Vd = 40 L, CL = 6.0 L/h, ke = 0.15 h⁻¹.',
+    observations: [
+      { time: 0, value: '0' },
+      { time: 0.5, value: 6.0214 },
+      { time: 1, value: 11.608 },
+      { time: 1.5, value: 16.79 },
+      { time: 2, value: 21.598 },
+      { time: 3, value: 18.59 },
+      { time: 4, value: 16.001 },
+      { time: 6, value: 11.853 },
+      { time: 8, value: 8.7813 },
+      { time: 12, value: 4.8193 },
+      { time: 16, value: 2.6449 },
+      { time: 24, value: 0.79662 },
+    ],
+  },
+  {
+    id: '1comp-oral',
+    name: '1-Compartment Oral (Extravascular)',
+    shortLabel: '1-Comp Oral',
+    summary: '320 mg · First-order absorption & elimination (Theophylline-like)',
+    subjectId: 'PRESET-ORAL',
+    dose: 320,
+    units: { time: 'h', concentration: 'µg/mL', dose: 'mg' },
+    referenceNote: 'Exact 1-compartment extravascular Bateman profile: D = 320 mg, ka = 1.5 h⁻¹, ke = 0.085 h⁻¹, Vd/F = 32 L, CL/F = 2.72 L/h.',
+    observations: [
+      { time: 0, value: 'BLQ' },
+      { time: 0.25, value: 3.0921 },
+      { time: 0.5, value: 5.1522 },
+      { time: 1, value: 7.3715 },
+      { time: 2, value: 8.4157 },
+      { time: 3, value: 8.0969 },
+      { time: 4, value: 7.519 },
+      { time: 6, value: 6.3644 },
+      { time: 8, value: 5.3704 },
+      { time: 12, value: 3.8226 },
+      { time: 16, value: 2.7208 },
+      { time: 24, value: 1.3784 },
+    ],
+  },
+  {
+    id: '1comp-michaelis-menten',
+    name: '1-Compartment Michaelis–Menten',
+    shortLabel: 'Michaelis–Menten',
+    summary: '1000 mg · Capacity-limited convex semi-log decay (Phenytoin-like)',
+    subjectId: 'PRESET-MM',
+    dose: 1000,
+    units: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+    referenceNote: 'Exact 1-compartment Michaelis–Menten IV bolus: D = 1000 mg, Vd = 40 L, Vmax = 80 mg/h, Km = 4.0 mg/L.',
+    observations: [
+      { time: 0.5, value: 24.14 },
+      { time: 1, value: 23.284 },
+      { time: 2, value: 21.587 },
+      { time: 4, value: 18.257 },
+      { time: 6, value: 15.034 },
+      { time: 8, value: 11.952 },
+      { time: 10, value: 9.06 },
+      { time: 12, value: 6.431 },
+      { time: 14, value: 4.1669 },
+      { time: 16, value: 2.3901 },
+      { time: 18, value: 1.1876 },
+      { time: 20, value: 0.5167 },
+      { time: 24, value: 0.078032 },
+      { time: 28, value: '<0.1' },
+    ],
+  },
+];
+
+const PRESETS_BY_ID = new Map<PresetId, TextbookPreset>(
+  TEXTBOOK_PRESETS.map((preset) => [preset.id, preset]),
+);
+
+export function getPresetById(id: PresetId): TextbookPreset | undefined {
+  return PRESETS_BY_ID.get(id);
+}
+
+export function loadPresetProfile(id: PresetId): ConcentrationTimeProfile {
+  const preset = PRESETS_BY_ID.get(id);
+  if (!preset) {
+    throw new Error(`Unknown textbook verification preset: ${id}`);
+  }
+
+  const observations = preset.observations.map((entry, idx) => {
+    const rawStr = typeof entry.value === 'string' ? entry.value : String(entry.value);
+    const parsed = parseConcentrationInput(rawStr);
+    return createObservation({
+      id: `obs-${idx + 1}`,
+      time: entry.time,
+      concentration: parsed.concentration,
+      rawConcentration: parsed.rawConcentration,
+      blq: parsed.blq,
+    });
+  });
+
+  // Intentionally omit route, infusionDuration, and bioavailability so Model Identification remains unbiased
+  return createBlankProfile({
+    id: `preset-${preset.id}`,
+    subjectId: preset.subjectId,
+    label: preset.name,
+    units: { ...preset.units },
+    blqPolicy: DEFAULT_BLQ_POLICY,
+    dosingEvents: [{ id: 'dose-1', time: 0, amount: preset.dose }],
+    bodyWeightKg: null,
+    observations,
+  });
+}

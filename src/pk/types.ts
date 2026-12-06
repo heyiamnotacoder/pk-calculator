@@ -12,6 +12,26 @@ export type ConcentrationDimension = 'mass-per-volume' | 'molar';
 
 export type AdministrationRoute = 'iv-bolus' | 'iv-infusion' | 'extravascular';
 
+export const BLQ_POLICIES = ['regulatory', 'omit-all'] as const;
+export type BlqPolicy = (typeof BLQ_POLICIES)[number];
+export const DEFAULT_BLQ_POLICY: BlqPolicy = 'regulatory';
+
+export type BlqObservationPosition =
+  | 'leading'
+  | 'embedded-pre-tmax'
+  | 'embedded-post-tmax'
+  | 'trailing'
+  | 'quantifiable'
+  | 'excluded'
+  | 'incomplete';
+
+export type BlqDisposition =
+  | 'active'
+  | 'blq-zero-for-auc'
+  | 'blq-omitted'
+  | 'excluded'
+  | 'incomplete';
+
 export type TerminalPhaseOverride = 'include' | 'exclude' | null;
 
 export interface ObservationStatusFlags {
@@ -53,6 +73,7 @@ export interface ConcentrationTimeProfile {
   readonly subjectId: string;
   readonly label?: string;
   readonly units: ProfileUnits;
+  readonly blqPolicy: BlqPolicy;
   readonly dosingEvents: readonly DosingEvent[];
   readonly bodyWeightKg: number | null;
   readonly molecularWeightGPerMol?: number | null;
@@ -103,6 +124,7 @@ export interface NormalizedObservation {
   readonly concentrationBase: number | null;
   readonly concentrationUnit: CanonicalConcentrationUnit;
   readonly flags: ObservationStatusFlags;
+  readonly blqDisposition: BlqDisposition;
 }
 
 export interface NormalizedDosingEvent {
@@ -117,6 +139,7 @@ export interface NormalizedDosingEvent {
 export interface NormalizedProfile {
   readonly profileId: string;
   readonly subjectId: string;
+  readonly blqPolicy: BlqPolicy;
   readonly canonicalUnits: {
     readonly time: 'h';
     readonly dose: 'mg';

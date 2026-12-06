@@ -1,4 +1,7 @@
+import { resolveBlqPolicy } from './blq';
 import {
+  DEFAULT_BLQ_POLICY,
+  type BlqPolicy,
   type ConcentrationTimeProfile,
   type Covariates,
   type DosingEvent,
@@ -31,7 +34,7 @@ const DEFAULT_UNITS: ProfileUnits = {
   dose: 'mg',
 };
 
-const BLQ_TEXT_PATTERN = /^(blq|bql|<\s*lloq|<\s*loq|<\s*\d*\.?\d+)$/i;
+const BLQ_TEXT_PATTERN = /^(blq|bql|<=?\s*(?:lloq|loq|\d*\.?\d+(?:e[+-]?\d+)?))$/i;
 
 export interface ParsedConcentration {
   readonly concentration: number | null;
@@ -126,6 +129,7 @@ export function createBlankProfile(
     readonly subjectId: string;
     readonly label: string;
     readonly units: ProfileUnits;
+    readonly blqPolicy: BlqPolicy;
     readonly dosingEvents: readonly DosingEvent[];
     readonly bodyWeightKg: number | null;
     readonly molecularWeightGPerMol: number | null;
@@ -139,6 +143,7 @@ export function createBlankProfile(
     subjectId: overrides?.subjectId ?? 'SUBJ-01',
     ...(overrides?.label !== undefined ? { label: overrides.label } : {}),
     units: overrides?.units ?? { ...DEFAULT_UNITS },
+    blqPolicy: overrides?.blqPolicy ?? DEFAULT_BLQ_POLICY,
     dosingEvents: overrides?.dosingEvents ?? [{ id: 'dose-1', time: 0, amount: null }],
     bodyWeightKg: overrides?.bodyWeightKg ?? null,
     ...(overrides?.molecularWeightGPerMol !== undefined
@@ -349,7 +354,13 @@ export function normalizeProfile(profile: ConcentrationTimeProfile): NormalizedP
     };
   });
 
+  const blqPolicy = profile.blqPolicy ?? DEFAULT_BLQ_POLICY;
   const sortedObservations = sortObservationsByTime(profile.observations);
+  const blqResolution = resolveBlqPolicy(sortedObservations, blqPolicy);
+  const dispositionById = new Map(
+    blqResolution.entries.map((entry) => [entry.observation.id, entry.disposition]),
+  );
+
   const normalizedObservations: NormalizedObservation[] = sortedObservations.map((obs) => {
     const normalizedConc =
       obs.concentration !== null && Number.isFinite(obs.concentration)
@@ -366,12 +377,14 @@ export function normalizeProfile(profile: ConcentrationTimeProfile): NormalizedP
       concentrationBase: normalizedConc,
       concentrationUnit: canonicalConcMeta.unit,
       flags: obs.flags,
+      blqDisposition: dispositionById.get(obs.id) ?? 'incomplete',
     };
   });
 
   return {
     profileId: profile.id,
     subjectId: profile.subjectId,
+    blqPolicy,
     canonicalUnits: {
       time: 'h',
       dose: 'mg',
