@@ -1,0 +1,28 @@
+## Global Rules
+- Never accidentally delete any infrastructure, before deleting always think can this deletion recoverable? If NO ask user for advide.
+- Always build code cleanly, modularly, and with proper architecture and separation of concerns. Never simply bolt on a feature because I asked for it. If you can’t find an easy way to build it naturally, and you'd recommend a refactor to make the whole thing cleanly, stop your work ahead of time and say so.
+
+## Suggestion
+- For web searches and scraping live public sites, use Firecrawl MCP (`firecrawl-local` with `FIRECRAWL_CLOUD=search`: scrapes/crawls run locally for 0 credits, web searches use cloud).
+- write/design tests first then write code. Dont spam tests -- use them for important things. use typesafety (typechecks, lints).
+- write with test driven devlopment intent (in red-green-refactor manner).
+- ask user in a new directory if he wants to make a claude.md after completing initial/first task.
+- when we start a new project/add a new feature: discuss the best suited architecture for that feature/project first. 
+- when you add a new feature/commit any change in codebase follow this workflow (create a PR -> use code review on that PR -> fix -> merge).
+- writing test: end to end test are good but they slow down the whole process, so try to write few of them and write contained partial test which help in testing the code that is relavant.
+- use docling when you have to read more than 100 pages or 5 pdfs. Use mps (docling convert "$@" --to md --device mps), disable ocr for digital pdfs (--no-ocr). use created markdown for further references.
+- during SRMA if you are doing full text screening convert pdf with pymupdf4llm first.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs are tracked in GitHub Issues (`heyiamnotacoder/pk-calculator`) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role triage vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout (`GLOSSARY.md` and `docs/adr/` at the repo root, created lazily). See `docs/agents/domain.md`.
