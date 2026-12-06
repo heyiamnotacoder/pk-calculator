@@ -1,4 +1,8 @@
 import { getCandidateMacroBase, type ModelCandidateResult } from './compartmentalTypes';
+import {
+  analyzeSemiLogCurvature,
+  type SemiLogCurvatureDiagnostic,
+} from './curvatureDiagnostic';
 import { fitExtravascularOneCompartment } from './extravascularOneComp';
 import {
   computeExtravascularFeathering,
@@ -10,6 +14,19 @@ import { fitIvBolusOneCompartment } from './ivBolusOneComp';
 import { fitIvBolusTwoCompartment } from './ivBolusTwoComp';
 import { fitIvInfusionOneCompartment } from './ivInfusionOneComp';
 import { fitIvInfusionTwoCompartment } from './ivInfusionTwoComp';
+import {
+  fitExtravascularMichaelisMenten,
+  fitIvBolusMichaelisMenten,
+  fitIvInfusionMichaelisMenten,
+} from './michaelisMentenFitters';
+import {
+  compareCandidates,
+  isManualModelOverride,
+  selectActiveFeathering,
+  selectActiveModelCandidate,
+} from './modelSelection';
+
+export { isManualModelOverride, selectActiveFeathering, selectActiveModelCandidate };
 import { normalizeProfile } from './profile';
 import {
   buildRouteRationale,
@@ -66,104 +83,12 @@ export interface ModelIdentificationResult {
   readonly weightingScheme: WeightingScheme;
   readonly observationCount: number;
   readonly routeInference: RouteInferenceSummary;
+  readonly curvature: SemiLogCurvatureDiagnostic;
   readonly terminalPhase: TerminalPhaseResult;
   readonly feathering: FeatheringResult;
   readonly featheringByRoute: Readonly<Partial<Record<AdministrationRoute, FeatheringResult>>>;
   readonly candidates: readonly ModelCandidateResult[];
   readonly recommendedModelId: StructuralModelId | null;
-}
-
-function getRankingScore(candidate: ModelCandidateResult): number {
-  if (candidate.status !== 'fitted' || !candidate.metrics) {
-    return Number.POSITIVE_INFINITY;
-  }
-  return candidate.metrics.aicc ?? candidate.metrics.aic;
-}
-
-function compareCandidates(a: ModelCandidateResult, b: ModelCandidateResult): number {
-  if (a.status === 'fitted' && b.status !== 'fitted') {
-    return -1;
-  }
-  if (a.status !== 'fitted' && b.status === 'fitted') {
-    return 1;
-  }
-  if (a.status !== 'fitted' && b.status !== 'fitted') {
-    return a.parameterCount - b.parameterCount;
-  }
-
-  const aHasAicc = a.metrics?.aicc !== null && a.metrics?.aicc !== undefined;
-  const bHasAicc = b.metrics?.aicc !== null && b.metrics?.aicc !== undefined;
-  if (aHasAicc !== bHasAicc) {
-    return aHasAicc ? -1 : 1;
-  }
-
-  const scoreDiff = getRankingScore(a) - getRankingScore(b);
-  if (Math.abs(scoreDiff) > 1e-9) {
-    return scoreDiff;
-  }
-
-  // Parsimony tie-breaker: prefer fewer parameters
-  return a.parameterCount - b.parameterCount;
-}
-
-/**
- * Pure selector deriving the active fitted Structural Model candidate given an optional manual override.
- * Falls back cleanly to the auto-recommended model if the overridden model was skipped or unavailable.
- */
-export function selectActiveModelCandidate(
-  modeling: ModelIdentificationResult | null,
-  override: StructuralModelId | null,
-): ModelCandidateResult | null {
-  if (!modeling) {
-    return null;
-  }
-  if (override !== null) {
-    const overridden = modeling.candidates.find(
-      (c) => c.modelId === override && c.status === 'fitted',
-    );
-    if (overridden) {
-      return overridden;
-    }
-  }
-  if (modeling.recommendedModelId !== null) {
-    const recommended = modeling.candidates.find(
-      (c) => c.modelId === modeling.recommendedModelId && c.status === 'fitted',
-    );
-    if (recommended) {
-      return recommended;
-    }
-  }
-  return modeling.candidates.find((c) => c.status === 'fitted') ?? null;
-}
-
-/**
- * Pure selector deriving whether the user is actively viewing a manual Structural Model override
- * (as opposed to the auto-recommended model).
- */
-export function isManualModelOverride(
-  modeling: ModelIdentificationResult | null,
-  activeCandidate: ModelCandidateResult | null,
-  modelOverride: StructuralModelId | null,
-): boolean {
-  return (
-    modelOverride !== null &&
-    activeCandidate?.modelId === modelOverride &&
-    modelOverride !== modeling?.recommendedModelId
-  );
-}
-
-/** Pure selector returning the Feathering result corresponding to the active candidate's route. */
-export function selectActiveFeathering(
-  modeling: ModelIdentificationResult | null,
-  activeCandidate: ModelCandidateResult | null,
-): FeatheringResult | null {
-  if (!modeling) {
-    return null;
-  }
-  if (activeCandidate) {
-    return modeling.featheringByRoute[activeCandidate.route] ?? modeling.feathering;
-  }
-  return modeling.feathering;
 }
 
 /**
@@ -241,7 +166,14 @@ export function identifyModels(
       oneCompBase: getCandidateMacroBase(oneComp),
       displayUnits,
     });
-    rawCandidates.push(oneComp, twoComp);
+    const mmBolus = fitIvBolusMichaelisMenten({
+      activePoints,
+      effectiveDoseMg: primaryDose.amountMg,
+      weightingScheme,
+      feathering: ivBolusFeathering,
+      displayUnits,
+    });
+    rawCandidates.push(oneComp, twoComp, mmBolus);
   }
 
   if (evaluatesInfusion && effectiveInfusionDurationBase !== null) {
@@ -273,7 +205,16 @@ export function identifyModels(
       oneCompBase: getCandidateMacroBase(oneCompInf),
       displayUnits,
     });
-    rawCandidates.push(oneCompInf, twoCompInf);
+    const mmInf = fitIvInfusionMichaelisMenten({
+      activePoints,
+      effectiveDoseMg: primaryDose.amountMg,
+      tInfBase: effectiveInfusionDurationBase,
+      tInfAutoEstimated,
+      weightingScheme,
+      feathering: ivInfusionFeathering,
+      displayUnits,
+    });
+    rawCandidates.push(oneCompInf, twoCompInf, mmInf);
   }
 
   if (candidateRoutes.includes('extravascular')) {
@@ -289,7 +230,16 @@ export function identifyModels(
       feathering: evFeathering,
       displayUnits,
     });
-    rawCandidates.push(oneCompEv);
+    const mmEv = fitExtravascularMichaelisMenten({
+      activePoints,
+      doseMg: primaryDose.amountMg,
+      bioavailability,
+      peak,
+      weightingScheme,
+      feathering: evFeathering,
+      displayUnits,
+    });
+    rawCandidates.push(oneCompEv, mmEv);
   }
 
   const sorted = [...rawCandidates].sort(compareCandidates);
@@ -299,6 +249,12 @@ export function identifyModels(
 
   const resolvedRoute: AdministrationRoute =
     manualRoute ?? recommendedCandidate?.route ?? candidateRoutes[0]!;
+  const curvature = analyzeSemiLogCurvature({
+    activePoints,
+    peak,
+    resolvedRoute,
+    displayUnits,
+  });
 
   const finiteAiccs = fitted
     .map((c) => c.metrics?.aicc)
@@ -364,6 +320,7 @@ export function identifyModels(
       bioavailability,
       flipFlopMode,
     },
+    curvature,
     terminalPhase,
     feathering: defaultFeathering,
     featheringByRoute,

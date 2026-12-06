@@ -1,7 +1,7 @@
 import { type ScaleLinear, type ScaleLogarithmic } from 'd3-scale';
 import { line } from 'd3-shape';
 import {
-  evaluateCandidateDisplay,
+  evaluateCandidateCurveDisplay,
   getCandidateInfusionDurationDisplay,
   getCandidatePeakHintDisplay,
   type FeatheringLineDisplay,
@@ -167,9 +167,11 @@ export function computePlotModelOverlayGeometry(args: {
   const candidate = modelOverlay.activeCandidate;
   if (candidate && candidate.status === 'fitted' && maxTime > 0) {
     const sampleTimes = buildSampleTimes(maxTime, candidate);
+    const predictedValues = evaluateCandidateCurveDisplay(candidate, sampleTimes);
     const coords: Array<{ readonly x: number; readonly y: number }> = [];
-    for (const t of sampleTimes) {
-      const predicted = evaluateCandidateDisplay(candidate, t);
+    for (let i = 0; i < sampleTimes.length; i += 1) {
+      const t = sampleTimes[i]!;
+      const predicted = predictedValues[i] ?? null;
       if (predicted === null || (scale === 'semi-log' ? predicted <= 0 : predicted < 0)) {
         continue;
       }

@@ -310,3 +310,62 @@
   font-size: 0.8rem;
   line-height: 1.45;
 }
+
+/* V1.6 Non-Linear Elimination (Michaelis–Menten) Alert Banner & Notes */
+.pk-nonlinear-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  border-left: 4px solid var(--md-sys-color-error);
+}
+
+.pk-nonlinear-banner-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pk-nonlinear-banner-title {
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+
+.pk-nonlinear-banner-body {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.48;
+}
+
+.pk-nonlinear-banner-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.pk-nonlinear-metric-chip {
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.pk-mm-params-note {
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}

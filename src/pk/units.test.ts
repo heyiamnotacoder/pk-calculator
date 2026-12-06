@@ -90,6 +90,9 @@ describe('PK Unit Normalization & Display Conversions (Seam 1)', () => {
     expect(massDisplay.clearance.fromBase(6)).toBeCloseTo(0.1, 12);
     expect(massDisplay.volume.label).toBe('L');
     expect(massDisplay.volume.fromBase(42)).toBe(42);
+    expect(massDisplay.vmax.label).toBe('mg/min');
+    expect(massDisplay.vmax.fromBase(60)).toBeCloseTo(1, 12);
+    expect(massDisplay.vmax.toBase(1)).toBeCloseTo(60, 12);
     expect(massDisplay.rateConstant.label).toBe('min⁻¹');
     // 0.6 h^-1 = 0.01 min^-1
     expect(massDisplay.rateConstant.fromBase(0.6)).toBeCloseTo(0.01, 12);
@@ -104,5 +107,13 @@ describe('PK Unit Normalization & Display Conversions (Seam 1)', () => {
     expect(molarDisplay.auc.label).toBe('nmol/L·h');
     expect(molarDisplay.clearance.label).toBe('mg/(nmol/L·h)');
     expect(molarDisplay.volume.label).toBe('mg/(nmol/L)');
+    expect(molarDisplay.vmax.label).toBe('mg/h');
+
+    const weightBasedDisplay = getDerivedDisplayUnits(
+      { time: 'day', concentration: 'mg/L', dose: 'mg/kg' },
+      { bodyWeightKg: 70 },
+    );
+    expect(weightBasedDisplay.vmax.label).toBe('mg/day');
+    expect(weightBasedDisplay.vmax.fromBase(10)).toBeCloseTo(240, 12);
   });
 });

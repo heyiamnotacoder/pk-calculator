@@ -1,0 +1,177 @@
+import {
+  buildSortedTimeOrder,
+  controlledStepSize,
+  MAX_TOTAL_RK4_STEPS,
+  mmEliminationPartials,
+  mmEliminationRate,
+  rk4StepVector,
+  ZERO_CONC_FLOOR_FACTOR,
+  type MmSensitivityResult,
+} from './rk4Solver';
+
+export interface MmExtravascularParams {
+  readonly doseOverVd: number;
+  readonly vm: number;
+  readonly km: number;
+  readonly ka: number;
+}
+
+/**
+ * Deterministic controlled-step two-ODE RK4 integrator for 1-Compartment Michaelis–Menten Extravascular:
+ * dG/dt = -ka * G, G(0) = doseOverVd
+ * dC/dt =  ka * G - vm * C / (km + C), C(0) = 0
+ */
+export function solveMichaelisMentenExtravascular(
+  params: MmExtravascularParams,
+  times: readonly number[],
+): readonly number[] {
+  const { doseOverVd, vm, km, ka } = params;
+  const out = new Array<number>(times.length).fill(0);
+  if (!(doseOverVd > 0) || !(vm > 0) || !(km > 0) || !(ka > 0) || times.length === 0) {
+    return out;
+  }
+
+  const { sortedIndices, maxTime } = buildSortedTimeOrder(times);
+  const maxStep = Math.max(maxTime / 64, 1e-6);
+  const zeroFloor = ZERO_CONC_FLOOR_FACTOR * Math.max(doseOverVd, km, 1);
+  const stepBudget = { count: 0 };
+
+  const rhs = (s: readonly number[]): readonly number[] => {
+    const g = s[0]!;
+    const c = s[1]!;
+    return [-ka * g, ka * g - mmEliminationRate(c, vm, km)];
+  };
+
+  let tCur = 0;
+  let state = [doseOverVd, 0];
+
+  for (const idx of sortedIndices) {
+    const target = times[idx]!;
+    if (target <= 0) {
+      out[idx] = 0;
+      continue;
+    }
+    const segMax = Math.min(maxStep, Math.max((target - tCur) / 4, 1e-9));
+    while (tCur < target - 1e-15) {
+      if (state[0]! <= zeroFloor) {
+        state[0] = 0;
+        if (state[1]! <= zeroFloor) {
+          state[1] = 0;
+          tCur = target;
+          break;
+        }
+      }
+      const remaining = target - tCur;
+      if (stepBudget.count >= MAX_TOTAL_RK4_STEPS) {
+        state = rk4StepVector(state, remaining, rhs, 2);
+        tCur = target;
+        break;
+      }
+      const extraRate = state[0]! > 0 ? ka : 0;
+      const h = controlledStepSize(remaining, segMax, state[1]!, vm, km, extraRate);
+      state = rk4StepVector(state, h, rhs, 2);
+      tCur += h;
+      stepBudget.count += 1;
+    }
+    out[idx] = state[1]!;
+  }
+  return out;
+}
+
+/**
+ * Single-pass two-ODE RK4 solver for 1-Comp MM Extravascular with exact forward sensitivities:
+ * State vector: [G, C, dG/dka, dC/ddoseOverVd, dC/dvm, dC/dkm, dC/dka].
+ * sensitivities[i] = [dC/ddoseOverVd, dC/dvm, dC/dkm, dC/dka].
+ */
+export function solveMichaelisMentenExtravascularWithSensitivities(
+  params: MmExtravascularParams,
+  times: readonly number[],
+): MmSensitivityResult {
+  const { doseOverVd, vm, km, ka } = params;
+  const concentrations = new Array<number>(times.length).fill(0);
+  const sensitivities: number[][] = Array.from({ length: times.length }, () => [0, 0, 0, 0]);
+  if (!(doseOverVd > 0) || !(vm > 0) || !(km > 0) || !(ka > 0) || times.length === 0) {
+    return { concentrations, sensitivities };
+  }
+
+  const { sortedIndices, maxTime } = buildSortedTimeOrder(times);
+  const maxStep = Math.max(maxTime / 64, 1e-6);
+  const zeroFloor = ZERO_CONC_FLOOR_FACTOR * Math.max(doseOverVd, km, 1);
+  const invDoseOverVd = 1 / doseOverVd;
+  const stepBudget = { count: 0 };
+
+  const rhs = (s: readonly number[]): readonly number[] => {
+    const g = s[0]!;
+    const c = s[1]!;
+    const sGKa = s[2]!;
+    const { dFdC, dFdVm, dFdKm } = mmEliminationPartials(c, vm, km);
+    const sGDv = g * invDoseOverVd;
+    return [
+      -ka * g,
+      ka * g - mmEliminationRate(c, vm, km),
+      -g - ka * sGKa,
+      ka * sGDv + dFdC * s[3]!,
+      dFdC * s[4]! + dFdVm,
+      dFdC * s[5]! + dFdKm,
+      g + ka * sGKa + dFdC * s[6]!,
+    ];
+  };
+
+  let tCur = 0;
+  let state = [doseOverVd, 0, 0, 0, 0, 0, 0];
+
+  for (const idx of sortedIndices) {
+    const target = times[idx]!;
+    if (target <= 0) {
+      concentrations[idx] = 0;
+      sensitivities[idx] = [0, 0, 0, 0];
+      continue;
+    }
+    const segMax = Math.min(maxStep, Math.max((target - tCur) / 4, 1e-9));
+    while (tCur < target - 1e-15) {
+      if (state[0]! <= zeroFloor) {
+        state[0] = 0;
+        state[2] = 0;
+        if (state[1]! <= zeroFloor) {
+          state = [0, 0, 0, 0, 0, 0, 0];
+          tCur = target;
+          break;
+        }
+      }
+      const remaining = target - tCur;
+      if (stepBudget.count >= MAX_TOTAL_RK4_STEPS) {
+        state = rk4StepVector(state, remaining, rhs, 2);
+        tCur = target;
+        break;
+      }
+      const extraRate = state[0]! > 0 ? ka : 0;
+      const h = controlledStepSize(remaining, segMax, state[1]!, vm, km, extraRate);
+      state = rk4StepVector(state, h, rhs, 2);
+      tCur += h;
+      stepBudget.count += 1;
+    }
+    concentrations[idx] = state[1]!;
+    sensitivities[idx] = [state[3]!, state[4]!, state[5]!, state[6]!];
+  }
+  return { concentrations, sensitivities };
+}
+
+/** Deterministic peak hint for Extravascular MM trajectories (used for plot scaling). */
+export function estimateMmExtravascularPeak(params: MmExtravascularParams): number | null {
+  const { doseOverVd, vm, km, ka } = params;
+  if (!(doseOverVd > 0) || !(vm > 0) || !(km > 0) || !(ka > 0)) {
+    return null;
+  }
+  const kEff = vm / (km + doseOverVd);
+  const tHorizon = Math.max(8 / ka, 2 / Math.max(kEff, 1e-4));
+  const sampleCount = 48;
+  const times = Array.from({ length: sampleCount }, (_, i) => ((i + 1) / sampleCount) * tHorizon);
+  const values = solveMichaelisMentenExtravascular(params, times);
+  let maxVal = 0;
+  for (const v of values) {
+    if (v > maxVal) {
+      maxVal = v;
+    }
+  }
+  return maxVal > 0 && Number.isFinite(maxVal) ? maxVal : null;
+}

@@ -1,14 +1,17 @@
 import { type Dispatch } from 'react';
 import {
+  deriveNonLinearEliminationAlert,
   isCandidateFlipFlop,
   isManualModelOverride,
   selectActiveFeathering,
   type ModelCandidateResult,
   type ModelIdentificationResult,
+  type SemiLogCurvatureDiagnostic,
   type StructuralModelId,
 } from '../../pk';
 import { formatNumericValue } from '../format';
 import { WEIGHTING_SCHEME_OPTIONS } from './modelingLabels';
+import { NonLinearEliminationBanner } from './NonLinearEliminationBanner';
 import { type WorkbenchAction } from './workbenchReducer';
 
 export interface ModelIdentificationPanelProps {
@@ -58,6 +61,29 @@ function formatRunsSummary(candidate: ModelCandidateResult): string {
   return `N/A (${runs.runs})`;
 }
 
+function getCurvatureBadgeLabel(curvature: SemiLogCurvatureDiagnostic): string {
+  switch (curvature.classification) {
+    case 'convex':
+      return 'Convex (Non-Linear Elimination)';
+    case 'concave':
+      return 'Concave (2-Compartment Signal)';
+    case 'linear':
+      return 'Linear (Monoexponential)';
+    case 'insufficient':
+      return 'Insufficient Decay Points';
+  }
+}
+
+function getCurvaturePillClass(curvature: SemiLogCurvatureDiagnostic): string {
+  if (curvature.classification === 'convex') {
+    return 'pk-meta-pill pk-meta-pill-warn';
+  }
+  if (curvature.classification === 'concave' || curvature.classification === 'linear') {
+    return 'pk-meta-pill pk-meta-pill-auto';
+  }
+  return 'pk-meta-pill pk-meta-pill-manual';
+}
+
 export function ModelIdentificationPanel({
   modeling,
   activeCandidate,
@@ -72,6 +98,7 @@ export function ModelIdentificationPanel({
   const feathering = selectActiveFeathering(modeling, activeCandidate) ?? modeling.feathering;
   const isAbsorptionFeathering = feathering.status === 'valid-absorption';
   const isFlipFlop = isCandidateFlipFlop(activeCandidate);
+  const nonLinearAlert = deriveNonLinearEliminationAlert(modeling, activeCandidate);
 
   return (
     <section
@@ -132,6 +159,17 @@ export function ModelIdentificationPanel({
               Reset Model to Auto
             </button>
           )}
+        </div>
+      </div>
+
+      <NonLinearEliminationBanner alert={nonLinearAlert} />
+
+      <div className="pk-terminal-bar" data-testid="curvature-diagnostic-bar">
+        <div className="pk-terminal-bar-meta">
+          <span className={getCurvaturePillClass(modeling.curvature)}>
+            Semi-Log Curvature: {getCurvatureBadgeLabel(modeling.curvature)}
+          </span>
+          <span className="pk-terminal-stats">{modeling.curvature.summary}</span>
         </div>
       </div>
 

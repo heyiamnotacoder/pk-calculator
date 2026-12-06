@@ -1,6 +1,7 @@
-import { MIN_TWO_COMP_OBSERVATIONS } from './compartmentalTypes';
+import { MIN_MM_IV_OBSERVATIONS, MIN_TWO_COMP_OBSERVATIONS } from './compartmentalTypes';
 import { solveIvInfusionOneCompCore } from './ivInfusionOneComp';
 import { buildTwoCompInfusionSeeds, solveIvInfusionTwoCompCore } from './ivInfusionTwoComp';
+import { solveIvInfusionMichaelisMentenCore } from './michaelisMentenFitters';
 import { computeObservationWeight } from './modelDiagnostics';
 import { type QuantifiablePoint, type TerminalPhaseResult } from './terminalPhase';
 import {
@@ -232,49 +233,92 @@ export function estimateInfusionDurationBase(args: {
   }
 
   const best1cRelRms = computeRelativeRms(sse1c, activePoints, sqrtWeights);
-  if (best1cRelRms < 1e-3 || activePoints.length < MIN_TWO_COMP_OBSERVATIONS) {
+  if (best1cRelRms < 1e-3 || activePoints.length < MIN_MM_IV_OBSERVATIONS) {
     return tInf1c;
   }
 
-  // Check if a 2-Comp IV Infusion explains residual biexponential decay better around the cusp
-  const eval2c = (tInf: number) => {
-    const seeds = buildTwoCompInfusionSeeds({
-      feathering: null,
-      oneCompBase: { A: best1cFit.A, alpha: best1cFit.k, B: null, beta: null },
-      tInfBase: tInf,
-    });
-    return solveIvInfusionTwoCompCore({
+  // Track best infusion cusp estimate across 1-Comp Linear, 2-Comp Linear, and 1-Comp MM
+  let bestTInf = tInf1c;
+  let bestSse = sse1c;
+
+  if (activePoints.length >= MIN_TWO_COMP_OBSERVATIONS) {
+    const eval2c = (tInf: number) => {
+      const seeds = buildTwoCompInfusionSeeds({
+        feathering: null,
+        oneCompBase: { A: best1cFit.A, alpha: best1cFit.k, B: null, beta: null },
+        tInfBase: tInf,
+      });
+      return solveIvInfusionTwoCompCore({
+        activePoints,
+        tInfBase: tInf,
+        sqrtWeights,
+        seeds,
+        maxIterations: 90,
+      });
+    };
+
+    const atPeak2c = eval2c(tPeak);
+    const peak2cRelRms = computeRelativeRms(atPeak2c.lm.sse, activePoints, sqrtWeights);
+    if (peak2cRelRms < 1e-4 && atPeak2c.lm.sse < sse1c * 0.25) {
+      return tPeak;
+    }
+
+    const at1cEst2c = eval2c(tInf1c);
+    const refined2c = goldenSectionMinimize(
+      tLow,
+      tHigh,
+      (tInf) => eval2c(tInf).lm.sse,
+      18,
+    );
+    let tInf2c = refined2c.x;
+    let sse2c = refined2c.value;
+    if (atPeak2c.lm.sse <= sse2c * 1.001) {
+      tInf2c = tPeak;
+      sse2c = atPeak2c.lm.sse;
+    } else if (at1cEst2c.lm.sse <= sse2c * 1.001) {
+      tInf2c = tInf1c;
+      sse2c = at1cEst2c.lm.sse;
+    }
+
+    if (sse2c < bestSse * 0.25) {
+      bestTInf = tInf2c;
+      bestSse = sse2c;
+    }
+  }
+
+  // Check if 1-Comp Michaelis–Menten IV Infusion explains convex residual curvature around the cusp
+  const evalMm = (tInf: number) =>
+    solveIvInfusionMichaelisMentenCore({
       activePoints,
       tInfBase: tInf,
+      kTermFallback: kInit,
       sqrtWeights,
-      seeds,
-      maxIterations: 90,
+      maxIterations: 80,
     });
-  };
 
-  const atPeak2c = eval2c(tPeak);
-  const peak2cRelRms = computeRelativeRms(atPeak2c.lm.sse, activePoints, sqrtWeights);
-  if (peak2cRelRms < 1e-4 && atPeak2c.lm.sse < sse1c * 0.25) {
+  const atPeakMm = evalMm(tPeak);
+  const peakMmRelRms = computeRelativeRms(atPeakMm.lm.sse, activePoints, sqrtWeights);
+  if (peakMmRelRms < 1e-4 && atPeakMm.lm.sse < bestSse * 0.25) {
     return tPeak;
   }
 
-  const at1cEst2c = eval2c(tInf1c);
-  const refined2c = goldenSectionMinimize(
-    tLow,
-    tHigh,
-    (tInf) => eval2c(tInf).lm.sse,
-    18,
-  );
-  let tInf2c = refined2c.x;
-  let sse2c = refined2c.value;
-  if (atPeak2c.lm.sse <= sse2c * 1.001) {
-    tInf2c = tPeak;
-    sse2c = atPeak2c.lm.sse;
-  } else if (at1cEst2c.lm.sse <= sse2c * 1.001) {
-    tInf2c = tInf1c;
-    sse2c = at1cEst2c.lm.sse;
+  if (atPeakMm.lm.sse < sse1c * 0.25) {
+    const refinedMm = goldenSectionMinimize(
+      tLow,
+      tHigh,
+      (tInf) => evalMm(tInf).lm.sse,
+      16,
+    );
+    let tInfMm = refinedMm.x;
+    let sseMm = refinedMm.value;
+    if (atPeakMm.lm.sse <= sseMm * 1.001) {
+      tInfMm = tPeak;
+      sseMm = atPeakMm.lm.sse;
+    }
+    if (sseMm < bestSse * 0.25) {
+      bestTInf = tInfMm;
+    }
   }
 
-  // Prefer the 2-comp cusp estimate only when 2-comp genuinely improves fit substantially over 1-comp
-  return sse2c < sse1c * 0.25 ? tInf2c : tInf1c;
+  return bestTInf;
 }

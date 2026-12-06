@@ -12,6 +12,8 @@ export const COMPARTMENTAL_PARAMETER_ORDER = [
   'k10',
   'k12',
   'k21',
+  'vmax',
+  'km',
   'cl',
   'vc',
   'vd',

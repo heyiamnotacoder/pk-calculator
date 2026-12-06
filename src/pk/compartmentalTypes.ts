@@ -1,4 +1,10 @@
 import {
+  evaluateCurveParameters,
+  evaluateCurveParametersAtTimes,
+  evaluateCurvePeakHint,
+  type ModelCurveParameters,
+} from './curveEvaluation';
+import {
   type ModelFitMetrics,
   type ResidualPoint,
   type RunsTestResult,
@@ -11,17 +17,30 @@ import {
 } from './parameterUncertainty';
 import { type AdministrationRoute, type StructuralModelId } from './types';
 
+export {
+  evaluateBatemanFactor,
+  evaluateCurveParameters,
+  evaluateCurveParametersAtTimes,
+  evaluateInfusionBasis,
+  evaluateInfusionBasisDerivative,
+  type ModelCurveParameters,
+} from './curveEvaluation';
+
 export const MIN_ONE_COMP_OBSERVATIONS = 3;
 export const MIN_EXTRAVASCULAR_OBSERVATIONS = 4;
+export const MIN_MM_IV_OBSERVATIONS = 4;
 export const MIN_TWO_COMP_OBSERVATIONS = 5;
+export const MIN_MM_EXTRAVASCULAR_OBSERVATIONS = 5;
 export const COLLAPSED_RATE_RATIO_THRESHOLD = 1.25;
 export const COLLAPSED_EXTRAVASCULAR_RATIO_THRESHOLD = 1.05;
 export const COLLAPSED_AMPLITUDE_FRACTION_THRESHOLD = 0.01;
+export const UNSATURATED_MM_KM_RATIO_THRESHOLD = 10;
 
 export type ModelWarningCode =
   | 'INSUFFICIENT_OBSERVATIONS'
   | 'HIGH_PARAMETER_CV'
   | 'COLLAPSED_PHASES'
+  | 'UNSATURATED_MM_COLLAPSE'
   | 'SINGULAR_JACOBIAN'
   | 'CONVERGENCE_WARNING'
   | 'SMALL_SAMPLE_AICC'
@@ -41,29 +60,6 @@ export interface ModelMacroParameters {
   readonly beta: number | null;
 }
 
-export type ModelCurveParameters =
-  | {
-      readonly kind: 'iv-bolus';
-      readonly A: number;
-      readonly alpha: number;
-      readonly B: number | null;
-      readonly beta: number | null;
-    }
-  | {
-      readonly kind: 'iv-infusion';
-      readonly A: number;
-      readonly alpha: number;
-      readonly B: number | null;
-      readonly beta: number | null;
-      readonly infusionDuration: number;
-    }
-  | {
-      readonly kind: 'extravascular-1comp';
-      readonly doseOverVd: number;
-      readonly ka: number;
-      readonly ke: number;
-    };
-
 export interface ModelCandidateResult {
   readonly modelId: StructuralModelId;
   readonly route: AdministrationRoute;
@@ -82,6 +78,20 @@ export interface ModelCandidateResult {
   readonly residuals: readonly ResidualPoint[];
   readonly runsTest: RunsTestResult | null;
   readonly warnings: readonly ModelWarning[];
+}
+
+/** Pure selector returning whether a Structural Model ID represents Non-Linear Elimination (MM). */
+export function isMichaelisMentenModelId(modelId: StructuralModelId | null): boolean {
+  return (
+    modelId === '1comp-mm-iv-bolus' ||
+    modelId === '1comp-mm-iv-infusion' ||
+    modelId === '1comp-mm-extravascular'
+  );
+}
+
+/** Pure selector returning whether a fitted candidate represents Non-Linear Elimination (MM). */
+export function isCandidateMichaelisMenten(candidate: ModelCandidateResult | null): boolean {
+  return candidate !== null && isMichaelisMentenModelId(candidate.modelId);
 }
 
 /** Pure selector returning a candidate's parameters in canonical display order. */
@@ -109,8 +119,9 @@ export function getCandidateMacroBase(
 export function getCandidateInfusionDurationBase(
   candidate: ModelCandidateResult | null,
 ): number | null {
-  return candidate?.curveBase?.kind === 'iv-infusion'
-    ? candidate.curveBase.infusionDuration
+  const curve = candidate?.curveBase;
+  return curve && (curve.kind === 'iv-infusion' || curve.kind === 'mm-iv-infusion')
+    ? curve.infusionDuration
     : null;
 }
 
@@ -118,8 +129,9 @@ export function getCandidateInfusionDurationBase(
 export function getCandidateInfusionDurationDisplay(
   candidate: ModelCandidateResult | null,
 ): number | null {
-  return candidate?.curveDisplay?.kind === 'iv-infusion'
-    ? candidate.curveDisplay.infusionDuration
+  const curve = candidate?.curveDisplay;
+  return curve && (curve.kind === 'iv-infusion' || curve.kind === 'mm-iv-infusion')
+    ? curve.infusionDuration
     : null;
 }
 
@@ -132,88 +144,7 @@ export function isCandidateFlipFlop(candidate: ModelCandidateResult | null): boo
 }
 
 /**
- * Unit zero-order infusion response per bolus-equivalent intercept A = D/V:
- * g(rate, t, T_inf) = ((1 - exp(-rate * min(t, T_inf))) / (rate * T_inf)) * exp(-rate * max(0, t - T_inf)).
- */
-export function evaluateInfusionBasis(rate: number, time: number, tInf: number): number {
-  if (time <= 0 || tInf <= 0) {
-    return 0;
-  }
-  const tIn = Math.min(time, tInf);
-  const tPost = Math.max(0, time - tInf);
-  const x = rate * tIn;
-  const u = x > 1e-7 ? -Math.expm1(-x) / rate : tIn * (1 - 0.5 * x + (x * x) / 6);
-  return (u / tInf) * Math.exp(-rate * tPost);
-}
-
-/** Exact partial derivative d/d(rate) of evaluateInfusionBasis(rate, time, tInf). */
-export function evaluateInfusionBasisDerivative(rate: number, time: number, tInf: number): number {
-  if (time <= 0 || tInf <= 0) {
-    return 0;
-  }
-  const tIn = Math.min(time, tInf);
-  const tPost = Math.max(0, time - tInf);
-  const x = rate * tIn;
-  const expIn = Math.exp(-x);
-  const expPost = Math.exp(-rate * tPost);
-  let u: number;
-  let duDr: number;
-  if (x > 1e-5) {
-    u = -Math.expm1(-x) / rate;
-    duDr = (tIn * expIn - u) / rate;
-  } else {
-    u = tIn * (1 - 0.5 * x + (x * x) / 6 - (x * x * x) / 24);
-    duDr = tIn * tIn * (-0.5 + x / 3 - (x * x) / 8);
-  }
-  return ((duDr - tPost * u) * expPost) / tInf;
-}
-
-/**
- * Dimensionless Bateman factor: (ka / (ka - ke)) * (exp(-ke * t) - exp(-ka * t)),
- * smoothly handling the confluent limit ka -> ke via Taylor expansion.
- */
-export function evaluateBatemanFactor(ka: number, ke: number, time: number): number {
-  if (time <= 0) {
-    return 0;
-  }
-  const delta = ka - ke;
-  const expKe = Math.exp(-ke * time);
-  const deltaT = delta * time;
-  if (Math.abs(deltaT) < 1e-6) {
-    const h =
-      time * expKe * (1 - 0.5 * deltaT + (deltaT * deltaT) / 6 - (deltaT * deltaT * deltaT) / 24);
-    return ka * h;
-  }
-  return (ka / delta) * expKe * -Math.expm1(-deltaT);
-}
-
-export function evaluateCurveParameters(curve: ModelCurveParameters, time: number): number {
-  if (time < 0) {
-    return 0;
-  }
-  switch (curve.kind) {
-    case 'iv-bolus': {
-      const first = curve.A * Math.exp(-curve.alpha * time);
-      if (curve.B !== null && curve.beta !== null) {
-        return first + curve.B * Math.exp(-curve.beta * time);
-      }
-      return first;
-    }
-    case 'iv-infusion': {
-      const first = curve.A * evaluateInfusionBasis(curve.alpha, time, curve.infusionDuration);
-      if (curve.B !== null && curve.beta !== null) {
-        return first + curve.B * evaluateInfusionBasis(curve.beta, time, curve.infusionDuration);
-      }
-      return first;
-    }
-    case 'extravascular-1comp': {
-      return curve.doseOverVd * evaluateBatemanFactor(curve.ka, curve.ke, time);
-    }
-  }
-}
-
-/**
- * Pure helper to evaluate a fitted candidate's predicted concentration at a display time.
+ * Pure helper to evaluate a fitted candidate's predicted concentration at a single display time.
  * Keeps ModelCandidateResult 100% plain serializable data for bit-identical determinism.
  */
 export function evaluateCandidateDisplay(
@@ -233,29 +164,34 @@ export function evaluateCandidateDisplay(
 }
 
 /**
- * Pure PK helper returning the fitted candidate's analytical peak concentration in display units
- * (C(0) for IV Bolus, C(T_inf) for IV Infusion, C(T_max) for 1-Comp Extravascular).
- * Keeps plot scaling decoupled from compartmental math (ADR-0003).
+ * Single-pass batch evaluator for plotting a fitted candidate across many display timestamps
+ * without redundant ODE restarts.
+ */
+export function evaluateCandidateCurveDisplay(
+  candidate: ModelCandidateResult,
+  timesDisplay: readonly number[],
+): readonly (number | null)[] {
+  if (candidate.status !== 'fitted' || !candidate.curveDisplay || timesDisplay.length === 0) {
+    return timesDisplay.map(() => null);
+  }
+  const raw = evaluateCurveParametersAtTimes(candidate.curveDisplay, timesDisplay);
+  return raw.map((value, i) => {
+    const t = timesDisplay[i]!;
+    return Number.isFinite(t) && t >= 0 && Number.isFinite(value) && value >= 0 ? value : null;
+  });
+}
+
+/**
+ * Pure PK helper returning the fitted candidate's peak concentration hint in display units
+ * (C(0) for IV Bolus, C(T_inf) for IV Infusion, C(T_max) for Extravascular).
  */
 export function getCandidatePeakHintDisplay(candidate: ModelCandidateResult): number | null {
   const curve = candidate.curveDisplay;
   if (candidate.status !== 'fitted' || !curve) {
     return null;
   }
-  switch (curve.kind) {
-    case 'iv-bolus':
-      return evaluateCandidateDisplay(candidate, 0);
-    case 'iv-infusion':
-      return evaluateCandidateDisplay(candidate, curve.infusionDuration);
-    case 'extravascular-1comp': {
-      const delta = curve.ka - curve.ke;
-      const tPeak =
-        Math.abs(delta) > 1e-6
-          ? Math.log(curve.ka / curve.ke) / delta
-          : 1 / Math.max(curve.ke, 1e-6);
-      return tPeak > 0 && Number.isFinite(tPeak) ? evaluateCandidateDisplay(candidate, tPeak) : null;
-    }
-  }
+  const peak = evaluateCurvePeakHint(curve);
+  return peak !== null && Number.isFinite(peak) && peak >= 0 ? peak : null;
 }
 
 export function buildDiagnosticWarnings(
@@ -265,6 +201,7 @@ export function buildDiagnosticWarnings(
   metrics: ModelFitMetrics,
   runsTest: RunsTestResult,
   extraWarnings: readonly ModelWarning[] = [],
+  collapseCode: 'COLLAPSED_PHASES' | 'UNSATURATED_MM_COLLAPSE' = 'COLLAPSED_PHASES',
 ): { readonly warnings: readonly ModelWarning[]; readonly identifiable: boolean } {
   const warnings: ModelWarning[] = [...extraWarnings];
   let identifiable = true;
@@ -272,7 +209,7 @@ export function buildDiagnosticWarnings(
   if (collapsedPhaseReason) {
     identifiable = false;
     warnings.push({
-      code: 'COLLAPSED_PHASES',
+      code: collapseCode,
       severity: 'warning',
       message: collapsedPhaseReason,
     });
