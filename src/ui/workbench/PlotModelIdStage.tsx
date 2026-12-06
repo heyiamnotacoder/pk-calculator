@@ -1,5 +1,6 @@
 import { useMemo, useState, type Dispatch } from 'react';
 import {
+  isQuantifiableObservation,
   resolveBlqPolicy,
   type ConcentrationTimeProfile,
   type NcaResult,
@@ -249,7 +250,7 @@ export function PlotModelIdStage({
                 const blqEntry = blqEntryById.get(obs.id);
                 const isExcluded = obs.flags.excluded;
                 const isBlq = obs.flags.blq;
-                const isActive = obs.flags.active && !isExcluded && !isBlq;
+                const isActive = isQuantifiableObservation(obs);
                 const inTerminal = isActive && terminalIdSet.has(obs.id);
 
                 const statusBadge = isExcluded

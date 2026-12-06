@@ -3,6 +3,15 @@
 - Always build code cleanly, modularly, and with proper architecture and separation of concerns. Never simply bolt on a feature because I asked for it. If you can’t find an easy way to build it naturally, and you'd recommend a refactor to make the whole thing cleanly, stop your work ahead of time and say so.
 - Before implementing any future milestone in `docs/roadmap.md` (V2 multi-dose/2-comp oral, V3 PopPK & Virtual Trial Simulation, V4 Bayesian Precision Dosing, V5 PBPK), always run `/grill-with-docs` first to lock down requirements, glossary terms, and ADRs.
 
+## Code Structure Rules
+- UI state changes go in a pure, unit-tested reducer module; components only dispatch actions. Never add handlers that do `setState({ ...state, ... })` from a captured `state`.
+- Store each fact once. Never keep two copies of the same data in sync by hand, and never store a value that can be derived (e.g. an observation's `active` flag). Derive it with a selector.
+- Before writing a validation, filter or predicate, search `src/pk/` for an existing one and reuse it.
+- If a component needs more than ~8 props, group them (a controller object or `dispatch`) instead of adding another callback.
+- If a file goes past ~400 lines, split it by responsibility before adding more.
+- Parsers for standard formats (CSV and so on) must handle the format's edge cases (quoted delimiters and newlines), each covered by a test.
+- One behaviour per test (`it` block).
+
 ## Suggestion
 - For web searches and scraping live public sites, use Firecrawl MCP (`firecrawl-local` with `FIRECRAWL_CLOUD=search`: scrapes/crawls run locally for 0 credits, web searches use cloud).
 - write/design tests first then write code. Dont spam tests -- use them for important things. use typesafety (typechecks, lints).

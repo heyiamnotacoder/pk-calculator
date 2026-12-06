@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createBlankProfile, createObservation } from '../pk';
+import { createBlankProfile, createObservation, isQuantifiableObservation } from '../pk';
 import {
   PROFILE_STORAGE_KEY,
   clearPersistedProfile,
@@ -46,5 +46,64 @@ describe('Profile Persistence Adapter', () => {
       [PROFILE_STORAGE_KEY]: JSON.stringify({ schemaVersion: 99, id: 'old' }),
     });
     expect(loadPersistedProfile(wrongVersionAdapter)).toBeNull();
+  });
+
+  it('migrates legacy schemaVersion 1 profiles with stored flags.active cleanly without trusting stale active values', () => {
+    const legacyV1Payload = {
+      schemaVersion: 1,
+      id: 'legacy-1',
+      subjectId: 'LEGACY-PT',
+      units: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+      blqPolicy: 'regulatory',
+      dosingEvents: [{ id: 'dose-1', time: 0, amount: 500 }],
+      bodyWeightKg: null,
+      observations: [
+        {
+          id: 'obs-1',
+          time: 1,
+          concentration: 18.5,
+          // Stale/corrupted active: false on a quantifiable observation must be ignored
+          flags: { active: false, blq: false, excluded: false, terminalOverride: null },
+        },
+        {
+          id: 'obs-2',
+          time: 4,
+          concentration: 0,
+          rawConcentration: 'BLQ',
+          // Stale active: true on a BLQ observation must be ignored
+          flags: { active: true, blq: true, excluded: false, terminalOverride: null },
+        },
+      ],
+      covariates: {},
+    };
+
+    const adapter = createMemoryStorageAdapter({
+      [PROFILE_STORAGE_KEY]: JSON.stringify(legacyV1Payload),
+    });
+
+    const loaded = loadPersistedProfile(adapter);
+    expect(loaded).not.toBeNull();
+    expect(loaded?.schemaVersion).toBe(2);
+    expect(loaded?.subjectId).toBe('LEGACY-PT');
+    expect('active' in (loaded?.observations[0]?.flags ?? {})).toBe(false);
+    expect(isQuantifiableObservation(loaded!.observations[0]!)).toBe(true);
+    expect(isQuantifiableObservation(loaded!.observations[1]!)).toBe(false);
+  });
+
+  it('does not persist derived active flags on saved observations', () => {
+    const adapter = createMemoryStorageAdapter();
+    const profile = createBlankProfile({
+      dosingEvents: [{ id: 'dose-1', time: 0, amount: 250 }],
+      observations: [createObservation({ id: 'o-1', time: 1, concentration: 12 })],
+    });
+
+    savePersistedProfile(adapter, profile);
+    const raw = JSON.parse(adapter.getItem(PROFILE_STORAGE_KEY)!) as {
+      schemaVersion: number;
+      observations: Array<{ flags: Record<string, unknown> }>;
+    };
+
+    expect(raw.schemaVersion).toBe(2);
+    expect(raw.observations[0]?.flags).not.toHaveProperty('active');
   });
 });

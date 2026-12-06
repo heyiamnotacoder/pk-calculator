@@ -1,6 +1,8 @@
 import {
   DEFAULT_BLQ_POLICY,
   DEFAULT_TRAPEZOIDAL_RULE,
+  PROFILE_SCHEMA_VERSION,
+  createObservation,
   isBlqPolicy,
   isConcentrationUnit,
   isDoseUnit,
@@ -105,7 +107,6 @@ function parseObservation(raw: unknown): Observation | null {
     return null;
   }
   if (
-    typeof raw.flags.active !== 'boolean' ||
     typeof raw.flags.blq !== 'boolean' ||
     typeof raw.flags.excluded !== 'boolean' ||
     !isTerminalOverride(raw.flags.terminalOverride)
@@ -113,18 +114,16 @@ function parseObservation(raw: unknown): Observation | null {
     return null;
   }
 
-  return {
+  // Reconstruct via createObservation so any legacy v1 stored flags.active is dropped cleanly
+  return createObservation({
     id: raw.id,
     time: raw.time,
     concentration,
     ...(typeof raw.rawConcentration === 'string' ? { rawConcentration: raw.rawConcentration } : {}),
-    flags: {
-      active: raw.flags.active,
-      blq: raw.flags.blq,
-      excluded: raw.flags.excluded,
-      terminalOverride: raw.flags.terminalOverride,
-    },
-  };
+    blq: raw.flags.blq,
+    excluded: raw.flags.excluded,
+    terminalOverride: raw.flags.terminalOverride,
+  });
 }
 
 function parseDosingEvent(raw: unknown): DosingEvent | null {
@@ -174,7 +173,7 @@ export function loadPersistedProfile(adapter: StorageAdapter): ConcentrationTime
     return null;
   }
 
-  if (!isRecord(parsed) || parsed.schemaVersion !== 1) {
+  if (!isRecord(parsed) || (parsed.schemaVersion !== 1 && parsed.schemaVersion !== PROFILE_SCHEMA_VERSION)) {
     return null;
   }
   if (typeof parsed.id !== 'string' || typeof parsed.subjectId !== 'string') {
@@ -216,7 +215,7 @@ export function loadPersistedProfile(adapter: StorageAdapter): ConcentrationTime
       : null;
 
   return {
-    schemaVersion: 1,
+    schemaVersion: PROFILE_SCHEMA_VERSION,
     id: parsed.id,
     subjectId: parsed.subjectId,
     ...(typeof parsed.label === 'string' ? { label: parsed.label } : {}),

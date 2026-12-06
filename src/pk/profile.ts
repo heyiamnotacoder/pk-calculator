@@ -1,8 +1,18 @@
-import { resolveBlqPolicy, sortObservationsByTime } from './blq';
-export { sortObservationsByTime };
+import { resolveBlqPolicy } from './blq';
+import {
+  DEFAULT_UNITS,
+  buildObservationFlags,
+  createObservation,
+  isQuantifiableObservation,
+  parseConcentrationInput,
+  sortObservationsByTime,
+  type CreateObservationInput,
+  type ParsedConcentration,
+} from './observation';
 import {
   DEFAULT_BLQ_POLICY,
   DEFAULT_TRAPEZOIDAL_RULE,
+  PROFILE_SCHEMA_VERSION,
   type BlqPolicy,
   type ConcentrationTimeProfile,
   type Covariates,
@@ -12,7 +22,6 @@ import {
   type NormalizedObservation,
   type NormalizedProfile,
   type Observation,
-  type ObservationStatusFlags,
   type ProfileGateResult,
   type ProfileUnits,
   type TerminalPhaseOverride,
@@ -29,93 +38,17 @@ import {
   normalizeTimeToHours,
 } from './units';
 
-export const MIN_ACTIVE_OBSERVATIONS = 3;
-
-const DEFAULT_UNITS: ProfileUnits = {
-  time: 'h',
-  concentration: 'mg/L',
-  dose: 'mg',
+export {
+  DEFAULT_UNITS,
+  createObservation,
+  isQuantifiableObservation,
+  parseConcentrationInput,
+  sortObservationsByTime,
+  type CreateObservationInput,
+  type ParsedConcentration,
 };
 
-const BLQ_TEXT_PATTERN = /^(blq|bql|<=?\s*(?:lloq|loq|\d*\.?\d+(?:e[+-]?\d+)?))$/i;
-
-export interface ParsedConcentration {
-  readonly concentration: number | null;
-  readonly blq: boolean;
-  readonly rawConcentration: string;
-}
-
-export function parseConcentrationInput(raw: string): ParsedConcentration {
-  const trimmed = raw.trim();
-  if (trimmed === '') {
-    return { concentration: null, blq: false, rawConcentration: '' };
-  }
-
-  if (BLQ_TEXT_PATTERN.test(trimmed)) {
-    return { concentration: 0, blq: true, rawConcentration: trimmed };
-  }
-
-  const parsed = Number(trimmed);
-  if (!Number.isFinite(parsed) || parsed < 0) {
-    return { concentration: null, blq: false, rawConcentration: trimmed };
-  }
-
-  if (parsed === 0) {
-    return { concentration: 0, blq: true, rawConcentration: trimmed };
-  }
-
-  return { concentration: parsed, blq: false, rawConcentration: trimmed };
-}
-
-function buildFlags(params: {
-  readonly concentration: number | null;
-  readonly blq: boolean;
-  readonly excluded: boolean;
-  readonly terminalOverride: TerminalPhaseOverride;
-}): ObservationStatusFlags {
-  const isPositiveFinite =
-    params.concentration !== null &&
-    Number.isFinite(params.concentration) &&
-    params.concentration > 0;
-  const blq = params.blq || params.concentration === 0;
-  const active = !blq && !params.excluded && isPositiveFinite;
-  return {
-    active,
-    blq,
-    excluded: params.excluded,
-    terminalOverride: params.terminalOverride,
-  };
-}
-
-export interface CreateObservationInput {
-  readonly id: string;
-  readonly time: number;
-  readonly concentration: number | null;
-  readonly rawConcentration?: string;
-  readonly blq?: boolean;
-  readonly excluded?: boolean;
-  readonly terminalOverride?: TerminalPhaseOverride;
-}
-
-export function createObservation(input: CreateObservationInput): Observation {
-  const blq = input.blq ?? input.concentration === 0;
-  const excluded = input.excluded ?? false;
-  const terminalOverride = input.terminalOverride ?? null;
-  const flags = buildFlags({
-    concentration: input.concentration,
-    blq,
-    excluded,
-    terminalOverride,
-  });
-
-  return {
-    id: input.id,
-    time: input.time,
-    concentration: input.concentration,
-    ...(input.rawConcentration !== undefined ? { rawConcentration: input.rawConcentration } : {}),
-    flags,
-  };
-}
+export const MIN_ACTIVE_OBSERVATIONS = 3;
 
 export interface ObservationPatch {
   readonly time?: number;
@@ -142,7 +75,7 @@ export function createBlankProfile(
   }>,
 ): ConcentrationTimeProfile {
   return {
-    schemaVersion: 1,
+    schemaVersion: PROFILE_SCHEMA_VERSION,
     id: overrides?.id ?? 'profile-1',
     subjectId: overrides?.subjectId ?? 'SUBJ-01',
     ...(overrides?.label !== undefined ? { label: overrides.label } : {}),
@@ -199,7 +132,7 @@ export function updateObservation(
       time: patch.time !== undefined ? patch.time : obs.time,
       concentration: nextConcentration,
       ...(nextRaw !== undefined ? { rawConcentration: nextRaw } : {}),
-      flags: buildFlags({
+      flags: buildObservationFlags({
         concentration: nextConcentration,
         blq: nextBlq,
         excluded: nextExcluded,
@@ -284,17 +217,7 @@ export function evaluateProfileGate(profile: ConcentrationTimeProfile): ProfileG
     });
   }
 
-  const activeObservationCount = profile.observations.filter(
-    (obs) =>
-      obs.flags.active &&
-      !obs.flags.blq &&
-      !obs.flags.excluded &&
-      obs.concentration !== null &&
-      Number.isFinite(obs.concentration) &&
-      obs.concentration > 0 &&
-      Number.isFinite(obs.time) &&
-      obs.time >= 0,
-  ).length;
+  const activeObservationCount = profile.observations.filter(isQuantifiableObservation).length;
 
   if (activeObservationCount < MIN_ACTIVE_OBSERVATIONS) {
     const remaining = MIN_ACTIVE_OBSERVATIONS - activeObservationCount;

@@ -4,6 +4,7 @@ import {
   evaluateProfileGate,
   extractSubjectIds,
   importProfile,
+  isQuantifiableObservation,
   parseDelimitedTable,
 } from './index';
 
@@ -48,14 +49,16 @@ describe('Tabular CSV & Spreadsheet Paste Ingestion (Seam 1)', () => {
       time: 0,
       concentration: 0,
       rawConcentration: 'BLQ',
-      flags: { blq: true, active: false },
+      flags: { blq: true },
     });
+    expect(isQuantifiableObservation(result.profile.observations[0]!)).toBe(false);
     expect(result.profile.observations[4]).toMatchObject({
       time: 480,
       concentration: 0,
       rawConcentration: '<0.1',
-      flags: { blq: true, active: false },
+      flags: { blq: true },
     });
+    expect(isQuantifiableObservation(result.profile.observations[4]!)).toBe(false);
     expect(evaluateProfileGate(result.profile).ready).toBe(true);
   });
 
@@ -212,5 +215,42 @@ describe('Tabular CSV & Spreadsheet Paste Ingestion (Seam 1)', () => {
       [2, 9],
       [6, 3.5],
     ]);
+  });
+
+  it('parses a CSV with quoted multi-line cells (LF and CRLF) as a single row per record', () => {
+    const multilineCsv = [
+      'ID,Time (h),Conc (mg/L),Notes',
+      '"PT-01",0.5,18.4,"line 1\nline 2 with ""quoted"" text, and comma"',
+      '"PT-01",2,11.2,"# not a comment\r\nbecause inside quotes"',
+      '"PT-01",6,4.1,"single line"',
+    ].join('\r\n');
+
+    const result = importProfile(multilineCsv);
+
+    expect(result.table.rows).toHaveLength(3);
+    expect(result.table.rows[0]?.[3]).toBe('line 1\nline 2 with "quoted" text, and comma');
+    expect(result.table.rows[1]?.[3]).toBe('# not a comment\nbecause inside quotes');
+    expect(result.skippedRowCount).toBe(0);
+    expect(result.profile.observations.map((o) => [o.time, o.concentration])).toEqual([
+      [0.5, 18.4],
+      [2, 11.2],
+      [6, 4.1],
+    ]);
+  });
+
+  it('ignores delimiters inside quoted fields during delimiter detection and cell splitting', () => {
+    const quotedDelimiterCsv = [
+      'ID,Time (h),Conc (mg/L),Notes',
+      '"SUBJ-1",0.5,20.0,"a\tb\tc;d;e"',
+      '"SUBJ-1",2,12.0,"x\ty\tz;w;q"',
+      '"SUBJ-1",6,5.0,"m\tn\to;p;r"',
+    ].join('\n');
+
+    const result = importProfile(quotedDelimiterCsv);
+
+    expect(result.table.delimiter).toBe(',');
+    expect(result.table.rows).toHaveLength(3);
+    expect(result.table.rows[0]?.[3]).toBe('a\tb\tc;d;e');
+    expect(result.profile.observations).toHaveLength(3);
   });
 });

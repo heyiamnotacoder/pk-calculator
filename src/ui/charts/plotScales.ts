@@ -4,6 +4,7 @@ import { scaleLinear, scaleLog, type ScaleLinear, type ScaleLogarithmic } from '
 import { line } from 'd3-shape';
 import {
   DEFAULT_BLQ_POLICY,
+  isQuantifiableObservation,
   resolveBlqPolicy,
   sortObservationsByTime,
   type BlqDisposition,
@@ -114,7 +115,7 @@ function classifyObservation(obs: Observation): 'active' | 'blq' | 'excluded' | 
   if (obs.flags.blq) {
     return 'blq';
   }
-  if (obs.concentration !== null && Number.isFinite(obs.concentration) && obs.concentration > 0) {
+  if (isQuantifiableObservation(obs)) {
     return 'active';
   }
   // Incomplete / unparsed observation (neither BLQ nor positive finite concentration)
