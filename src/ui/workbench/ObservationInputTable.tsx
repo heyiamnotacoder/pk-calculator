@@ -5,23 +5,9 @@ import {
   type NcaResult,
 } from '../../pk';
 import { BlqPolicyControl } from './BlqPolicyControl';
-import {
-  getDraftStatus,
-  type DraftObservationStatus,
-  type ObservationDraft,
-} from './observationDrafts';
+import { getDraftStatusBadge, getTerminalPhaseBadge } from './observationBadges';
+import { getDraftStatus, type ObservationDraft } from './observationDrafts';
 import { type WorkbenchAction } from './workbenchReducer';
-
-const DRAFT_STATUS_META: Readonly<
-  Record<DraftObservationStatus, { readonly label: string; readonly className: string }>
-> = {
-  empty: { label: 'Empty', className: 'pk-obs-badge pk-obs-badge-empty' },
-  incomplete: { label: 'Incomplete', className: 'pk-obs-badge pk-obs-badge-empty' },
-  'invalid-time': { label: 'Invalid time', className: 'pk-obs-badge pk-obs-badge-excluded' },
-  blq: { label: 'BLQ', className: 'pk-obs-badge pk-obs-badge-blq' },
-  excluded: { label: 'Excluded', className: 'pk-obs-badge pk-obs-badge-excluded' },
-  active: { label: 'Active', className: 'pk-obs-badge pk-obs-badge-active' },
-};
 
 export interface ObservationInputTableProps {
   readonly profile: ConcentrationTimeProfile;
@@ -98,31 +84,18 @@ export function ObservationInputTable({
           <tbody>
             {drafts.map((draft, index) => {
               const status = getDraftStatus(draft);
-              const statusMeta = DRAFT_STATUS_META[status];
               const blqEntry = status === 'blq' ? blqEntryById.get(draft.id) : undefined;
-              const statusLabel =
-                status === 'blq' && blqEntry
-                  ? blqEntry.disposition === 'blq-zero-for-auc'
-                    ? 'BLQ · 0 (AUC)'
-                    : 'BLQ · Omit'
-                  : statusMeta.label;
-              const statusClassName =
-                status === 'blq' && blqEntry?.disposition === 'blq-zero-for-auc'
-                  ? 'pk-obs-badge pk-obs-badge-blq-zero'
-                  : statusMeta.className;
+              const statusBadge = getDraftStatusBadge(status, blqEntry?.disposition);
               const canToggleExclude =
                 status === 'active' || status === 'blq' || status === 'excluded';
               const canToggleTerminal = status === 'active' && nca !== null;
               const inTerminal = canToggleTerminal && terminalIdSet.has(draft.id);
-              const terminalBadgeLabel = !canToggleTerminal
-                ? '—'
-                : inTerminal
-                  ? draft.terminalOverride === 'include'
-                    ? 'λz · Manual'
-                    : 'λz · Auto'
-                  : draft.terminalOverride === 'exclude'
-                    ? 'Off (Manual)'
-                    : 'Off';
+              const terminalBadge = getTerminalPhaseBadge(
+                canToggleTerminal,
+                inTerminal,
+                draft.terminalOverride,
+                true,
+              );
 
               return (
                 <tr key={draft.id}>
@@ -163,14 +136,14 @@ export function ObservationInputTable({
                   <td>
                     <button
                       type="button"
-                      className={statusClassName}
+                      className={statusBadge.className}
                       disabled={!canToggleExclude}
                       aria-pressed={draft.excluded}
                       title={blqEntry?.reason}
                       aria-label={
                         draft.excluded
                           ? `Include observation ${index + 1} (currently Excluded)`
-                          : `Exclude observation ${index + 1} (currently ${statusLabel})`
+                          : `Exclude observation ${index + 1} (currently ${statusBadge.label})`
                       }
                       onClick={() =>
                         dispatch({
@@ -180,17 +153,13 @@ export function ObservationInputTable({
                         })
                       }
                     >
-                      {statusLabel}
+                      {statusBadge.label}
                     </button>
                   </td>
                   <td>
                     <button
                       type="button"
-                      className={
-                        inTerminal
-                          ? 'pk-obs-badge pk-obs-badge-terminal'
-                          : 'pk-obs-badge pk-obs-badge-empty'
-                      }
+                      className={terminalBadge.className}
                       disabled={!canToggleTerminal}
                       aria-pressed={inTerminal}
                       aria-label={
@@ -205,12 +174,11 @@ export function ObservationInputTable({
                         dispatch({
                           type: 'TOGGLE_OBSERVATION_TERMINAL_PHASE',
                           id: draft.id,
-                          currentSelectedIds: nca.terminalPhase.selectedIds,
-                          autoSelectedIds: nca.terminalPhase.autoSelectedIds,
+                          selection: nca.terminalPhase,
                         });
                       }}
                     >
-                      {terminalBadgeLabel}
+                      {terminalBadge.label}
                     </button>
                   </td>
                   <td>

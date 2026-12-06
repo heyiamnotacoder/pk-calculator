@@ -1,6 +1,5 @@
 import { useMemo, useState, type Dispatch } from 'react';
 import {
-  DEFAULT_TRAPEZOIDAL_RULE,
   resolveBlqPolicy,
   type ConcentrationTimeProfile,
   type NcaResult,
@@ -10,6 +9,7 @@ import { ConcentrationTimePlot } from '../charts/ConcentrationTimePlot';
 import { type PlotInteractionMode } from '../charts/plotScales';
 import { formatNumericValue } from '../format';
 import { NcaSummaryPanel } from './NcaSummaryPanel';
+import { getBlqStatusBadge, getTerminalPhaseBadge } from './observationBadges';
 import { type WorkbenchAction } from './workbenchReducer';
 
 type PlotViewLayout = 'dual' | 'linear' | 'semi-log';
@@ -52,8 +52,7 @@ export function PlotModelIdStage({
     dispatch({
       type: 'TOGGLE_OBSERVATION_TERMINAL_PHASE',
       id,
-      currentSelectedIds: nca.terminalPhase.selectedIds,
-      autoSelectedIds: nca.terminalPhase.autoSelectedIds,
+      selection: nca.terminalPhase,
     });
   };
 
@@ -205,7 +204,6 @@ export function PlotModelIdStage({
 
       <NcaSummaryPanel
         nca={nca}
-        trapezoidalRule={profile.trapezoidalRule ?? DEFAULT_TRAPEZOIDAL_RULE}
         onChangeTrapezoidalRule={(trapezoidalRule) =>
           dispatch({ type: 'SET_TRAPEZOIDAL_RULE', trapezoidalRule })
         }
@@ -254,31 +252,18 @@ export function PlotModelIdStage({
                 const isActive = obs.flags.active && !isExcluded && !isBlq;
                 const inTerminal = isActive && terminalIdSet.has(obs.id);
 
-                const statusLabel = isExcluded
-                  ? 'Excluded'
+                const statusBadge = isExcluded
+                  ? { label: 'Excluded', className: 'pk-obs-badge pk-obs-badge-excluded' }
                   : isBlq
-                    ? blqEntry?.disposition === 'blq-zero-for-auc'
-                      ? 'BLQ · 0 (AUC)'
-                      : 'BLQ · Omit'
-                    : 'Active';
+                    ? getBlqStatusBadge(blqEntry?.disposition)
+                    : { label: 'Active', className: 'pk-obs-badge pk-obs-badge-active' };
 
-                const statusClass = isExcluded
-                  ? 'pk-obs-badge pk-obs-badge-excluded'
-                  : isBlq
-                    ? blqEntry?.disposition === 'blq-zero-for-auc'
-                      ? 'pk-obs-badge pk-obs-badge-blq-zero'
-                      : 'pk-obs-badge pk-obs-badge-blq'
-                    : 'pk-obs-badge pk-obs-badge-active';
-
-                const terminalLabel = !isActive
-                  ? '—'
-                  : inTerminal
-                    ? obs.flags.terminalOverride === 'include'
-                      ? 'Terminal (Manual)'
-                      : 'Terminal (Auto)'
-                    : obs.flags.terminalOverride === 'exclude'
-                      ? 'Omitted (Manual)'
-                      : 'Not Terminal';
+                const terminalBadge = getTerminalPhaseBadge(
+                  isActive,
+                  inTerminal,
+                  obs.flags.terminalOverride,
+                  false,
+                );
 
                 return (
                   <tr key={obs.id}>
@@ -294,7 +279,7 @@ export function PlotModelIdStage({
                     <td>
                       <button
                         type="button"
-                        className={statusClass}
+                        className={statusBadge.className}
                         aria-pressed={isExcluded}
                         aria-label={
                           isExcluded
@@ -303,7 +288,7 @@ export function PlotModelIdStage({
                         }
                         onClick={() => dispatch({ type: 'TOGGLE_OBSERVATION_EXCLUSION', id: obs.id })}
                       >
-                        {statusLabel}
+                        {statusBadge.label}
                       </button>
                     </td>
                     <td>
@@ -311,11 +296,7 @@ export function PlotModelIdStage({
                         type="button"
                         disabled={!isActive}
                         aria-pressed={inTerminal}
-                        className={
-                          inTerminal
-                            ? 'pk-obs-badge pk-obs-badge-terminal'
-                            : 'pk-obs-badge pk-obs-badge-empty'
-                        }
+                        className={terminalBadge.className}
                         aria-label={
                           inTerminal
                             ? `Remove observation ${index + 1} from Terminal Phase`
@@ -323,7 +304,7 @@ export function PlotModelIdStage({
                         }
                         onClick={() => handleToggleTerminalPhase(obs.id)}
                       >
-                        {terminalLabel}
+                        {terminalBadge.label}
                       </button>
                     </td>
                   </tr>

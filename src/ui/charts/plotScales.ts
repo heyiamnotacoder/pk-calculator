@@ -15,6 +15,41 @@ import {
 export type PlotScaleMode = 'linear' | 'semi-log';
 export type PlotInteractionMode = 'outlier' | 'terminal';
 
+export const OBSERVATION_STATUS_LABELS: Readonly<Record<'active' | 'blq' | 'excluded', string>> = {
+  active: 'Active',
+  blq: 'BLQ',
+  excluded: 'Excluded',
+};
+
+export function isObservationClickable(
+  pt: PlottedObservation,
+  interactionMode: PlotInteractionMode,
+  hasHandler: boolean,
+): boolean {
+  if (!hasHandler) {
+    return false;
+  }
+  return interactionMode === 'terminal' ? pt.kind === 'active' : true;
+}
+
+export function getObservationClickHint(
+  pt: PlottedObservation,
+  interactionMode: PlotInteractionMode,
+  hasHandler: boolean,
+): string | null {
+  if (!isObservationClickable(pt, interactionMode, hasHandler)) {
+    return null;
+  }
+  if (interactionMode === 'terminal') {
+    return pt.inTerminalPhase
+      ? 'Click to remove from Terminal Phase'
+      : 'Click to add to Terminal Phase';
+  }
+  return pt.kind === 'excluded'
+    ? 'Click to re-include Observation'
+    : 'Click to exclude as outlier';
+}
+
 export interface PlotDimensions {
   readonly width: number;
   readonly height: number;

@@ -1,5 +1,4 @@
 import {
-  DEFAULT_TRAPEZOIDAL_RULE,
   type NcaMetricValue,
   type NcaResult,
   type TrapezoidalRule,
@@ -8,7 +7,6 @@ import { formatNumericValue } from '../format';
 
 export interface NcaSummaryPanelProps {
   readonly nca: NcaResult;
-  readonly trapezoidalRule?: TrapezoidalRule;
   readonly onChangeTrapezoidalRule: (rule: TrapezoidalRule) => void;
   readonly onResetTerminalPhase: () => void;
 }
@@ -30,13 +28,19 @@ function formatMetricDisplay(metric: NcaMetricValue): string {
 
 export function NcaSummaryPanel({
   nca,
-  trapezoidalRule = DEFAULT_TRAPEZOIDAL_RULE,
   onChangeTrapezoidalRule,
   onResetTerminalPhase,
 }: NcaSummaryPanelProps) {
-  const { metrics, terminalPhase, warnings, apparentParameters, infusionMrtAdjusted } = nca;
-  const highExtrap =
-    metrics.percentAucExtrap.display !== null && metrics.percentAucExtrap.display > 20;
+  const {
+    metrics,
+    terminalPhase,
+    warnings,
+    apparentParameters,
+    extravascularRoute,
+    infusionMrtAdjusted,
+    trapezoidalRule: activeRule,
+  } = nca;
+  const highExtrap = warnings.some((warning) => warning.code === 'HIGH_AUC_EXTRAPOLATION');
 
   const cards: readonly MetricCardSpec[] = [
     { key: 'cMax', symbol: 'Cmax', name: 'Peak concentration', metric: metrics.cMax },
@@ -71,10 +75,15 @@ export function NcaSummaryPanel({
       name: apparentParameters ? 'Apparent terminal volume' : 'Terminal volume',
       metric: metrics.vz,
     },
-    { key: 'vss', symbol: 'Vss', name: 'Steady-state volume', metric: metrics.vss },
+    {
+      key: 'vss',
+      symbol: 'Vss',
+      name: extravascularRoute
+        ? 'N/A for extravascular (MAT unknown)'
+        : 'Steady-state volume',
+      metric: metrics.vss,
+    },
   ];
-
-  const activeRule = trapezoidalRule ?? nca.trapezoidalRule;
 
   return (
     <section
@@ -137,8 +146,9 @@ export function NcaSummaryPanel({
 
           {terminalPhase.status === 'valid' && terminalPhase.timeRangeDisplay && (
             <span className="pk-terminal-stats">
-              {terminalPhase.pointCount} points ({formatNumericValue(terminalPhase.timeRangeDisplay[0])}
-              –{formatNumericValue(terminalPhase.timeRangeDisplay[1])} {metrics.tMax.unit}) · R² ={' '}
+              {terminalPhase.pointCount} points (
+              {formatNumericValue(terminalPhase.timeRangeDisplay[0])}–
+              {formatNumericValue(terminalPhase.timeRangeDisplay[1])} {metrics.tMax.unit}) · R² ={' '}
               {terminalPhase.rSquared !== null ? terminalPhase.rSquared.toFixed(4) : '—'} · Adj R² ={' '}
               {terminalPhase.adjustedRSquared !== null
                 ? terminalPhase.adjustedRSquared.toFixed(4)

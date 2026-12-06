@@ -1,0 +1,168 @@
+/* V1.3 Non-Compartmental Analysis (NCA), Terminal Phase Plot & Interactive Controls */
+
+.pk-plot-terminal-line {
+  stroke: var(--pk-plot-terminal);
+  stroke-width: 2.25;
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.pk-plot-point-terminal {
+  fill: var(--pk-plot-terminal);
+}
+
+.pk-plot-point-terminal-ring {
+  fill: none;
+  stroke: var(--pk-plot-terminal);
+  stroke-width: 1.75;
+  opacity: 0.72;
+}
+
+.pk-legend-swatch-terminal {
+  border-radius: 50%;
+  background-color: var(--pk-plot-terminal);
+  box-shadow: 0 0 0 2px var(--md-sys-color-surface-container-lowest),
+    0 0 0 3.5px var(--pk-plot-terminal);
+}
+
+.pk-toolbar-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pk-nca-header {
+  flex-wrap: wrap;
+}
+
+.pk-nca-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pk-terminal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.pk-terminal-bar-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pk-meta-pill-auto {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.pk-meta-pill-manual {
+  background-color: var(--pk-plot-terminal-container);
+  color: var(--pk-plot-on-terminal-container);
+}
+
+.pk-terminal-stats {
+  font-size: 0.8rem;
+  color: var(--md-sys-color-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.pk-nca-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  font-size: 0.82rem;
+}
+
+.pk-nca-warning-item {
+  margin: 0;
+}
+
+.pk-nca-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 12px;
+}
+
+.pk-nca-metric-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.pk-nca-metric-tile-warning {
+  background-color: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  border-color: var(--md-sys-color-error);
+}
+
+.pk-nca-metric-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pk-nca-metric-symbol {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--md-sys-color-primary);
+}
+
+.pk-nca-metric-tile-warning .pk-nca-metric-symbol,
+.pk-nca-metric-tile-warning .pk-nca-metric-unit,
+.pk-nca-metric-tile-warning .pk-nca-metric-name {
+  color: var(--md-sys-color-on-error-container);
+}
+
+.pk-nca-metric-unit {
+  font-size: 0.72rem;
+  font-family: var(--md-sys-typescale-font-mono);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-nca-metric-value {
+  font-size: 1.15rem;
+  font-weight: 600;
+  font-family: var(--md-sys-typescale-font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.pk-nca-metric-name {
+  font-size: 0.74rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-obs-badge-terminal {
+  background-color: var(--pk-plot-terminal-container);
+  color: var(--pk-plot-on-terminal-container);
+}
+
+.pk-mono-cell {
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}

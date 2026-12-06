@@ -44,8 +44,10 @@ describe('workbenchReducer (pure state transitions & single-source profile selec
     state = workbenchReducer(state, {
       type: 'TOGGLE_OBSERVATION_TERMINAL_PHASE',
       id: 'obs-3',
-      currentSelectedIds: ['obs-8', 'obs-9', 'obs-10', 'obs-11', 'obs-12'],
-      autoSelectedIds: ['obs-8', 'obs-9', 'obs-10', 'obs-11', 'obs-12'],
+      selection: {
+        selectedIds: ['obs-8', 'obs-9', 'obs-10', 'obs-11', 'obs-12'],
+        autoSelectedIds: ['obs-8', 'obs-9', 'obs-10', 'obs-11', 'obs-12'],
+      },
     });
     expect(
       selectActiveProfile(state).observations.find((o) => o.id === 'obs-3')?.flags.terminalOverride,
@@ -55,8 +57,10 @@ describe('workbenchReducer (pure state transitions & single-source profile selec
     state = workbenchReducer(state, {
       type: 'TOGGLE_OBSERVATION_TERMINAL_PHASE',
       id: 'obs-8',
-      currentSelectedIds: ['obs-3', 'obs-8', 'obs-9', 'obs-10', 'obs-11', 'obs-12'],
-      autoSelectedIds: ['obs-8', 'obs-9', 'obs-10', 'obs-11', 'obs-12'],
+      selection: {
+        selectedIds: ['obs-3', 'obs-8', 'obs-9', 'obs-10', 'obs-11', 'obs-12'],
+        autoSelectedIds: ['obs-8', 'obs-9', 'obs-10', 'obs-11', 'obs-12'],
+      },
     });
     expect(
       selectActiveProfile(state).observations.find((o) => o.id === 'obs-8')?.flags.terminalOverride,

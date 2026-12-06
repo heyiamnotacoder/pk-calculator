@@ -1,7 +1,5 @@
 import { type Dispatch } from 'react';
 import {
-  DEFAULT_TRAPEZOIDAL_RULE,
-  getDerivedDisplayUnits,
   type ConcentrationTimeProfile,
   type NcaResult,
   type ProfileGateResult,
@@ -49,16 +47,10 @@ export function ParametersProofStage({
     );
   }
 
-  const displayUnits = getDerivedDisplayUnits(profile.units, {
-    bodyWeightKg: profile.bodyWeightKg,
-    molecularWeightGPerMol: profile.molecularWeightGPerMol,
-  });
-
   return (
     <section className="pk-stack" aria-label="Parameters and Proof">
       <NcaSummaryPanel
         nca={nca}
-        trapezoidalRule={profile.trapezoidalRule ?? DEFAULT_TRAPEZOIDAL_RULE}
         onChangeTrapezoidalRule={(trapezoidalRule) =>
           dispatch({ type: 'SET_TRAPEZOIDAL_RULE', trapezoidalRule })
         }
@@ -92,12 +84,10 @@ export function ParametersProofStage({
               {nca.segments.map((seg, idx) => (
                 <tr key={`${seg.tStartBase}-${seg.tEndBase}-${idx}`}>
                   <td className="pk-mono-cell">
-                    {formatNumericValue(displayUnits.time.fromBase(seg.tStartBase))} →{' '}
-                    {formatNumericValue(displayUnits.time.fromBase(seg.tEndBase))}
+                    {formatNumericValue(seg.tStartDisplay)} → {formatNumericValue(seg.tEndDisplay)}
                   </td>
                   <td className="pk-mono-cell">
-                    {formatNumericValue(displayUnits.concentration.fromBase(seg.cStartBase))} →{' '}
-                    {formatNumericValue(displayUnits.concentration.fromBase(seg.cEndBase))}
+                    {formatNumericValue(seg.cStartDisplay)} → {formatNumericValue(seg.cEndDisplay)}
                   </td>
                   <td>
                     <span
@@ -110,12 +100,8 @@ export function ParametersProofStage({
                       {seg.method === 'log-down' ? 'Log-Down' : 'Linear'}
                     </span>
                   </td>
-                  <td className="pk-mono-cell">
-                    {formatNumericValue(displayUnits.auc.fromBase(seg.aucBase))}
-                  </td>
-                  <td className="pk-mono-cell">
-                    {formatNumericValue(displayUnits.aumc.fromBase(seg.aumcBase))}
-                  </td>
+                  <td className="pk-mono-cell">{formatNumericValue(seg.aucDisplay)}</td>
+                  <td className="pk-mono-cell">{formatNumericValue(seg.aumcDisplay)}</td>
                 </tr>
               ))}
             </tbody>

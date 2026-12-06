@@ -9,6 +9,7 @@ import {
   DEFAULT_TRAPEZOIDAL_RULE,
   TRAPEZOIDAL_RULES,
   type ConcentrationTimeProfile,
+  type DerivedDisplayUnits,
   type TrapezoidalRule,
 } from './types';
 
@@ -44,6 +45,12 @@ export interface TrapezoidalSegment {
   readonly method: TrapezoidalSegmentMethod;
   readonly aucBase: number;
   readonly aumcBase: number;
+  readonly tStartDisplay: number;
+  readonly tEndDisplay: number;
+  readonly cStartDisplay: number;
+  readonly cEndDisplay: number;
+  readonly aucDisplay: number;
+  readonly aumcDisplay: number;
 }
 
 export interface NcaMetrics {
@@ -67,6 +74,7 @@ export interface NcaMetrics {
 export interface NcaResult {
   readonly trapezoidalRule: TrapezoidalRule;
   readonly apparentParameters: boolean;
+  readonly extravascularRoute: boolean;
   readonly infusionMrtAdjusted: boolean;
   readonly c0BackExtrapolatedBase: number | null;
   readonly c0BackExtrapolatedDisplay: number | null;
@@ -87,55 +95,48 @@ function integrateTrapezoidalSegment(
   t2: number,
   c2: number,
   rule: TrapezoidalRule,
+  displayUnits: DerivedDisplayUnits,
 ): TrapezoidalSegment {
   const dt = t2 - t1;
-  if (dt <= 0) {
-    return {
-      tStartBase: t1,
-      tEndBase: t2,
-      cStartBase: c1,
-      cEndBase: c2,
-      method: 'linear',
-      aucBase: 0,
-      aumcBase: 0,
-    };
+  let method: TrapezoidalSegmentMethod = 'linear';
+  let aucBase = 0;
+  let aumcBase = 0;
+
+  if (dt > 0) {
+    const isStrictlyDecliningPositive =
+      rule === 'linear-up-log-down' &&
+      c1 > 0 &&
+      c2 > 0 &&
+      c2 < c1 &&
+      (c1 - c2) / c1 > 1e-12;
+
+    if (isStrictlyDecliningPositive) {
+      const lnRatio = Math.log(c1 / c2);
+      method = 'log-down';
+      aucBase = ((c1 - c2) / lnRatio) * dt;
+      aumcBase =
+        ((t1 * c1 - t2 * c2) / lnRatio) * dt +
+        ((c1 - c2) / (lnRatio * lnRatio)) * dt * dt;
+    } else {
+      aucBase = ((c1 + c2) / 2) * dt;
+      aumcBase = ((t1 * c1 + t2 * c2) / 2) * dt;
+    }
   }
 
-  const isStrictlyDecliningPositive =
-    rule === 'linear-up-log-down' &&
-    c1 > 0 &&
-    c2 > 0 &&
-    c2 < c1 &&
-    (c1 - c2) / c1 > 1e-12;
-
-  if (isStrictlyDecliningPositive) {
-    const lnRatio = Math.log(c1 / c2);
-    const aucBase = ((c1 - c2) / lnRatio) * dt;
-    const aumcBase =
-      ((t1 * c1 - t2 * c2) / lnRatio) * dt +
-      ((c1 - c2) / (lnRatio * lnRatio)) * dt * dt;
-
-    return {
-      tStartBase: t1,
-      tEndBase: t2,
-      cStartBase: c1,
-      cEndBase: c2,
-      method: 'log-down',
-      aucBase,
-      aumcBase,
-    };
-  }
-
-  const aucBase = ((c1 + c2) / 2) * dt;
-  const aumcBase = ((t1 * c1 + t2 * c2) / 2) * dt;
   return {
     tStartBase: t1,
     tEndBase: t2,
     cStartBase: c1,
     cEndBase: c2,
-    method: 'linear',
+    method,
     aucBase,
     aumcBase,
+    tStartDisplay: displayUnits.time.fromBase(t1),
+    tEndDisplay: displayUnits.time.fromBase(t2),
+    cStartDisplay: displayUnits.concentration.fromBase(c1),
+    cEndDisplay: displayUnits.concentration.fromBase(c2),
+    aucDisplay: displayUnits.auc.fromBase(aucBase),
+    aumcDisplay: displayUnits.aumc.fromBase(aumcBase),
   };
 }
 
@@ -218,9 +219,10 @@ export function computeNca(
 
   if (trapPoints.length > 0 && trapPoints[0]!.timeHours > 0 && !hasExplicitOmittedZero) {
     const firstActive = activePoints[0]!;
+    const hasPreTmaxBlqZero = trapPoints[0]!.concentrationBase === 0;
     const isIvBolusShape =
       primaryDose.route === 'iv-bolus' ||
-      (primaryDose.route === undefined && tMaxBase === firstActive.timeHours);
+      (primaryDose.route === undefined && !hasPreTmaxBlqZero && tMaxBase === firstActive.timeHours);
 
     if (isIvBolusShape) {
       const p1 = activePoints[0]!;
@@ -251,6 +253,7 @@ export function computeNca(
       p2.timeHours,
       p2.concentrationBase,
       rule,
+      displayUnits,
     );
     segments.push(segment);
     aucLastBase += segment.aucBase;
@@ -311,17 +314,20 @@ export function computeNca(
     primaryDose.bioavailability > 0
       ? primaryDose.bioavailability
       : null;
-  const apparentParameters = primaryDose.route === 'extravascular' && bioavailability === null;
+  const extravascularRoute = primaryDose.route === 'extravascular';
+  const apparentParameters = extravascularRoute && bioavailability === null;
   const effectiveDoseMg = primaryDose.amountMg * (bioavailability ?? 1);
 
   const clBase = aucInfBase !== null && aucInfBase > 0 ? effectiveDoseMg / aucInfBase : null;
   const vzBase =
     clBase !== null && lambdaZBase !== null && lambdaZBase > 0 ? clBase / lambdaZBase : null;
-  const vssBase = clBase !== null && mrtBase !== null ? clBase * mrtBase : null;
+  // Regulatory NCA (WinNonlin): Vss = CL * MRT_iv is undefined for extravascular profiles because MAT is unknown
+  const vssBase = !extravascularRoute && clBase !== null && mrtBase !== null ? clBase * mrtBase : null;
 
   return {
     trapezoidalRule: rule,
     apparentParameters,
+    extravascularRoute,
     infusionMrtAdjusted,
     c0BackExtrapolatedBase,
     c0BackExtrapolatedDisplay:

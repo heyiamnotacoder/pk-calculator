@@ -13,6 +13,7 @@ import {
   type PresetId,
   type ProfileUnits,
   type TabularColumnMapping,
+  type TerminalPhaseSelectionSnapshot,
   type TrapezoidalRule,
 } from '../../pk';
 import { type ActiveTabularImport } from './TabularImportPanel';
@@ -73,8 +74,7 @@ export type WorkbenchAction =
   | {
       readonly type: 'TOGGLE_OBSERVATION_TERMINAL_PHASE';
       readonly id: string;
-      readonly currentSelectedIds: readonly string[];
-      readonly autoSelectedIds: readonly string[];
+      readonly selection: TerminalPhaseSelectionSnapshot;
     }
   | { readonly type: 'RESET_TERMINAL_PHASE' }
   | { readonly type: 'REINCLUDE_ALL_EXCLUDED' }
@@ -360,11 +360,7 @@ export function workbenchReducer(
       };
 
     case 'TOGGLE_OBSERVATION_TERMINAL_PHASE': {
-      const nextOverride = computeNextTerminalOverride(
-        action.id,
-        action.currentSelectedIds,
-        action.autoSelectedIds,
-      );
+      const nextOverride = computeNextTerminalOverride(action.id, action.selection);
       return {
         ...state,
         drafts: state.drafts.map((draft) =>

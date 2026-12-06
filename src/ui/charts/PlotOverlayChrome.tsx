@@ -1,12 +1,6 @@
 import { type ConcentrationTimeProfile, type TerminalPhaseResult } from '../../pk';
 import { formatNumericValue } from '../format';
-import { type PlottedObservation } from './plotScales';
-
-const STATUS_LABELS: Readonly<Record<PlottedObservation['kind'], string>> = {
-  active: 'Active',
-  blq: 'BLQ',
-  excluded: 'Excluded',
-};
+import { OBSERVATION_STATUS_LABELS, type PlottedObservation } from './plotScales';
 
 export interface PlotTooltipProps {
   readonly id: string;
@@ -37,7 +31,9 @@ export function PlotTooltip({
         top: `${position.topPct}%`,
       }}
     >
-      <div className="pk-plot-tooltip-status">{STATUS_LABELS[hovered.kind]} Observation</div>
+      <div className="pk-plot-tooltip-status">
+        {OBSERVATION_STATUS_LABELS[hovered.kind]} Observation
+      </div>
       <div className="pk-plot-tooltip-row">
         <span>Time:</span>{' '}
         <strong>

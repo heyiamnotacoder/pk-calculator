@@ -1,9 +1,6 @@
-import { updateObservation } from './profile';
 import {
-  type ConcentrationTimeProfile,
   type DerivedDisplayUnits,
   type NormalizedObservation,
-  type TerminalPhaseOverride,
 } from './types';
 
 /**
@@ -385,73 +382,5 @@ export function selectTerminalPhase(
       regressionDisplay: buildRegressionDisplay(manualFit, manualPoints, displayUnits),
     },
     warnings,
-  };
-}
-
-export function computeNextTerminalOverride(
-  observationId: string,
-  currentSelectedIds: readonly string[],
-  autoSelectedIds: readonly string[],
-): TerminalPhaseOverride {
-  const isCurrentlySelected = currentSelectedIds.includes(observationId);
-  const isAutoSelected = autoSelectedIds.includes(observationId);
-  if (isCurrentlySelected) {
-    return isAutoSelected ? 'exclude' : null;
-  }
-  return isAutoSelected ? null : 'include';
-}
-
-export function toggleObservationExclusion(
-  profile: ConcentrationTimeProfile,
-  observationId: string,
-): ConcentrationTimeProfile {
-  const target = profile.observations.find((obs) => obs.id === observationId);
-  if (!target) {
-    return profile;
-  }
-  return updateObservation(profile, observationId, {
-    excluded: !target.flags.excluded,
-  });
-}
-
-export function toggleObservationTerminalPhase(
-  profile: ConcentrationTimeProfile,
-  observationId: string,
-  currentSelectedIds: readonly string[],
-  autoSelectedIds: readonly string[],
-): ConcentrationTimeProfile {
-  const target = profile.observations.find((obs) => obs.id === observationId);
-  if (!target || !target.flags.active || target.flags.blq || target.flags.excluded) {
-    return profile;
-  }
-  return updateObservation(profile, observationId, {
-    terminalOverride: computeNextTerminalOverride(
-      observationId,
-      currentSelectedIds,
-      autoSelectedIds,
-    ),
-  });
-}
-
-export function resetTerminalPhaseOverrides(
-  profile: ConcentrationTimeProfile,
-): ConcentrationTimeProfile {
-  const hasAnyOverride = profile.observations.some((obs) => obs.flags.terminalOverride !== null);
-  if (!hasAnyOverride) {
-    return profile;
-  }
-  return {
-    ...profile,
-    observations: profile.observations.map((obs) =>
-      obs.flags.terminalOverride === null
-        ? obs
-        : {
-            ...obs,
-            flags: {
-              ...obs.flags,
-              terminalOverride: null,
-            },
-          },
-    ),
   };
 }
