@@ -52,6 +52,7 @@ export function PlotModelIdStage({
         <div className="md-segmented" role="group" aria-label="Plot scale layout">
           <button
             type="button"
+            aria-pressed={layout === 'dual'}
             className={
               layout === 'dual'
                 ? 'md-segmented-btn md-segmented-btn-active'
@@ -63,6 +64,7 @@ export function PlotModelIdStage({
           </button>
           <button
             type="button"
+            aria-pressed={layout === 'linear'}
             className={
               layout === 'linear'
                 ? 'md-segmented-btn md-segmented-btn-active'
@@ -74,6 +76,7 @@ export function PlotModelIdStage({
           </button>
           <button
             type="button"
+            aria-pressed={layout === 'semi-log'}
             className={
               layout === 'semi-log'
                 ? 'md-segmented-btn md-segmented-btn-active'

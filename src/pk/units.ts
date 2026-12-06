@@ -78,13 +78,17 @@ export function getConcentrationDimension(unit: ConcentrationUnit): Concentratio
   return unit === 'nmol/L' ? 'molar' : 'mass-per-volume';
 }
 
+function hasPositiveMolecularWeight(molecularWeightGPerMol?: number | null): molecularWeightGPerMol is number {
+  return (
+    molecularWeightGPerMol !== undefined &&
+    molecularWeightGPerMol !== null &&
+    Number.isFinite(molecularWeightGPerMol) &&
+    molecularWeightGPerMol > 0
+  );
+}
+
 function assertPositiveMolecularWeight(molecularWeightGPerMol?: number | null): number {
-  if (
-    molecularWeightGPerMol === undefined ||
-    molecularWeightGPerMol === null ||
-    !Number.isFinite(molecularWeightGPerMol) ||
-    molecularWeightGPerMol <= 0
-  ) {
+  if (!hasPositiveMolecularWeight(molecularWeightGPerMol)) {
     throw new Error(
       'A positive molecular weight (g/mol) is required to convert between molar (nmol/L) and mass concentration units.',
     );
@@ -100,12 +104,7 @@ export function normalizeConcentration(
   assertFiniteNumber(value, 'Concentration');
 
   if (unit === 'nmol/L') {
-    if (
-      molecularWeightGPerMol !== undefined &&
-      molecularWeightGPerMol !== null &&
-      Number.isFinite(molecularWeightGPerMol) &&
-      molecularWeightGPerMol > 0
-    ) {
+    if (hasPositiveMolecularWeight(molecularWeightGPerMol)) {
       // 1 nmol/L = 1e-9 mol/L * MW (g/mol) = MW * 1e-9 g/L = MW * 1e-6 mg/L
       return { value: value * molecularWeightGPerMol * 1e-6, unit: 'mg/L' };
     }
@@ -215,10 +214,7 @@ export function getDerivedDisplayUnits(
   const timeFactorToHours = TIME_TO_HOURS[units.time];
   const hasMassConcentration =
     units.concentration !== 'nmol/L' ||
-    (options?.molecularWeightGPerMol !== undefined &&
-      options?.molecularWeightGPerMol !== null &&
-      Number.isFinite(options.molecularWeightGPerMol) &&
-      options.molecularWeightGPerMol > 0);
+    hasPositiveMolecularWeight(options?.molecularWeightGPerMol);
 
   const concFactorToBase =
     units.concentration === 'nmol/L'
@@ -227,19 +223,11 @@ export function getDerivedDisplayUnits(
         : 1
       : MASS_CONCENTRATION_TO_MG_PER_L[units.concentration];
 
-  const doseFromBase = (mg: number): number => {
-    if (isWeightBasedDoseUnit(units.dose)) {
-      return fromMgToDoseUnit(mg, units.dose, options?.bodyWeightKg);
-    }
-    return fromMgToDoseUnit(mg, units.dose);
-  };
+  const doseFromBase = (mg: number): number =>
+    fromMgToDoseUnit(mg, units.dose, options?.bodyWeightKg);
 
-  const doseToBase = (displayDose: number): number => {
-    if (isWeightBasedDoseUnit(units.dose)) {
-      return normalizeDoseToMg(displayDose, units.dose, options?.bodyWeightKg);
-    }
-    return normalizeDoseToMg(displayDose, units.dose);
-  };
+  const doseToBase = (displayDose: number): number =>
+    normalizeDoseToMg(displayDose, units.dose, options?.bodyWeightKg);
 
   // Canonical AUC is (baseConc) * h; display AUC is (displayConc) * (displayTime)
   const aucBaseToDisplay = (1 / concFactorToBase) * (1 / timeFactorToHours);

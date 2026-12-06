@@ -125,6 +125,8 @@ body {
 .md-btn:focus-visible,
 .md-icon-btn:focus-visible,
 .md-nav-item:focus-visible,
+.md-segmented-btn:focus-visible,
+.pk-obs-badge:focus-visible,
 .md-input:focus-visible,
 .md-select:focus-visible,
 .pk-table-input:focus-visible,
@@ -753,7 +755,6 @@ body {
   display: inline-flex;
   border: 1px solid var(--md-sys-color-outline);
   border-radius: var(--md-sys-shape-corner-full);
-  overflow: hidden;
 }
 
 .md-segmented-btn {
@@ -768,8 +769,15 @@ body {
   cursor: pointer;
 }
 
+.md-segmented-btn:first-child {
+  border-top-left-radius: var(--md-sys-shape-corner-full);
+  border-bottom-left-radius: var(--md-sys-shape-corner-full);
+}
+
 .md-segmented-btn:last-child {
   border-right: none;
+  border-top-right-radius: var(--md-sys-shape-corner-full);
+  border-bottom-right-radius: var(--md-sys-shape-corner-full);
 }
 
 .md-segmented-btn-active {

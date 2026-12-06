@@ -4,9 +4,7 @@ import {
   evaluateProfileGate,
   setPrimaryDose,
   type ConcentrationTimeProfile,
-  type ConcentrationUnit,
-  type DoseUnit,
-  type TimeUnit,
+  type ProfileUnits,
 } from '../pk';
 import {
   clearPersistedProfile,
@@ -21,19 +19,19 @@ import { PlotModelIdStage } from './workbench/PlotModelIdStage';
 import { UpcomingStagePlaceholder } from './workbench/UpcomingStagePlaceholder';
 import { WorkbenchShell, type WorkbenchStageId } from './workbench/WorkbenchShell';
 import {
-  createEmptyDraftRow,
-  createStarterDraftRows,
-  draftRowsToObservations,
+  createEmptyDraft,
+  createStarterDrafts,
+  draftsToObservations,
   getNextObservationId,
-  observationsToDraftRows,
-  type ObservationDraftRow,
+  observationsToDrafts,
+  type ObservationDraft,
 } from './workbench/observationDrafts';
 
 export interface AppProps {
   readonly storage?: StorageAdapter;
 }
 
-function parseOptionalPositiveNumber(raw: string): number | null {
+function parseOptionalFiniteNumber(raw: string): number | null {
   const trimmed = raw.trim();
   if (trimmed === '') {
     return null;
@@ -44,7 +42,7 @@ function parseOptionalPositiveNumber(raw: string): number | null {
 
 interface WorkbenchState {
   readonly profile: ConcentrationTimeProfile;
-  readonly draftRows: readonly ObservationDraftRow[];
+  readonly drafts: readonly ObservationDraft[];
   readonly doseInput: string;
   readonly bodyWeightInput: string;
 }
@@ -55,7 +53,7 @@ function buildInitialState(storage: StorageAdapter): WorkbenchState {
     const primaryAmount = persisted.dosingEvents[0]?.amount ?? null;
     return {
       profile: persisted,
-      draftRows: observationsToDraftRows(persisted.observations),
+      drafts: observationsToDrafts(persisted.observations),
       doseInput: primaryAmount !== null ? String(primaryAmount) : '',
       bodyWeightInput: persisted.bodyWeightKg !== null ? String(persisted.bodyWeightKg) : '',
     };
@@ -63,7 +61,7 @@ function buildInitialState(storage: StorageAdapter): WorkbenchState {
 
   return {
     profile: createBlankProfile(),
-    draftRows: createStarterDraftRows(1),
+    drafts: createStarterDrafts(1),
     doseInput: '',
     bodyWeightInput: '',
   };
@@ -89,7 +87,7 @@ export function App({ storage }: AppProps) {
   };
 
   const handleChangeDoseInput = (raw: string) => {
-    const parsedDose = parseOptionalPositiveNumber(raw);
+    const parsedDose = parseOptionalFiniteNumber(raw);
     commitState({
       ...state,
       doseInput: raw,
@@ -98,7 +96,7 @@ export function App({ storage }: AppProps) {
   };
 
   const handleChangeBodyWeightInput = (raw: string) => {
-    const parsedWeight = parseOptionalPositiveNumber(raw);
+    const parsedWeight = parseOptionalFiniteNumber(raw);
     commitState({
       ...state,
       bodyWeightInput: raw,
@@ -106,100 +104,77 @@ export function App({ storage }: AppProps) {
     });
   };
 
-  const handleChangeTimeUnit = (time: TimeUnit) => {
+  const handleChangeUnits = (patch: Partial<ProfileUnits>) => {
     commitState({
       ...state,
       profile: {
         ...state.profile,
-        units: { ...state.profile.units, time },
+        units: { ...state.profile.units, ...patch },
       },
     });
   };
 
-  const handleChangeConcentrationUnit = (concentration: ConcentrationUnit) => {
-    commitState({
-      ...state,
-      profile: {
-        ...state.profile,
-        units: { ...state.profile.units, concentration },
-      },
-    });
-  };
-
-  const handleChangeDoseUnit = (dose: DoseUnit) => {
-    commitState({
-      ...state,
-      profile: {
-        ...state.profile,
-        units: { ...state.profile.units, dose },
-      },
-    });
-  };
-
-  const handleUpdateDraftRow = (
+  const handleUpdateDraft = (
     id: string,
-    patch: Partial<Pick<ObservationDraftRow, 'timeInput' | 'concentrationInput' | 'excluded'>>,
+    patch: Partial<Pick<ObservationDraft, 'timeInput' | 'concentrationInput' | 'excluded'>>,
   ) => {
-    const nextRows = state.draftRows.map((row) => (row.id === id ? { ...row, ...patch } : row));
+    const nextDrafts = state.drafts.map((draft) =>
+      draft.id === id ? { ...draft, ...patch } : draft,
+    );
     commitState({
       ...state,
-      draftRows: nextRows,
+      drafts: nextDrafts,
       profile: {
         ...state.profile,
-        observations: draftRowsToObservations(nextRows),
+        observations: draftsToObservations(nextDrafts),
       },
     });
   };
 
-  const handleAddRow = (afterRowId?: string) => {
-    const newRow = createEmptyDraftRow(getNextObservationId(state.draftRows));
-    const nextRows = [...state.draftRows];
-    if (afterRowId === undefined) {
-      nextRows.push(newRow);
+  const handleAddObservation = (afterId?: string) => {
+    const newDraft = createEmptyDraft(getNextObservationId(state.drafts));
+    const nextDrafts = [...state.drafts];
+    if (afterId === undefined) {
+      nextDrafts.push(newDraft);
     } else {
-      const idx = nextRows.findIndex((row) => row.id === afterRowId);
+      const idx = nextDrafts.findIndex((draft) => draft.id === afterId);
       if (idx === -1) {
-        nextRows.push(newRow);
+        nextDrafts.push(newDraft);
       } else {
-        nextRows.splice(idx + 1, 0, newRow);
+        nextDrafts.splice(idx + 1, 0, newDraft);
       }
     }
     commitState({
       ...state,
-      draftRows: nextRows,
+      drafts: nextDrafts,
     });
   };
 
-  const handleDeleteRow = (id: string) => {
-    const remaining = state.draftRows.filter((row) => row.id !== id);
-    const nextRows = remaining.length > 0 ? remaining : [createEmptyDraftRow('obs-1')];
+  const handleDeleteObservation = (id: string) => {
+    const remaining = state.drafts.filter((draft) => draft.id !== id);
+    const nextDrafts = remaining.length > 0 ? remaining : [createEmptyDraft('obs-1')];
     commitState({
       ...state,
-      draftRows: nextRows,
+      drafts: nextDrafts,
       profile: {
         ...state.profile,
-        observations: draftRowsToObservations(nextRows),
+        observations: draftsToObservations(nextDrafts),
       },
     });
   };
 
-  const handleSortRowsByTime = () => {
-    const sorted = [...state.draftRows].sort((a, b) => {
-      const aEmpty = a.timeInput.trim() === '';
-      const bEmpty = b.timeInput.trim() === '';
-      if (aEmpty && bEmpty) return 0;
-      if (aEmpty) return 1;
-      if (bEmpty) return -1;
-      const aNum = Number(a.timeInput);
-      const bNum = Number(b.timeInput);
-      if (!Number.isFinite(aNum) && !Number.isFinite(bNum)) return 0;
-      if (!Number.isFinite(aNum)) return 1;
-      if (!Number.isFinite(bNum)) return -1;
+  const handleSortObservations = () => {
+    const sorted = [...state.drafts].sort((a, b) => {
+      const aNum = parseOptionalFiniteNumber(a.timeInput);
+      const bNum = parseOptionalFiniteNumber(b.timeInput);
+      if (aNum === null && bNum === null) return 0;
+      if (aNum === null) return 1;
+      if (bNum === null) return -1;
       return aNum - bNum;
     });
     commitState({
       ...state,
-      draftRows: sorted,
+      drafts: sorted,
     });
   };
 
@@ -207,7 +182,7 @@ export function App({ storage }: AppProps) {
     clearPersistedProfile(activeStorage);
     setState({
       profile: createBlankProfile(),
-      draftRows: createStarterDraftRows(1),
+      drafts: createStarterDrafts(1),
       doseInput: '',
       bodyWeightInput: '',
     });
@@ -226,20 +201,18 @@ export function App({ storage }: AppProps) {
         {activeStage === 'input-dose' && (
           <InputDoseStage
             profile={state.profile}
-            draftRows={state.draftRows}
+            drafts={state.drafts}
             doseInput={state.doseInput}
             bodyWeightInput={state.bodyWeightInput}
             gate={gate}
             onChangeSubjectId={handleChangeSubjectId}
             onChangeDoseInput={handleChangeDoseInput}
             onChangeBodyWeightInput={handleChangeBodyWeightInput}
-            onChangeTimeUnit={handleChangeTimeUnit}
-            onChangeConcentrationUnit={handleChangeConcentrationUnit}
-            onChangeDoseUnit={handleChangeDoseUnit}
-            onUpdateDraftRow={handleUpdateDraftRow}
-            onAddRow={handleAddRow}
-            onDeleteRow={handleDeleteRow}
-            onSortRowsByTime={handleSortRowsByTime}
+            onChangeUnits={handleChangeUnits}
+            onUpdateDraft={handleUpdateDraft}
+            onAddObservation={handleAddObservation}
+            onDeleteObservation={handleDeleteObservation}
+            onSortObservations={handleSortObservations}
             onOpenPlotsStage={() => setActiveStage('plot-model-id')}
           />
         )}

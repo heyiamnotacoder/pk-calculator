@@ -6,7 +6,7 @@ import {
   type TerminalPhaseOverride,
 } from '../../pk';
 
-export interface ObservationDraftRow {
+export interface ObservationDraft {
   readonly id: string;
   readonly timeInput: string;
   readonly concentrationInput: string;
@@ -14,9 +14,11 @@ export interface ObservationDraftRow {
   readonly terminalOverride: TerminalPhaseOverride;
 }
 
-const STARTER_ROW_COUNT = 3;
+export type DraftObservationStatus = 'empty' | 'incomplete' | 'invalid-time' | 'blq' | 'excluded' | 'active';
 
-export function createEmptyDraftRow(id: string): ObservationDraftRow {
+const STARTER_DRAFT_COUNT = 3;
+
+export function createEmptyDraft(id: string): ObservationDraft {
   return {
     id,
     timeInput: '',
@@ -26,15 +28,15 @@ export function createEmptyDraftRow(id: string): ObservationDraftRow {
   };
 }
 
-export function createStarterDraftRows(startCounter = 1): ObservationDraftRow[] {
-  return Array.from({ length: STARTER_ROW_COUNT }, (_, idx) =>
-    createEmptyDraftRow(`obs-${startCounter + idx}`),
+export function createStarterDrafts(startCounter = 1): ObservationDraft[] {
+  return Array.from({ length: STARTER_DRAFT_COUNT }, (_, idx) =>
+    createEmptyDraft(`obs-${startCounter + idx}`),
   );
 }
 
-export function observationsToDraftRows(observations: readonly Observation[]): ObservationDraftRow[] {
+export function observationsToDrafts(observations: readonly Observation[]): ObservationDraft[] {
   if (observations.length === 0) {
-    return createStarterDraftRows(1);
+    return createStarterDrafts(1);
   }
   return observations.map((obs) => ({
     id: obs.id,
@@ -52,28 +54,69 @@ export function observationsToDraftRows(observations: readonly Observation[]): O
   }));
 }
 
-export function draftRowsToObservations(rows: readonly ObservationDraftRow[]): readonly Observation[] {
+export function getDraftStatus(draft: ObservationDraft): DraftObservationStatus {
+  const trimmedTime = draft.timeInput.trim();
+  const trimmedConc = draft.concentrationInput.trim();
+
+  if (trimmedTime === '' && trimmedConc === '') {
+    return 'empty';
+  }
+
+  const parsedTime = trimmedTime === '' ? Number.NaN : Number(trimmedTime);
+  if (trimmedTime !== '' && (!Number.isFinite(parsedTime) || parsedTime < 0)) {
+    return 'invalid-time';
+  }
+
+  const parsedConc = parseConcentrationInput(draft.concentrationInput);
+  if (trimmedTime === '' || (parsedConc.concentration === null && !parsedConc.blq)) {
+    return 'incomplete';
+  }
+
+  if (draft.excluded) {
+    return 'excluded';
+  }
+
+  if (parsedConc.blq) {
+    return 'blq';
+  }
+
+  if (parsedConc.concentration !== null && parsedConc.concentration > 0) {
+    return 'active';
+  }
+
+  return 'incomplete';
+}
+
+export function draftsToObservations(drafts: readonly ObservationDraft[]): readonly Observation[] {
   const observations: Observation[] = [];
 
-  for (const row of rows) {
-    const trimmedTime = row.timeInput.trim();
-    const trimmedConc = row.concentrationInput.trim();
+  for (const draft of drafts) {
+    const trimmedTime = draft.timeInput.trim();
+    const trimmedConc = draft.concentrationInput.trim();
     if (trimmedTime === '' && trimmedConc === '') {
       continue;
     }
 
-    const parsedTime = trimmedTime === '' ? Number.NaN : Number(trimmedTime);
-    const parsedConc = parseConcentrationInput(row.concentrationInput);
+    // Only emit observations with finite numeric time so partial mid-typing entries never inject NaN
+    if (trimmedTime === '') {
+      continue;
+    }
+    const parsedTime = Number(trimmedTime);
+    if (!Number.isFinite(parsedTime)) {
+      continue;
+    }
+
+    const parsedConc = parseConcentrationInput(draft.concentrationInput);
 
     observations.push(
       createObservation({
-        id: row.id,
+        id: draft.id,
         time: parsedTime,
         concentration: parsedConc.concentration,
         rawConcentration: parsedConc.rawConcentration,
         blq: parsedConc.blq,
-        excluded: row.excluded,
-        terminalOverride: row.terminalOverride,
+        excluded: draft.excluded,
+        terminalOverride: draft.terminalOverride,
       }),
     );
   }
@@ -81,10 +124,10 @@ export function draftRowsToObservations(rows: readonly ObservationDraftRow[]): r
   return sortObservationsByTime(observations);
 }
 
-export function getNextObservationId(rows: readonly ObservationDraftRow[]): string {
+export function getNextObservationId(drafts: readonly ObservationDraft[]): string {
   let maxNum = 0;
-  for (const row of rows) {
-    const match = /^obs-(\d+)$/.exec(row.id);
+  for (const draft of drafts) {
+    const match = /^obs-(\d+)$/.exec(draft.id);
     if (match?.[1]) {
       const parsed = Number(match[1]);
       if (parsed > maxNum) {

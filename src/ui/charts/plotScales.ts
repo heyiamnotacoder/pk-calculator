@@ -59,28 +59,18 @@ export function formatScientificTick(value: number): string {
   return compactFormatter(Number(value.toPrecision(6)));
 }
 
-export function formatNumericValue(value: number): string {
-  if (!Number.isFinite(value)) {
-    return '—';
-  }
-  if (value === 0) {
-    return '0';
-  }
-  const abs = Math.abs(value);
-  if (abs >= 1e5 || abs < 1e-4) {
-    return value.toExponential(3);
-  }
-  return compactFormatter(Number(value.toPrecision(5)));
-}
-
-function classifyObservation(obs: Observation): 'active' | 'blq' | 'excluded' {
+function classifyObservation(obs: Observation): 'active' | 'blq' | 'excluded' | null {
   if (obs.flags.excluded) {
     return 'excluded';
   }
-  if (obs.flags.blq || obs.concentration === null || obs.concentration <= 0) {
+  if (obs.flags.blq) {
     return 'blq';
   }
-  return 'active';
+  if (obs.concentration !== null && Number.isFinite(obs.concentration) && obs.concentration > 0) {
+    return 'active';
+  }
+  // Incomplete / unparsed observation (neither BLQ nor positive finite concentration)
+  return null;
 }
 
 export function computePlotGeometry(
@@ -98,13 +88,20 @@ export function computePlotGeometry(
   const innerHeight = Math.max(120, height - margin.top - margin.bottom);
   const dimensions: PlotDimensions = { width, height, margin, innerWidth, innerHeight };
 
-  const maxTime = max(ordered, (obs) => obs.time) ?? 0;
+  const plottable = ordered
+    .map((obs) => ({ obs, kind: classifyObservation(obs) }))
+    .filter(
+      (entry): entry is { obs: Observation; kind: 'active' | 'blq' | 'excluded' } =>
+        entry.kind !== null,
+    );
+
+  const maxTime = max(plottable, ({ obs }) => obs.time) ?? 0;
   const xUpper = maxTime > 0 ? maxTime * 1.05 : 1;
   const xScale = scaleLinear().domain([0, xUpper]).range([0, innerWidth]).nice(6);
 
-  const positiveConcentrations = ordered
-    .filter((obs) => !obs.flags.blq && obs.concentration !== null && obs.concentration > 0)
-    .map((obs) => obs.concentration as number);
+  const positiveConcentrations = plottable
+    .filter(({ obs }) => !obs.flags.blq && obs.concentration !== null && obs.concentration > 0)
+    .map(({ obs }) => obs.concentration as number);
 
   let yScale: ScaleLinear<number, number> | ScaleLogarithmic<number, number>;
   let yMajorTicks: number[];
@@ -147,39 +144,29 @@ export function computePlotGeometry(
   const blqRailY = innerHeight;
   const points: PlottedObservation[] = [];
 
-  for (const obs of ordered) {
-    const kind = classifyObservation(obs);
+  for (const { obs, kind } of plottable) {
     const cx = xScale(obs.time);
+    if (!Number.isFinite(cx)) {
+      continue;
+    }
 
     if (kind === 'blq') {
-      points.push({
-        observation: obs,
-        kind: 'blq',
-        cx,
-        cy: blqRailY,
-      });
+      points.push({ observation: obs, kind: 'blq', cx, cy: blqRailY });
       continue;
     }
 
     const conc = obs.concentration;
     if (conc === null || !Number.isFinite(conc) || conc <= 0) {
-      points.push({
-        observation: obs,
-        kind: 'blq',
-        cx,
-        cy: blqRailY,
-      });
+      // Excluded BLQ/non-positive point stays excluded on the baseline rail
+      if (kind === 'excluded' && obs.flags.blq) {
+        points.push({ observation: obs, kind: 'excluded', cx, cy: blqRailY });
+      }
       continue;
     }
 
     const cy = yScale(conc);
-    if (Number.isFinite(cx) && Number.isFinite(cy)) {
-      points.push({
-        observation: obs,
-        kind,
-        cx,
-        cy,
-      });
+    if (Number.isFinite(cy)) {
+      points.push({ observation: obs, kind, cx, cy });
     }
   }
 

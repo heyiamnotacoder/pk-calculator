@@ -4,7 +4,7 @@ import { createBlankProfile, createObservation } from '../../pk';
 import { ConcentrationTimePlot } from './ConcentrationTimePlot';
 
 describe('ConcentrationTimePlot (D3/SVG Linear & Semi-Log)', () => {
-  const sampleProfile = createBlankProfile({
+  const referenceProfile = createBlankProfile({
     subjectId: 'PT-01',
     units: { time: 'h', concentration: 'µg/mL', dose: 'mg' },
     dosingEvents: [{ id: 'dose-1', time: 0, amount: 500 }],
@@ -14,13 +14,14 @@ describe('ConcentrationTimePlot (D3/SVG Linear & Semi-Log)', () => {
       createObservation({ id: 'o-3', time: 4, concentration: 1 }),
       createObservation({ id: 'o-blq', time: 8, concentration: 0, blq: true, rawConcentration: 'BLQ' }),
       createObservation({ id: 'o-excl', time: 1, concentration: 45, excluded: true }),
+      createObservation({ id: 'o-incomplete', time: 5, concentration: null, blq: false }),
     ],
   });
 
-  it('renders a Linear (C vs. t) plot with explicit units, active points, and distinct BLQ/excluded markers', () => {
-    render(<ConcentrationTimePlot profile={sampleProfile} scale="linear" />);
+  it('renders a Linear (C vs. t) plot with explicit units, active points, distinct BLQ/excluded markers, and ignores incomplete observations', () => {
+    render(<ConcentrationTimePlot profile={referenceProfile} scale="linear" />);
 
-    expect(screen.getByRole('img', { name: /linear concentration–time plot/i })).toBeInTheDocument();
+    expect(screen.getByRole('figure', { name: /linear concentration–time plot/i })).toBeInTheDocument();
     expect(screen.getByText('Time (h)')).toBeInTheDocument();
     expect(screen.getByText('Concentration (µg/mL)')).toBeInTheDocument();
 
@@ -28,12 +29,13 @@ describe('ConcentrationTimePlot (D3/SVG Linear & Semi-Log)', () => {
     expect(activePoints).toHaveLength(3);
     expect(screen.getByTestId('obs-point-blq-o-blq')).toBeInTheDocument();
     expect(screen.getByTestId('obs-point-excluded-o-excl')).toBeInTheDocument();
+    expect(screen.queryByTestId('obs-point-blq-o-incomplete')).not.toBeInTheDocument();
   });
 
   it('renders a true logarithmic Semi-Log (log10 C vs. t) scale without NaN on BLQ observations', () => {
-    render(<ConcentrationTimePlot profile={sampleProfile} scale="semi-log" />);
+    render(<ConcentrationTimePlot profile={referenceProfile} scale="semi-log" />);
 
-    expect(screen.getByRole('img', { name: /semi-log concentration–time plot/i })).toBeInTheDocument();
+    expect(screen.getByRole('figure', { name: /semi-log concentration–time plot/i })).toBeInTheDocument();
     expect(screen.getByText(/Concentration \(µg\/mL, log₁₀\)/)).toBeInTheDocument();
 
     const y100 = Number(screen.getByTestId('obs-point-active-o-1').getAttribute('cy'));
@@ -53,7 +55,7 @@ describe('ConcentrationTimePlot (D3/SVG Linear & Semi-Log)', () => {
   });
 
   it('shows a responsive hover tooltip with exact Observation values and log10(C) on Semi-Log', () => {
-    render(<ConcentrationTimePlot profile={sampleProfile} scale="semi-log" />);
+    render(<ConcentrationTimePlot profile={referenceProfile} scale="semi-log" />);
 
     const point = screen.getByTestId('obs-point-active-o-2');
     fireEvent.mouseEnter(point);

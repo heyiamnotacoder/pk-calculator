@@ -327,7 +327,7 @@ export function normalizeProfile(profile: ConcentrationTimeProfile): NormalizedP
     );
   }
 
-  const sampleNorm = normalizeConcentration(
+  const canonicalConcMeta = normalizeConcentration(
     1,
     profile.units.concentration,
     profile.molecularWeightGPerMol,
@@ -364,7 +364,7 @@ export function normalizeProfile(profile: ConcentrationTimeProfile): NormalizedP
       id: obs.id,
       timeHours: normalizeTimeToHours(obs.time, profile.units.time),
       concentrationBase: normalizedConc,
-      concentrationUnit: sampleNorm.unit,
+      concentrationUnit: canonicalConcMeta.unit,
       flags: obs.flags,
     };
   });
@@ -375,7 +375,7 @@ export function normalizeProfile(profile: ConcentrationTimeProfile): NormalizedP
     canonicalUnits: {
       time: 'h',
       dose: 'mg',
-      concentration: sampleNorm.unit,
+      concentration: canonicalConcMeta.unit,
     },
     dosingEvents: normalizedDoses,
     observations: normalizedObservations,

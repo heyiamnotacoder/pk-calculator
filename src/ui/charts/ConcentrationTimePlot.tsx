@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { type ConcentrationTimeProfile } from '../../pk';
+import { formatNumericValue } from '../format';
 import {
   computePlotGeometry,
-  formatNumericValue,
   formatScientificTick,
   type PlottedObservation,
   type PlotScaleMode,
@@ -26,6 +26,7 @@ export function ConcentrationTimePlot({
   compact = false,
 }: ConcentrationTimePlotProps) {
   const [hovered, setHovered] = useState<PlottedObservation | null>(null);
+  const tooltipId = useId();
 
   const width = compact ? 520 : 580;
   const height = compact ? 290 : 340;
@@ -55,8 +56,27 @@ export function ConcentrationTimePlot({
       }
     : null;
 
+  const getMarkerInteractionProps = (pt: PlottedObservation) => {
+    const isSelected = hovered?.observation.id === pt.observation.id;
+    const ariaLabel = `Observation at t=${formatNumericValue(pt.observation.time)} ${profile.units.time}, ${
+      pt.kind === 'blq'
+        ? 'BLQ'
+        : `C=${formatNumericValue(pt.observation.concentration ?? 0)} ${profile.units.concentration}`
+    }, ${STATUS_LABELS[pt.kind]}`;
+
+    return {
+      tabIndex: 0,
+      'aria-label': ariaLabel,
+      'aria-describedby': isSelected ? tooltipId : undefined,
+      onMouseEnter: () => setHovered(pt),
+      onMouseLeave: () => setHovered(null),
+      onFocus: () => setHovered(pt),
+      onBlur: () => setHovered(null),
+    };
+  };
+
   return (
-    <figure className="pk-plot-card">
+    <figure className="pk-plot-card" aria-label={plotTitle}>
       <figcaption className="pk-plot-header">
         <span className="pk-plot-title">
           {isSemiLog ? 'Semi-Log (log₁₀ C vs. t)' : 'Linear (C vs. t)'}
@@ -70,7 +90,8 @@ export function ConcentrationTimePlot({
         <svg
           className="pk-plot-svg"
           viewBox={`0 0 ${width} ${height}`}
-          role="img"
+          role="group"
+          aria-roledescription="chart"
           aria-label={plotTitle}
         >
           <g transform={`translate(${margin.left}, ${margin.top})`}>
@@ -167,12 +188,7 @@ export function ConcentrationTimePlot({
               return (
                 <g key={`y-tick-${tick}`} transform={`translate(0, ${y})`}>
                   <line className="pk-plot-tick" x2={-5} />
-                  <text
-                    className="pk-plot-tick-label"
-                    x={-10}
-                    dy="0.32em"
-                    textAnchor="end"
-                  >
+                  <text className="pk-plot-tick-label" x={-10} dy="0.32em" textAnchor="end">
                     {formatScientificTick(tick)}
                   </text>
                 </g>
@@ -220,11 +236,7 @@ export function ConcentrationTimePlot({
             {/* Observation markers */}
             {points.map((pt) => {
               const isSelected = hovered?.observation.id === pt.observation.id;
-              const ariaLabel = `Observation at t=${formatNumericValue(pt.observation.time)} ${profile.units.time}, ${
-                pt.kind === 'blq'
-                  ? 'BLQ'
-                  : `C=${formatNumericValue(pt.observation.concentration ?? 0)} ${profile.units.concentration}`
-              }, ${STATUS_LABELS[pt.kind]}`;
+              const interactionProps = getMarkerInteractionProps(pt);
 
               if (pt.kind === 'blq') {
                 return (
@@ -235,13 +247,7 @@ export function ConcentrationTimePlot({
                     className={
                       isSelected ? 'pk-plot-point-blq pk-plot-point-focused' : 'pk-plot-point-blq'
                     }
-                    tabIndex={0}
-                    role="button"
-                    aria-label={ariaLabel}
-                    onMouseEnter={() => setHovered(pt)}
-                    onMouseLeave={() => setHovered(null)}
-                    onFocus={() => setHovered(pt)}
-                    onBlur={() => setHovered(null)}
+                    {...interactionProps}
                   >
                     <polygon points="0,-6 6,0 0,6 -6,0" />
                   </g>
@@ -259,13 +265,7 @@ export function ConcentrationTimePlot({
                         ? 'pk-plot-point-excluded pk-plot-point-focused'
                         : 'pk-plot-point-excluded'
                     }
-                    tabIndex={0}
-                    role="button"
-                    aria-label={ariaLabel}
-                    onMouseEnter={() => setHovered(pt)}
-                    onMouseLeave={() => setHovered(null)}
-                    onFocus={() => setHovered(pt)}
-                    onBlur={() => setHovered(null)}
+                    {...interactionProps}
                   >
                     <circle r={isSelected ? 6.5 : 5} />
                     <line x1={-3.5} y1={-3.5} x2={3.5} y2={3.5} />
@@ -290,13 +290,7 @@ export function ConcentrationTimePlot({
                   cx={pt.cx}
                   cy={pt.cy}
                   r={isSelected ? 6.5 : 4.5}
-                  tabIndex={0}
-                  role="button"
-                  aria-label={ariaLabel}
-                  onMouseEnter={() => setHovered(pt)}
-                  onMouseLeave={() => setHovered(null)}
-                  onFocus={() => setHovered(pt)}
-                  onBlur={() => setHovered(null)}
+                  {...interactionProps}
                 />
               );
             })}
@@ -305,6 +299,7 @@ export function ConcentrationTimePlot({
 
         {hovered && tooltipPosition && (
           <div
+            id={tooltipId}
             className="pk-plot-tooltip"
             role="tooltip"
             style={{

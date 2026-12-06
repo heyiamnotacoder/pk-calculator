@@ -4,55 +4,66 @@ import {
   TIME_UNITS,
   isWeightBasedDoseUnit,
   normalizeDoseToMg,
-  parseConcentrationInput,
   type ConcentrationTimeProfile,
   type ConcentrationUnit,
   type DoseUnit,
   type ProfileGateResult,
+  type ProfileUnits,
   type TimeUnit,
 } from '../../pk';
 import { ConcentrationTimePlot } from '../charts/ConcentrationTimePlot';
-import { formatNumericValue } from '../charts/plotScales';
-import { type ObservationDraftRow } from './observationDrafts';
+import { formatNumericValue } from '../format';
+import {
+  getDraftStatus,
+  type DraftObservationStatus,
+  type ObservationDraft,
+} from './observationDrafts';
 
 export interface InputDoseStageProps {
   readonly profile: ConcentrationTimeProfile;
-  readonly draftRows: readonly ObservationDraftRow[];
+  readonly drafts: readonly ObservationDraft[];
   readonly doseInput: string;
   readonly bodyWeightInput: string;
   readonly gate: ProfileGateResult;
   readonly onChangeSubjectId: (subjectId: string) => void;
   readonly onChangeDoseInput: (raw: string) => void;
   readonly onChangeBodyWeightInput: (raw: string) => void;
-  readonly onChangeTimeUnit: (unit: TimeUnit) => void;
-  readonly onChangeConcentrationUnit: (unit: ConcentrationUnit) => void;
-  readonly onChangeDoseUnit: (unit: DoseUnit) => void;
-  readonly onUpdateDraftRow: (
+  readonly onChangeUnits: (patch: Partial<ProfileUnits>) => void;
+  readonly onUpdateDraft: (
     id: string,
-    patch: Partial<Pick<ObservationDraftRow, 'timeInput' | 'concentrationInput' | 'excluded'>>,
+    patch: Partial<Pick<ObservationDraft, 'timeInput' | 'concentrationInput' | 'excluded'>>,
   ) => void;
-  readonly onAddRow: (afterRowId?: string) => void;
-  readonly onDeleteRow: (id: string) => void;
-  readonly onSortRowsByTime: () => void;
+  readonly onAddObservation: (afterId?: string) => void;
+  readonly onDeleteObservation: (id: string) => void;
+  readonly onSortObservations: () => void;
   readonly onOpenPlotsStage: () => void;
 }
 
+const DRAFT_STATUS_META: Readonly<
+  Record<DraftObservationStatus, { readonly label: string; readonly className: string }>
+> = {
+  empty: { label: 'Empty', className: 'pk-obs-badge pk-obs-badge-empty' },
+  incomplete: { label: 'Incomplete', className: 'pk-obs-badge pk-obs-badge-empty' },
+  'invalid-time': { label: 'Invalid time', className: 'pk-obs-badge pk-obs-badge-excluded' },
+  blq: { label: 'BLQ', className: 'pk-obs-badge pk-obs-badge-blq' },
+  excluded: { label: 'Excluded', className: 'pk-obs-badge pk-obs-badge-excluded' },
+  active: { label: 'Active', className: 'pk-obs-badge pk-obs-badge-active' },
+};
+
 export function InputDoseStage({
   profile,
-  draftRows,
+  drafts,
   doseInput,
   bodyWeightInput,
   gate,
   onChangeSubjectId,
   onChangeDoseInput,
   onChangeBodyWeightInput,
-  onChangeTimeUnit,
-  onChangeConcentrationUnit,
-  onChangeDoseUnit,
-  onUpdateDraftRow,
-  onAddRow,
-  onDeleteRow,
-  onSortRowsByTime,
+  onChangeUnits,
+  onUpdateDraft,
+  onAddObservation,
+  onDeleteObservation,
+  onSortObservations,
   onOpenPlotsStage,
 }: InputDoseStageProps) {
   const requiresWeight = isWeightBasedDoseUnit(profile.units.dose);
@@ -110,7 +121,7 @@ export function InputDoseStage({
               <select
                 className="md-select"
                 value={profile.units.dose}
-                onChange={(event) => onChangeDoseUnit(event.target.value as DoseUnit)}
+                onChange={(event) => onChangeUnits({ dose: event.target.value as DoseUnit })}
               >
                 {DOSE_UNITS.map((unit) => (
                   <option key={unit} value={unit}>
@@ -125,7 +136,7 @@ export function InputDoseStage({
               <select
                 className="md-select"
                 value={profile.units.time}
-                onChange={(event) => onChangeTimeUnit(event.target.value as TimeUnit)}
+                onChange={(event) => onChangeUnits({ time: event.target.value as TimeUnit })}
               >
                 {TIME_UNITS.map((unit) => (
                   <option key={unit} value={unit}>
@@ -141,7 +152,7 @@ export function InputDoseStage({
                 className="md-select"
                 value={profile.units.concentration}
                 onChange={(event) =>
-                  onChangeConcentrationUnit(event.target.value as ConcentrationUnit)
+                  onChangeUnits({ concentration: event.target.value as ConcentrationUnit })
                 }
               >
                 {CONCENTRATION_UNITS.map((unit) => (
@@ -176,7 +187,8 @@ export function InputDoseStage({
 
           {!requiresWeight && computedTotalMassMg !== null && (
             <p className="pk-helper-note">
-              Normalized administered dose: <strong>{formatNumericValue(computedTotalMassMg)} mg</strong>
+              Normalized administered dose:{' '}
+              <strong>{formatNumericValue(computedTotalMassMg)} mg</strong>
             </p>
           )}
         </div>
@@ -191,10 +203,14 @@ export function InputDoseStage({
               </p>
             </div>
             <div className="pk-table-actions">
-              <button type="button" className="md-btn md-btn-text" onClick={onSortRowsByTime}>
+              <button type="button" className="md-btn md-btn-text" onClick={onSortObservations}>
                 Sort by time
               </button>
-              <button type="button" className="md-btn md-btn-tonal" onClick={() => onAddRow()}>
+              <button
+                type="button"
+                className="md-btn md-btn-tonal"
+                onClick={() => onAddObservation()}
+              >
                 + Add observation
               </button>
             </div>
@@ -208,45 +224,28 @@ export function InputDoseStage({
                   <th scope="col">Time ({profile.units.time})</th>
                   <th scope="col">Concentration ({profile.units.concentration})</th>
                   <th scope="col">Status</th>
-                  <th scope="col" aria-label="Row actions" />
+                  <th scope="col" aria-label="Observation actions" />
                 </tr>
               </thead>
               <tbody>
-                {draftRows.map((row, index) => {
-                  const isBlank =
-                    row.timeInput.trim() === '' && row.concentrationInput.trim() === '';
-                  const parsedConc = parseConcentrationInput(row.concentrationInput);
-
-                  let statusText = 'Empty';
-                  let statusClass = 'pk-obs-badge pk-obs-badge-empty';
-                  if (!isBlank) {
-                    if (row.excluded) {
-                      statusText = 'Excluded';
-                      statusClass = 'pk-obs-badge pk-obs-badge-excluded';
-                    } else if (parsedConc.blq) {
-                      statusText = 'BLQ';
-                      statusClass = 'pk-obs-badge pk-obs-badge-blq';
-                    } else if (parsedConc.concentration !== null && parsedConc.concentration > 0) {
-                      statusText = 'Active';
-                      statusClass = 'pk-obs-badge pk-obs-badge-active';
-                    } else {
-                      statusText = 'Incomplete';
-                      statusClass = 'pk-obs-badge pk-obs-badge-empty';
-                    }
-                  }
+                {drafts.map((draft, index) => {
+                  const status = getDraftStatus(draft);
+                  const statusMeta = DRAFT_STATUS_META[status];
+                  const canToggleExclude =
+                    status === 'active' || status === 'blq' || status === 'excluded';
 
                   return (
-                    <tr key={row.id}>
+                    <tr key={draft.id}>
                       <td className="pk-obs-index">{index + 1}</td>
                       <td>
                         <input
                           type="text"
                           inputMode="decimal"
                           className="pk-table-input"
-                          aria-label={`Observation time row ${index + 1}`}
-                          value={row.timeInput}
+                          aria-label={`Observation time ${index + 1}`}
+                          value={draft.timeInput}
                           onChange={(event) =>
-                            onUpdateDraftRow(row.id, { timeInput: event.target.value })
+                            onUpdateDraft(draft.id, { timeInput: event.target.value })
                           }
                           placeholder="0.5"
                         />
@@ -255,10 +254,10 @@ export function InputDoseStage({
                         <input
                           type="text"
                           className="pk-table-input"
-                          aria-label={`Observation concentration row ${index + 1}`}
-                          value={row.concentrationInput}
+                          aria-label={`Observation concentration ${index + 1}`}
+                          value={draft.concentrationInput}
                           onChange={(event) =>
-                            onUpdateDraftRow(row.id, { concentrationInput: event.target.value })
+                            onUpdateDraft(draft.id, { concentrationInput: event.target.value })
                           }
                           placeholder="12.4 or BLQ"
                         />
@@ -266,12 +265,17 @@ export function InputDoseStage({
                       <td>
                         <button
                           type="button"
-                          className={statusClass}
-                          disabled={isBlank}
-                          title={row.excluded ? 'Include observation' : 'Exclude observation'}
-                          onClick={() => onUpdateDraftRow(row.id, { excluded: !row.excluded })}
+                          className={statusMeta.className}
+                          disabled={!canToggleExclude}
+                          aria-pressed={draft.excluded}
+                          aria-label={
+                            draft.excluded
+                              ? `Include observation ${index + 1} (currently Excluded)`
+                              : `Exclude observation ${index + 1} (currently ${statusMeta.label})`
+                          }
+                          onClick={() => onUpdateDraft(draft.id, { excluded: !draft.excluded })}
                         >
-                          {statusText}
+                          {statusMeta.label}
                         </button>
                       </td>
                       <td>
@@ -279,18 +283,18 @@ export function InputDoseStage({
                           <button
                             type="button"
                             className="md-icon-btn"
-                            aria-label={`Insert observation below row ${index + 1}`}
-                            title="Insert row below"
-                            onClick={() => onAddRow(row.id)}
+                            aria-label={`Insert observation below ${index + 1}`}
+                            title="Insert observation below"
+                            onClick={() => onAddObservation(draft.id)}
                           >
                             +
                           </button>
                           <button
                             type="button"
                             className="md-icon-btn md-icon-btn-danger"
-                            aria-label={`Delete observation row ${index + 1}`}
+                            aria-label={`Delete observation ${index + 1}`}
                             title="Delete observation"
-                            onClick={() => onDeleteRow(row.id)}
+                            onClick={() => onDeleteObservation(draft.id)}
                           >
                             ×
                           </button>

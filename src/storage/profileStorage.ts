@@ -84,7 +84,12 @@ function isTerminalOverride(value: unknown): value is TerminalPhaseOverride {
 }
 
 function parseObservation(raw: unknown): Observation | null {
-  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.time !== 'number') {
+  if (
+    !isRecord(raw) ||
+    typeof raw.id !== 'string' ||
+    typeof raw.time !== 'number' ||
+    !Number.isFinite(raw.time)
+  ) {
     return null;
   }
   const concentration =
@@ -230,7 +235,11 @@ export function savePersistedProfile(
   adapter: StorageAdapter,
   profile: ConcentrationTimeProfile,
 ): void {
-  adapter.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+  const serializableProfile: ConcentrationTimeProfile = {
+    ...profile,
+    observations: profile.observations.filter((obs) => Number.isFinite(obs.time)),
+  };
+  adapter.setItem(PROFILE_STORAGE_KEY, JSON.stringify(serializableProfile));
 }
 
 export function clearPersistedProfile(adapter: StorageAdapter): void {

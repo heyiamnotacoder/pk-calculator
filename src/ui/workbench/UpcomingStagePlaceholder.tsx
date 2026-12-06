@@ -1,5 +1,5 @@
 import { normalizeProfile, type ConcentrationTimeProfile, type ProfileGateResult } from '../../pk';
-import { formatNumericValue } from '../charts/plotScales';
+import { formatNumericValue } from '../format';
 
 export interface UpcomingStagePlaceholderProps {
   readonly title: string;
