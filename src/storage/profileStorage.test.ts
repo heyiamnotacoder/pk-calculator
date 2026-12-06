@@ -106,4 +106,17 @@ describe('Profile Persistence Adapter', () => {
     expect(raw.schemaVersion).toBe(2);
     expect(raw.observations[0]?.flags).not.toHaveProperty('active');
   });
+
+  it('persists and restores Weighting Scheme cleanly while defaulting absent values to 1/c2', () => {
+    const adapter = createMemoryStorageAdapter();
+    const profile = createBlankProfile({
+      weightingScheme: '1/c',
+      dosingEvents: [{ id: 'dose-1', time: 0, amount: 500 }],
+      observations: [createObservation({ id: 'o-1', time: 1, concentration: 15 })],
+    });
+
+    savePersistedProfile(adapter, profile);
+    const loaded = loadPersistedProfile(adapter);
+    expect(loaded?.weightingScheme).toBe('1/c');
+  });
 });

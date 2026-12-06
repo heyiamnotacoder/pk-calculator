@@ -1,7 +1,7 @@
 import { normalizeProfile } from './profile';
 import {
+  extractQuantifiablePoints,
   selectTerminalPhase,
-  type QuantifiablePoint,
   type TerminalPhaseResult,
   type TerminalPhaseWarningCode,
 } from './terminalPhase';
@@ -165,23 +165,7 @@ export function computeNca(
   const { displayUnits } = normalized;
   const primaryDose = normalized.dosingEvents[0]!;
 
-  const activePoints: QuantifiablePoint[] = [];
-  for (const obs of normalized.observations) {
-    if (
-      obs.blqDisposition === 'active' &&
-      obs.concentrationBase !== null &&
-      Number.isFinite(obs.concentrationBase) &&
-      obs.concentrationBase > 0
-    ) {
-      activePoints.push({
-        id: obs.id,
-        timeHours: obs.timeHours,
-        concentrationBase: obs.concentrationBase,
-        lnConcBase: Math.log(obs.concentrationBase),
-        terminalOverride: obs.flags.terminalOverride,
-      });
-    }
-  }
+  const activePoints = extractQuantifiablePoints(normalized.observations);
 
   let cMaxBase = activePoints[0]!.concentrationBase;
   let tMaxBase = activePoints[0]!.timeHours;

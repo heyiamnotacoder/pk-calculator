@@ -1,24 +1,36 @@
 import { useMemo, useState, type Dispatch } from 'react';
 import {
-  isQuantifiableObservation,
-  resolveBlqPolicy,
+  isManualModelOverride,
   type ConcentrationTimeProfile,
+  type ModelCandidateResult,
+  type ModelIdentificationResult,
   type NcaResult,
   type ProfileGateResult,
+  type StructuralModelId,
 } from '../../pk';
 import { ConcentrationTimePlot } from '../charts/ConcentrationTimePlot';
-import { type PlotInteractionMode } from '../charts/plotScales';
-import { formatNumericValue } from '../format';
+import { ResidualDiagnosticsPlot } from '../charts/ResidualDiagnosticsPlot';
+import { type PlotInteractionMode, type PlotModelOverlay } from '../charts/plotScales';
+import { CompartmentalParametersPanel } from './CompartmentalParametersPanel';
+import { ModelIdentificationPanel } from './ModelIdentificationPanel';
 import { NcaSummaryPanel } from './NcaSummaryPanel';
-import { getBlqStatusBadge, getTerminalPhaseBadge } from './observationBadges';
+import { ObservationControlsTable } from './ObservationControlsTable';
 import { type WorkbenchAction } from './workbenchReducer';
 
 type PlotViewLayout = 'dual' | 'linear' | 'semi-log';
+
+export interface ModelingViewContext {
+  readonly modeling: ModelIdentificationResult | null;
+  readonly activeCandidate: ModelCandidateResult | null;
+  readonly modelOverride: StructuralModelId | null;
+  readonly showFeatheringOverlay: boolean;
+}
 
 export interface PlotModelIdStageProps {
   readonly profile: ConcentrationTimeProfile;
   readonly gate: ProfileGateResult;
   readonly nca: NcaResult | null;
+  readonly modelingContext: ModelingViewContext;
   readonly dispatch: Dispatch<WorkbenchAction>;
 }
 
@@ -26,23 +38,24 @@ export function PlotModelIdStage({
   profile,
   gate,
   nca,
+  modelingContext,
   dispatch,
 }: PlotModelIdStageProps) {
   const [layout, setLayout] = useState<PlotViewLayout>('dual');
   const [clickMode, setClickMode] = useState<PlotInteractionMode>('outlier');
 
-  const blqResolution = useMemo(
-    () => resolveBlqPolicy(profile.observations, profile.blqPolicy),
-    [profile.observations, profile.blqPolicy],
-  );
-  const blqEntryById = useMemo(
-    () => new Map(blqResolution.entries.map((entry) => [entry.observation.id, entry])),
-    [blqResolution.entries],
-  );
-  const terminalIdSet = useMemo(
-    () => new Set(nca?.terminalPhase.selectedIds ?? []),
-    [nca?.terminalPhase.selectedIds],
-  );
+  const { modeling, activeCandidate, modelOverride, showFeatheringOverlay } = modelingContext;
+
+  const modelOverlay = useMemo<PlotModelOverlay | null>(() => {
+    if (!modeling) {
+      return null;
+    }
+    return {
+      activeCandidate,
+      feathering: modeling.feathering,
+      showFeathering: showFeatheringOverlay,
+    };
+  }, [modeling, activeCandidate, showFeatheringOverlay]);
 
   const hasExcludedObservations = profile.observations.some((obs) => obs.flags.excluded);
 
@@ -98,6 +111,8 @@ export function PlotModelIdStage({
       </section>
     );
   }
+
+  const isManualOverride = isManualModelOverride(modeling, activeCandidate, modelOverride);
 
   return (
     <section className="pk-stack" aria-label="Plot and Model Identification">
@@ -188,6 +203,7 @@ export function PlotModelIdStage({
             profile={profile}
             scale="linear"
             terminalPhase={nca.terminalPhase}
+            modelOverlay={modelOverlay}
             interactionMode={clickMode}
             onClickObservation={handlePlotObservationClick}
           />
@@ -197,11 +213,40 @@ export function PlotModelIdStage({
             profile={profile}
             scale="semi-log"
             terminalPhase={nca.terminalPhase}
+            modelOverlay={modelOverlay}
             interactionMode={clickMode}
             onClickObservation={handlePlotObservationClick}
           />
         )}
       </div>
+
+      {modeling && (
+        <ModelIdentificationPanel
+          modeling={modeling}
+          activeCandidate={activeCandidate}
+          modelOverride={modelOverride}
+          showFeatheringOverlay={showFeatheringOverlay}
+          concUnit={profile.units.concentration}
+          rateUnit={nca.metrics.lambdaZ.unit}
+          dispatch={dispatch}
+        />
+      )}
+
+      {modeling && activeCandidate && (
+        <ResidualDiagnosticsPlot
+          candidate={activeCandidate}
+          weightingScheme={modeling.weightingScheme}
+          units={profile.units}
+        />
+      )}
+
+      {modeling && activeCandidate && (
+        <CompartmentalParametersPanel
+          candidate={activeCandidate}
+          weightingScheme={modeling.weightingScheme}
+          isManualOverride={isManualOverride}
+        />
+      )}
 
       <NcaSummaryPanel
         nca={nca}
@@ -211,110 +256,13 @@ export function PlotModelIdStage({
         onResetTerminalPhase={() => dispatch({ type: 'RESET_TERMINAL_PHASE' })}
       />
 
-      <div className="md-surface-card">
-        <div className="pk-card-header">
-          <div>
-            <h3 className="pk-card-title">Observation Outlier &amp; Terminal Phase Controls</h3>
-            <p className="pk-card-description">
-              Toggle outlier exclusion or Terminal Phase membership directly from the table; plots
-              and NCA metrics update reactively.
-            </p>
-          </div>
-          {hasExcludedObservations && (
-            <button
-              type="button"
-              className="md-btn md-btn-text"
-              onClick={() => dispatch({ type: 'REINCLUDE_ALL_EXCLUDED' })}
-            >
-              Re-include all excluded
-            </button>
-          )}
-        </div>
-
-        <div className="pk-table-wrap">
-          <table
-            className="pk-obs-table"
-            aria-label="Observation outlier and Terminal Phase controls"
-          >
-            <thead>
-              <tr>
-                <th scope="col">#</th>
-                <th scope="col">Time ({profile.units.time})</th>
-                <th scope="col">Concentration ({profile.units.concentration})</th>
-                <th scope="col">Status / Outlier</th>
-                <th scope="col">Terminal Phase (λz)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {profile.observations.map((obs, index) => {
-                const blqEntry = blqEntryById.get(obs.id);
-                const isExcluded = obs.flags.excluded;
-                const isBlq = obs.flags.blq;
-                const isActive = isQuantifiableObservation(obs);
-                const inTerminal = isActive && terminalIdSet.has(obs.id);
-
-                const statusBadge = isExcluded
-                  ? { label: 'Excluded', className: 'pk-obs-badge pk-obs-badge-excluded' }
-                  : isBlq
-                    ? getBlqStatusBadge(blqEntry?.disposition)
-                    : { label: 'Active', className: 'pk-obs-badge pk-obs-badge-active' };
-
-                const terminalBadge = getTerminalPhaseBadge(
-                  isActive,
-                  inTerminal,
-                  obs.flags.terminalOverride,
-                  false,
-                );
-
-                return (
-                  <tr key={obs.id}>
-                    <td className="pk-obs-index">{index + 1}</td>
-                    <td className="pk-mono-cell">{formatNumericValue(obs.time)}</td>
-                    <td className="pk-mono-cell">
-                      {isBlq
-                        ? obs.rawConcentration || 'BLQ'
-                        : obs.concentration !== null
-                          ? formatNumericValue(obs.concentration)
-                          : '—'}
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className={statusBadge.className}
-                        aria-pressed={isExcluded}
-                        aria-label={
-                          isExcluded
-                            ? `Re-include observation ${index + 1} at t=${formatNumericValue(obs.time)}`
-                            : `Exclude observation ${index + 1} at t=${formatNumericValue(obs.time)}`
-                        }
-                        onClick={() => dispatch({ type: 'TOGGLE_OBSERVATION_EXCLUSION', id: obs.id })}
-                      >
-                        {statusBadge.label}
-                      </button>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        disabled={!isActive}
-                        aria-pressed={inTerminal}
-                        className={terminalBadge.className}
-                        aria-label={
-                          inTerminal
-                            ? `Remove observation ${index + 1} from Terminal Phase`
-                            : `Include observation ${index + 1} in Terminal Phase`
-                        }
-                        onClick={() => handleToggleTerminalPhase(obs.id)}
-                      >
-                        {terminalBadge.label}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <ObservationControlsTable
+        profile={profile}
+        nca={nca}
+        hasExcludedObservations={hasExcludedObservations}
+        onToggleTerminalPhase={handleToggleTerminalPhase}
+        dispatch={dispatch}
+      />
     </section>
   );
 }

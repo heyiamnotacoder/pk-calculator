@@ -2,6 +2,7 @@ import {
   createBlankProfile,
   DEFAULT_BLQ_POLICY,
   DEFAULT_TRAPEZOIDAL_RULE,
+  DEFAULT_WEIGHTING_SCHEME,
   PROFILE_SCHEMA_VERSION,
   type BlqPolicy,
   type ConcentrationTimeProfile,
@@ -9,9 +10,11 @@ import {
   type DosingEvent,
   type PresetId,
   type ProfileUnits,
+  type StructuralModelId,
   type TabularColumnMapping,
   type TerminalPhaseSelectionSnapshot,
   type TrapezoidalRule,
+  type WeightingScheme,
 } from '../../pk';
 import { type ActiveTabularImport } from './TabularImportPanel';
 import { type WorkbenchStageId } from './WorkbenchShell';
@@ -29,6 +32,7 @@ export interface ProfileMetaState {
   readonly units: ProfileUnits;
   readonly blqPolicy: BlqPolicy;
   readonly trapezoidalRule: TrapezoidalRule;
+  readonly weightingScheme: WeightingScheme;
   readonly dosingEvents: readonly DosingEvent[];
   readonly molecularWeightGPerMol?: number | null;
   readonly covariates: Covariates;
@@ -42,6 +46,8 @@ export interface WorkbenchState {
   readonly drafts: readonly ObservationDraft[];
   readonly activePresetId: PresetId | null;
   readonly activeImport: ActiveTabularImport | null;
+  readonly selectedModelOverride: StructuralModelId | null;
+  readonly showFeatheringOverlay: boolean;
 }
 
 export type WorkbenchAction =
@@ -53,6 +59,9 @@ export type WorkbenchAction =
   | { readonly type: 'SELECT_PRESET'; readonly presetId: PresetId }
   | { readonly type: 'SET_BLQ_POLICY'; readonly blqPolicy: BlqPolicy }
   | { readonly type: 'SET_TRAPEZOIDAL_RULE'; readonly trapezoidalRule: TrapezoidalRule }
+  | { readonly type: 'SET_WEIGHTING_SCHEME'; readonly weightingScheme: WeightingScheme }
+  | { readonly type: 'SET_MODEL_OVERRIDE'; readonly modelId: StructuralModelId | null }
+  | { readonly type: 'TOGGLE_FEATHERING_OVERLAY' }
   | { readonly type: 'SET_SUBJECT_ID'; readonly subjectId: string }
   | { readonly type: 'SET_DOSE_INPUT'; readonly raw: string }
   | { readonly type: 'SET_BODY_WEIGHT_INPUT'; readonly raw: string }
@@ -92,6 +101,7 @@ export function profileToMeta(profile: ConcentrationTimeProfile): ProfileMetaSta
     units: { ...profile.units },
     blqPolicy: profile.blqPolicy ?? DEFAULT_BLQ_POLICY,
     trapezoidalRule: profile.trapezoidalRule ?? DEFAULT_TRAPEZOIDAL_RULE,
+    weightingScheme: profile.weightingScheme ?? DEFAULT_WEIGHTING_SCHEME,
     dosingEvents: profile.dosingEvents,
     ...(profile.molecularWeightGPerMol !== undefined
       ? { molecularWeightGPerMol: profile.molecularWeightGPerMol }
@@ -113,6 +123,8 @@ export function createInitialWorkbenchState(
       drafts: observationsToDrafts(persisted.observations),
       activePresetId: null,
       activeImport: null,
+      selectedModelOverride: null,
+      showFeatheringOverlay: false,
     };
   }
 
@@ -124,6 +136,8 @@ export function createInitialWorkbenchState(
     drafts: createStarterDrafts(1),
     activePresetId: null,
     activeImport: null,
+    selectedModelOverride: null,
+    showFeatheringOverlay: false,
   };
 }
 
@@ -146,6 +160,7 @@ export function selectActiveProfile(state: WorkbenchState): ConcentrationTimePro
     units: state.meta.units,
     blqPolicy: state.meta.blqPolicy,
     trapezoidalRule: state.meta.trapezoidalRule,
+    weightingScheme: state.meta.weightingScheme,
     dosingEvents: [primaryDoseEvent, ...restDoses],
     bodyWeightKg: parseOptionalFiniteNumber(state.bodyWeightInput),
     ...(state.meta.molecularWeightGPerMol !== undefined

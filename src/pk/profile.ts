@@ -8,6 +8,7 @@ import {
 import {
   DEFAULT_BLQ_POLICY,
   DEFAULT_TRAPEZOIDAL_RULE,
+  DEFAULT_WEIGHTING_SCHEME,
   PROFILE_SCHEMA_VERSION,
   type BlqPolicy,
   type ConcentrationTimeProfile,
@@ -22,6 +23,7 @@ import {
   type ProfileUnits,
   type TerminalPhaseOverride,
   type TrapezoidalRule,
+  type WeightingScheme,
 } from './types';
 import {
   getDerivedDisplayUnits,
@@ -53,6 +55,7 @@ export function createBlankProfile(
     readonly units: ProfileUnits;
     readonly blqPolicy: BlqPolicy;
     readonly trapezoidalRule: TrapezoidalRule;
+    readonly weightingScheme: WeightingScheme;
     readonly dosingEvents: readonly DosingEvent[];
     readonly bodyWeightKg: number | null;
     readonly molecularWeightGPerMol: number | null;
@@ -68,6 +71,7 @@ export function createBlankProfile(
     units: overrides?.units ?? { ...DEFAULT_UNITS },
     blqPolicy: overrides?.blqPolicy ?? DEFAULT_BLQ_POLICY,
     trapezoidalRule: overrides?.trapezoidalRule ?? DEFAULT_TRAPEZOIDAL_RULE,
+    weightingScheme: overrides?.weightingScheme ?? DEFAULT_WEIGHTING_SCHEME,
     dosingEvents: overrides?.dosingEvents ?? [{ id: 'dose-1', time: 0, amount: null }],
     bodyWeightKg: overrides?.bodyWeightKg ?? null,
     ...(overrides?.molecularWeightGPerMol !== undefined

@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
-import { computeNca, evaluateProfileGate } from '../pk';
+import {
+  computeNca,
+  evaluateProfileGate,
+  identifyLinearIvModels,
+  selectActiveModelCandidate,
+} from '../pk';
 import {
   clearPersistedProfile,
   createBrowserStorageAdapter,
@@ -10,7 +15,7 @@ import {
 import { ThemeProvider } from './theme/ThemeProvider';
 import { InputDoseStage } from './workbench/InputDoseStage';
 import { ParametersProofStage } from './workbench/ParametersProofStage';
-import { PlotModelIdStage } from './workbench/PlotModelIdStage';
+import { PlotModelIdStage, type ModelingViewContext } from './workbench/PlotModelIdStage';
 import { type TabularImportController } from './workbench/TabularImportPanel';
 import { UpcomingStagePlaceholder } from './workbench/UpcomingStagePlaceholder';
 import { WorkbenchShell } from './workbench/WorkbenchShell';
@@ -41,7 +46,12 @@ export function App({ storage }: AppProps) {
       if (action.type === 'RESET_PROFILE') {
         shouldPersistRef.current = false;
         clearPersistedProfile(activeStorage);
-      } else if (action.type !== 'SELECT_STAGE' && action.type !== 'DISMISS_IMPORT') {
+      } else if (
+        action.type !== 'SELECT_STAGE' &&
+        action.type !== 'DISMISS_IMPORT' &&
+        action.type !== 'SET_MODEL_OVERRIDE' &&
+        action.type !== 'TOGGLE_FEATHERING_OVERLAY'
+      ) {
         shouldPersistRef.current = true;
       }
       rawDispatch(action);
@@ -52,6 +62,26 @@ export function App({ storage }: AppProps) {
   const profile = useMemo(() => selectActiveProfile(state), [state]);
   const gate = useMemo(() => evaluateProfileGate(profile), [profile]);
   const nca = useMemo(() => (gate.ready ? computeNca(profile) : null), [gate.ready, profile]);
+  const modeling = useMemo(
+    () =>
+      gate.ready && nca
+        ? identifyLinearIvModels(profile, { terminalPhase: nca.terminalPhase })
+        : null,
+    [gate.ready, nca, profile],
+  );
+  const activeCandidate = useMemo(
+    () => selectActiveModelCandidate(modeling, state.selectedModelOverride),
+    [modeling, state.selectedModelOverride],
+  );
+  const modelingContext: ModelingViewContext = useMemo(
+    () => ({
+      modeling,
+      activeCandidate,
+      modelOverride: state.selectedModelOverride,
+      showFeatheringOverlay: state.showFeatheringOverlay,
+    }),
+    [modeling, activeCandidate, state.selectedModelOverride, state.showFeatheringOverlay],
+  );
 
   useEffect(() => {
     if (shouldPersistRef.current) {
@@ -96,6 +126,7 @@ export function App({ storage }: AppProps) {
             profile={profile}
             gate={gate}
             nca={nca}
+            modelingContext={modelingContext}
             dispatch={dispatch}
           />
         )}
@@ -105,6 +136,7 @@ export function App({ storage }: AppProps) {
             profile={profile}
             gate={gate}
             nca={nca}
+            modelingContext={modelingContext}
             dispatch={dispatch}
           />
         )}

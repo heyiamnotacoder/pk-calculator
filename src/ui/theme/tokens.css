@@ -46,6 +46,8 @@
   /* Scientific Plot Tokens */
   --pk-plot-linear: #006874;
   --pk-plot-semilog: #41518c;
+  --pk-plot-fitted: #0c7c59;
+  --pk-plot-feather-dist: #c2590a;
   --pk-plot-terminal: #b52b54;
   --pk-plot-terminal-container: #ffd9e2;
   --pk-plot-on-terminal-container: #3e0019;
@@ -117,6 +119,8 @@
   /* Scientific Plot Tokens */
   --pk-plot-linear: #82d3e0;
   --pk-plot-semilog: #b4c5ff;
+  --pk-plot-fitted: #6ee7b7;
+  --pk-plot-feather-dist: #f5a65b;
   --pk-plot-terminal: #ff8fab;
   --pk-plot-terminal-container: #7d1538;
   --pk-plot-on-terminal-container: #ffd9e2;

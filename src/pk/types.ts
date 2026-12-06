@@ -20,6 +20,13 @@ export const TRAPEZOIDAL_RULES = ['linear-up-log-down', 'linear'] as const;
 export type TrapezoidalRule = (typeof TRAPEZOIDAL_RULES)[number];
 export const DEFAULT_TRAPEZOIDAL_RULE: TrapezoidalRule = 'linear-up-log-down';
 
+export const WEIGHTING_SCHEMES = ['1/c2', '1/c', '1'] as const;
+export type WeightingScheme = (typeof WEIGHTING_SCHEMES)[number];
+export const DEFAULT_WEIGHTING_SCHEME: WeightingScheme = '1/c2';
+
+export const STRUCTURAL_MODEL_IDS = ['1comp-iv-bolus', '2comp-iv-bolus'] as const;
+export type StructuralModelId = (typeof STRUCTURAL_MODEL_IDS)[number];
+
 export type BlqObservationPosition =
   | 'leading'
   | 'embedded-pre-tmax'
@@ -80,6 +87,7 @@ export interface ConcentrationTimeProfile {
   readonly units: ProfileUnits;
   readonly blqPolicy: BlqPolicy;
   readonly trapezoidalRule?: TrapezoidalRule;
+  readonly weightingScheme?: WeightingScheme;
   readonly dosingEvents: readonly DosingEvent[];
   readonly bodyWeightKg: number | null;
   readonly molecularWeightGPerMol?: number | null;

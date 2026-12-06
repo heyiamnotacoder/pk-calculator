@@ -1,4 +1,5 @@
 import {
+  type NormalizedObservation,
   type Observation,
   type ObservationStatusFlags,
   type ProfileUnits,
@@ -99,6 +100,41 @@ export function isQuantifiableObservation(obs: Observation): boolean {
     Number.isFinite(obs.time) &&
     obs.time >= 0
   );
+}
+
+export interface QuantifiablePoint {
+  readonly id: string;
+  readonly timeHours: number;
+  readonly concentrationBase: number;
+  readonly lnConcBase: number;
+  readonly terminalOverride: NormalizedObservation['flags']['terminalOverride'];
+}
+
+/**
+ * Single authoritative filter extracting strictly positive active Observations from a
+ * NormalizedProfile for Terminal Phase regression, NCA, Feathering, and compartmental fitting.
+ */
+export function extractQuantifiablePoints(
+  observations: readonly NormalizedObservation[],
+): QuantifiablePoint[] {
+  const activePoints: QuantifiablePoint[] = [];
+  for (const obs of observations) {
+    if (
+      obs.blqDisposition === 'active' &&
+      obs.concentrationBase !== null &&
+      Number.isFinite(obs.concentrationBase) &&
+      obs.concentrationBase > 0
+    ) {
+      activePoints.push({
+        id: obs.id,
+        timeHours: obs.timeHours,
+        concentrationBase: obs.concentrationBase,
+        lnConcBase: Math.log(obs.concentrationBase),
+        terminalOverride: obs.flags.terminalOverride,
+      });
+    }
+  }
+  return activePoints;
 }
 
 export function sortObservationsByTime(observations: readonly Observation[]): readonly Observation[] {

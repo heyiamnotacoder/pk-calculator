@@ -12,6 +12,15 @@ import {
   type Observation,
   type TerminalPhaseResult,
 } from '../../pk';
+import {
+  computePlotModelOverlayGeometry,
+  getFittedLinearUpperHint,
+  getOverlaySemiLogBounds,
+  type PlotModelOverlay,
+  type PlotModelOverlayGeometry,
+} from './plotModelOverlays';
+
+export type { PlotModelOverlay, PlotModelOverlayGeometry };
 
 export type PlotScaleMode = 'linear' | 'semi-log';
 export type PlotInteractionMode = 'outlier' | 'terminal';
@@ -83,6 +92,7 @@ export interface PlotGeometry {
   readonly yMinorTicks: readonly number[];
   readonly activeLinePath: string | null;
   readonly terminalLinePath: string | null;
+  readonly modelOverlayGeometry: PlotModelOverlayGeometry;
   readonly points: readonly PlottedObservation[];
   readonly hasBlqPoints: boolean;
   readonly blqRailY: number;
@@ -129,6 +139,7 @@ export function computePlotGeometry(
   height = 330,
   blqPolicy: BlqPolicy = DEFAULT_BLQ_POLICY,
   terminalPhase?: TerminalPhaseResult | null,
+  modelOverlay?: PlotModelOverlay | null,
 ): PlotGeometry {
   const ordered = sortObservationsByTime(observations).filter(
     (obs) => Number.isFinite(obs.time) && obs.time >= 0,
@@ -164,14 +175,16 @@ export function computePlotGeometry(
   let yMinorTicks: number[] = [];
 
   if (scale === 'linear') {
-    const maxConc = max(positiveConcentrations) ?? 1;
+    const observedMax = max(positiveConcentrations) ?? 1;
+    const maxConc = getFittedLinearUpperHint(modelOverlay, observedMax);
     const yUpper = maxConc > 0 ? maxConc * 1.12 : 1;
     const linearY = scaleLinear().domain([0, yUpper]).range([innerHeight, 0]).nice(5);
     yScale = linearY;
     yMajorTicks = linearY.ticks(5);
   } else {
-    const minConc = min(positiveConcentrations) ?? 1;
-    const maxConc = max(positiveConcentrations) ?? 10;
+    const observedMin = min(positiveConcentrations) ?? 1;
+    const observedMax = max(positiveConcentrations) ?? 10;
+    const { minConc, maxConc } = getOverlaySemiLogBounds(modelOverlay, observedMin, observedMax);
     let minExp = Math.floor(Math.log10(minConc));
     let maxExp = Math.ceil(Math.log10(maxConc));
     if (minExp === maxExp) {
@@ -297,6 +310,14 @@ export function computePlotGeometry(
     }
   }
 
+  const modelOverlayGeometry = computePlotModelOverlayGeometry({
+    modelOverlay,
+    scale,
+    maxTime,
+    xScale,
+    yScale,
+  });
+
   return {
     dimensions,
     xScale,
@@ -306,6 +327,7 @@ export function computePlotGeometry(
     yMinorTicks,
     activeLinePath,
     terminalLinePath,
+    modelOverlayGeometry,
     points,
     hasBlqPoints: points.some((pt) => pt.kind === 'blq'),
     blqRailY,

@@ -1,0 +1,138 @@
+import {
+  getOrderedParameters,
+  isHighUncertaintyParameter,
+  type ModelCandidateResult,
+  type WeightingScheme,
+} from '../../pk';
+import { formatNumericValue } from '../format';
+import { WEIGHTING_SCHEME_LABELS } from './modelingLabels';
+
+export interface CompartmentalParametersPanelProps {
+  readonly candidate: ModelCandidateResult | null;
+  readonly weightingScheme: WeightingScheme;
+  readonly isManualOverride: boolean;
+}
+
+function formatConfidenceInterval(ci: readonly [number, number] | null): string {
+  if (!ci) {
+    return '—';
+  }
+  return `[${formatNumericValue(ci[0])}, ${formatNumericValue(ci[1])}]`;
+}
+
+function formatCvPercent(cv: number | null): string {
+  if (cv === null || !Number.isFinite(cv)) {
+    return '—';
+  }
+  if (cv < 0.01) {
+    return '<0.01%';
+  }
+  return `${cv.toFixed(1)}%`;
+}
+
+export function CompartmentalParametersPanel({
+  candidate,
+  weightingScheme,
+  isManualOverride,
+}: CompartmentalParametersPanelProps) {
+  const orderedParams = getOrderedParameters(candidate);
+  if (!candidate || candidate.status !== 'fitted' || orderedParams.length === 0) {
+    return null;
+  }
+
+  const activeParams = orderedParams.filter((param) => param.display !== null);
+
+  return (
+    <section
+      className="md-surface-card"
+      aria-label="Compartmental Parameters"
+      data-testid="compartmental-parameters-panel"
+    >
+      <div className="pk-card-header">
+        <div>
+          <h3 className="pk-card-title">Compartmental Parameters — {candidate.label}</h3>
+          <p className="pk-card-description">
+            Stage 2 weighted Levenberg–Marquardt estimates ({WEIGHTING_SCHEME_LABELS[weightingScheme]}{' '}
+            weighting, df = {candidate.metrics?.degreesOfFreedom ?? '—'}) with Jacobian SE, %CV, and
+            Student-t 95% confidence intervals.
+          </p>
+        </div>
+        <div className="pk-param-pills">
+          <span
+            className={
+              isManualOverride
+                ? 'pk-meta-pill pk-meta-pill-manual'
+                : 'pk-meta-pill pk-meta-pill-auto'
+            }
+          >
+            {isManualOverride ? 'Manual Model Override' : 'Auto-Recommended'}
+          </span>
+          <span
+            className={
+              candidate.identifiable
+                ? 'pk-meta-pill pk-meta-pill-auto'
+                : 'pk-meta-pill pk-meta-pill-warn'
+            }
+          >
+            {candidate.identifiable ? 'Identifiable' : 'Identifiability Warning'}
+          </span>
+        </div>
+      </div>
+
+      {candidate.warnings.length > 0 && (
+        <div className="pk-model-warnings" role="status" data-testid="model-warnings">
+          {candidate.warnings.map((warning) => (
+            <p key={warning.code} className="pk-nca-warning-item">
+              {warning.message}
+            </p>
+          ))}
+        </div>
+      )}
+
+      <div className="pk-table-wrap">
+        <table className="pk-obs-table" aria-label="Compartmental parameters">
+          <thead>
+            <tr>
+              <th scope="col">Parameter</th>
+              <th scope="col">Estimate</th>
+              <th scope="col">Unit</th>
+              <th scope="col">SE</th>
+              <th scope="col">%CV</th>
+              <th scope="col">95% CI</th>
+            </tr>
+          </thead>
+          <tbody>
+            {activeParams.map((param) => {
+              const highUncertainty = isHighUncertaintyParameter(param);
+              return (
+                <tr
+                  key={param.key}
+                  data-testid={`comp-param-${param.key}`}
+                  className={highUncertainty ? 'pk-param-row-warning' : undefined}
+                >
+                  <td>
+                    <span className="pk-param-symbol">{param.symbol}</span>{' '}
+                    <span className="pk-param-name">{param.name}</span>
+                  </td>
+                  <td className="pk-mono-cell">
+                    {param.display !== null ? formatNumericValue(param.display) : '—'}
+                  </td>
+                  <td className="pk-mono-cell">{param.unit}</td>
+                  <td className="pk-mono-cell">
+                    {param.seDisplay !== null ? formatNumericValue(param.seDisplay) : '—'}
+                  </td>
+                  <td className="pk-mono-cell">
+                    <span className={highUncertainty ? 'pk-cv-high-warning' : undefined}>
+                      {formatCvPercent(param.cvPercent)}
+                    </span>
+                  </td>
+                  <td className="pk-mono-cell">{formatConfidenceInterval(param.ci95Display)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
