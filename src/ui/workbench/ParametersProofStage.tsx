@@ -5,13 +5,16 @@ import {
   type ProfileGateResult,
 } from '../../pk';
 import { formatNumericValue } from '../format';
+import { CompartmentalParametersPanel } from './CompartmentalParametersPanel';
 import { NcaSummaryPanel } from './NcaSummaryPanel';
+import { type ModelingViewContext } from './PlotModelIdStage';
 import { type WorkbenchAction } from './workbenchReducer';
 
 export interface ParametersProofStageProps {
   readonly profile: ConcentrationTimeProfile;
   readonly gate: ProfileGateResult;
   readonly nca: NcaResult | null;
+  readonly modelingContext: ModelingViewContext;
   readonly dispatch: Dispatch<WorkbenchAction>;
 }
 
@@ -19,6 +22,7 @@ export function ParametersProofStage({
   profile,
   gate,
   nca,
+  modelingContext,
   dispatch,
 }: ParametersProofStageProps) {
   if (!gate.ready || !nca) {
@@ -47,8 +51,22 @@ export function ParametersProofStage({
     );
   }
 
+  const { modeling, activeCandidate, modelOverride } = modelingContext;
+  const isManualOverride =
+    modelOverride !== null &&
+    activeCandidate?.modelId === modelOverride &&
+    modelOverride !== modeling?.recommendedModelId;
+
   return (
     <section className="pk-stack" aria-label="Parameters and Proof">
+      {modeling && activeCandidate && (
+        <CompartmentalParametersPanel
+          candidate={activeCandidate}
+          weightingScheme={modeling.weightingScheme}
+          isManualOverride={isManualOverride}
+        />
+      )}
+
       <NcaSummaryPanel
         nca={nca}
         onChangeTrapezoidalRule={(trapezoidalRule) =>

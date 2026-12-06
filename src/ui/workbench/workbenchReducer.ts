@@ -44,6 +44,7 @@ function applyTabularBuild(
     fallbackDose: null,
     blqPolicy: state.meta.blqPolicy,
     trapezoidalRule: state.meta.trapezoidalRule,
+    weightingScheme: state.meta.weightingScheme,
   });
 
   const primaryAmount = built.profile.dosingEvents[0]?.amount ?? null;
@@ -54,6 +55,7 @@ function applyTabularBuild(
     bodyWeightInput:
       built.profile.bodyWeightKg !== null ? String(built.profile.bodyWeightKg) : '',
     drafts: observationsToDrafts(built.profile.observations),
+    selectedModelOverride: null,
     activeImport: {
       table: built.table,
       mapping,
@@ -79,6 +81,9 @@ const CLEARS_ACTIVE_PRESET: Readonly<Record<WorkbenchAction['type'], boolean>> =
   SELECT_PRESET: false,
   SET_BLQ_POLICY: false,
   SET_TRAPEZOIDAL_RULE: false,
+  SET_WEIGHTING_SCHEME: false,
+  SET_MODEL_OVERRIDE: false,
+  TOGGLE_FEATHERING_OVERLAY: false,
   SET_SUBJECT_ID: true,
   SET_DOSE_INPUT: true,
   SET_BODY_WEIGHT_INPUT: true,
@@ -143,6 +148,7 @@ function applyWorkbenchTransition(
         meta: {
           ...profileToMeta(presetProfile),
           trapezoidalRule: state.meta.trapezoidalRule,
+          weightingScheme: state.meta.weightingScheme,
         },
         doseInput: primaryAmount !== null ? String(primaryAmount) : '',
         bodyWeightInput:
@@ -150,6 +156,7 @@ function applyWorkbenchTransition(
         drafts: observationsToDrafts(presetProfile.observations),
         activePresetId: action.presetId,
         activeImport: null,
+        selectedModelOverride: null,
       };
     }
 
@@ -163,6 +170,24 @@ function applyWorkbenchTransition(
       return {
         ...state,
         meta: { ...state.meta, trapezoidalRule: action.trapezoidalRule },
+      };
+
+    case 'SET_WEIGHTING_SCHEME':
+      return {
+        ...state,
+        meta: { ...state.meta, weightingScheme: action.weightingScheme },
+      };
+
+    case 'SET_MODEL_OVERRIDE':
+      return {
+        ...state,
+        selectedModelOverride: action.modelId,
+      };
+
+    case 'TOGGLE_FEATHERING_OVERLAY':
+      return {
+        ...state,
+        showFeatheringOverlay: !state.showFeatheringOverlay,
       };
 
     case 'SET_SUBJECT_ID':

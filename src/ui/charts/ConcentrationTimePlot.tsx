@@ -8,6 +8,7 @@ import {
   getObservationClickHint,
   type PlottedObservation,
   type PlotInteractionMode,
+  type PlotModelOverlay,
   type PlotScaleMode,
 } from './plotScales';
 
@@ -16,6 +17,7 @@ export interface ConcentrationTimePlotProps {
   readonly scale: PlotScaleMode;
   readonly compact?: boolean;
   readonly terminalPhase?: TerminalPhaseResult | null;
+  readonly modelOverlay?: PlotModelOverlay | null;
   readonly interactionMode?: PlotInteractionMode;
   readonly onClickObservation?: (observationId: string) => void;
 }
@@ -25,6 +27,7 @@ export function ConcentrationTimePlot({
   scale,
   compact = false,
   terminalPhase = null,
+  modelOverlay = null,
   interactionMode = 'outlier',
   onClickObservation,
 }: ConcentrationTimePlotProps) {
@@ -44,8 +47,9 @@ export function ConcentrationTimePlot({
         height,
         profile.blqPolicy,
         terminalPhase,
+        modelOverlay,
       ),
-    [profile.observations, profile.blqPolicy, scale, width, height, terminalPhase],
+    [profile.observations, profile.blqPolicy, scale, width, height, terminalPhase, modelOverlay],
   );
 
   const {
@@ -57,6 +61,7 @@ export function ConcentrationTimePlot({
     yMinorTicks,
     activeLinePath,
     terminalLinePath,
+    modelOverlayGeometry,
     points,
   } = geometry;
   const { margin, innerWidth, innerHeight } = dimensions;
@@ -223,18 +228,70 @@ export function ConcentrationTimePlot({
 
             {activeLinePath && (
               <path
-                className={isSemiLog ? 'pk-plot-line pk-plot-line-semilog' : 'pk-plot-line'}
+                className={
+                  modelOverlayGeometry.fittedCurvePath
+                    ? 'pk-plot-line pk-plot-line-observed-muted'
+                    : isSemiLog
+                      ? 'pk-plot-line pk-plot-line-semilog'
+                      : 'pk-plot-line'
+                }
                 d={activeLinePath}
                 fill="none"
               />
             )}
 
-            {terminalLinePath && (
+            {terminalLinePath && !modelOverlayGeometry.featheringTerminalPath && (
               <g clipPath={`url(#${clipId})`}>
                 <path
                   data-testid="terminal-regression-line"
                   className="pk-plot-terminal-line"
                   d={terminalLinePath}
+                  fill="none"
+                />
+              </g>
+            )}
+
+            {modelOverlayGeometry.featheringTerminalPath && (
+              <g clipPath={`url(#${clipId})`}>
+                <path
+                  data-testid="feathering-terminal-line"
+                  className="pk-plot-feathering-terminal"
+                  d={modelOverlayGeometry.featheringTerminalPath}
+                  fill="none"
+                />
+              </g>
+            )}
+
+            {modelOverlayGeometry.featheringDistributionPath && (
+              <g clipPath={`url(#${clipId})`}>
+                <path
+                  data-testid="feathering-distribution-line"
+                  className="pk-plot-feathering-distribution"
+                  d={modelOverlayGeometry.featheringDistributionPath}
+                  fill="none"
+                />
+              </g>
+            )}
+
+            {modelOverlayGeometry.featheringPeeledPoints.length > 0 && (
+              <g clipPath={`url(#${clipId})`}>
+                {modelOverlayGeometry.featheringPeeledPoints.map((pt) => (
+                  <polygon
+                    key={`peeled-${pt.observationId}`}
+                    data-testid={`feathering-peeled-point-${pt.observationId}`}
+                    className="pk-plot-peeled-point"
+                    points={`${pt.cx},${pt.cy - 4.5} ${pt.cx + 4.5},${pt.cy} ${pt.cx},${pt.cy + 4.5} ${pt.cx - 4.5},${pt.cy}`}
+                  />
+                ))}
+              </g>
+            )}
+
+            {modelOverlayGeometry.fittedCurvePath && (
+              <g clipPath={`url(#${clipId})`}>
+                <path
+                  data-testid="fitted-curve-line"
+                  className="pk-plot-fitted-curve"
+                  d={modelOverlayGeometry.fittedCurvePath}
                   fill="none"
                 />
               </g>
@@ -270,7 +327,20 @@ export function ConcentrationTimePlot({
         )}
       </div>
 
-      <PlotLegend isSemiLog={isSemiLog} showTerminalPhase={terminalPhase !== null} />
+      <PlotLegend
+        isSemiLog={isSemiLog}
+        showTerminalPhase={terminalPhase !== null}
+        fittedModelLabel={
+          modelOverlayGeometry.fittedCurvePath
+            ? modelOverlay?.activeCandidate?.shortLabel ?? null
+            : null
+        }
+        showFeathering={Boolean(
+          modelOverlayGeometry.featheringTerminalPath ||
+            modelOverlayGeometry.featheringDistributionPath,
+        )}
+        hasPeeledDistribution={Boolean(modelOverlayGeometry.featheringDistributionPath)}
+      />
     </figure>
   );
 }

@@ -16,11 +16,13 @@ import { createBlankProfile } from './profile';
 import {
   DEFAULT_BLQ_POLICY,
   DEFAULT_TRAPEZOIDAL_RULE,
+  DEFAULT_WEIGHTING_SCHEME,
   type BlqPolicy,
   type ConcentrationTimeProfile,
   type Observation,
   type ProfileUnits,
   type TrapezoidalRule,
+  type WeightingScheme,
 } from './types';
 
 export type { TabularColumnMapping, TabularDelimiter };
@@ -46,6 +48,7 @@ export interface BaseTabularImportOptions {
   readonly fallbackDose?: number | null;
   readonly blqPolicy?: BlqPolicy;
   readonly trapezoidalRule?: TrapezoidalRule;
+  readonly weightingScheme?: WeightingScheme;
   readonly label?: string;
 }
 
@@ -251,6 +254,7 @@ export function buildProfileFromTable(
     units: resolvedUnits,
     blqPolicy: options.blqPolicy ?? DEFAULT_BLQ_POLICY,
     trapezoidalRule: options.trapezoidalRule ?? DEFAULT_TRAPEZOIDAL_RULE,
+    weightingScheme: options.weightingScheme ?? DEFAULT_WEIGHTING_SCHEME,
     dosingEvents: [{ id: 'dose-1', time: 0, amount: finalDose }],
     observations,
   });

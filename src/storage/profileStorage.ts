@@ -1,6 +1,7 @@
 import {
   DEFAULT_BLQ_POLICY,
   DEFAULT_TRAPEZOIDAL_RULE,
+  DEFAULT_WEIGHTING_SCHEME,
   PROFILE_SCHEMA_VERSION,
   createObservation,
   isBlqPolicy,
@@ -8,6 +9,7 @@ import {
   isDoseUnit,
   isTimeUnit,
   isTrapezoidalRule,
+  isWeightingScheme,
   sortObservationsByTime,
   type ConcentrationTimeProfile,
   type Covariates,
@@ -228,6 +230,9 @@ export function loadPersistedProfile(adapter: StorageAdapter): ConcentrationTime
     trapezoidalRule: isTrapezoidalRule(parsed.trapezoidalRule)
       ? parsed.trapezoidalRule
       : DEFAULT_TRAPEZOIDAL_RULE,
+    weightingScheme: isWeightingScheme(parsed.weightingScheme)
+      ? parsed.weightingScheme
+      : DEFAULT_WEIGHTING_SCHEME,
     dosingEvents,
     bodyWeightKg,
     ...(parsed.molecularWeightGPerMol === null || typeof parsed.molecularWeightGPerMol === 'number'

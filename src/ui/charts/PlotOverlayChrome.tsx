@@ -76,9 +76,18 @@ export function PlotTooltip({
 export interface PlotLegendProps {
   readonly isSemiLog: boolean;
   readonly showTerminalPhase: boolean;
+  readonly fittedModelLabel?: string | null;
+  readonly showFeathering?: boolean;
+  readonly hasPeeledDistribution?: boolean;
 }
 
-export function PlotLegend({ isSemiLog, showTerminalPhase }: PlotLegendProps) {
+export function PlotLegend({
+  isSemiLog,
+  showTerminalPhase,
+  fittedModelLabel = null,
+  showFeathering = false,
+  hasPeeledDistribution = false,
+}: PlotLegendProps) {
   return (
     <div className="pk-plot-legend" aria-label="Plot legend">
       <span className="pk-legend-item">
@@ -91,10 +100,28 @@ export function PlotLegend({ isSemiLog, showTerminalPhase }: PlotLegendProps) {
         />
         Active
       </span>
+      {fittedModelLabel && (
+        <span className="pk-legend-item">
+          <span className="pk-legend-swatch pk-legend-swatch-fitted" />
+          Fitted ({fittedModelLabel})
+        </span>
+      )}
       {showTerminalPhase && (
         <span className="pk-legend-item">
           <span className="pk-legend-swatch pk-legend-swatch-terminal" />
           Terminal Phase (λz)
+        </span>
+      )}
+      {showFeathering && (
+        <span className="pk-legend-item">
+          <span className="pk-legend-swatch pk-legend-swatch-feather-term" />
+          Extrapolated Terminal (B·e⁻ᵝᵗ)
+        </span>
+      )}
+      {showFeathering && hasPeeledDistribution && (
+        <span className="pk-legend-item">
+          <span className="pk-legend-swatch pk-legend-swatch-feather-dist" />
+          Peeled Distribution (A·e⁻ᵅᵗ)
         </span>
       )}
       <span className="pk-legend-item">

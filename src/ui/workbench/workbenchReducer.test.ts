@@ -279,4 +279,49 @@ describe('workbenchReducer (pure state transitions & single-source profile selec
     expect(state.doseInput).toBe('');
     expect(selectActiveProfile(state).observations).toHaveLength(0);
   });
+
+  it('updates Weighting Scheme via SET_WEIGHTING_SCHEME without clearing activePresetId and preserves it across preset loads', () => {
+    let state = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'SELECT_PRESET',
+      presetId: '2comp-iv-bolus',
+    });
+    expect(selectActiveProfile(state).weightingScheme).toBe('1/c2');
+
+    state = workbenchReducer(state, { type: 'SET_WEIGHTING_SCHEME', weightingScheme: '1/c' });
+    expect(selectActiveProfile(state).weightingScheme).toBe('1/c');
+    expect(state.activePresetId).toBe('2comp-iv-bolus');
+
+    state = workbenchReducer(state, { type: 'SELECT_PRESET', presetId: '1comp-iv-bolus' });
+    expect(selectActiveProfile(state).weightingScheme).toBe('1/c');
+  });
+
+  it('sets and clears selectedModelOverride without clearing activePresetId, and resets override on preset/import/reset', () => {
+    let state = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'SELECT_PRESET',
+      presetId: '2comp-iv-bolus',
+    });
+    expect(state.selectedModelOverride).toBeNull();
+
+    state = workbenchReducer(state, { type: 'SET_MODEL_OVERRIDE', modelId: '1comp-iv-bolus' });
+    expect(state.selectedModelOverride).toBe('1comp-iv-bolus');
+    expect(state.activePresetId).toBe('2comp-iv-bolus');
+
+    state = workbenchReducer(state, { type: 'SELECT_PRESET', presetId: '1comp-iv-bolus' });
+    expect(state.selectedModelOverride).toBeNull();
+  });
+
+  it('toggles Feathering overlay via TOGGLE_FEATHERING_OVERLAY without clearing activePresetId', () => {
+    let state = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'SELECT_PRESET',
+      presetId: '2comp-iv-bolus',
+    });
+    expect(state.showFeatheringOverlay).toBe(false);
+
+    state = workbenchReducer(state, { type: 'TOGGLE_FEATHERING_OVERLAY' });
+    expect(state.showFeatheringOverlay).toBe(true);
+    expect(state.activePresetId).toBe('2comp-iv-bolus');
+
+    state = workbenchReducer(state, { type: 'TOGGLE_FEATHERING_OVERLAY' });
+    expect(state.showFeatheringOverlay).toBe(false);
+  });
 });

@@ -1,0 +1,307 @@
+import { type Dispatch } from 'react';
+import {
+  type ModelCandidateResult,
+  type ModelIdentificationResult,
+  type StructuralModelId,
+  type WeightingScheme,
+} from '../../pk';
+import { formatNumericValue } from '../format';
+import { type WorkbenchAction } from './workbenchReducer';
+
+export interface ModelIdentificationPanelProps {
+  readonly modeling: ModelIdentificationResult;
+  readonly activeCandidate: ModelCandidateResult | null;
+  readonly modelOverride: StructuralModelId | null;
+  readonly showFeatheringOverlay: boolean;
+  readonly concUnit: string;
+  readonly rateUnit: string;
+  readonly dispatch: Dispatch<WorkbenchAction>;
+}
+
+const WEIGHTING_OPTIONS: readonly {
+  readonly value: WeightingScheme;
+  readonly label: string;
+}[] = [
+  { value: '1/c2', label: '1/C²' },
+  { value: '1/c', label: '1/C' },
+  { value: '1', label: '1 (Uniform)' },
+];
+
+function formatCriterion(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return '—';
+  }
+  return value.toFixed(2);
+}
+
+function formatWeightedSse(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return '—';
+  }
+  if (value === 0) {
+    return '0';
+  }
+  if (Math.abs(value) < 1e-3 || Math.abs(value) >= 1e4) {
+    return value.toExponential(3);
+  }
+  return formatNumericValue(value);
+}
+
+function formatRunsSummary(candidate: ModelCandidateResult): string {
+  const runs = candidate.runsTest;
+  if (!runs) {
+    return '—';
+  }
+  if (runs.status === 'noiseless') {
+    return 'Exact (0 res)';
+  }
+  if (runs.status === 'systematic-bias') {
+    return `Bias (${runs.runs} runs, p=${runs.pValue?.toFixed(3)})`;
+  }
+  if (runs.status === 'pass') {
+    return `Pass (${runs.runs}/${runs.expectedRuns?.toFixed(1)})`;
+  }
+  return `N/A (${runs.runs})`;
+}
+
+export function ModelIdentificationPanel({
+  modeling,
+  activeCandidate,
+  modelOverride,
+  showFeatheringOverlay,
+  concUnit,
+  rateUnit,
+  dispatch,
+}: ModelIdentificationPanelProps) {
+  const isManualOverride =
+    modelOverride !== null &&
+    activeCandidate?.modelId === modelOverride &&
+    modelOverride !== modeling.recommendedModelId;
+
+  const { feathering } = modeling;
+
+  return (
+    <section
+      className="md-surface-card"
+      aria-label="Model Identification"
+      data-testid="model-identification-panel"
+    >
+      <div className="pk-card-header pk-nca-header">
+        <div>
+          <h3 className="pk-card-title">Model Identification &amp; Two-Stage Fitting</h3>
+          <p className="pk-card-description">
+            Stage 1 Feathering → Stage 2 weighted Levenberg–Marquardt ranked by AICc across{' '}
+            {modeling.observationCount} positive Observations.
+          </p>
+        </div>
+
+        <div className="pk-nca-controls">
+          <div className="md-segmented" role="group" aria-label="Weighting Scheme">
+            {WEIGHTING_OPTIONS.map((option) => {
+              const pressed = modeling.weightingScheme === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={pressed}
+                  className={
+                    pressed ? 'md-segmented-btn md-segmented-btn-active' : 'md-segmented-btn'
+                  }
+                  onClick={() =>
+                    dispatch({ type: 'SET_WEIGHTING_SCHEME', weightingScheme: option.value })
+                  }
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            aria-pressed={showFeatheringOverlay}
+            className={
+              showFeatheringOverlay
+                ? 'md-btn md-btn-tonal pk-feather-toggle-active'
+                : 'md-btn md-btn-outlined'
+            }
+            onClick={() => dispatch({ type: 'TOGGLE_FEATHERING_OVERLAY' })}
+          >
+            Feathering Overlay
+          </button>
+
+          {isManualOverride && (
+            <button
+              type="button"
+              className="md-btn md-btn-text"
+              onClick={() => dispatch({ type: 'SET_MODEL_OVERRIDE', modelId: null })}
+            >
+              Reset Model to Auto
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="pk-terminal-bar" data-testid="feathering-summary-bar">
+        <div className="pk-terminal-bar-meta">
+          <span
+            className={
+              feathering.status === 'valid-2comp'
+                ? 'pk-meta-pill pk-meta-pill-auto'
+                : 'pk-meta-pill pk-meta-pill-manual'
+            }
+          >
+            Stage 1 Feathering:{' '}
+            {feathering.status === 'valid-2comp'
+              ? 'Biexponential Peeled'
+              : feathering.status === 'terminal-only'
+                ? 'Terminal Line Only'
+                : 'Unavailable'}
+          </span>
+
+          {feathering.terminalLineDisplay && (
+            <span className="pk-terminal-stats">
+              Terminal: B = {formatNumericValue(feathering.terminalLineDisplay.interceptDisplay)}{' '}
+              {concUnit}, β = {formatNumericValue(feathering.terminalLineDisplay.rateDisplay)}{' '}
+              {rateUnit}
+            </span>
+          )}
+
+          {feathering.distributionLineDisplay ? (
+            <span className="pk-terminal-stats">
+              · Peeled Distribution ({feathering.peeledPoints.length} pts): A ={' '}
+              {formatNumericValue(feathering.distributionLineDisplay.interceptDisplay)} {concUnit},
+              α = {formatNumericValue(feathering.distributionLineDisplay.rateDisplay)} {rateUnit}
+            </span>
+          ) : (
+            feathering.reason && <span className="pk-terminal-stats">· {feathering.reason}</span>
+          )}
+        </div>
+      </div>
+
+      <div className="pk-table-wrap">
+        <table className="pk-obs-table" aria-label="Model Identification comparison">
+          <thead>
+            <tr>
+              <th scope="col">Structural Model</th>
+              <th scope="col">AICc (ΔAICc)</th>
+              <th scope="col">BIC</th>
+              <th scope="col">Weighted SSE</th>
+              <th scope="col">R²</th>
+              <th scope="col">Residual Runs</th>
+              <th scope="col">Identifiability &amp; Notes</th>
+              <th scope="col">Selection</th>
+            </tr>
+          </thead>
+          <tbody>
+            {modeling.candidates.map((candidate) => {
+              const isActive = activeCandidate?.modelId === candidate.modelId;
+              const isSkipped = candidate.status !== 'fitted';
+
+              return (
+                <tr
+                  key={candidate.modelId}
+                  data-testid={`model-row-${candidate.modelId}`}
+                  className={isActive ? 'pk-model-row-active' : undefined}
+                >
+                  <td>
+                    <div className="pk-model-name-cell">
+                      <strong>{candidate.label}</strong>
+                      <div className="pk-model-badges">
+                        {candidate.recommended && (
+                          <span className="pk-obs-badge pk-obs-badge-active">Recommended</span>
+                        )}
+                        {isActive && (
+                          <span className="pk-obs-badge pk-obs-badge-terminal">Active</span>
+                        )}
+                        {isSkipped && (
+                          <span className="pk-obs-badge pk-obs-badge-excluded">Skipped</span>
+                        )}
+                      </div>
+                    </div>
+                  </td>
+
+                  <td className="pk-mono-cell" data-testid={`model-aicc-${candidate.modelId}`}>
+                    {candidate.metrics ? (
+                      <>
+                        {formatCriterion(candidate.metrics.aicc)}
+                        {candidate.metrics.deltaAicc !== null && (
+                          <span className="pk-delta-aicc">
+                            {' '}
+                            (
+                            {candidate.metrics.deltaAicc === 0
+                              ? '0.00'
+                              : `+${candidate.metrics.deltaAicc.toFixed(2)}`}
+                            )
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+
+                  <td className="pk-mono-cell">{formatCriterion(candidate.metrics?.bic)}</td>
+
+                  <td className="pk-mono-cell" data-testid={`model-sse-${candidate.modelId}`}>
+                    {formatWeightedSse(candidate.metrics?.weightedSse)}
+                  </td>
+
+                  <td className="pk-mono-cell">
+                    {candidate.metrics ? candidate.metrics.weightedR2.toFixed(4) : '—'}
+                  </td>
+
+                  <td className="pk-mono-cell">
+                    <span
+                      className={
+                        candidate.runsTest?.status === 'systematic-bias'
+                          ? 'pk-cv-high-warning'
+                          : undefined
+                      }
+                    >
+                      {formatRunsSummary(candidate)}
+                    </span>
+                  </td>
+
+                  <td className="pk-model-notes-cell">
+                    {isSkipped ? (
+                      <span>{candidate.skipReason}</span>
+                    ) : candidate.warnings.length === 0 ? (
+                      <span className="pk-identifiable-ok">Identifiable (p = {candidate.parameterCount})</span>
+                    ) : (
+                      <ul className="pk-model-warning-list">
+                        {candidate.warnings.map((w) => (
+                          <li key={w.code}>{w.message}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
+
+                  <td>
+                    <button
+                      type="button"
+                      disabled={isSkipped}
+                      aria-pressed={isActive}
+                      className={isActive ? 'md-btn md-btn-filled' : 'md-btn md-btn-outlined'}
+                      onClick={() =>
+                        dispatch({
+                          type: 'SET_MODEL_OVERRIDE',
+                          modelId:
+                            candidate.modelId === modeling.recommendedModelId
+                              ? null
+                              : candidate.modelId,
+                        })
+                      }
+                    >
+                      {isActive ? 'Selected' : 'Select'}
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
