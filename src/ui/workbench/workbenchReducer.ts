@@ -6,6 +6,7 @@ import {
   type TabularColumnMapping,
 } from '../../pk';
 import { type ActiveTabularImport } from './TabularImportPanel';
+import { clinicalDosingReducer } from './clinicalDosingReducer';
 import {
   createEmptyDraft,
   getNextObservationId,
@@ -106,6 +107,7 @@ const CLEARS_ACTIVE_PRESET: Readonly<Record<WorkbenchAction['type'], boolean>> =
   TOGGLE_OBSERVATION_TERMINAL_PHASE: false,
   RESET_TERMINAL_PHASE: false,
   REINCLUDE_ALL_EXCLUDED: false,
+  CLINICAL_DOSING: false,
   RESET_PROFILE: true,
 };
 
@@ -119,7 +121,12 @@ function applyWorkbenchTransition(
 
     case 'IMPORT_RAW_TEXT': {
       const parsed = parseDelimitedTable(action.rawText, action.sourceName);
-      return applyTabularBuild(state, parsed, parsed.suggestedMapping, null);
+      return applyTabularBuild(
+        { ...state, clinicalDosing: { ...state.clinicalDosing, sourcePreference: null } },
+        parsed,
+        parsed.suggestedMapping,
+        null,
+      );
     }
 
     case 'UPDATE_IMPORT_MAPPING': {
@@ -170,6 +177,7 @@ function applyWorkbenchTransition(
         activePresetId: action.presetId,
         activeImport: null,
         selectedModelOverride: null,
+        clinicalDosing: { ...state.clinicalDosing, sourcePreference: null },
       };
     }
 
@@ -369,6 +377,12 @@ function applyWorkbenchTransition(
         drafts: state.drafts.map((draft) =>
           draft.excluded ? { ...draft, excluded: false } : draft,
         ),
+      };
+
+    case 'CLINICAL_DOSING':
+      return {
+        ...state,
+        clinicalDosing: clinicalDosingReducer(state.clinicalDosing, action.action),
       };
 
     case 'RESET_PROFILE':

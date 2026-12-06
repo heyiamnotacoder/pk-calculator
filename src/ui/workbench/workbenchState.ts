@@ -17,6 +17,11 @@ import {
   type TrapezoidalRule,
   type WeightingScheme,
 } from '../../pk';
+import {
+  createInitialClinicalDosingState,
+  type ClinicalDosingAction,
+  type ClinicalDosingState,
+} from './clinicalDosingReducer';
 import { type ActiveTabularImport } from './TabularImportPanel';
 import { type WorkbenchStageId } from './WorkbenchShell';
 import {
@@ -52,6 +57,7 @@ export interface WorkbenchState {
   readonly activeImport: ActiveTabularImport | null;
   readonly selectedModelOverride: StructuralModelId | null;
   readonly showFeatheringOverlay: boolean;
+  readonly clinicalDosing: ClinicalDosingState;
 }
 
 export type WorkbenchAction =
@@ -92,6 +98,7 @@ export type WorkbenchAction =
     }
   | { readonly type: 'RESET_TERMINAL_PHASE' }
   | { readonly type: 'REINCLUDE_ALL_EXCLUDED' }
+  | { readonly type: 'CLINICAL_DOSING'; readonly action: ClinicalDosingAction }
   | { readonly type: 'RESET_PROFILE' };
 
 export function parseOptionalFiniteNumber(raw: string): number | null {
@@ -151,6 +158,7 @@ export function createInitialWorkbenchState(
       activeImport: null,
       selectedModelOverride: null,
       showFeatheringOverlay: false,
+      clinicalDosing: createInitialClinicalDosingState(),
     };
   }
 
@@ -167,6 +175,7 @@ export function createInitialWorkbenchState(
     activeImport: null,
     selectedModelOverride: null,
     showFeatheringOverlay: false,
+    clinicalDosing: createInitialClinicalDosingState(),
   };
 }
 

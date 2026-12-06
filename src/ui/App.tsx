@@ -14,11 +14,11 @@ import {
   type StorageAdapter,
 } from '../storage/profileStorage';
 import { ThemeProvider } from './theme/ThemeProvider';
+import { ClinicalDosingStage } from './workbench/ClinicalDosingStage';
 import { InputDoseStage } from './workbench/InputDoseStage';
 import { ParametersProofStage } from './workbench/ParametersProofStage';
 import { PlotModelIdStage, type ModelingViewContext } from './workbench/PlotModelIdStage';
 import { type TabularImportController } from './workbench/TabularImportPanel';
-import { UpcomingStagePlaceholder } from './workbench/UpcomingStagePlaceholder';
 import { WorkbenchShell } from './workbench/WorkbenchShell';
 import {
   createInitialWorkbenchState,
@@ -52,7 +52,8 @@ export function App({ storage }: AppProps) {
         action.type !== 'DISMISS_IMPORT' &&
         action.type !== 'SET_MODEL_OVERRIDE' &&
         action.type !== 'TOGGLE_FEATHERING_OVERLAY' &&
-        action.type !== 'TOGGLE_FLIP_FLOP_MODE'
+        action.type !== 'TOGGLE_FLIP_FLOP_MODE' &&
+        action.type !== 'CLINICAL_DOSING'
       ) {
         shouldPersistRef.current = true;
       }
@@ -172,12 +173,12 @@ export function App({ storage }: AppProps) {
         )}
 
         {state.activeStage === 'clinical-dosing' && (
-          <UpcomingStagePlaceholder
-            title="Clinical Dosing (Target-to-Dose Queries)"
-            description="Linked and standalone linear and Michaelis–Menten Target-to-Dose calculators and multi-dose regimen simulations will populate here in upcoming V1 slices."
+          <ClinicalDosingStage
             profile={profile}
-            gate={gate}
-            onReturnToInput={() => dispatch({ type: 'SELECT_STAGE', stage: 'input-dose' })}
+            hasReadyProfile={gate.ready}
+            activeCandidate={activeCandidate}
+            clinicalDosing={state.clinicalDosing}
+            dispatch={dispatch}
           />
         )}
       </WorkbenchShell>

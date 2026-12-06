@@ -1,0 +1,367 @@
+/* V1.7 Clinical Dosing (Linear Target-to-Dose) & Regimen Preview Plot */
+
+.pk-dosing-header-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pk-dosing-mode-tabs {
+  max-width: 680px;
+}
+
+.pk-dosing-layout {
+  display: grid;
+  grid-template-columns: minmax(320px, 430px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1080px) {
+  .pk-dosing-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pk-dosing-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pk-dosing-linked-summary,
+.pk-dosing-standalone-form,
+.pk-dosing-query-fields,
+.pk-dosing-empty-link {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pk-dosing-source-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pk-dosing-param-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pk-dosing-param-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--md-sys-shape-corner-small);
+  background-color: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.pk-dosing-param-chip span {
+  font-size: 0.74rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-dosing-param-chip strong {
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 0.88rem;
+  color: var(--md-sys-color-on-surface);
+}
+
+.pk-dosing-units-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pk-dosing-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 560px) {
+  .pk-dosing-units-grid,
+  .pk-dosing-field-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pk-dosing-derived-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 10px 12px;
+  border-radius: var(--md-sys-shape-corner-small);
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-size: 0.8rem;
+}
+
+.pk-dosing-derived-strip strong {
+  font-family: var(--md-sys-typescale-font-mono);
+}
+
+.pk-dosing-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.md-chip {
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface-variant);
+  border-radius: var(--md-sys-shape-corner-small);
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.md-chip-active {
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  border-color: var(--md-sys-color-primary);
+}
+
+.pk-dosing-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--md-sys-color-on-surface);
+  cursor: pointer;
+}
+
+.pk-dosing-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pk-dosing-validation-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.82rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pk-dosing-warning-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pk-dosing-notice {
+  padding: 10px 12px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.pk-dosing-notice-info {
+  background-color: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+
+.pk-dosing-notice-warning,
+.pk-dosing-notice-error {
+  background-color: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  border-left: 3px solid var(--md-sys-color-error);
+}
+
+.pk-dosing-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .pk-dosing-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pk-dosing-hero-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.pk-dosing-hero-primary {
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  border-color: var(--md-sys-color-primary);
+}
+
+.pk-dosing-hero-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.pk-dosing-hero-value {
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+
+.pk-dosing-hero-sub {
+  font-size: 0.78rem;
+  opacity: 0.85;
+}
+
+.pk-dosing-delta-pill {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.pk-dosing-delta-up {
+  background-color: var(--md-sys-color-surface-container-lowest);
+  color: var(--pk-plot-fitted);
+}
+
+.pk-dosing-delta-down {
+  background-color: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+
+/* Regimen Preview Plot SVG styles */
+.pk-regimen-curve {
+  stroke: var(--pk-plot-linear);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.pk-regimen-target-line {
+  stroke: var(--pk-plot-fitted);
+  stroke-width: 1.8;
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+}
+
+.pk-regimen-observed-line {
+  stroke: var(--pk-plot-feather-dist);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+}
+
+.pk-regimen-window-band {
+  fill: var(--pk-plot-fitted);
+  fill-opacity: 0.14;
+  pointer-events: none;
+}
+
+.pk-regimen-window-bound {
+  stroke: var(--pk-plot-fitted);
+  stroke-width: 1.4;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+
+.pk-regimen-ref-label {
+  fill: var(--pk-plot-fitted);
+  font-size: 10.5px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.pk-regimen-obs-label {
+  fill: var(--pk-plot-feather-dist);
+  font-size: 10.5px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.pk-regimen-dose-tick {
+  fill: var(--md-sys-color-outline);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.pk-regimen-dose-tick-ld {
+  fill: var(--pk-plot-terminal);
+  opacity: 0.95;
+}
+
+.pk-regimen-hover-dot {
+  fill: var(--pk-plot-linear);
+  stroke: var(--md-sys-color-surface-container-lowest);
+  stroke-width: 2;
+}
+
+.pk-legend-swatch-regimen {
+  height: 3px;
+  border-radius: 999px;
+  background-color: var(--pk-plot-linear);
+}
+
+.pk-legend-swatch-target {
+  height: 2px;
+  background-color: var(--pk-plot-fitted);
+}
+
+.pk-legend-swatch-window {
+  height: 10px;
+  background-color: var(--pk-plot-fitted);
+  opacity: 0.3;
+  border: 1px solid var(--pk-plot-fitted);
+}
+
+.pk-legend-swatch-observed {
+  height: 2px;
+  background-color: var(--pk-plot-feather-dist);
+}
+
+.pk-dosing-plot-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pk-dosing-assumptions-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pk-dosing-assumptions-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: var(--md-sys-color-on-surface-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pk-dosing-disclaimer {
+  padding: 12px 14px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-surface-container-high);
+  border-left: 4px solid var(--md-sys-color-outline);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--md-sys-color-on-surface-variant);
+}
