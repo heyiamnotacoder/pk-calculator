@@ -1,5 +1,9 @@
 import { useId, useMemo, useState } from 'react';
-import { type ConcentrationTimeProfile, type TerminalPhaseResult } from '../../pk';
+import {
+  isCandidateFlipFlop,
+  type ConcentrationTimeProfile,
+  type TerminalPhaseResult,
+} from '../../pk';
 import { PlotMarkers } from './PlotMarkers';
 import { PlotLegend, PlotTooltip } from './PlotOverlayChrome';
 import {
@@ -273,6 +277,17 @@ export function ConcentrationTimePlot({
               </g>
             )}
 
+            {modelOverlayGeometry.featheringAbsorptionPath && (
+              <g clipPath={`url(#${clipId})`}>
+                <path
+                  data-testid="feathering-absorption-line"
+                  className="pk-plot-feathering-absorption"
+                  d={modelOverlayGeometry.featheringAbsorptionPath}
+                  fill="none"
+                />
+              </g>
+            )}
+
             {modelOverlayGeometry.featheringPeeledPoints.length > 0 && (
               <g clipPath={`url(#${clipId})`}>
                 {modelOverlayGeometry.featheringPeeledPoints.map((pt) => (
@@ -337,9 +352,12 @@ export function ConcentrationTimePlot({
         }
         showFeathering={Boolean(
           modelOverlayGeometry.featheringTerminalPath ||
-            modelOverlayGeometry.featheringDistributionPath,
+            modelOverlayGeometry.featheringDistributionPath ||
+            modelOverlayGeometry.featheringAbsorptionPath,
         )}
         hasPeeledDistribution={Boolean(modelOverlayGeometry.featheringDistributionPath)}
+        hasPeeledAbsorption={Boolean(modelOverlayGeometry.featheringAbsorptionPath)}
+        isFlipFlop={isCandidateFlipFlop(modelOverlay?.activeCandidate ?? null)}
       />
     </figure>
   );

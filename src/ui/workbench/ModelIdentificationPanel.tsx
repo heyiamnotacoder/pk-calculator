@@ -1,6 +1,8 @@
 import { type Dispatch } from 'react';
 import {
+  isCandidateFlipFlop,
   isManualModelOverride,
+  selectActiveFeathering,
   type ModelCandidateResult,
   type ModelIdentificationResult,
   type StructuralModelId,
@@ -67,7 +69,9 @@ export function ModelIdentificationPanel({
 }: ModelIdentificationPanelProps) {
   const isManualOverride = isManualModelOverride(modeling, activeCandidate, modelOverride);
 
-  const { feathering } = modeling;
+  const feathering = selectActiveFeathering(modeling, activeCandidate) ?? modeling.feathering;
+  const isAbsorptionFeathering = feathering.status === 'valid-absorption';
+  const isFlipFlop = isCandidateFlipFlop(activeCandidate);
 
   return (
     <section
@@ -135,7 +139,7 @@ export function ModelIdentificationPanel({
         <div className="pk-terminal-bar-meta">
           <span
             className={
-              feathering.status === 'valid-2comp'
+              feathering.status === 'valid-2comp' || feathering.status === 'valid-absorption'
                 ? 'pk-meta-pill pk-meta-pill-auto'
                 : 'pk-meta-pill pk-meta-pill-manual'
             }
@@ -143,16 +147,18 @@ export function ModelIdentificationPanel({
             Stage 1 Feathering:{' '}
             {feathering.status === 'valid-2comp'
               ? 'Biexponential Peeled'
-              : feathering.status === 'terminal-only'
-                ? 'Terminal Line Only'
-                : 'Unavailable'}
+              : feathering.status === 'valid-absorption'
+                ? 'Absorption Peeled'
+                : feathering.status === 'terminal-only'
+                  ? 'Terminal Line Only'
+                  : 'Unavailable'}
           </span>
 
           {feathering.terminalLineDisplay && (
             <span className="pk-terminal-stats">
-              Terminal: B = {formatNumericValue(feathering.terminalLineDisplay.interceptDisplay)}{' '}
-              {concUnit}, β = {formatNumericValue(feathering.terminalLineDisplay.rateDisplay)}{' '}
-              {rateUnit}
+              {isAbsorptionFeathering
+                ? `Terminal (${isFlipFlop ? 'ka' : 'ke'}): I = ${formatNumericValue(feathering.terminalLineDisplay.interceptDisplay)} ${concUnit}, ${isFlipFlop ? 'ka' : 'ke'} = ${formatNumericValue(feathering.terminalLineDisplay.rateDisplay)} ${rateUnit}`
+                : `Terminal: B = ${formatNumericValue(feathering.terminalLineDisplay.interceptDisplay)} ${concUnit}, β = ${formatNumericValue(feathering.terminalLineDisplay.rateDisplay)} ${rateUnit}`}
             </span>
           )}
 
@@ -161,6 +167,13 @@ export function ModelIdentificationPanel({
               · Peeled Distribution ({feathering.peeledPoints.length} pts): A ={' '}
               {formatNumericValue(feathering.distributionLineDisplay.interceptDisplay)} {concUnit},
               α = {formatNumericValue(feathering.distributionLineDisplay.rateDisplay)} {rateUnit}
+            </span>
+          ) : feathering.absorptionLineDisplay ? (
+            <span className="pk-terminal-stats">
+              · Peeled {isFlipFlop ? 'Elimination' : 'Absorption'} ({feathering.peeledPoints.length}{' '}
+              pts): I = {formatNumericValue(feathering.absorptionLineDisplay.interceptDisplay)}{' '}
+              {concUnit}, {isFlipFlop ? 'ke' : 'ka'} ={' '}
+              {formatNumericValue(feathering.absorptionLineDisplay.rateDisplay)} {rateUnit}
             </span>
           ) : (
             feathering.reason && <span className="pk-terminal-stats">· {feathering.reason}</span>

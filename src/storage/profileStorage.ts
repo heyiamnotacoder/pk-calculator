@@ -4,6 +4,7 @@ import {
   DEFAULT_WEIGHTING_SCHEME,
   PROFILE_SCHEMA_VERSION,
   createObservation,
+  isAdministrationRoute,
   isBlqPolicy,
   isConcentrationUnit,
   isDoseUnit,
@@ -135,10 +136,7 @@ function parseDosingEvent(raw: unknown): DosingEvent | null {
   if (raw.amount !== null && typeof raw.amount !== 'number') {
     return null;
   }
-  const route =
-    raw.route === 'iv-bolus' || raw.route === 'iv-infusion' || raw.route === 'extravascular'
-      ? raw.route
-      : undefined;
+  const route = isAdministrationRoute(raw.route) ? raw.route : undefined;
   return {
     id: raw.id,
     time: raw.time,

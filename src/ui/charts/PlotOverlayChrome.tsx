@@ -79,6 +79,8 @@ export interface PlotLegendProps {
   readonly fittedModelLabel?: string | null;
   readonly showFeathering?: boolean;
   readonly hasPeeledDistribution?: boolean;
+  readonly hasPeeledAbsorption?: boolean;
+  readonly isFlipFlop?: boolean;
 }
 
 export function PlotLegend({
@@ -87,6 +89,8 @@ export function PlotLegend({
   fittedModelLabel = null,
   showFeathering = false,
   hasPeeledDistribution = false,
+  hasPeeledAbsorption = false,
+  isFlipFlop = false,
 }: PlotLegendProps) {
   return (
     <div className="pk-plot-legend" aria-label="Plot legend">
@@ -115,13 +119,23 @@ export function PlotLegend({
       {showFeathering && (
         <span className="pk-legend-item">
           <span className="pk-legend-swatch pk-legend-swatch-feather-term" />
-          Extrapolated Terminal (B·e⁻ᵝᵗ)
+          {hasPeeledAbsorption
+            ? isFlipFlop
+              ? 'Extrapolated Terminal (I·e⁻ᵏᵃᵗ)'
+              : 'Extrapolated Terminal (I·e⁻ᵏᵉᵗ)'
+            : 'Extrapolated Terminal (B·e⁻ᵝᵗ)'}
         </span>
       )}
       {showFeathering && hasPeeledDistribution && (
         <span className="pk-legend-item">
           <span className="pk-legend-swatch pk-legend-swatch-feather-dist" />
           Peeled Distribution (A·e⁻ᵅᵗ)
+        </span>
+      )}
+      {showFeathering && hasPeeledAbsorption && (
+        <span className="pk-legend-item">
+          <span className="pk-legend-swatch pk-legend-swatch-feather-abs" />
+          {isFlipFlop ? 'Peeled Elimination (I·e⁻ᵏᵉᵗ)' : 'Peeled Absorption (I·e⁻ᵏᵃᵗ)'}
         </span>
       )}
       <span className="pk-legend-item">

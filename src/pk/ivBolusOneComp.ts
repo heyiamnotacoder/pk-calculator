@@ -1,10 +1,11 @@
+import { buildOneCompIvParameterList } from './compartmentalParams';
 import {
   buildDiagnosticWarnings,
   buildSkippedCandidate,
-  evaluateIvBolusMacro,
+  evaluateCurveParameters,
   MIN_ONE_COMP_OBSERVATIONS,
   type ModelCandidateResult,
-  type ModelMacroParameters,
+  type ModelCurveParameters,
 } from './compartmentalTypes';
 import { type FeatheringResult } from './feathering';
 import { solveLevenbergMarquardt } from './levenbergMarquardt';
@@ -14,12 +15,7 @@ import {
   computeObservationWeight,
   computeRunsTest,
 } from './modelDiagnostics';
-import {
-  buildParameterEstimate,
-  computeParameterCovariance,
-  toParameterMap,
-  type ParameterEstimate,
-} from './parameterUncertainty';
+import { computeParameterCovariance, toParameterMap } from './parameterUncertainty';
 import { type QuantifiablePoint } from './terminalPhase';
 import { type DerivedDisplayUnits, type WeightingScheme } from './types';
 
@@ -37,6 +33,7 @@ export function fitIvBolusOneCompartment(args: {
   if (activePoints.length < MIN_ONE_COMP_OBSERVATIONS) {
     return buildSkippedCandidate({
       modelId: '1comp-iv-bolus',
+      route: 'iv-bolus',
       label,
       shortLabel,
       parameterCount: 2,
@@ -77,15 +74,16 @@ export function fitIvBolusOneCompartment(args: {
 
   const A = Math.exp(lm.params[0]!);
   const alpha = Math.exp(lm.params[1]!);
-  const macroBase: ModelMacroParameters = { A, alpha, B: null, beta: null };
-  const macroDisplay: ModelMacroParameters = {
+  const curveBase: ModelCurveParameters = { kind: 'iv-bolus', A, alpha, B: null, beta: null };
+  const curveDisplay: ModelCurveParameters = {
+    kind: 'iv-bolus',
     A: displayUnits.concentration.fromBase(A),
     alpha: displayUnits.rateConstant.fromBase(alpha),
     B: null,
     beta: null,
   };
 
-  const predictionsBase = activePoints.map((pt) => evaluateIvBolusMacro(macroBase, pt.timeHours));
+  const predictionsBase = activePoints.map((pt) => evaluateCurveParameters(curveBase, pt.timeHours));
   const residuals = buildResiduals(activePoints, predictionsBase, weightingScheme, displayUnits);
   const runsTest = computeRunsTest(residuals);
   const metrics = computeFitMetrics(residuals, 2, lm.iterations, lm.converged);
@@ -101,140 +99,14 @@ export function fitIvBolusOneCompartment(args: {
     metrics.degreesOfFreedom,
   );
 
-  const naturalParams = [A, alpha] as const;
-  const concUnit = displayUnits.concentration.label;
-  const rateUnit = displayUnits.rateConstant.label;
-  const clUnit = displayUnits.clearance.label;
-  const volUnit = displayUnits.volume.label;
-  const halfLifeUnit = displayUnits.halfLife.label;
-
-  const parameterList: ParameterEstimate[] = [
-    buildParameterEstimate({
-      key: 'A',
-      symbol: 'A',
-      name: 'Intercept (C₀)',
-      unit: concUnit,
-      baseValue: A,
-      fromBase: displayUnits.concentration.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: ([pA]) => pA!,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'B',
-      symbol: 'B',
-      name: 'Terminal intercept',
-      unit: concUnit,
-      baseValue: null,
-      fromBase: displayUnits.concentration.fromBase,
-    }),
-    buildParameterEstimate({
-      key: 'alpha',
-      symbol: 'α',
-      name: 'Distribution rate constant',
-      unit: rateUnit,
-      baseValue: null,
-      fromBase: displayUnits.rateConstant.fromBase,
-    }),
-    buildParameterEstimate({
-      key: 'beta',
-      symbol: 'β',
-      name: 'Terminal rate constant',
-      unit: rateUnit,
-      baseValue: null,
-      fromBase: displayUnits.rateConstant.fromBase,
-    }),
-    buildParameterEstimate({
-      key: 'k10',
-      symbol: 'k₁₀',
-      name: 'Elimination rate constant',
-      unit: rateUnit,
-      baseValue: alpha,
-      fromBase: displayUnits.rateConstant.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: ([, pAlpha]) => pAlpha!,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'k12',
-      symbol: 'k₁₂',
-      name: 'Central-to-peripheral rate',
-      unit: rateUnit,
-      baseValue: null,
-      fromBase: displayUnits.rateConstant.fromBase,
-    }),
-    buildParameterEstimate({
-      key: 'k21',
-      symbol: 'k₂₁',
-      name: 'Peripheral-to-central rate',
-      unit: rateUnit,
-      baseValue: null,
-      fromBase: displayUnits.rateConstant.fromBase,
-    }),
-    buildParameterEstimate({
-      key: 'cl',
-      symbol: 'CL',
-      name: 'Systemic clearance',
-      unit: clUnit,
-      baseValue: (effectiveDoseMg * alpha) / A,
-      fromBase: displayUnits.clearance.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: ([pA, pAlpha]) => (effectiveDoseMg * pAlpha!) / pA!,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'vc',
-      symbol: 'Vc',
-      name: 'Central volume',
-      unit: volUnit,
-      baseValue: effectiveDoseMg / A,
-      fromBase: displayUnits.volume.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: ([pA]) => effectiveDoseMg / pA!,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'vd',
-      symbol: 'Vd',
-      name: 'Volume of distribution',
-      unit: volUnit,
-      baseValue: effectiveDoseMg / A,
-      fromBase: displayUnits.volume.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: ([pA]) => effectiveDoseMg / pA!,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'vss',
-      symbol: 'Vss',
-      name: 'Steady-state volume',
-      unit: volUnit,
-      baseValue: effectiveDoseMg / A,
-      fromBase: displayUnits.volume.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: ([pA]) => effectiveDoseMg / pA!,
-      covarianceAnalysis: covAnalysis,
-    }),
-    buildParameterEstimate({
-      key: 'tHalfAlpha',
-      symbol: 't½,α',
-      name: 'Distribution half-life',
-      unit: halfLifeUnit,
-      baseValue: null,
-      fromBase: displayUnits.halfLife.fromBase,
-    }),
-    buildParameterEstimate({
-      key: 'tHalfBeta',
-      symbol: 't½',
-      name: 'Elimination half-life',
-      unit: halfLifeUnit,
-      baseValue: Math.LN2 / alpha,
-      fromBase: displayUnits.halfLife.fromBase,
-      naturalParams,
-      evaluateBaseFromParams: ([, pAlpha]) => Math.LN2 / pAlpha!,
-      covarianceAnalysis: covAnalysis,
-    }),
-  ];
+  const parameterList = buildOneCompIvParameterList({
+    A,
+    k: alpha,
+    effectiveDoseMg,
+    interceptName: 'Intercept (C₀)',
+    displayUnits,
+    covAnalysis,
+  });
 
   const { warnings, identifiable } = buildDiagnosticWarnings(
     parameterList,
@@ -246,6 +118,7 @@ export function fitIvBolusOneCompartment(args: {
 
   return {
     modelId: '1comp-iv-bolus',
+    route: 'iv-bolus',
     label,
     shortLabel,
     status: 'fitted',
@@ -253,8 +126,9 @@ export function fitIvBolusOneCompartment(args: {
     parameterCount: 2,
     rank: null,
     identifiable,
-    macroBase,
-    macroDisplay,
+    apparentParameters: false,
+    curveBase,
+    curveDisplay,
     parameters: toParameterMap(parameterList),
     metrics,
     residuals,

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import {
   computeNca,
   evaluateProfileGate,
-  identifyLinearIvModels,
+  getCandidateInfusionDurationBase,
+  identifyModels,
   selectActiveModelCandidate,
 } from '../pk';
 import {
@@ -50,7 +51,8 @@ export function App({ storage }: AppProps) {
         action.type !== 'SELECT_STAGE' &&
         action.type !== 'DISMISS_IMPORT' &&
         action.type !== 'SET_MODEL_OVERRIDE' &&
-        action.type !== 'TOGGLE_FEATHERING_OVERLAY'
+        action.type !== 'TOGGLE_FEATHERING_OVERLAY' &&
+        action.type !== 'TOGGLE_FLIP_FLOP_MODE'
       ) {
         shouldPersistRef.current = true;
       }
@@ -61,26 +63,54 @@ export function App({ storage }: AppProps) {
 
   const profile = useMemo(() => selectActiveProfile(state), [state]);
   const gate = useMemo(() => evaluateProfileGate(profile), [profile]);
-  const nca = useMemo(() => (gate.ready ? computeNca(profile) : null), [gate.ready, profile]);
   const modeling = useMemo(
-    () =>
-      gate.ready && nca
-        ? identifyLinearIvModels(profile, { terminalPhase: nca.terminalPhase })
-        : null,
-    [gate.ready, nca, profile],
+    () => (gate.ready ? identifyModels(profile, { flipFlop: state.flipFlopMode }) : null),
+    [gate.ready, profile, state.flipFlopMode],
   );
   const activeCandidate = useMemo(
     () => selectActiveModelCandidate(modeling, state.selectedModelOverride),
     [modeling, state.selectedModelOverride],
   );
+  const nca = useMemo(() => {
+    if (!gate.ready || !modeling) {
+      return null;
+    }
+    const effectiveRoute = activeCandidate?.route ?? modeling.routeInference.resolvedRoute;
+    const effectiveInfusionDurationHours =
+      effectiveRoute === 'iv-infusion'
+        ? (getCandidateInfusionDurationBase(activeCandidate) ??
+          modeling.routeInference.effectiveInfusionDurationBase ??
+          undefined)
+        : undefined;
+    return computeNca(profile, {
+      inferredRoute: effectiveRoute,
+      inferredInfusionDurationHours: effectiveInfusionDurationHours,
+    });
+  }, [gate.ready, modeling, activeCandidate, profile]);
+
   const modelingContext: ModelingViewContext = useMemo(
     () => ({
       modeling,
       activeCandidate,
       modelOverride: state.selectedModelOverride,
       showFeatheringOverlay: state.showFeatheringOverlay,
+      postPlotInputs: {
+        manualRoute: profile.dosingEvents[0]?.route ?? null,
+        infusionDurationInput: state.infusionDurationInput,
+        bioavailabilityInput: state.bioavailabilityInput,
+        flipFlopMode: state.flipFlopMode,
+      },
     }),
-    [modeling, activeCandidate, state.selectedModelOverride, state.showFeatheringOverlay],
+    [
+      modeling,
+      activeCandidate,
+      state.selectedModelOverride,
+      state.showFeatheringOverlay,
+      profile.dosingEvents,
+      state.infusionDurationInput,
+      state.bioavailabilityInput,
+      state.flipFlopMode,
+    ],
   );
 
   useEffect(() => {

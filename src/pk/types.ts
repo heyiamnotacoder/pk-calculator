@@ -10,7 +10,30 @@ export type DoseUnit = (typeof DOSE_UNITS)[number];
 export type CanonicalConcentrationUnit = 'mg/L' | 'nmol/L';
 export type ConcentrationDimension = 'mass-per-volume' | 'molar';
 
-export type AdministrationRoute = 'iv-bolus' | 'iv-infusion' | 'extravascular';
+export const ADMINISTRATION_ROUTES = ['iv-bolus', 'iv-infusion', 'extravascular'] as const;
+export type AdministrationRoute = (typeof ADMINISTRATION_ROUTES)[number];
+
+export const ADMINISTRATION_ROUTE_LABELS: Readonly<Record<AdministrationRoute, string>> = {
+  'iv-bolus': 'IV Bolus',
+  'iv-infusion': 'IV Infusion',
+  extravascular: 'Extravascular',
+};
+
+export function isAdministrationRoute(value: unknown): value is AdministrationRoute {
+  return (
+    typeof value === 'string' && (ADMINISTRATION_ROUTES as readonly string[]).includes(value)
+  );
+}
+
+/** Shared validator for positive finite infusion durations (> 0). */
+export function resolveValidInfusionDuration(value: number | undefined): number | null {
+  return value !== undefined && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** Shared validator for bioavailability F in (0, 1]. */
+export function resolveValidBioavailability(value: number | undefined): number | null {
+  return value !== undefined && Number.isFinite(value) && value > 0 && value <= 1 ? value : null;
+}
 
 export const BLQ_POLICIES = ['regulatory', 'omit-all'] as const;
 export type BlqPolicy = (typeof BLQ_POLICIES)[number];
@@ -24,7 +47,13 @@ export const WEIGHTING_SCHEMES = ['1/c2', '1/c', '1'] as const;
 export type WeightingScheme = (typeof WEIGHTING_SCHEMES)[number];
 export const DEFAULT_WEIGHTING_SCHEME: WeightingScheme = '1/c2';
 
-export const STRUCTURAL_MODEL_IDS = ['1comp-iv-bolus', '2comp-iv-bolus'] as const;
+export const STRUCTURAL_MODEL_IDS = [
+  '1comp-iv-bolus',
+  '2comp-iv-bolus',
+  '1comp-iv-infusion',
+  '2comp-iv-infusion',
+  '1comp-extravascular',
+] as const;
 export type StructuralModelId = (typeof STRUCTURAL_MODEL_IDS)[number];
 
 export type BlqObservationPosition =

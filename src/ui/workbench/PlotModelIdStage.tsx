@@ -1,6 +1,7 @@
 import { useMemo, useState, type Dispatch } from 'react';
 import {
   isManualModelOverride,
+  selectActiveFeathering,
   type ConcentrationTimeProfile,
   type ModelCandidateResult,
   type ModelIdentificationResult,
@@ -15,6 +16,10 @@ import { CompartmentalParametersPanel } from './CompartmentalParametersPanel';
 import { ModelIdentificationPanel } from './ModelIdentificationPanel';
 import { NcaSummaryPanel } from './NcaSummaryPanel';
 import { ObservationControlsTable } from './ObservationControlsTable';
+import {
+  PostPlotRouteControls,
+  type PostPlotControlInputs,
+} from './PostPlotRouteControls';
 import { type WorkbenchAction } from './workbenchReducer';
 
 type PlotViewLayout = 'dual' | 'linear' | 'semi-log';
@@ -24,6 +29,7 @@ export interface ModelingViewContext {
   readonly activeCandidate: ModelCandidateResult | null;
   readonly modelOverride: StructuralModelId | null;
   readonly showFeatheringOverlay: boolean;
+  readonly postPlotInputs: PostPlotControlInputs;
 }
 
 export interface PlotModelIdStageProps {
@@ -44,7 +50,13 @@ export function PlotModelIdStage({
   const [layout, setLayout] = useState<PlotViewLayout>('dual');
   const [clickMode, setClickMode] = useState<PlotInteractionMode>('outlier');
 
-  const { modeling, activeCandidate, modelOverride, showFeatheringOverlay } = modelingContext;
+  const { modeling, activeCandidate, modelOverride, showFeatheringOverlay, postPlotInputs } =
+    modelingContext;
+
+  const activeFeathering = useMemo(
+    () => selectActiveFeathering(modeling, activeCandidate),
+    [modeling, activeCandidate],
+  );
 
   const modelOverlay = useMemo<PlotModelOverlay | null>(() => {
     if (!modeling) {
@@ -52,10 +64,10 @@ export function PlotModelIdStage({
     }
     return {
       activeCandidate,
-      feathering: modeling.feathering,
+      feathering: activeFeathering,
       showFeathering: showFeatheringOverlay,
     };
-  }, [modeling, activeCandidate, showFeatheringOverlay]);
+  }, [modeling, activeCandidate, activeFeathering, showFeatheringOverlay]);
 
   const hasExcludedObservations = profile.observations.some((obs) => obs.flags.excluded);
 
@@ -197,25 +209,37 @@ export function PlotModelIdStage({
         </div>
       </div>
 
-      <div className={layout === 'dual' ? 'pk-plots-dual-wide' : 'pk-plots-pair'}>
-        {(layout === 'dual' || layout === 'linear') && (
-          <ConcentrationTimePlot
-            profile={profile}
-            scale="linear"
-            terminalPhase={nca.terminalPhase}
-            modelOverlay={modelOverlay}
-            interactionMode={clickMode}
-            onClickObservation={handlePlotObservationClick}
-          />
-        )}
-        {(layout === 'dual' || layout === 'semi-log') && (
-          <ConcentrationTimePlot
-            profile={profile}
-            scale="semi-log"
-            terminalPhase={nca.terminalPhase}
-            modelOverlay={modelOverlay}
-            interactionMode={clickMode}
-            onClickObservation={handlePlotObservationClick}
+      <div className="pk-plots-with-controls">
+        <div className={layout === 'dual' ? 'pk-plots-dual-wide' : 'pk-plots-pair'}>
+          {(layout === 'dual' || layout === 'linear') && (
+            <ConcentrationTimePlot
+              profile={profile}
+              scale="linear"
+              terminalPhase={nca.terminalPhase}
+              modelOverlay={modelOverlay}
+              interactionMode={clickMode}
+              onClickObservation={handlePlotObservationClick}
+            />
+          )}
+          {(layout === 'dual' || layout === 'semi-log') && (
+            <ConcentrationTimePlot
+              profile={profile}
+              scale="semi-log"
+              terminalPhase={nca.terminalPhase}
+              modelOverlay={modelOverlay}
+              interactionMode={clickMode}
+              onClickObservation={handlePlotObservationClick}
+            />
+          )}
+        </div>
+
+        {modeling && (
+          <PostPlotRouteControls
+            modeling={modeling}
+            activeCandidate={activeCandidate}
+            timeUnit={profile.units.time}
+            inputs={postPlotInputs}
+            dispatch={dispatch}
           />
         )}
       </div>
