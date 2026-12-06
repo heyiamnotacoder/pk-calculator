@@ -233,6 +233,12 @@ export function getDerivedDisplayUnits(
   const aucBaseToDisplay = (1 / concFactorToBase) * (1 / timeFactorToHours);
   const aumcBaseToDisplay = (1 / concFactorToBase) * (1 / (timeFactorToHours * timeFactorToHours));
 
+  // Base Vmax is mg/h. Display mass unit follows dose mass scale (mg/kg -> mg, µg/kg -> µg).
+  const vmaxMassUnit: Exclude<DoseUnit, 'mg/kg' | 'µg/kg'> =
+    units.dose === 'µg' || units.dose === 'µg/kg' ? 'µg' : units.dose === 'g' ? 'g' : 'mg';
+  const vmaxMassFactorToMg = FIXED_DOSE_TO_MG[vmaxMassUnit];
+  const vmaxBaseToDisplay = (1 / vmaxMassFactorToMg) * timeFactorToHours;
+
   return {
     time: {
       label: units.time,
@@ -282,6 +288,11 @@ export function getDerivedDisplayUnits(
           fromBase: (baseV) => baseV,
           toBase: (displayV) => displayV,
         },
+    vmax: {
+      label: `${vmaxMassUnit}/${units.time}`,
+      fromBase: (mgPerHour) => mgPerHour * vmaxBaseToDisplay,
+      toBase: (displayMassPerTime) => displayMassPerTime / vmaxBaseToDisplay,
+    },
     rateConstant: {
       label: `${units.time}⁻¹`,
       // Base k is h^-1. Display <timeUnit>^-1 = (h^-1) * (hours per timeUnit)

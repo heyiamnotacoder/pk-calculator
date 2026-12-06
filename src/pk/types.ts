@@ -50,9 +50,12 @@ export const DEFAULT_WEIGHTING_SCHEME: WeightingScheme = '1/c2';
 export const STRUCTURAL_MODEL_IDS = [
   '1comp-iv-bolus',
   '2comp-iv-bolus',
+  '1comp-mm-iv-bolus',
   '1comp-iv-infusion',
   '2comp-iv-infusion',
+  '1comp-mm-iv-infusion',
   '1comp-extravascular',
+  '1comp-mm-extravascular',
 ] as const;
 export type StructuralModelId = (typeof STRUCTURAL_MODEL_IDS)[number];
 
@@ -157,6 +160,7 @@ export interface DerivedDisplayUnits {
   readonly aumc: DisplayUnitConversion;
   readonly clearance: DisplayUnitConversion;
   readonly volume: DisplayUnitConversion;
+  readonly vmax: DisplayUnitConversion;
   readonly rateConstant: DisplayUnitConversion;
   readonly halfLife: DisplayUnitConversion;
 }

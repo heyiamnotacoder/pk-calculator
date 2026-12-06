@@ -1,6 +1,7 @@
 import {
   getOrderedParameters,
   isCandidateFlipFlop,
+  isCandidateMichaelisMenten,
   isHighUncertaintyParameter,
   type ModelCandidateResult,
   type WeightingScheme,
@@ -42,6 +43,7 @@ export function CompartmentalParametersPanel({
   }
 
   const activeParams = orderedParams.filter((param) => param.display !== null);
+  const isMichaelisMenten = isCandidateMichaelisMenten(candidate);
 
   return (
     <section
@@ -80,11 +82,22 @@ export function CompartmentalParametersPanel({
           {candidate.apparentParameters && (
             <span className="pk-meta-pill pk-meta-pill-manual">Apparent (F unknown)</span>
           )}
+          {isMichaelisMenten && (
+            <span className="pk-meta-pill pk-meta-pill-warn">Capacity-Limited (MM)</span>
+          )}
           {isCandidateFlipFlop(candidate) && (
             <span className="pk-meta-pill pk-meta-pill-warn">Flip-Flop (ka &lt; ke)</span>
           )}
         </div>
       </div>
+
+      {isMichaelisMenten && (
+        <div className="pk-mm-params-note" role="status" data-testid="mm-params-note">
+          <strong>Concentration-Dependent Elimination:</strong> Linear clearance (CL) and
+          elimination half-life (t½) vary continuously with plasma concentration (CL(C) = Vmax /
+          (Km + C)) and are omitted as constants.
+        </div>
+      )}
 
       {candidate.warnings.length > 0 && (
         <div className="pk-model-warnings" role="status" data-testid="model-warnings">
