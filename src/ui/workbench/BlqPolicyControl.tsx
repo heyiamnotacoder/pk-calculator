@@ -1,4 +1,10 @@
 import { type BlqPolicy, type BlqPolicySummary } from '../../pk';
+import { ConnectedButtonGroup, type ConnectedButtonGroupOption } from '../components/ConnectedButtonGroup';
+
+const BLQ_POLICY_OPTIONS: readonly ConnectedButtonGroupOption<BlqPolicy>[] = [
+  { value: 'regulatory', label: 'Regulatory (Pre-Tmax = 0)' },
+  { value: 'omit-all', label: 'Omit all BLQ' },
+];
 
 export interface BlqPolicyControlProps {
   readonly policy: BlqPolicy;
@@ -17,32 +23,12 @@ export function BlqPolicyControl({
     <div className="pk-blq-bar">
       <div className="pk-blq-control-row">
         <span className="md-field-label">BLQ Policy</span>
-        <div className="md-segmented" role="group" aria-label="BLQ Policy">
-          <button
-            type="button"
-            aria-pressed={policy === 'regulatory'}
-            className={
-              policy === 'regulatory'
-                ? 'md-segmented-btn md-segmented-btn-active'
-                : 'md-segmented-btn'
-            }
-            onClick={() => onChangePolicy('regulatory')}
-          >
-            Regulatory (Pre-Tmax = 0)
-          </button>
-          <button
-            type="button"
-            aria-pressed={policy === 'omit-all'}
-            className={
-              policy === 'omit-all'
-                ? 'md-segmented-btn md-segmented-btn-active'
-                : 'md-segmented-btn'
-            }
-            onClick={() => onChangePolicy('omit-all')}
-          >
-            Omit all BLQ
-          </button>
-        </div>
+        <ConnectedButtonGroup
+          label="BLQ Policy"
+          options={BLQ_POLICY_OPTIONS}
+          value={policy}
+          onChange={onChangePolicy}
+        />
       </div>
 
       {summary.totalBlq > 0 && (

@@ -9,6 +9,7 @@ import {
   type SemiLogCurvatureDiagnostic,
   type StructuralModelId,
 } from '../../pk';
+import { ConnectedButtonGroup } from '../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../format';
 import { WEIGHTING_SCHEME_OPTIONS } from './modelingLabels';
 import { NonLinearEliminationBanner } from './NonLinearEliminationBanner';
@@ -116,26 +117,14 @@ export function ModelIdentificationPanel({
         </div>
 
         <div className="pk-nca-controls">
-          <div className="md-segmented" role="group" aria-label="Weighting Scheme">
-            {WEIGHTING_SCHEME_OPTIONS.map((option) => {
-              const pressed = modeling.weightingScheme === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={pressed}
-                  className={
-                    pressed ? 'md-segmented-btn md-segmented-btn-active' : 'md-segmented-btn'
-                  }
-                  onClick={() =>
-                    dispatch({ type: 'SET_WEIGHTING_SCHEME', weightingScheme: option.value })
-                  }
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
+          <ConnectedButtonGroup
+            label="Weighting Scheme"
+            options={WEIGHTING_SCHEME_OPTIONS}
+            value={modeling.weightingScheme}
+            onChange={(weightingScheme) =>
+              dispatch({ type: 'SET_WEIGHTING_SCHEME', weightingScheme })
+            }
+          />
 
           <button
             type="button"

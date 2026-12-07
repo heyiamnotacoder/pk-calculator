@@ -13,6 +13,7 @@ import {
 import { ConcentrationTimePlot } from '../charts/ConcentrationTimePlot';
 import { ResidualDiagnosticsPlot } from '../charts/ResidualDiagnosticsPlot';
 import { type PlotInteractionMode, type PlotModelOverlay } from '../charts/plotScales';
+import { ConnectedButtonGroup, type ConnectedButtonGroupOption } from '../components/ConnectedButtonGroup';
 import { CompartmentalParametersPanel } from './CompartmentalParametersPanel';
 import { ModelIdentificationPanel } from './ModelIdentificationPanel';
 import { NcaSummaryPanel } from './NcaSummaryPanel';
@@ -22,6 +23,17 @@ import { type PostPlotControlInputs } from './PostPlotRouteControls';
 import { type WorkbenchAction } from './workbenchReducer';
 
 type PlotViewLayout = 'dual' | 'linear' | 'semi-log';
+
+const CLICK_MODE_OPTIONS: readonly ConnectedButtonGroupOption<PlotInteractionMode>[] = [
+  { value: 'outlier', label: 'Toggle Outlier' },
+  { value: 'terminal', label: 'Toggle Terminal Phase' },
+];
+
+const PLOT_LAYOUT_OPTIONS: readonly ConnectedButtonGroupOption<PlotViewLayout>[] = [
+  { value: 'dual', label: 'Dual View' },
+  { value: 'linear', label: 'Linear' },
+  { value: 'semi-log', label: 'Semi-Log' },
+];
 
 export interface ModelingViewContext {
   readonly modeling: ModelIdentificationResult | null;
@@ -159,71 +171,19 @@ export function PlotModelIdStage({
           </div>
 
           <div className="pk-toolbar-controls">
-            <div className="md-segmented" role="group" aria-label="Plot click mode">
-              <button
-                type="button"
-                aria-pressed={clickMode === 'outlier'}
-                className={
-                  clickMode === 'outlier'
-                    ? 'md-segmented-btn md-segmented-btn-active'
-                    : 'md-segmented-btn'
-                }
-                onClick={() => setClickMode('outlier')}
-              >
-                Toggle Outlier
-              </button>
-              <button
-                type="button"
-                aria-pressed={clickMode === 'terminal'}
-                className={
-                  clickMode === 'terminal'
-                    ? 'md-segmented-btn md-segmented-btn-active'
-                    : 'md-segmented-btn'
-                }
-                onClick={() => setClickMode('terminal')}
-              >
-                Toggle Terminal Phase
-              </button>
-            </div>
+            <ConnectedButtonGroup
+              label="Plot click mode"
+              options={CLICK_MODE_OPTIONS}
+              value={clickMode}
+              onChange={setClickMode}
+            />
 
-            <div className="md-segmented" role="group" aria-label="Plot scale layout">
-              <button
-                type="button"
-                aria-pressed={layout === 'dual'}
-                className={
-                  layout === 'dual'
-                    ? 'md-segmented-btn md-segmented-btn-active'
-                    : 'md-segmented-btn'
-                }
-                onClick={() => setLayout('dual')}
-              >
-                Dual View
-              </button>
-              <button
-                type="button"
-                aria-pressed={layout === 'linear'}
-                className={
-                  layout === 'linear'
-                    ? 'md-segmented-btn md-segmented-btn-active'
-                    : 'md-segmented-btn'
-                }
-                onClick={() => setLayout('linear')}
-              >
-                Linear
-              </button>
-              <button
-                type="button"
-                aria-pressed={layout === 'semi-log'}
-                className={
-                  layout === 'semi-log'
-                    ? 'md-segmented-btn md-segmented-btn-active'
-                    : 'md-segmented-btn'
-                }
-                onClick={() => setLayout('semi-log')}
-              >
-                Semi-Log
-              </button>
-            </div>
+            <ConnectedButtonGroup
+              label="Plot scale layout"
+              options={PLOT_LAYOUT_OPTIONS}
+              value={layout}
+              onChange={setLayout}
+            />
           </div>
         </div>
 

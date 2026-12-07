@@ -1,6 +1,5 @@
-import {
-  type DerivedDisplayUnits,
-} from '../../pk';
+import { type DerivedDisplayUnits, type MmVmaxInputPeriod } from '../../pk';
+import { ConnectedButtonGroup } from '../components/ConnectedButtonGroup';
 import {
   type ClinicalDosingAction,
   type ClinicalDosingState,
@@ -99,32 +98,16 @@ export function MmStandaloneParameterInputs({
         <div className="pk-mm-pairs-stack" data-testid="mm-manual-inputs">
           <div className="md-field">
             <span className="md-field-label">Vmax Input Unit</span>
-            <div className="md-segmented" role="group" aria-label="Vmax input period">
-              <button
-                type="button"
-                className={
-                  state.mmVmaxPeriod === 'day'
-                    ? 'md-segmented-btn md-segmented-btn-active'
-                    : 'md-segmented-btn'
-                }
-                aria-pressed={state.mmVmaxPeriod === 'day'}
-                onClick={() => onAction({ type: 'SET_MM_VMAX_PERIOD', period: 'day' })}
-              >
-                {doseUnit}/day
-              </button>
-              <button
-                type="button"
-                className={
-                  state.mmVmaxPeriod === 'time-unit'
-                    ? 'md-segmented-btn md-segmented-btn-active'
-                    : 'md-segmented-btn'
-                }
-                aria-pressed={state.mmVmaxPeriod === 'time-unit'}
-                onClick={() => onAction({ type: 'SET_MM_VMAX_PERIOD', period: 'time-unit' })}
-              >
-                {displayUnits.vmax.label}
-              </button>
-            </div>
+            <ConnectedButtonGroup<MmVmaxInputPeriod>
+              label="Vmax input period"
+              options={[
+                { value: 'day', label: `${doseUnit}/day` },
+                { value: 'time-unit', label: displayUnits.vmax.label },
+              ]}
+              value={state.mmVmaxPeriod}
+              onChange={(period) => onAction({ type: 'SET_MM_VMAX_PERIOD', period })}
+              fill
+            />
           </div>
 
           <div className="pk-dosing-field-grid">

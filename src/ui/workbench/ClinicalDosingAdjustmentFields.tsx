@@ -1,5 +1,7 @@
 import { useId } from 'react';
 import { type DerivedDisplayUnits, type DosingRegimenStyle } from '../../pk';
+import { ConnectedButtonGroup } from '../components/ConnectedButtonGroup';
+import { CURRENT_REGIMEN_STYLE_OPTIONS } from './dosingLabels';
 import {
   type ClinicalDosingAction,
   type ClinicalDosingState,
@@ -37,36 +39,13 @@ export function ClinicalDosingAdjustmentFields({
       {!isExtravascular && (
         <div className="md-field">
           <span className="md-field-label">Current Regimen Type</span>
-          <div className="md-segmented" role="group" aria-label="Dose adjustment regimen type">
-            <button
-              type="button"
-              className={
-                effectiveStyle === 'intermittent'
-                  ? 'md-segmented-btn md-segmented-btn-active'
-                  : 'md-segmented-btn'
-              }
-              aria-pressed={effectiveStyle === 'intermittent'}
-              onClick={() =>
-                onAction({ type: 'SET_ADJUSTMENT_REGIMEN_STYLE', style: 'intermittent' })
-              }
-            >
-              Intermittent Dose
-            </button>
-            <button
-              type="button"
-              className={
-                effectiveStyle === 'continuous-infusion'
-                  ? 'md-segmented-btn md-segmented-btn-active'
-                  : 'md-segmented-btn'
-              }
-              aria-pressed={effectiveStyle === 'continuous-infusion'}
-              onClick={() =>
-                onAction({ type: 'SET_ADJUSTMENT_REGIMEN_STYLE', style: 'continuous-infusion' })
-              }
-            >
-              Continuous IV Rate
-            </button>
-          </div>
+          <ConnectedButtonGroup
+            label="Dose adjustment regimen type"
+            options={CURRENT_REGIMEN_STYLE_OPTIONS}
+            value={effectiveStyle}
+            onChange={(style) => onAction({ type: 'SET_ADJUSTMENT_REGIMEN_STYLE', style })}
+            fill
+          />
         </div>
       )}
 

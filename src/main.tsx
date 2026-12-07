@@ -10,6 +10,7 @@ import '@fontsource/jetbrains-mono/600.css';
 import 'katex/dist/katex.min.css';
 import './ui/theme/tokens.css';
 import './ui/theme/workbench.css';
+import './ui/theme/legacySegmented.css';
 import './ui/theme/landing.css';
 import './ui/theme/tablesAndInputs.css';
 import './ui/theme/plots.css';

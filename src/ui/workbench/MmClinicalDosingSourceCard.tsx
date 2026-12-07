@@ -1,7 +1,9 @@
 import { useId } from 'react';
 import { ADMINISTRATION_ROUTE_LABELS } from '../../pk';
+import { ConnectedButtonGroup } from '../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../format';
 import { MmClinicalDosingStandaloneForm } from './MmClinicalDosingStandaloneForm';
+import { MM_SOURCE_OPTIONS } from './dosingLabels';
 import {
   type ClinicalDosingAction,
   type ClinicalDosingState,
@@ -40,32 +42,13 @@ export function MmClinicalDosingSourceCard({
         </div>
       </div>
 
-      <div className="md-segmented" role="group" aria-label="Michaelis–Menten parameter source mode">
-        <button
-          type="button"
-          className={
-            effectiveSource === 'linked'
-              ? 'md-segmented-btn md-segmented-btn-active'
-              : 'md-segmented-btn'
-          }
-          aria-pressed={effectiveSource === 'linked'}
-          onClick={() => onAction({ type: 'SET_MM_SOURCE_PREFERENCE', source: 'linked' })}
-        >
-          Linked to Fitted Profile
-        </button>
-        <button
-          type="button"
-          className={
-            effectiveSource === 'standalone'
-              ? 'md-segmented-btn md-segmented-btn-active'
-              : 'md-segmented-btn'
-          }
-          aria-pressed={effectiveSource === 'standalone'}
-          onClick={() => onAction({ type: 'SET_MM_SOURCE_PREFERENCE', source: 'standalone' })}
-        >
-          Standalone (2-Point / Manual)
-        </button>
-      </div>
+      <ConnectedButtonGroup
+        label="Michaelis–Menten parameter source mode"
+        options={MM_SOURCE_OPTIONS}
+        value={effectiveSource}
+        onChange={(source) => onAction({ type: 'SET_MM_SOURCE_PREFERENCE', source })}
+        fill
+      />
 
       {effectiveSource === 'linked' && linkedExtraction.status === 'ready' && linkedExtraction.params && (
         <div className="pk-dosing-linked-summary" data-testid="mm-dosing-linked-summary">

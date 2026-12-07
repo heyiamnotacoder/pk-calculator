@@ -8,8 +8,9 @@ import {
   type ModelIdentificationResult,
   type TimeUnit,
 } from '../../pk';
+import { ConnectedButtonGroup } from '../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../format';
-import { ADMINISTRATION_ROUTE_LABELS, ADMINISTRATION_ROUTE_OPTIONS } from './modelingLabels';
+import { ADMINISTRATION_ROUTE_LABELS, ROUTE_OVERRIDE_OPTIONS } from './modelingLabels';
 import { type WorkbenchAction } from './workbenchReducer';
 import {
   parseOptionalBioavailability,
@@ -100,28 +101,13 @@ export function PostPlotRouteControls({
 
       <div className="pk-post-plot-section">
         <span className="pk-post-plot-label">Administration Route</span>
-        <div
-          className="md-segmented pk-route-segmented"
-          role="group"
-          aria-label="Administration Route"
-        >
-          {ADMINISTRATION_ROUTE_OPTIONS.map((option) => {
-            const pressed = inputs.manualRoute === option.value;
-            return (
-              <button
-                key={option.label}
-                type="button"
-                aria-pressed={pressed}
-                className={
-                  pressed ? 'md-segmented-btn md-segmented-btn-active' : 'md-segmented-btn'
-                }
-                onClick={() => dispatch({ type: 'SET_ROUTE_OVERRIDE', route: option.value })}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
+        <ConnectedButtonGroup
+          label="Administration Route"
+          options={ROUTE_OVERRIDE_OPTIONS}
+          value={inputs.manualRoute}
+          onChange={(route) => dispatch({ type: 'SET_ROUTE_OVERRIDE', route })}
+          fill
+        />
       </div>
 
       {activeRoute === 'iv-infusion' && (

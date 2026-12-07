@@ -1,5 +1,7 @@
 import { useId } from 'react';
+import { ConnectedButtonGroup } from '../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../format';
+import { REGIMEN_STYLE_OPTIONS } from './dosingLabels';
 import {
   getMmStandaloneDisplayUnits,
   type ClinicalDosingAction,
@@ -52,36 +54,13 @@ export function MmClinicalDosingQueryCard({
         {!isExtravascular && (
           <div className="md-field">
             <span className="md-field-label">Regimen Type</span>
-            <div className="md-segmented" role="group" aria-label="Michaelis–Menten regimen type">
-              <button
-                type="button"
-                className={
-                  effectiveRegimenStyle === 'intermittent'
-                    ? 'md-segmented-btn md-segmented-btn-active'
-                    : 'md-segmented-btn'
-                }
-                aria-pressed={effectiveRegimenStyle === 'intermittent'}
-                onClick={() =>
-                  onAction({ type: 'SET_MM_REGIMEN_STYLE', style: 'intermittent' })
-                }
-              >
-                Intermittent Dosing
-              </button>
-              <button
-                type="button"
-                className={
-                  effectiveRegimenStyle === 'continuous-infusion'
-                    ? 'md-segmented-btn md-segmented-btn-active'
-                    : 'md-segmented-btn'
-                }
-                aria-pressed={effectiveRegimenStyle === 'continuous-infusion'}
-                onClick={() =>
-                  onAction({ type: 'SET_MM_REGIMEN_STYLE', style: 'continuous-infusion' })
-                }
-              >
-                Continuous IV Infusion
-              </button>
-            </div>
+            <ConnectedButtonGroup
+              label="Michaelis–Menten regimen type"
+              options={REGIMEN_STYLE_OPTIONS}
+              value={effectiveRegimenStyle}
+              onChange={(style) => onAction({ type: 'SET_MM_REGIMEN_STYLE', style })}
+              fill
+            />
           </div>
         )}
 
