@@ -128,9 +128,6 @@
   letter-spacing: -0.01em;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 120ms ease;
 }
 
 .md-nav-item:hover {
@@ -253,15 +250,6 @@
   letter-spacing: -0.01em;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 150ms ease,
-    color 150ms ease,
-    transform 120ms ease,
-    box-shadow 150ms ease;
-}
-
-.md-btn:active:not(:disabled) {
-  transform: scale(0.98);
 }
 
 .md-btn:disabled {
@@ -339,7 +327,6 @@
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
 }
 
 .md-icon-btn:hover {
@@ -441,10 +428,6 @@
 }
 
 /* Expressive Preset Chips */
-.pk-presets-header {
-  margin-bottom: 10px;
-}
-
 .pk-preset-chips {
   display: flex;
   flex-wrap: wrap;
@@ -465,8 +448,6 @@
   font-size: 0.79rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease,
-    transform 120ms ease;
 }
 
 .md-chip:hover {
@@ -522,7 +503,6 @@
   font-family: inherit;
   font-size: 0.88rem;
   font-variant-numeric: tabular-nums;
-  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .md-input:hover,
@@ -609,14 +589,5 @@
 
   .pk-form-grid-3 {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition: none !important;
-    animation: none !important;
   }
 }

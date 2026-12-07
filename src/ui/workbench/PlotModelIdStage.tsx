@@ -170,14 +170,16 @@ export function PlotModelIdStage({
             </p>
           </div>
 
-          <div className="pk-toolbar-controls">
-            <ConnectedButtonGroup
-              label="Plot click mode"
-              options={CLICK_MODE_OPTIONS}
-              value={clickMode}
-              onChange={setClickMode}
-            />
+          <ConnectedButtonGroup
+            label="Plot click mode"
+            options={CLICK_MODE_OPTIONS}
+            value={clickMode}
+            onChange={setClickMode}
+          />
+        </div>
 
+        <section className="pk-plot-panel" aria-label="Concentration–time plots">
+          <div className="pk-plot-panel-toolbar">
             <ConnectedButtonGroup
               label="Plot scale layout"
               options={PLOT_LAYOUT_OPTIONS}
@@ -185,34 +187,34 @@ export function PlotModelIdStage({
               onChange={setLayout}
             />
           </div>
-        </div>
 
-        <div className={layout === 'dual' ? 'pk-plots-dual-wide' : 'pk-plots-pair'}>
-          {(layout === 'dual' || layout === 'linear') && (
-            <ConcentrationTimePlot
-              profile={profile}
-              scale="linear"
-              terminalPhase={nca.terminalPhase}
-              modelOverlay={modelOverlay}
-              interactionMode={clickMode}
-              syncedHoverId={syncedHoverId}
-              onHoverObservation={setSyncedHoverId}
-              onClickObservation={handlePlotObservationClick}
-            />
-          )}
-          {(layout === 'dual' || layout === 'semi-log') && (
-            <ConcentrationTimePlot
-              profile={profile}
-              scale="semi-log"
-              terminalPhase={nca.terminalPhase}
-              modelOverlay={modelOverlay}
-              interactionMode={clickMode}
-              syncedHoverId={syncedHoverId}
-              onHoverObservation={setSyncedHoverId}
-              onClickObservation={handlePlotObservationClick}
-            />
-          )}
-        </div>
+          <div className={layout === 'dual' ? 'pk-plots-dual-wide' : 'pk-plots-pair'}>
+            {(layout === 'dual' || layout === 'linear') && (
+              <ConcentrationTimePlot
+                profile={profile}
+                scale="linear"
+                terminalPhase={nca.terminalPhase}
+                modelOverlay={modelOverlay}
+                interactionMode={clickMode}
+                syncedHoverId={syncedHoverId}
+                onHoverObservation={setSyncedHoverId}
+                onClickObservation={handlePlotObservationClick}
+              />
+            )}
+            {(layout === 'dual' || layout === 'semi-log') && (
+              <ConcentrationTimePlot
+                profile={profile}
+                scale="semi-log"
+                terminalPhase={nca.terminalPhase}
+                modelOverlay={modelOverlay}
+                interactionMode={clickMode}
+                syncedHoverId={syncedHoverId}
+                onHoverObservation={setSyncedHoverId}
+                onClickObservation={handlePlotObservationClick}
+              />
+            )}
+          </div>
+        </section>
 
         {modeling && (
           <ModelIdentificationPanel

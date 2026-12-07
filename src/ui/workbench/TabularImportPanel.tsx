@@ -1,5 +1,5 @@
 import { useId, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react';
-import { ClipboardPaste, FileSpreadsheet, Upload, X } from 'lucide-react';
+import { ClipboardPaste, Upload, X } from 'lucide-react';
 import { readBrowserFileAsText } from '../fileReader';
 import {
   type ParsedTabularData,
@@ -146,26 +146,7 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
   const hasMultipleSubjects = (activeImport?.availableSubjects.length ?? 0) > 1;
 
   return (
-    <div className="md-surface-card">
-      <div className="pk-card-header">
-        <div>
-          <h2 className="pk-card-title flex items-center gap-2">
-            <FileSpreadsheet size={16} strokeWidth={2.2} className="text-[var(--md-sys-color-primary)]" aria-hidden="true" />
-            CSV Upload &amp; Spreadsheet Paste
-          </h2>
-          <p className="pk-card-description">
-            Drop a CSV/TSV file or paste cells from Excel or Google Sheets. Columns and subject IDs
-            are auto-detected.
-          </p>
-        </div>
-        {activeImport && (
-          <button type="button" className="md-btn md-btn-text md-btn-sm" onClick={onDismissImport}>
-            <X size={14} aria-hidden="true" />
-            Clear import
-          </button>
-        )}
-      </div>
-
+    <div className="pk-pane-section">
       <div className="pk-import-grid">
         <div
           data-testid="csv-dropzone"
@@ -236,6 +217,14 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
               {activeImport.importedRowCount} Observation
               {activeImport.importedRowCount === 1 ? '' : 's'} loaded
             </span>
+            <button
+              type="button"
+              className="md-btn md-btn-text md-btn-sm pk-mapping-clear"
+              onClick={onDismissImport}
+            >
+              <X size={14} aria-hidden="true" />
+              Clear import
+            </button>
           </div>
 
           {activeImport.availableSubjects.length > 0 && (

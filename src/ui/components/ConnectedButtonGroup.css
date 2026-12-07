@@ -43,10 +43,6 @@
   text-align: center;
   cursor: pointer;
   isolation: isolate;
-  transition:
-    border-radius var(--md-sys-motion-expressive-fast-spatial),
-    background-color var(--md-sys-motion-expressive-fast-effects),
-    color var(--md-sys-motion-expressive-fast-effects);
 }
 
 .md-connected-group--fill > .md-connected-group__button {
@@ -110,7 +106,6 @@
   border-radius: inherit;
   background-color: currentColor;
   opacity: 0;
-  transition: opacity var(--md-sys-motion-expressive-fast-effects);
 }
 
 .md-connected-group__button:hover::before {
@@ -130,11 +125,4 @@
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;
   z-index: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .md-connected-group__button,
-  .md-connected-group__button::before {
-    transition: none;
-  }
 }

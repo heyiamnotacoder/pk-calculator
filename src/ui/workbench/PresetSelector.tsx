@@ -12,24 +12,12 @@ export function PresetSelector({ activePresetId, onSelectPreset }: PresetSelecto
     : undefined;
 
   return (
-    <div className="pk-presets-footer-strip">
-      <div className="flex flex-col gap-1">
-        <span className="pk-presets-footer-label flex items-center gap-2">
-          <FlaskConical size={14} strokeWidth={2.1} aria-hidden="true" />
-          Need sample data? Load a verification preset:
-        </span>
-        {activePreset && (
-          <p className="m-0 text-xs text-[var(--md-sys-color-on-surface-variant)]" data-testid="active-preset-summary">
-            <strong>{activePreset.name}:</strong> {activePreset.summary}
-          </p>
-        )}
-      </div>
-
-      <div
-        className="pk-preset-chips"
-        role="group"
-        aria-label="Textbook verification presets"
-      >
+    <div className="pk-pane-section pk-preset-section">
+      <span className="md-field-label flex items-center gap-1.5">
+        <FlaskConical size={13} strokeWidth={2.1} aria-hidden="true" />
+        Verification presets
+      </span>
+      <div className="pk-preset-chips" role="group" aria-label="Textbook verification presets">
         {TEXTBOOK_PRESETS.map((preset) => {
           const isSelected = preset.id === activePresetId;
           return (
@@ -46,6 +34,11 @@ export function PresetSelector({ activePresetId, onSelectPreset }: PresetSelecto
           );
         })}
       </div>
+      {activePreset && (
+        <p className="pk-preset-summary" data-testid="active-preset-summary">
+          <strong>{activePreset.name}:</strong> {activePreset.summary}
+        </p>
+      )}
     </div>
   );
 }

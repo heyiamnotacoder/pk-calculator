@@ -21,6 +21,20 @@ async function connectedGroupLayoutProblems(page: Page): Promise<string[]> {
   );
 }
 
+/** Cards per visual row of the NCA metrics grid; equal counts mean no half-empty last row. */
+async function ncaMetricRowLengths(page: Page): Promise<number[]> {
+  return page.getByTestId('nca-metrics-panel').locator('[data-testid^="nca-metric-"]').evaluateAll(
+    (cards) => {
+      const rows = new Map<number, number>();
+      for (const card of cards) {
+        const top = Math.round(card.getBoundingClientRect().top);
+        rows.set(top, (rows.get(top) ?? 0) + 1);
+      }
+      return [...rows.values()];
+    },
+  );
+}
+
 test.describe('PK Calculator Browser Smoke Suite', () => {
   test('renders Material Design 3 surfaces, D3/SVG log-scale charts, KaTeX Derivation Trace, and reproducible SVG/PNG/CSV/JSON exports', async ({
     page,
@@ -65,6 +79,8 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     await expect(semiLogFigure.getByTestId('fitted-curve-line')).toBeVisible();
     expect(await connectedGroupLayoutProblems(page)).toEqual([]);
     await expect(page.getByTestId('residual-diagnostics-panel')).toBeVisible();
+    const ncaRows = await ncaMetricRowLengths(page);
+    expect(ncaRows.every((count) => count === ncaRows[0]), `NCA rows ${ncaRows.join('/')}`).toBe(true);
 
     // 3. Verify real browser SVG and high-DPI PNG plot downloads
     const [svgDownload] = await Promise.all([

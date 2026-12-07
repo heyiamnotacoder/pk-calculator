@@ -1,0 +1,214 @@
+/* Observations pane (Input & Dose): import, mapping, presets, BLQ policy and table sections */
+
+/* Observations pane: import, presets, BLQ policy and table as sections of one card */
+.pk-obs-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pk-obs-pane > .pk-card-header {
+  margin-bottom: 0;
+}
+
+.pk-pane-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pk-hairline);
+}
+
+.pk-preset-summary {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-mapping-clear {
+  margin-left: auto;
+}
+
+/* CSV Upload, Paste & Column Mapping */
+.pk-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.pk-import-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+
+@media (max-width: 680px) {
+  .pk-import-grid,
+  .pk-mapping-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pk-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 14px 12px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  border: 1.5px dashed var(--pk-hairline-strong);
+  background-color: var(--pk-surface-well);
+}
+
+.pk-dropzone-active {
+  border-color: var(--md-sys-color-primary);
+  background-color: var(--md-sys-color-primary-container);
+}
+
+.pk-dropzone-title {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.pk-dropzone-hint {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-file-upload-control {
+  display: inline-flex;
+  position: relative;
+}
+
+.pk-file-upload-control:focus-within .pk-file-trigger {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.pk-file-trigger {
+  margin-top: 2px;
+}
+
+.pk-paste-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.md-textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--pk-hairline-strong);
+  background-color: var(--pk-surface-well);
+  color: var(--md-sys-color-on-surface);
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 0.78rem;
+  resize: vertical;
+}
+
+.pk-paste-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.pk-mapping-panel {
+  padding: 13px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--pk-surface-well);
+  border: 1px solid var(--pk-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pk-mapping-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 0.82rem;
+}
+
+.pk-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.73rem;
+  font-weight: 600;
+}
+
+.pk-subject-filter {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background-color: var(--md-sys-color-surface-container);
+}
+
+.pk-subject-filter-multi {
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.pk-subject-filter-multi .md-field-label {
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.pk-mapping-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pk-import-warning {
+  margin: 8px 0 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background-color: var(--pk-caution-container);
+  color: var(--pk-on-caution-container);
+  border: 1px solid var(--pk-caution-border);
+  font-size: 0.78rem;
+}
+
+/* BLQ Policy Control */
+.pk-blq-bar {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background-color: var(--pk-surface-well);
+  border: 1px solid var(--pk-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pk-blq-control-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pk-blq-summary {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--md-sys-color-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}

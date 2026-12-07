@@ -1,5 +1,17 @@
 /* Scientific D3/SVG Plots — Publication-Grade Minimal Instrument Styling */
 
+/* The plots and the switch that changes them, kept together */
+.pk-plot-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pk-plot-panel-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .pk-plots-pair {
   display: grid;
   grid-template-columns: 1fr;
@@ -150,7 +162,6 @@
   stroke: var(--md-sys-color-surface-container-lowest);
   stroke-width: 2;
   cursor: pointer;
-  transition: r 120ms ease;
 }
 
 .pk-plot-point-semilog {

@@ -129,6 +129,18 @@ describe('Concentration–Time Profile Domain Schema & Mandatory Gate (Seam 1)',
     expect(readyGate.issues).toEqual([]);
   });
 
+  it('counts every Observation, BLQ and excluded ones included, as the gate total', () => {
+    const profile = createBlankProfile({
+      observations: [
+        createObservation({ id: 'o-1', time: 1, concentration: 15 }),
+        createObservation({ id: 'o-blq', time: 8, concentration: 0, blq: true }),
+        createObservation({ id: 'o-excl', time: 4, concentration: 6, excluded: true }),
+      ],
+    });
+
+    expect(evaluateProfileGate(profile).totalObservationCount).toBe(3);
+  });
+
   it('requires Body Weight only when Dose unit is weight-based (mg/kg or µg/kg)', () => {
     let profile = createBlankProfile({
       units: { time: 'h', concentration: 'µg/mL', dose: 'mg/kg' },

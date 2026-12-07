@@ -220,7 +220,7 @@ export function NcaSummaryPanel({
         </div>
       )}
 
-      <div className="pk-open-metrics-grid">
+      <div className="pk-open-metrics-grid pk-nca-metrics-grid">
         {cards.map((card) => (
           <div
             key={card.key}

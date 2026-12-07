@@ -279,7 +279,6 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
               onStartDirectDosing={() =>
                 dispatch({ type: 'SELECT_STAGE', stage: 'clinical-dosing' })
               }
-              onSelectStage={(stage) => dispatch({ type: 'SELECT_STAGE', stage })}
             />
           ) : (
             <>

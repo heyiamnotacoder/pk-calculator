@@ -1,5 +1,5 @@
 import { useMemo, type Dispatch } from 'react';
-import { ArrowUpDown, Plus, Table2, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import {
   resolveBlqPolicy,
   type ConcentrationTimeProfile,
@@ -37,38 +37,7 @@ export function ObservationInputTable({
   );
 
   return (
-    <div className="md-surface-card">
-      <div className="pk-card-header">
-        <div>
-          <h2 className="pk-card-title flex items-center gap-2">
-            <Table2 size={16} strokeWidth={2.2} className="text-[var(--md-sys-color-primary)]" aria-hidden="true" />
-            Concentration–Time Profile Observations
-          </h2>
-          <p className="pk-card-description">
-            Enter numeric concentrations or BLQ / &lt;LLOQ / 0. Three positive Observations unlock
-            plotting.
-          </p>
-        </div>
-        <div className="pk-table-actions">
-          <button
-            type="button"
-            className="md-btn md-btn-text md-btn-sm"
-            onClick={() => dispatch({ type: 'SORT_OBSERVATIONS' })}
-          >
-            <ArrowUpDown size={13} aria-hidden="true" />
-            Sort by time
-          </button>
-          <button
-            type="button"
-            className="md-btn md-btn-tonal md-btn-sm"
-            onClick={() => dispatch({ type: 'ADD_OBSERVATION' })}
-          >
-            <Plus size={14} aria-hidden="true" />
-            Add observation
-          </button>
-        </div>
-      </div>
-
+    <div className="pk-pane-section pk-obs-table-section">
       <BlqPolicyControl
         policy={profile.blqPolicy}
         summary={blqResolution.summary}

@@ -12,7 +12,10 @@ Follow this visual and product-flow specification for all UI work (including V2�
 - **Landing Page First (`LandingStage`)**: First-time visits open on a crisp, uncluttered Material 3 Expressive Landing Page presenting both primary pathways:
   1. **Guided 4-Step PK Analysis**: `Input & Dose` → `Plot & Model ID` → `Parameters & Proof` → `Clinical Dosing`
   2. **Direct Clinical Dosing**: One-click standalone Target-to-Dose / Michaelis–Menten dosing without concentration–time sampling.
-- **Contextual Actions**: Never display `Export JSON` or `Reset / New Profile` on an empty blank workspace (`selectHasWorkspaceData(state)`). Keep sample/textbook presets as a quiet secondary footer utility — never above the user's primary inputs.
+- **One entry per route**: Each pathway has exactly one button (the hero CTAs). The 4-step flow is an explanatory ordered list, not a second set of buttons.
+- **Contextual Actions**: Never display `Export JSON` or `Reset / New Profile` on an empty blank workspace (`selectHasWorkspaceData(state)`). Keep sample/textbook presets as a quiet secondary utility — never above the user's primary inputs.
+- **One Observations pane**: Every way to fill Observations (table with its BLQ Policy, CSV/TSV file, spreadsheet paste, verification presets) lives in `ObservationsPane` as sections of one card, in that order.
+- **Controls sit with what they change**: A switch that changes the plots (Dual / Linear / Semi-Log) sits in the plots' own toolbar; a switch that changes how the stage behaves (plot click mode) sits with the stage header.
 - **Stage 1 Primary Focus**: When entering data, center the Profile, Dose, and Observations workspace at full comfortable width (never sideline it to a narrow column, and never render decorative placeholder charts). Expand to a 2-pane live preview once the profile gate passes.
 
 ## 2. Authentic Material 3 Expressive Tonal Harmony
@@ -31,3 +34,7 @@ Follow this visual and product-flow specification for all UI work (including V2�
 - **Compose, never hand-write controls**: Feature components use the primitives in `src/ui/components/`. Never write control markup or control CSS classes inside `src/ui/workbench/`. The legacy `md-segmented` track survives only on the Clinical Dosing mode tablist until a Tabs primitive replaces it; do not reuse it.
 - **Single-select choices** of 2–5 short options use `ConnectedButtonGroup` (M3 Expressive connected button group: 2px gaps, fully round outer corners, 8px inner corners, the selected button morphs fully round). It hugs its content by default; pass `fill` only when it should span its container with equal segments. A four-option `fill` group folds into a 2×2 block in columns under 360px. Six or more options (such as the verification presets) are chips, not a button group.
 - **A missing primitive is a new primitive**: if a feature needs a control the layer lacks, add it to `src/ui/components/` with its own test file, rather than styling one inline.
+
+## 5. Motion
+- **No motion**: The UI has no transitions, animations, keyframes or hover lifts. State changes are instant. `src/ui/theme/noMotion.test.ts` fails on any `transition`, `animation` or `@keyframes` declaration in a UI stylesheet.
+- **Grids show full rows**: A grid with a fixed number of items uses only column counts that divide that number (the NCA panel's 12 metrics use 2, 3, 4 or 6), so no row is left half empty. The browser smoke suite checks the NCA grid.

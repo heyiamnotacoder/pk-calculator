@@ -217,6 +217,7 @@ export function evaluateProfileGate(profile: ConcentrationTimeProfile): ProfileG
   return {
     ready: issues.length === 0,
     activeObservationCount,
+    totalObservationCount: profile.observations.length,
     requiresBodyWeight,
     issues,
   };
