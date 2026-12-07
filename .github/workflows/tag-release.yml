@@ -37,23 +37,22 @@ jobs:
 
           TAG="v${VERSION}"
 
-          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
-            echo "Tag ${TAG} already exists; skipping tag and release creation."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "GitHub Release ${TAG} already exists; skipping."
             {
-              echo "### Release Tag Skipped"
-              echo "- Tag \`${TAG}\` already exists."
+              echo "### GitHub Release Skipped"
+              echo "- Release \`${TAG}\` already exists."
               echo "- To cut a new versioned GitHub Release on the next promotion, bump \`package.json\` via **Actions → Promote to Production**."
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git tag -a "$TAG" -m "Release $TAG"
-          git push origin "refs/tags/${TAG}"
-
-          RELEASE_URL="$(gh release create "$TAG" --title "$TAG" --generate-notes --target "$GITHUB_SHA")"
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "Tag ${TAG} already exists without a GitHub Release; creating release for existing tag."
+            RELEASE_URL="$(gh release create "$TAG" --title "$TAG" --generate-notes)"
+          else
+            RELEASE_URL="$(gh release create "$TAG" --title "$TAG" --generate-notes --target "$GITHUB_SHA")"
+          fi
 
           {
             echo "### GitHub Release Published"

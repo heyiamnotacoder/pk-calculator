@@ -14,30 +14,29 @@
 2. Open a Pull Request into `main`.
 3. CI (`Typecheck, Lint, Test & Build`) and Vercel Preview run automatically.
 4. Review, fix, and squash-merge into `main`.
-5. Pushing/merging to `main` updates the staging Preview deployment without affecting live production.
+5. Merging to `main` updates the staging Preview deployment without affecting live production.
 
 ## Promoting a Version to Production
 
-### Option A — One-Click Workflow (Recommended)
+### Option A — Local CLI / GitHub UI PR (Triggers Checks Immediately)
 
-1. **Bump version (when cutting a new release version):**
-   - Go to **GitHub → Actions → Promote to Production → Run workflow**.
-   - Choose `version_bump` (`patch`, `minor`, `major`) or enter `custom_version` (e.g. `1.0.0`, `2.0.0`).
-   - This opens a `release/vX.Y.Z` → `main` PR bumping `package.json` and `package-lock.json`.
-   - Wait for CI and merge it into `main`.
-2. **Promote `main` → `production`:**
-   - Run **Actions → Promote to Production** with `version_bump: none` (and empty `custom_version`).
-   - This opens (or updates) a `main` → `production` PR listing every commit ahead of `production`.
-   - Once `Typecheck, Lint, Test & Build` and `Verify Production PR Source` pass, merge using **Create a merge commit**.
-3. **Automatic live deploy & GitHub Release:**
-   - Merging to `production` triggers Vercel to deploy live to `pk-calculator-five.vercel.app`.
-   - `.github/workflows/tag-release.yml` automatically creates annotated tag `vX.Y.Z` and publishes a GitHub Release with auto-generated release notes (if `vX.Y.Z` does not already exist).
+1. Bump `package.json` on a release prep PR into `main` (e.g. `npm version minor --no-git-tag-version`) and merge once CI is green.
+2. Open the promotion PR from `main` → `production`:
+   ```bash
+   gh pr create --base production --head main --title "release: v$(jq -r .version package.json)" --fill
+   ```
+3. Wait for `Typecheck, Lint, Test & Build` and `Verify Production PR Source` to pass, then merge using **Create a merge commit** (never squash-merge `main` into `production`).
+4. Merging to `production` automatically:
+   - Deploys live on Vercel (`pk-calculator-five.vercel.app`).
+   - Runs `.github/workflows/tag-release.yml` to atomically create tag `vX.Y.Z` and publish a GitHub Release with auto-generated release notes (skipped gracefully if `vX.Y.Z` is already published).
 
-### Option B — Manual Promotion PR
+### Option B — GitHub Actions Workflow (`Promote to Production`)
 
-1. Open a Pull Request with base `production` and compare `main`.
-2. Wait for `Typecheck, Lint, Test & Build` and `Verify Production PR Source` to pass.
-3. Merge using **Create a merge commit** (never squash-merge `main` into `production`, so git history stays aligned).
+1. **Bump version (optional):** Go to **Actions → Promote to Production → Run workflow**, choose `version_bump` (`patch`/`minor`/`major`) or `custom_version` (e.g. `1.0.0`, `2.0.0`), and merge the resulting `release/vX.Y.Z` → `main` PR.
+2. **Promote `main` → `production`:** Re-run **Promote to Production** with `version_bump: none` to open (or update) the `main` → `production` PR with a generated commit summary.
+3. **Repository prerequisites for Actions PR creation:**
+   - **Settings → Actions → General → Workflow permissions**: *Allow GitHub Actions to create and approve pull requests* must be enabled.
+   - **Triggering checks on bot-opened PRs**: GitHub suppresses `pull_request` workflows triggered by the default `GITHUB_TOKEN`. Either close & reopen the bot-created PR once to kick off `CI` and `Production Gate`, or add an optional fine-grained PAT named `RELEASE_TOKEN` (with `Contents: Read & Write` and `Pull requests: Read & Write` on this repo) so checks trigger automatically.
 
 ## Emergency Hotfixes
 
