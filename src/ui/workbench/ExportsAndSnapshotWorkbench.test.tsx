@@ -103,6 +103,23 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
     expect(clRow?.[7]).not.toBe('');
     expect(clRow?.[8]).not.toBe('');
     expect(clRow?.[9]).not.toBe('');
+
+    // Export actions sit in their own left group while Continue to Clinical Dosing is separated on the right
+    const exportBar = screen.getByTestId('parameters-export-bar');
+    const exportGroup = within(exportBar).getByRole('group', { name: /export actions/i });
+    expect(within(exportGroup).getByRole('button', { name: /export parameters csv/i })).toBeInTheDocument();
+    expect(within(exportGroup).getByRole('button', { name: /export snapshot \(json\)/i })).toBeInTheDocument();
+    expect(within(exportGroup).getByRole('button', { name: /print \/ save as pdf/i })).toBeInTheDocument();
+    expect(
+      within(exportGroup).queryByRole('button', { name: /continue to clinical dosing/i }),
+    ).not.toBeInTheDocument();
+
+    const continueBtn = within(exportBar).getByRole('button', {
+      name: /continue to clinical dosing/i,
+    });
+    expect(continueBtn).toHaveClass('pk-export-next-btn');
+    await user.click(continueBtn);
+    expect(screen.getByRole('region', { name: /clinical dosing target-to-dose queries/i })).toBeInTheDocument();
   });
 
   it('round-trips a deterministic JSON snapshot across Reset / New Profile and rejects invalid snapshot files', async () => {

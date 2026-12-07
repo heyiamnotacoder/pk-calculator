@@ -118,13 +118,35 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     );
     expect(pngBytes.byteLength).toBeGreaterThan(2000);
 
-    // 4. Open Parameters & Proof, verify real KaTeX Derivation Trace rendering, and export CSV + JSON snapshot
+    // 4. Open Parameters & Proof, verify right-aligned Continue CTA, collapsible Trapezoidal Audit, KaTeX Derivation Trace, and CSV + JSON exports
     await page.getByRole('navigation', { name: /workbench stages/i })
       .getByRole('button', { name: /parameters & proof/i })
       .click();
 
+    const exportBar = page.getByTestId('parameters-export-bar');
+    const exportBarBox = await exportBar.boundingBox();
+    const continueBtnBox = await exportBar
+      .getByRole('button', { name: /continue to clinical dosing/i })
+      .boundingBox();
+    const printBtnBox = await exportBar
+      .getByRole('button', { name: /print \/ save as pdf/i })
+      .boundingBox();
+    expect(exportBarBox).not.toBeNull();
+    expect(continueBtnBox).not.toBeNull();
+    expect(printBtnBox).not.toBeNull();
+    // Continue CTA sits aligned to the right edge, well separated from the left export group
+    expect(continueBtnBox!.x).toBeGreaterThan(printBtnBox!.x + printBtnBox!.width + 40);
+    expect(
+      Math.abs(exportBarBox!.x + exportBarBox!.width - (continueBtnBox!.x + continueBtnBox!.width)),
+    ).toBeLessThan(40);
+
     const tracePanel = page.getByTestId('parameters-derivation-trace');
+    const auditTrigger = tracePanel.getByRole('button', {
+      name: /trapezoidal integration audit/i,
+    });
+    await expect(auditTrigger).toHaveAttribute('aria-expanded', 'false');
     await tracePanel.getByRole('button', { name: /expand all/i }).click();
+    await expect(auditTrigger).toHaveAttribute('aria-expanded', 'true');
     const katexCount = await tracePanel.locator('.katex').count();
     expect(katexCount).toBeGreaterThanOrEqual(10);
     expect(await tracePanel.locator('.katex-error').count()).toBe(0);

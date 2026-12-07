@@ -93,34 +93,36 @@ export function ParametersProofStage({
             consolidated Print / Save-as-PDF report.
           </p>
         </div>
-        <div className="pk-export-btn-group">
+        <div className="pk-export-actions-row">
+          <div className="pk-export-btn-group" role="group" aria-label="Export actions">
+            <button
+              type="button"
+              className="md-btn md-btn-filled"
+              onClick={exportActions.onExportCsv}
+            >
+              <FileSpreadsheet size={15} aria-hidden="true" />
+              Export Parameters CSV
+            </button>
+            <button
+              type="button"
+              className="md-btn md-btn-tonal"
+              onClick={exportActions.onExportSnapshot}
+            >
+              <Download size={15} aria-hidden="true" />
+              Export Snapshot (JSON)
+            </button>
+            <button
+              type="button"
+              className="md-btn md-btn-outlined"
+              onClick={exportActions.onOpenPrintReport}
+            >
+              <Printer size={15} aria-hidden="true" />
+              Print / Save as PDF
+            </button>
+          </div>
           <button
             type="button"
-            className="md-btn md-btn-filled"
-            onClick={exportActions.onExportCsv}
-          >
-            <FileSpreadsheet size={15} aria-hidden="true" />
-            Export Parameters CSV
-          </button>
-          <button
-            type="button"
-            className="md-btn md-btn-tonal"
-            onClick={exportActions.onExportSnapshot}
-          >
-            <Download size={15} aria-hidden="true" />
-            Export Snapshot (JSON)
-          </button>
-          <button
-            type="button"
-            className="md-btn md-btn-outlined"
-            onClick={exportActions.onOpenPrintReport}
-          >
-            <Printer size={15} aria-hidden="true" />
-            Print / Save as PDF
-          </button>
-          <button
-            type="button"
-            className="md-btn md-btn-filled"
+            className="md-btn md-btn-filled pk-export-next-btn"
             onClick={() => dispatch({ type: 'SELECT_STAGE', stage: 'clinical-dosing' })}
           >
             Continue to Clinical Dosing
