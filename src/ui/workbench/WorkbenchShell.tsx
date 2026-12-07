@@ -91,7 +91,7 @@ export function WorkbenchShell({
   const { mode, toggleTheme } = useTheme();
   const exportAdapter = useExportAdapter();
   const nextThemeLabel = mode === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
-  const observationStatus = describeObservationStatus(gate);
+  const observationStatus = describeObservationStatus(profile.observations, gate.issues);
 
   const handleSnapshotFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -177,7 +177,8 @@ export function WorkbenchShell({
                 title={observationStatus.detail}
               >
                 <span className="pk-status-dot" aria-hidden="true" />
-                {observationStatus.label}
+                <span aria-hidden="true">{observationStatus.label}</span>
+                <span className="pk-sr-only">{observationStatus.detail}</span>
               </span>
               <span className="pk-topbar-divider" aria-hidden="true" />
             </>

@@ -6,6 +6,7 @@ import {
   evaluateProfileGate,
   insertObservation,
   isQuantifiableObservation,
+  isRecordedObservation,
   normalizeProfile,
   parseConcentrationInput,
   setPrimaryDose,
@@ -129,16 +130,16 @@ describe('Concentration–Time Profile Domain Schema & Mandatory Gate (Seam 1)',
     expect(readyGate.issues).toEqual([]);
   });
 
-  it('counts every Observation, BLQ and excluded ones included, as the gate total', () => {
-    const profile = createBlankProfile({
-      observations: [
-        createObservation({ id: 'o-1', time: 1, concentration: 15 }),
-        createObservation({ id: 'o-blq', time: 8, concentration: 0, blq: true }),
-        createObservation({ id: 'o-excl', time: 4, concentration: 6, excluded: true }),
-      ],
-    });
+  it('treats an Observation with a time and a value or BLQ as recorded', () => {
+    expect(isRecordedObservation(createObservation({ id: 'a', time: 1, concentration: 10 }))).toBe(true);
+    expect(isRecordedObservation(createObservation({ id: 'b', time: 8, concentration: 0, blq: true }))).toBe(true);
+    expect(
+      isRecordedObservation(createObservation({ id: 'c', time: 4, concentration: 6, excluded: true })),
+    ).toBe(true);
+  });
 
-    expect(evaluateProfileGate(profile).totalObservationCount).toBe(3);
+  it('does not treat a row still waiting for its concentration as recorded', () => {
+    expect(isRecordedObservation(createObservation({ id: 'd', time: 2, concentration: null }))).toBe(false);
   });
 
   it('requires Body Weight only when Dose unit is weight-based (mg/kg or µg/kg)', () => {

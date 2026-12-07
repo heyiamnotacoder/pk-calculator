@@ -1,6 +1,4 @@
-/* Observations pane (Input & Dose): import, mapping, presets, BLQ policy and table sections */
-
-/* Observations pane: import, presets, BLQ policy and table as sections of one card */
+/* Observations pane (Input & Dose): table + BLQ policy, import + mapping and presets as sections of one card */
 .pk-obs-pane {
   display: flex;
   flex-direction: column;
@@ -9,6 +7,16 @@
 
 .pk-obs-pane > .pk-card-header {
   margin-bottom: 0;
+}
+
+.pk-pane-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .pk-pane-section {
@@ -106,19 +114,6 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-
-.md-textarea {
-  width: 100%;
-  min-height: 76px;
-  padding: 9px 11px;
-  border-radius: 12px;
-  border: 1px solid var(--pk-hairline-strong);
-  background-color: var(--pk-surface-well);
-  color: var(--md-sys-color-on-surface);
-  font-family: var(--md-sys-typescale-font-mono);
-  font-size: 0.78rem;
-  resize: vertical;
 }
 
 .pk-paste-actions {

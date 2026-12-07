@@ -102,6 +102,17 @@ export function isQuantifiableObservation(obs: Observation): boolean {
   );
 }
 
+/**
+ * An Observation the user has actually recorded: a finite non-negative time and either a
+ * concentration value or a BLQ flag. Rows still waiting for their concentration are not recorded.
+ * Exclusion does not matter here; an excluded Observation is still recorded.
+ */
+export function isRecordedObservation(obs: Observation): boolean {
+  const hasValue =
+    obs.flags.blq || (obs.concentration !== null && Number.isFinite(obs.concentration));
+  return Number.isFinite(obs.time) && obs.time >= 0 && hasValue;
+}
+
 export interface QuantifiablePoint {
   readonly id: string;
   readonly timeHours: number;

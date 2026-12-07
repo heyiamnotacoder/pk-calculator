@@ -12,11 +12,11 @@ export function PresetSelector({ activePresetId, onSelectPreset }: PresetSelecto
     : undefined;
 
   return (
-    <div className="pk-pane-section pk-preset-section">
-      <span className="md-field-label flex items-center gap-1.5">
+    <div className="pk-pane-section">
+      <h3 className="pk-pane-section-title">
         <FlaskConical size={13} strokeWidth={2.1} aria-hidden="true" />
         Verification presets
-      </span>
+      </h3>
       <div className="pk-preset-chips" role="group" aria-label="Textbook verification presets">
         {TEXTBOOK_PRESETS.map((preset) => {
           const isSelected = preset.id === activePresetId;

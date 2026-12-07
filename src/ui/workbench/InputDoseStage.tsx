@@ -249,8 +249,8 @@ export function InputDoseStage({
           </div>
 
           {nca && (
-            <div className="md-surface-card">
-              <div className="pk-open-metrics-grid">
+            <div className="md-surface-card pk-metrics-host">
+              <div className="pk-open-metrics-grid" data-count={4}>
                 <div className="pk-open-metric">
                   <span className="pk-open-metric-label-row">
                     <span className="pk-metric-dot pk-metric-dot-primary" aria-hidden="true" />

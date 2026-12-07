@@ -1,5 +1,7 @@
 # 0004: Own Material 3 Expressive Primitives Layer
 
+> Narrowed by [0005](0005-no-motion.md): primitives follow the M3 Expressive spec except for motion.
+
 Interactive controls are built from a small in-house primitives layer in `src/ui/components/`, one component per Material 3 Expressive component the workbench needs. Feature components compose these primitives; they never hand-write control markup or control CSS classes. This partly supersedes 0003: D3/SVG plotting and the token file stay, but the "Tailwind utilities + hand-written per-stage CSS" approach for controls is replaced.
 
 The first primitive is the **Connected Button Group** (`ConnectedButtonGroup`), the M3 Expressive replacement for the deprecated M3 segmented button. It is used for every single-select choice of 2–5 short options (BLQ policy, weighting scheme, administration route, regimen type, and so on).
@@ -13,7 +15,7 @@ PR #25 shipped one segmented-control markup pattern copy-pasted into 16 call sit
 - **MUI v9**: still implements Material Design 2 (its own docs say so). Reaching M3, let alone Expressive, means overriding most of the library.
 - **`@material/web` (Google)**: in maintenance mode pending new maintainers, and has no Expressive components.
 - **`@m3e/web` (third-party Lit web components)**: offers Expressive components, but depends on one maintainer, and Testing Library role queries cannot see inside shadow DOM, which our Seam 2 UI tests rely on.
-- **Own primitives (chosen)**: the workbench needs about eight control types. Owning them keeps them light DOM, testable with Testing Library, typed against our domain values, and exactly on the M3 Expressive spec.
+- **Own primitives (chosen)**: the workbench needs about eight control types. Owning them keeps them light DOM, testable with Testing Library, typed against our domain values, and on the M3 Expressive spec (except motion, see 0005).
 
 ## Consequences
 

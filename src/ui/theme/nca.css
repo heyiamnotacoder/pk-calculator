@@ -26,36 +26,6 @@
     0 0 0 3.5px var(--pk-plot-terminal);
 }
 
-/*
- * The NCA panel always shows 12 metrics, so it only uses column counts that divide 12
- * (2, 3, 4, 6): every row is full. auto-fill would leave rows like 9 + 3.
- */
-.pk-nca-card {
-  container-type: inline-size;
-}
-
-.pk-nca-metrics-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-@container (min-width: 30rem) {
-  .pk-nca-metrics-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@container (min-width: 40rem) {
-  .pk-nca-metrics-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@container (min-width: 58rem) {
-  .pk-nca-metrics-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-
 .pk-nca-header {
   flex-wrap: wrap;
 }

@@ -148,8 +148,6 @@ export interface GateIssue {
 export interface ProfileGateResult {
   readonly ready: boolean;
   readonly activeObservationCount: number;
-  /** Every Observation in the profile, whether or not it is included in modelling. */
-  readonly totalObservationCount: number;
   readonly requiresBodyWeight: boolean;
   readonly issues: readonly GateIssue[];
 }

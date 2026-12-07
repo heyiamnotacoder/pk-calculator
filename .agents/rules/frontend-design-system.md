@@ -36,5 +36,5 @@ Follow this visual and product-flow specification for all UI work (including V2�
 - **A missing primitive is a new primitive**: if a feature needs a control the layer lacks, add it to `src/ui/components/` with its own test file, rather than styling one inline.
 
 ## 5. Motion
-- **No motion**: The UI has no transitions, animations, keyframes or hover lifts. State changes are instant. `src/ui/theme/noMotion.test.ts` fails on any `transition`, `animation` or `@keyframes` declaration in a UI stylesheet.
-- **Grids show full rows**: A grid with a fixed number of items uses only column counts that divide that number (the NCA panel's 12 metrics use 2, 3, 4 or 6), so no row is left half empty. The browser smoke suite checks the NCA grid.
+- **No motion (ADR 0005)**: The UI has no transitions, animations, keyframes, hover lifts, smooth scrolling or D3/Web Animations. State changes are instant; hover feedback is colour only. `src/ui/theme/noMotion.test.ts` enforces it.
+- **Grids show full rows**: A metric grid sets `data-count` and sits in a `.pk-metrics-host`; it uses only column counts that divide its item count (4 → 2 or 4; 12 → 2, 3, 4 or 6), so no row is left half empty. A new count needs its own column rules. The browser smoke suite checks every such grid.

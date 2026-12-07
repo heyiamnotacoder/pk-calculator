@@ -21,17 +21,22 @@ async function connectedGroupLayoutProblems(page: Page): Promise<string[]> {
   );
 }
 
-/** Cards per visual row of the NCA metrics grid; equal counts mean no half-empty last row. */
-async function ncaMetricRowLengths(page: Page): Promise<number[]> {
-  return page.getByTestId('nca-metrics-panel').locator('[data-testid^="nca-metric-"]').evaluateAll(
-    (cards) => {
+/**
+ * Every metric grid with a known item count shows only full rows (design rules §5): each grid
+ * whose visual rows hold different numbers of metrics is reported as "testid-or-index: 5/5/2".
+ */
+async function partialMetricRows(page: Page): Promise<string[]> {
+  return page.locator('.pk-open-metrics-grid[data-count]').evaluateAll((grids) =>
+    grids.flatMap((grid, index) => {
       const rows = new Map<number, number>();
-      for (const card of cards) {
-        const top = Math.round(card.getBoundingClientRect().top);
+      for (const metric of grid.children) {
+        const top = Math.round(metric.getBoundingClientRect().top);
         rows.set(top, (rows.get(top) ?? 0) + 1);
       }
-      return [...rows.values()];
-    },
+      const counts = [...rows.values()];
+      const name = grid.closest('[data-testid]')?.getAttribute('data-testid') ?? `grid ${index}`;
+      return counts.every((count) => count === counts[0]) ? [] : [`${name}: ${counts.join('/')}`];
+    }),
   );
 }
 
@@ -63,6 +68,7 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
 
     // 2. Load 2-Comp IV Bolus preset and open Plot & Model ID
     await page.getByRole('button', { name: /2-comp iv bolus/i }).click();
+    expect(await partialMetricRows(page)).toEqual([]);
     await page.getByRole('navigation', { name: /workbench stages/i })
       .getByRole('button', { name: /plot & model id/i })
       .click();
@@ -79,8 +85,7 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     await expect(semiLogFigure.getByTestId('fitted-curve-line')).toBeVisible();
     expect(await connectedGroupLayoutProblems(page)).toEqual([]);
     await expect(page.getByTestId('residual-diagnostics-panel')).toBeVisible();
-    const ncaRows = await ncaMetricRowLengths(page);
-    expect(ncaRows.every((count) => count === ncaRows[0]), `NCA rows ${ncaRows.join('/')}`).toBe(true);
+    expect(await partialMetricRows(page)).toEqual([]);
 
     // 3. Verify real browser SVG and high-DPI PNG plot downloads
     const [svgDownload] = await Promise.all([

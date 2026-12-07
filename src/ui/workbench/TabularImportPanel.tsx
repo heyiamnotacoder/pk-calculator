@@ -1,5 +1,5 @@
 import { useId, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react';
-import { ClipboardPaste, Upload, X } from 'lucide-react';
+import { ClipboardPaste, FileSpreadsheet, Upload, X } from 'lucide-react';
 import { readBrowserFileAsText } from '../fileReader';
 import {
   type ParsedTabularData,
@@ -147,6 +147,10 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
 
   return (
     <div className="pk-pane-section">
+      <h3 className="pk-pane-section-title">
+        <FileSpreadsheet size={13} strokeWidth={2.1} aria-hidden="true" />
+        Import from a file or spreadsheet
+      </h3>
       <div className="pk-import-grid">
         <div
           data-testid="csv-dropzone"

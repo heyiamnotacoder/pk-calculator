@@ -1,10 +1,45 @@
-/* Tables, Observations, CSV Import, Open Dot-Coded Metrics & Expressive Stage 1 Hero */
+/* Tables, Open Dot-Coded Metrics & Expressive Stage 1 Hero */
 
 /* Open Dot-Coded Typographic Metrics (Fable 5 PBPK style — zero bordered boxes) */
 .pk-open-metrics-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
   gap: 16px 18px;
+}
+
+/*
+ * Full rows only: a grid with a known item count (data-count) uses column counts that divide
+ * it, chosen by the width of its .pk-metrics-host container. 4 → 2 or 4; 12 → 2, 3, 4 or 6.
+ */
+.pk-metrics-host {
+  container-type: inline-size;
+}
+
+.pk-open-metrics-grid[data-count='4'],
+.pk-open-metrics-grid[data-count='12'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container (min-width: 30rem) {
+  .pk-open-metrics-grid[data-count='4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .pk-open-metrics-grid[data-count='12'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 40rem) {
+  .pk-open-metrics-grid[data-count='12'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 58rem) {
+  .pk-open-metrics-grid[data-count='12'] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }
 
 .pk-open-metric {
@@ -217,6 +252,20 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* Generic multi-line text field (paired with .md-textarea:focus-visible in workbench.css) */
+.md-textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--pk-hairline-strong);
+  background-color: var(--pk-surface-well);
+  color: var(--md-sys-color-on-surface);
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 0.78rem;
+  resize: vertical;
 }
 
 /* Inline Observations & Diagnostic Tables */

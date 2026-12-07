@@ -142,7 +142,7 @@ export function NcaSummaryPanel({
 
   return (
     <section
-      className="md-surface-card pk-nca-card"
+      className="md-surface-card pk-nca-card pk-metrics-host"
       aria-label="Non-Compartmental Analysis (NCA)"
       data-testid="nca-metrics-panel"
     >
@@ -220,7 +220,7 @@ export function NcaSummaryPanel({
         </div>
       )}
 
-      <div className="pk-open-metrics-grid pk-nca-metrics-grid">
+      <div className="pk-open-metrics-grid" data-count={cards.length}>
         {cards.map((card) => (
           <div
             key={card.key}
