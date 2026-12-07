@@ -2,6 +2,7 @@ import { type ModelCurveParameters } from './compartmentalTypes';
 import {
   formatLatexNumber,
   formatLatexQuantity,
+  getVmaxProductScaleLatex,
   makeNumericIntermediate,
   type DerivationIntermediateValue,
   type DerivationStep,
@@ -21,6 +22,7 @@ export function buildMmCompartmentalSteps(args: {
   readonly parameters: Readonly<Record<CompartmentalParameterKey, ParameterEstimate>>;
   readonly apparentParameters: boolean;
   readonly bioavailability?: number | null;
+  readonly tInfAutoEstimated?: boolean;
   readonly numeratorLatex: string;
   readonly scaleTerm: string;
   readonly displayUnits: DerivedDisplayUnits;
@@ -30,6 +32,7 @@ export function buildMmCompartmentalSteps(args: {
     parameters: p,
     apparentParameters,
     bioavailability,
+    tInfAutoEstimated,
     numeratorLatex,
     scaleTerm,
     displayUnits,
@@ -40,6 +43,7 @@ export function buildMmCompartmentalSteps(args: {
   const rUnit = displayUnits.rateConstant.label;
   const vUnit = displayUnits.volume.label;
   const vmUnit = displayUnits.vmax.label;
+  const vmaxScaleLatex = getVmaxProductScaleLatex(displayUnits);
 
   const vmax = p.vmax.display!;
   const km = p.km.display!;
@@ -47,13 +51,24 @@ export function buildMmCompartmentalSteps(args: {
   const vmDisp = curveDisplay.vm;
   const scaleDisp =
     curveDisplay.kind === 'mm-iv-bolus' ? curveDisplay.c0 : curveDisplay.doseOverVd;
+  const isExtravascular = curveDisplay.kind === 'mm-extravascular';
   const vdSym = apparentParameters ? 'V_d/F' : 'V_d';
   const vmaxSym = apparentParameters ? 'V_{\\max}/F' : 'V_{\\max}';
+  const doseSym = isExtravascular && !apparentParameters ? 'F\\cdot D' : 'D';
+  const scaleSym = curveDisplay.kind === 'mm-iv-bolus' ? 'C_0' : 'S_0';
 
   const badges: string[] = [];
+  const eqNotes: string[] = [
+    'Integrated deterministically via fixed-step 4th-order Runge–Kutta (RK4) with coupled forward sensitivity equations.',
+  ];
   if (curveDisplay.kind === 'mm-iv-infusion') {
     badges.push(`T_inf = ${formatDisplayNumber(curveDisplay.infusionDuration)} ${tUnit}`);
-  } else if (curveDisplay.kind === 'mm-extravascular') {
+    eqNotes.push(
+      tInfAutoEstimated
+        ? `Infusion duration T_inf = ${formatDisplayNumber(curveDisplay.infusionDuration)} ${tUnit} was auto-estimated from the profile peak/cusp (+1 parameter in AICc/BIC).`
+        : `Infusion duration T_inf = ${formatDisplayNumber(curveDisplay.infusionDuration)} ${tUnit} was supplied by the user.`,
+    );
+  } else if (isExtravascular) {
     badges.push(
       apparentParameters
         ? 'Apparent (F unknown)'
@@ -80,7 +95,7 @@ export function buildMmCompartmentalSteps(args: {
     makeNumericIntermediate(apparentParameters ? 'Vmax/F' : 'Vmax', vmax, { unit: vmUnit }),
     makeNumericIntermediate('Km', km, { symbolLatex: 'K_m', unit: cUnit }),
   ];
-  if (curveDisplay.kind === 'mm-extravascular' && p.ka.display !== null) {
+  if (isExtravascular && p.ka.display !== null) {
     mmIntermediates.push(
       makeNumericIntermediate('ka', p.ka.display, { symbolLatex: 'k_a', unit: rUnit }),
     );
@@ -106,17 +121,15 @@ export function buildMmCompartmentalSteps(args: {
             unit: cUnit,
           }),
         ],
-        notes: [
-          'Integrated deterministically via fixed-step 4th-order Runge–Kutta (RK4) with coupled forward sensitivity equations.',
-        ],
+        notes: eqNotes,
       },
       {
         id: 'comp-mm-params',
         title: apparentParameters
           ? 'Apparent Michaelis–Menten Conversions (Vd/F, Vmax/F, Km)'
           : 'Michaelis–Menten Parameter Conversions (Vd, Vmax, Km)',
-        symbolicLatex: `${vdSym} = \\frac{${apparentParameters ? 'D' : 'F\\cdot D'}}{S_0}, \\quad ${vmaxSym} = v_m \\cdot ${vdSym}, \\quad CL(C) = \\frac{${vmaxSym}}{K_m + C}`,
-        substitutedLatex: `${vdSym} = \\frac{${numeratorLatex}}{${formatLatexNumber(scaleDisp)}${scaleTerm}} = ${formatLatexQuantity(vd, vUnit)}, \\quad ${vmaxSym} = ${formatLatexQuantity(vmax, vmUnit)}, \\quad K_m = ${formatLatexQuantity(km, cUnit)}`,
+        symbolicLatex: `${vdSym} = \\frac{${doseSym}}{${scaleSym}}, \\quad ${vmaxSym} = v_m \\cdot ${vdSym}, \\quad CL(C) = \\frac{${vmaxSym}}{K_m + C}`,
+        substitutedLatex: `${vdSym} = \\frac{${numeratorLatex}}{${formatLatexNumber(scaleDisp)}${scaleTerm}} = ${formatLatexQuantity(vd, vUnit)}, \\quad ${vmaxSym} = ${formatLatexNumber(vmDisp)} \\times ${formatLatexNumber(vd)}${vmaxScaleLatex} = ${formatLatexQuantity(vmax, vmUnit)}, \\quad K_m = ${formatLatexQuantity(km, cUnit)}`,
         resultValue: vmax,
         resultFormatted: formatDisplayNumber(vmax),
         resultUnit: vmUnit,

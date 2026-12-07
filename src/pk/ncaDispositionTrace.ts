@@ -1,4 +1,5 @@
 import {
+  buildDoseDenominatorScale,
   formatLatexNumber,
   formatLatexQuantity,
   makeNumericIntermediate,
@@ -85,21 +86,19 @@ export function buildDispositionSection(input: BuildNcaTraceInput): DerivationTr
   }
 
   if (cl !== null && aucInf !== null) {
-    const concToMgPerL = 1 / displayUnits.concentration.fromBase(1);
-    const hasConcScale = Math.abs(concToMgPerL - 1) > 1e-12;
+    const { numeratorLatex, scaleTerm } = buildDoseDenominatorScale({
+      displayUnits,
+      rawDoseMg,
+      effectiveDoseMg,
+      bioavailability,
+      applyBioavailabilityFactor: extravascularRoute && bioavailability !== null,
+    });
     const clSymbol = apparentParameters ? 'CL/F' : 'CL';
     const symbolicCl =
       extravascularRoute && bioavailability !== null
         ? 'CL = \\frac{F \\cdot D}{AUC_{0 \\to \\infty}}'
         : `${clSymbol} = \\frac{D}{AUC_{0 \\to \\infty}}`;
-
-    const numeratorLatex =
-      extravascularRoute && bioavailability !== null
-        ? `${formatLatexNumber(bioavailability)} \\times ${formatLatexNumber(rawDoseMg)}\\,\\text{mg}`
-        : `${formatLatexNumber(effectiveDoseMg)}\\,\\text{mg}`;
-    const denomLatex = hasConcScale
-      ? `${formatLatexNumber(aucInf)} \\times ${formatLatexNumber(concToMgPerL)}`
-      : formatLatexNumber(aucInf);
+    const denomLatex = `${formatLatexNumber(aucInf)}${scaleTerm}`;
 
     const clIntermediates: DerivationIntermediateValue[] = [
       makeNumericIntermediate('Total Administered Dose (mg)', rawDoseMg, {

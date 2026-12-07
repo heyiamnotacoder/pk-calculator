@@ -42,6 +42,12 @@
   background: var(--md-sys-color-surface-container-lowest);
 }
 
+.pk-trace-accordion-header-wrap {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
 .pk-trace-accordion-trigger {
   width: 100%;
   display: flex;

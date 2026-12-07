@@ -202,12 +202,15 @@ export function buildModelIdentificationDerivationTrace(
     const p = m.parameterCount;
     const n = m.observationCount;
     winnerAicc = m.aicc;
+    const wrssL = formatLatexNumber(m.weightedSse);
+    const aicSub = `AIC = ${n}\\ln\\!\\left(\\frac{${wrssL}}{${n}}\\right) + 2(${p}) = ${formatLatexFixed(m.aic, 2)}`;
     const aiccPart =
       m.aicc !== null
         ? `AIC_c = ${formatLatexFixed(m.aic, 2)} + \\frac{2(${p})(${p + 1})}{${n} - ${p} - 1} = ${formatLatexFixed(m.aicc, 2)}`
-        : `AIC = ${formatLatexFixed(m.aic, 2)}\\;(\\text{small } n)`;
+        : `AIC_c = \\text{N/A (small } n\\text{)}`;
+    const bicSub = `BIC = ${n}\\ln\\!\\left(\\frac{${wrssL}}{${n}}\\right) + ${p}\\ln(${n}) = ${formatLatexFixed(m.bic, 2)}`;
 
-    icSubLatex = `${weightingInfo.formulaLatex}, \\quad WRSS = ${formatLatexNumber(m.weightedSse)}, \\quad ${aiccPart}, \\quad BIC = ${formatLatexFixed(m.bic, 2)}`;
+    icSubLatex = `${weightingInfo.formulaLatex}, \\quad ${aicSub}, \\quad ${aiccPart}, \\quad ${bicSub}`;
   }
 
   steps.push({

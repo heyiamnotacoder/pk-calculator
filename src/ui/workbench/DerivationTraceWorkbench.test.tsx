@@ -1,11 +1,11 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
 import { App } from '../App';
 
 describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — Real PK Engine & KaTeX)', () => {
-  it('renders KaTeX equations inside expandable M3 sections in Parameters & Proof and updates live on Trapezoidal Rule, Weighting, F, and Observation changes', async () => {
+  it('renders KaTeX equations inside expandable M3 sections in Parameters & Proof and updates live on Trapezoidal Rule, Observation exclusion, and Terminal Phase override', async () => {
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
     render(<App storage={storage} />);
@@ -14,22 +14,41 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
 
+    // Exclude an observation and toggle Terminal Phase membership in Plot & Model ID
+    const nav = screen.getByRole('navigation', { name: /workbench stages/i });
+    await user.click(within(nav).getByRole('button', { name: /plot & model id/i }));
+    const obsControls = screen.getByRole('table', {
+      name: /observation outlier and terminal phase controls/i,
+    });
+    await user.click(within(obsControls).getByRole('button', { name: /exclude observation 3/i }));
+    await user.click(
+      within(obsControls).getByRole('button', {
+        name: /remove observation 12 from terminal phase/i,
+      }),
+    );
+
     // Navigate to Stage 3: Parameters & Proof
-    await user.click(screen.getByRole('button', { name: /parameters & proof/i }));
+    await user.click(within(nav).getByRole('button', { name: /parameters & proof/i }));
 
     const tracePanel = screen.getByTestId('parameters-derivation-trace');
     expect(tracePanel).toBeInTheDocument();
 
-    // Expand all sections and confirm real KaTeX markup renders for NCA, Feathering, Model ID & Compartmental Proof
+    // Expand all sections and confirm real KaTeX markup renders with zero errors
     await user.click(within(tracePanel).getByRole('button', { name: /expand all/i }));
     expect(tracePanel.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(10);
     expect(tracePanel.querySelectorAll('.katex-error').length).toBe(0);
 
-    // Capture initial AUC0->t value in the Derivation Trace under Linear-Up / Log-Down
+    // Verify excluded Observation and manual Terminal Phase override appear in the live Derivation Trace
+    expect(
+      within(tracePanel).getByTestId('derivation-step-nca-active-observations'),
+    ).toHaveTextContent(/1 Observation manually excluded/i);
+    expect(
+      within(tracePanel).getByTestId('derivation-step-nca-terminal-regression'),
+    ).toHaveTextContent(/manual terminal phase override active/i);
+
+    // Switch Trapezoidal Rule to pure Linear Trapezoidal and verify live AUC update
     const trapStep = within(tracePanel).getByTestId('derivation-step-nca-trapezoidal-sum');
     const logDownResult = within(trapStep).getByTestId('derivation-step-result').textContent;
-
-    // Switch Trapezoidal Rule to pure Linear Trapezoidal and verify live update in the Derivation Trace
     const trapRuleGroup = screen.getByRole('group', { name: /trapezoidal rule/i });
     await user.click(within(trapRuleGroup).getByRole('button', { name: /linear trapezoidal/i }));
     const linearResult = within(
@@ -37,51 +56,73 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     ).getByTestId('derivation-step-result').textContent;
     expect(linearResult).not.toBe(logDownResult);
 
-    // Collapse all sections and verify expanded panels close
+    // Collapse all sections and verify individual section toggle works
     await user.click(within(tracePanel).getByRole('button', { name: /collapse all/i }));
     expect(tracePanel.querySelectorAll('.katex').length).toBe(0);
-
-    // Re-expand a single section (Model Identification) individually
-    await user.click(
-      within(tracePanel).getByRole('button', { name: /model identification/i }),
-    );
+    await user.click(within(tracePanel).getByRole('button', { name: /model identification/i }));
     expect(
       within(tracePanel).getByTestId('derivation-step-model-id-information-criteria'),
     ).toBeInTheDocument();
   });
 
-  it('reactively reflects bioavailability F on Extravascular profiles in the Parameters & Proof Derivation Trace', async () => {
+  it('reactively reflects BLQ Policy, bioavailability F, Weighting Scheme, and IV Infusion T_inf in Parameters & Proof Derivation Trace', async () => {
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
     render(<App storage={storage} />);
 
-    // Load 1-Comp Oral preset
+    // Load 1-Comp Oral preset and switch BLQ Policy to Omit All
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /1-comp oral/i }));
+    const blqGroup = screen.getByRole('group', { name: /blq policy/i });
+    await user.click(within(blqGroup).getByRole('button', { name: /omit all/i }));
 
-    // Enter F = 0.75 in Plot & Model ID
+    // Enter F = 0.75 and switch Weighting Scheme to Uniform in Plot & Model ID
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
     await user.click(within(nav).getByRole('button', { name: /plot & model id/i }));
-    const fInput = screen.getByLabelText(/bioavailability \(f\)/i);
-    await user.clear(fInput);
-    await user.type(fInput, '0.75');
-
-    // Also switch Weighting Scheme to 1 (Uniform)
+    fireEvent.change(screen.getByLabelText(/bioavailability \(f\)/i), { target: { value: '0.75' } });
     const weightingGroup = screen.getByRole('group', { name: /weighting scheme/i });
     await user.click(within(weightingGroup).getByRole('button', { name: /uniform/i }));
 
-    // Go to Parameters & Proof and expand all
+    // Inspect Parameters & Proof Derivation Trace
     await user.click(within(nav).getByRole('button', { name: /parameters & proof/i }));
     const tracePanel = screen.getByTestId('parameters-derivation-trace');
     await user.click(within(tracePanel).getByRole('button', { name: /expand all/i }));
 
-    const ncaClStep = within(tracePanel).getByTestId('derivation-step-nca-clearance');
-    expect(ncaClStep).toHaveTextContent(/0\.75/);
-    const compPhysStep = within(tracePanel).getByTestId('derivation-step-comp-physiological-params');
-    expect(compPhysStep).toHaveTextContent(/0\.75/);
-    const icStep = within(tracePanel).getByTestId('derivation-step-model-id-information-criteria');
-    expect(icStep).toHaveTextContent(/Uniform/i);
+    expect(
+      within(tracePanel).getByTestId('derivation-step-nca-active-observations'),
+    ).toHaveTextContent(/omit-all/i);
+    expect(within(tracePanel).getByTestId('derivation-step-nca-clearance')).toHaveTextContent(
+      /0\.75/,
+    );
+    expect(
+      within(tracePanel).getByTestId('derivation-step-comp-physiological-params'),
+    ).toHaveTextContent(/0\.75/);
+    expect(
+      within(tracePanel).getByTestId('derivation-step-model-id-information-criteria'),
+    ).toHaveTextContent(/Uniform/i);
     expect(tracePanel.querySelectorAll('.katex-error').length).toBe(0);
+  });
+
+  it('reactively reflects IV Infusion T_inf edits in Parameters & Proof Derivation Trace', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorageAdapter();
+    render(<App storage={storage} />);
+
+    const nav = screen.getByRole('navigation', { name: /workbench stages/i });
+    await user.click(
+      within(screen.getByRole('group', { name: /textbook verification presets/i })).getByRole(
+        'button',
+        { name: /iv infusion/i },
+      ),
+    );
+    await user.click(within(nav).getByRole('button', { name: /plot & model id/i }));
+    fireEvent.change(screen.getByLabelText(/infusion duration/i), { target: { value: '3' } });
+
+    await user.click(within(nav).getByRole('button', { name: /parameters & proof/i }));
+    const infTrace = screen.getByTestId('parameters-derivation-trace');
+    await user.click(within(infTrace).getByRole('button', { name: /expand all/i }));
+    expect(within(infTrace).getByTestId('derivation-step-nca-mrt')).toHaveTextContent(/1\.5/);
+    expect(infTrace.querySelectorAll('.katex-error').length).toBe(0);
   });
 
   it('renders live KaTeX Derivation Traces in Clinical Dosing for Linear Target-to-Dose and Michaelis–Menten 2-Point modes', async () => {

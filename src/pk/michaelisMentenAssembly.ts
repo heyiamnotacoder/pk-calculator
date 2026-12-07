@@ -94,6 +94,7 @@ export interface MmCandidateFitContext {
   readonly displayUnits: DerivedDisplayUnits;
   readonly rawDoseMg?: number;
   readonly bioavailability?: number | null;
+  readonly tInfAutoEstimated?: boolean;
   readonly effectiveDoseMg: number;
   readonly cMax: number;
 }
@@ -182,6 +183,7 @@ export function assembleMmCandidateResult(
     rawDoseMg: context.rawDoseMg ?? effectiveDoseMg,
     effectiveDoseMg,
     bioavailability: context.bioavailability,
+    tInfAutoEstimated: context.tInfAutoEstimated,
     weightingScheme,
     curveDisplay,
     parameters,

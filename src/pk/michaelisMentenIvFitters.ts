@@ -200,7 +200,15 @@ export function fitIvInfusionMichaelisMenten(args: {
       fittedParamCount: 3,
       icParamCount,
     },
-    { activePoints, sqrtWeights, weightingScheme, displayUnits, effectiveDoseMg, cMax },
+    {
+      activePoints,
+      sqrtWeights,
+      weightingScheme,
+      displayUnits,
+      tInfAutoEstimated,
+      effectiveDoseMg,
+      cMax,
+    },
     {
       scale: doseOverVd,
       vm,

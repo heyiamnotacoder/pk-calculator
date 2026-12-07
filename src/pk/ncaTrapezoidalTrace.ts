@@ -3,10 +3,12 @@ import {
   formatLatexQuantity,
   formatLatexUnit,
   makeNumericIntermediate,
+  makeTextIntermediate,
   type DerivationIntermediateValue,
   type DerivationStep,
   type DerivationTraceSection,
 } from './derivationTraceTypes';
+import { HIGH_AUC_EXTRAP_THRESHOLD_PCT } from './nca';
 import { type BuildNcaTraceInput } from './ncaDerivationTrace';
 import { formatDisplayNumber } from './numericFormat';
 
@@ -83,25 +85,29 @@ export function buildTrapezoidalSection(input: BuildNcaTraceInput): DerivationTr
 
   const useLogDownFormula = trapezoidalRule === 'linear-up-log-down' && logDownSegments.length > 0;
   const symbolicTrap = useLogDownFormula
-    ? '\\Delta AUC_{\\text{lin}} = \\frac{C_1 + C_2}{2}\\Delta t, \\quad \\Delta AUC_{\\text{log}} = \\frac{C_1 - C_2}{\\ln(C_1/C_2)}\\Delta t, \\quad AUC_{0 \\to t} = \\sum_{i=1}^{N} \\Delta AUC_i'
+    ? '\\Delta AUC_{\\text{lin}} = \\frac{C_1 + C_2}{2}\\Delta t, \\quad \\Delta AUC_{\\text{log}} = \\frac{C_1 - C_2}{\\ln(C_1/C_2)}\\Delta t, \\quad \\Delta AUMC_{\\text{log}} = \\frac{t_1 C_1 - t_2 C_2}{\\ln(C_1/C_2)}\\Delta t + \\frac{C_1 - C_2}{[\\ln(C_1/C_2)]^2}\\Delta t^2'
     : '\\Delta AUC_i = \\frac{C_i + C_{i+1}}{2}(t_{i+1} - t_i), \\quad \\Delta AUMC_i = \\frac{t_i C_i + t_{i+1} C_{i+1}}{2}(t_{i+1} - t_i)';
 
   const sampleSeg = logDownSegments[0] ?? linearSegments[0] ?? null;
   let sampleDetail = '';
   if (sampleSeg) {
     const dt = sampleSeg.tEndDisplay - sampleSeg.tStartDisplay;
+    const t1L = formatLatexNumber(sampleSeg.tStartDisplay);
+    const t2L = formatLatexNumber(sampleSeg.tEndDisplay);
+    const c1L = formatLatexNumber(sampleSeg.cStartDisplay);
+    const c2L = formatLatexNumber(sampleSeg.cEndDisplay);
+    const dtL = formatLatexNumber(dt);
     if (sampleSeg.method === 'log-down') {
-      sampleDetail = `\\text{e.g. }[${formatLatexNumber(sampleSeg.tStartDisplay)}, ${formatLatexNumber(sampleSeg.tEndDisplay)}]:\\; \\Delta AUC = \\frac{${formatLatexNumber(sampleSeg.cStartDisplay)} - ${formatLatexNumber(sampleSeg.cEndDisplay)}}{\\ln(${formatLatexNumber(sampleSeg.cStartDisplay)}/${formatLatexNumber(sampleSeg.cEndDisplay)})} \\cdot ${formatLatexNumber(dt)} = ${formatLatexNumber(sampleSeg.aucDisplay)};\\quad `;
+      sampleDetail = `\\text{Seg }[${t1L}, ${t2L}]:\\; \\Delta AUC = \\frac{${c1L} - ${c2L}}{\\ln(${c1L}/${c2L})}\\cdot ${dtL} = ${formatLatexNumber(sampleSeg.aucDisplay)},\\; \\Delta AUMC = \\frac{${t1L}\\cdot ${c1L} - ${t2L}\\cdot ${c2L}}{\\ln(${c1L}/${c2L})}\\cdot ${dtL} + \\frac{${c1L} - ${c2L}}{[\\ln(${c1L}/${c2L})]^2}\\cdot ${dtL}^2 = ${formatLatexNumber(sampleSeg.aumcDisplay)};\\quad `;
     } else {
-      sampleDetail = `\\text{e.g. }[${formatLatexNumber(sampleSeg.tStartDisplay)}, ${formatLatexNumber(sampleSeg.tEndDisplay)}]:\\; \\Delta AUC = \\frac{${formatLatexNumber(sampleSeg.cStartDisplay)} + ${formatLatexNumber(sampleSeg.cEndDisplay)}}{2} \\cdot ${formatLatexNumber(dt)} = ${formatLatexNumber(sampleSeg.aucDisplay)};\\quad `;
+      sampleDetail = `\\text{Seg }[${t1L}, ${t2L}]:\\; \\Delta AUC = \\frac{${c1L} + ${c2L}}{2}\\cdot ${dtL} = ${formatLatexNumber(sampleSeg.aucDisplay)},\\; \\Delta AUMC = \\frac{${t1L}\\cdot ${c1L} + ${t2L}\\cdot ${c2L}}{2}\\cdot ${dtL} = ${formatLatexNumber(sampleSeg.aumcDisplay)};\\quad `;
     }
   }
 
   const segmentIntermediates: DerivationIntermediateValue[] = segments.map((seg, idx) =>
-    makeNumericIntermediate(
+    makeTextIntermediate(
       `Seg ${idx + 1}: ${formatDisplayNumber(seg.tStartDisplay)}→${formatDisplayNumber(seg.tEndDisplay)} ${tUnit} (${seg.method === 'log-down' ? 'Log-Down' : 'Linear'})`,
-      seg.aucDisplay,
-      { unit: aucUnit },
+      `ΔAUC = ${formatDisplayNumber(seg.aucDisplay)} ${aucUnit} · ΔAUMC = ${formatDisplayNumber(seg.aumcDisplay)} ${aumcUnit}`,
     ),
   );
   segmentIntermediates.push(
@@ -144,10 +150,10 @@ export function buildTrapezoidalSection(input: BuildNcaTraceInput): DerivationTr
   ) {
     steps.push({
       id: 'nca-auc-extrapolation',
-      title: 'Tail Extrapolation (AUC₀→∞, %AUC_extrap & AUMC₀→∞)',
+      title: 'Terminal Extrapolation (AUC₀→∞, %AUC_extrap & AUMC₀→∞)',
       symbolicLatex:
-        'AUC_{0 \\to \\infty} = AUC_{0 \\to t} + \\frac{C_{\\text{last}}}{\\lambda_z}, \\quad \\%AUC_{\\text{extrap}} = \\frac{AUC_{t \\to \\infty}}{AUC_{0 \\to \\infty}} \\times 100\\%, \\quad AUMC_{t \\to \\infty} = \\frac{T_{\\text{last}} C_{\\text{last}}}{\\lambda_z} + \\frac{C_{\\text{last}}}{\\lambda_z^2}',
-      substitutedLatex: `AUC_{0 \\to \\infty} = ${formatLatexNumber(aucLast)} + \\frac{${formatLatexNumber(cLast)}}{${formatLatexNumber(lambdaZ)}} = ${formatLatexNumber(aucLast)} + ${formatLatexNumber(aucExtrapDisplay)} = ${formatLatexQuantity(aucInf, aucUnit)}\\;(${formatLatexNumber(pctExtrap)}\\%\\text{ extrap})`,
+        'AUC_{0 \\to \\infty} = AUC_{0 \\to t} + \\frac{C_{\\text{last}}}{\\lambda_z}, \\quad \\%AUC_{\\text{extrap}} = \\frac{AUC_{t \\to \\infty}}{AUC_{0 \\to \\infty}} \\times 100\\%, \\quad AUMC_{0 \\to \\infty} = AUMC_{0 \\to t} + \\frac{T_{\\text{last}} C_{\\text{last}}}{\\lambda_z} + \\frac{C_{\\text{last}}}{\\lambda_z^2}',
+      substitutedLatex: `AUC_{0 \\to \\infty} = ${formatLatexNumber(aucLast)} + \\frac{${formatLatexNumber(cLast)}}{${formatLatexNumber(lambdaZ)}} = ${formatLatexQuantity(aucInf, aucUnit)}\\;(${formatLatexNumber(pctExtrap)}\\%), \\quad AUMC_{0 \\to \\infty} = ${formatLatexNumber(aumcLast)} + \\frac{${formatLatexNumber(tLast)}\\cdot ${formatLatexNumber(cLast)}}{${formatLatexNumber(lambdaZ)}} + \\frac{${formatLatexNumber(cLast)}}{${formatLatexNumber(lambdaZ)}^2} = ${formatLatexQuantity(aumcInf, aumcUnit)}`,
       resultValue: aucInf,
       resultFormatted: formatDisplayNumber(aucInf),
       resultUnit: aucUnit,
@@ -172,9 +178,9 @@ export function buildTrapezoidalSection(input: BuildNcaTraceInput): DerivationTr
         makeNumericIntermediate('Tlast', tLast, { symbolLatex: 'T_{\\text{last}}', unit: tUnit }),
       ],
       notes: [
-        pctExtrap > 20
-          ? `Extrapolated fraction (${pctExtrap.toFixed(1)}%) exceeds the 20% regulatory threshold.`
-          : `Extrapolated fraction (${pctExtrap.toFixed(1)}%) is within the ≤ 20% regulatory guideline.`,
+        pctExtrap > HIGH_AUC_EXTRAP_THRESHOLD_PCT
+          ? `Extrapolated fraction (${pctExtrap.toFixed(1)}%) exceeds the ${HIGH_AUC_EXTRAP_THRESHOLD_PCT}% regulatory threshold.`
+          : `Extrapolated fraction (${pctExtrap.toFixed(1)}%) is within the ≤ ${HIGH_AUC_EXTRAP_THRESHOLD_PCT}% regulatory guideline.`,
       ],
     });
   }

@@ -19,3 +19,16 @@ export function formatDisplayNumber(value: number): string {
   }
   return compactFormatter(Number(value.toPrecision(5)));
 }
+
+/**
+ * Single source of truth for formatting parameter %CV across tables and Derivation Traces.
+ */
+export function formatCvPercent(cv: number | null): string {
+  if (cv === null || !Number.isFinite(cv)) {
+    return '—';
+  }
+  if (cv < 0.01) {
+    return '<0.01%';
+  }
+  return `${cv.toFixed(1)}%`;
+}

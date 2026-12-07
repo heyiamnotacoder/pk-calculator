@@ -1,5 +1,5 @@
-import katex from 'katex';
 import { describe, expect, it } from 'vitest';
+import { assertAllLatexStrictlyValid, findStep } from './derivationTraceTestUtils';
 import {
   estimateMichaelisMentenTwoPoint,
   formatDisplayNumber,
@@ -8,53 +8,7 @@ import {
   solveMichaelisMentenTargetDose,
   solveTargetCssAvg,
   solveTargetPeakTrough,
-  type DerivationStep,
-  type DerivationTrace,
 } from './index';
-
-function assertAllLatexStrictlyValid(trace: DerivationTrace): void {
-  expect(trace.sections.length).toBeGreaterThan(0);
-  for (const section of trace.sections) {
-    expect(section.steps.length).toBeGreaterThan(0);
-    for (const step of section.steps) {
-      expect(() =>
-        katex.renderToString(step.symbolicLatex, {
-          displayMode: true,
-          throwOnError: true,
-          strict: 'error',
-        }),
-      ).not.toThrow();
-      expect(() =>
-        katex.renderToString(step.substitutedLatex, {
-          displayMode: true,
-          throwOnError: true,
-          strict: 'error',
-        }),
-      ).not.toThrow();
-      for (const item of step.intermediates) {
-        if (item.symbolLatex) {
-          expect(() =>
-            katex.renderToString(item.symbolLatex!, {
-              displayMode: false,
-              throwOnError: true,
-              strict: 'error',
-            }),
-          ).not.toThrow();
-        }
-      }
-    }
-  }
-}
-
-function findStep(trace: DerivationTrace, id: string): DerivationStep {
-  for (const section of trace.sections) {
-    const match = section.steps.find((s) => s.id === id);
-    if (match) {
-      return match;
-    }
-  }
-  throw new Error(`Derivation step "${id}" not found.`);
-}
 
 describe('Clinical Dosing Derivation Traces — Linear & Michaelis–Menten (Seam 1)', () => {
   it('emits intermittent Target Css,avg Derivation Trace matching MD, LD, and F', () => {
@@ -80,6 +34,28 @@ describe('Clinical Dosing Derivation Traces — Linear & Michaelis–Menten (Sea
 
     const ldStep = findStep(sol.derivationTrace, 'dosing-css-loading');
     expect(ldStep.resultFormatted).toBe(formatDisplayNumber(sol.loadingDose!.display));
+    assertAllLatexStrictlyValid(sol.derivationTrace);
+  });
+
+  it('includes explicit dimensional conversion factor in substituted equations when conc/dose units differ (ng/mL + mg/kg)', () => {
+    const resolved = resolveStandaloneLinearParameters({
+      paramMode: 'cl-vd',
+      route: 'iv-bolus',
+      units: { time: 'h', concentration: 'ng/mL', dose: 'mg/kg' },
+      bodyWeightKg: 70,
+      clDisplay: 5,
+      vdDisplay: 40,
+    });
+    const sol = solveTargetCssAvg(resolved.params!, {
+      targetCssDisplay: 10000,
+      regimenStyle: 'continuous-infusion',
+      includeLoadingDose: true,
+    });
+
+    const rateStep = findStep(sol.derivationTrace, 'dosing-css-infusion-rate');
+    // scale = 1e-3 / 70 ≈ 1.4286e-5
+    expect(rateStep.substitutedLatex).toContain('10^{-5}');
+    expect(rateStep.resultFormatted).toBe(formatDisplayNumber(sol.infusionRate!.display));
     assertAllLatexStrictlyValid(sol.derivationTrace);
   });
 
@@ -151,7 +127,7 @@ describe('Clinical Dosing Derivation Traces — Linear & Michaelis–Menten (Sea
     assertAllLatexStrictlyValid(sol.derivationTrace);
   });
 
-  it('emits Linear Dose Adjustment Derivation Trace for upward boost and downward washout hold', () => {
+  it('emits Linear Dose Adjustment Derivation Trace with catch-up loading boost when C_target > C_obs', () => {
     const resolved = resolveStandaloneLinearParameters({
       paramMode: 'cl-vd',
       route: 'iv-bolus',
@@ -167,6 +143,24 @@ describe('Clinical Dosing Derivation Traces — Linear & Michaelis–Menten (Sea
       targetCssDisplay: 15,
       includeLoadingBoost: true,
     });
+
+    expect(findStep(upSol.derivationTrace, 'dosing-adj-proportional').resultFormatted).toBe(
+      formatDisplayNumber(upSol.newDoseOrRate!.display),
+    );
+    expect(findStep(upSol.derivationTrace, 'dosing-adj-transition').resultFormatted).toBe(
+      formatDisplayNumber(upSol.catchUpLoadingBoost!.display),
+    );
+    assertAllLatexStrictlyValid(upSol.derivationTrace);
+  });
+
+  it('emits Linear Dose Adjustment Derivation Trace with washout hold time when C_target < C_obs', () => {
+    const resolved = resolveStandaloneLinearParameters({
+      paramMode: 'cl-vd',
+      route: 'iv-bolus',
+      units: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+      clDisplay: 5,
+      vdDisplay: 40,
+    });
     const downSol = solveLinearDoseAdjustment(resolved.params, {
       regimenStyle: 'intermittent',
       currentDoseOrRateDisplay: 500,
@@ -176,20 +170,13 @@ describe('Clinical Dosing Derivation Traces — Linear & Michaelis–Menten (Sea
       includeLoadingBoost: false,
     });
 
-    expect(findStep(upSol.derivationTrace, 'dosing-adj-proportional').resultFormatted).toBe(
-      formatDisplayNumber(upSol.newDoseOrRate!.display),
-    );
-    expect(findStep(upSol.derivationTrace, 'dosing-adj-transition').resultFormatted).toBe(
-      formatDisplayNumber(upSol.catchUpLoadingBoost!.display),
-    );
     expect(findStep(downSol.derivationTrace, 'dosing-adj-transition').resultFormatted).toBe(
       formatDisplayNumber(downSol.washoutHoldTime!.display),
     );
-    assertAllLatexStrictlyValid(upSol.derivationTrace);
     assertAllLatexStrictlyValid(downSol.derivationTrace);
   });
 
-  it('emits 2-Point Phenytoin Michaelis–Menten Derivation Trace covering Mullen Vmax/Km, R, S·F, sensitivity & t90%', () => {
+  it('emits 2-Point Phenytoin Michaelis–Menten Derivation Trace covering Mullen Vmax/Km, R, S·F, sensitivity & substituted t90%', () => {
     const est = estimateMichaelisMentenTwoPoint({
       route: 'extravascular',
       units: { time: 'h', concentration: 'mg/L', dose: 'mg' },
@@ -221,7 +208,9 @@ describe('Clinical Dosing Derivation Traces — Linear & Michaelis–Menten (Sea
     expect(findStep(sol.derivationTrace, 'mm-sensitivity').substitutedLatex).toContain(
       sol.sensitivity!.localElasticity.toFixed(2),
     );
-    expect(findStep(sol.derivationTrace, 'mm-t90-loading').resultFormatted).toBe(
+    const t90Step = findStep(sol.derivationTrace, 'mm-t90-loading');
+    expect(t90Step.substitutedLatex).toContain('\\ln 10');
+    expect(t90Step.resultFormatted).toBe(
       formatDisplayNumber(sol.timeTo90PercentSteadyState!.display),
     );
     assertAllLatexStrictlyValid(sol.derivationTrace);
@@ -236,6 +225,7 @@ describe('Clinical Dosing Derivation Traces — Linear & Michaelis–Menten (Sea
       dailyDose2Display: 400,
       css2Display: 20,
       saltFactor: 0.92,
+      bioavailability: 1,
       vdDisplay: 45,
     });
     const query = {

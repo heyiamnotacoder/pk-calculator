@@ -84,7 +84,7 @@ export function buildIvInfusionCompartmentalSteps(args: {
           title: 'Physiological Parameter Conversions (Vd, CL, t½)',
           symbolicLatex:
             'V_d = \\frac{D}{A}, \\quad CL = V_d \\cdot k_{10}, \\quad t_{1/2} = \\frac{\\ln 2}{k_{10}}',
-          substitutedLatex: `V_d = \\frac{${numeratorLatex}}{${formatLatexNumber(A)}${scaleTerm}} = ${formatLatexQuantity(vd, vUnit)}, \\quad CL = ${formatLatexQuantity(cl, clUnit)}, \\quad t_{1/2} = ${formatLatexQuantity(tHalf, hlUnit)}`,
+          substitutedLatex: `V_d = \\frac{${numeratorLatex}}{${formatLatexNumber(A)}${scaleTerm}} = ${formatLatexQuantity(vd, vUnit)}, \\quad CL = ${formatLatexNumber(vd)} \\times ${formatLatexNumber(k10)} = ${formatLatexQuantity(cl, clUnit)}, \\quad t_{1/2} = \\frac{0.69315}{${formatLatexNumber(k10)}} = ${formatLatexQuantity(tHalf, hlUnit)}`,
           resultValue: cl,
           resultFormatted: formatDisplayNumber(cl),
           resultUnit: clUnit,
@@ -112,6 +112,8 @@ export function buildIvInfusionCompartmentalSteps(args: {
   const cl = p.cl.display!;
   const vd = p.vd.display!;
   const vss = p.vss.display!;
+  const tHalfAlpha = p.tHalfAlpha.display!;
+  const tHalfBeta = p.tHalfBeta.display!;
 
   return {
     badges,
@@ -133,7 +135,9 @@ export function buildIvInfusionCompartmentalSteps(args: {
           makeNumericIntermediate('T_inf', tInf, { symbolLatex: 'T_{\\text{inf}}', unit: tUnit }),
         ],
         notes: [
-          `Uses bolus-equivalent macro intercepts A and B convolved with constant-rate infusion over T_inf = ${formatDisplayNumber(tInf)} ${tUnit}.`,
+          tInfAutoEstimated
+            ? `Uses bolus-equivalent macro intercepts convolved over auto-estimated T_inf = ${formatDisplayNumber(tInf)} ${tUnit} (+1 parameter in AICc/BIC).`
+            : `Uses bolus-equivalent macro intercepts convolved over user-supplied T_inf = ${formatDisplayNumber(tInf)} ${tUnit}.`,
         ],
       },
       {
@@ -141,7 +145,7 @@ export function buildIvInfusionCompartmentalSteps(args: {
         title: 'Macro-to-Micro Rate Conversions (k₂₁, k₁₀, k₁₂)',
         symbolicLatex:
           'k_{21} = \\frac{A\\beta + B\\alpha}{A + B}, \\quad k_{10} = \\frac{\\alpha\\beta}{k_{21}}, \\quad k_{12} = \\alpha + \\beta - k_{21} - k_{10}',
-        substitutedLatex: `k_{21} = ${formatLatexQuantity(k21, rUnit)}, \\quad k_{10} = ${formatLatexQuantity(k10, rUnit)}, \\quad k_{12} = ${formatLatexQuantity(k12, rUnit)}`,
+        substitutedLatex: `k_{21} = \\frac{${formatLatexNumber(A)}\\cdot ${formatLatexNumber(beta)} + ${formatLatexNumber(B)}\\cdot ${formatLatexNumber(alpha)}}{${formatLatexNumber(A)} + ${formatLatexNumber(B)}} = ${formatLatexQuantity(k21, rUnit)}, \\quad k_{10} = \\frac{${formatLatexNumber(alpha)}\\cdot ${formatLatexNumber(beta)}}{${formatLatexNumber(k21)}} = ${formatLatexQuantity(k10, rUnit)}, \\quad k_{12} = ${formatLatexNumber(alpha)} + ${formatLatexNumber(beta)} - ${formatLatexNumber(k21)} - ${formatLatexNumber(k10)} = ${formatLatexQuantity(k12, rUnit)}`,
         resultValue: k10,
         resultFormatted: formatDisplayNumber(k10),
         resultUnit: rUnit,
@@ -154,10 +158,10 @@ export function buildIvInfusionCompartmentalSteps(args: {
       },
       {
         id: 'comp-physiological-params',
-        title: 'Physiological Volumes & Clearance (Vc, CL, Vd,β, Vss)',
+        title: 'Physiological Volumes, Clearance & Phase Half-Lives',
         symbolicLatex:
-          'V_c = \\frac{D}{A + B}, \\quad CL = \\frac{D}{A/\\alpha + B/\\beta}, \\quad V_{d,\\beta} = \\frac{CL}{\\beta}, \\quad V_{ss} = V_c\\!\\left(1 + \\frac{k_{12}}{k_{21}}\\right)',
-        substitutedLatex: `V_c = ${formatLatexQuantity(vc, vUnit)}, \\quad CL = ${formatLatexQuantity(cl, clUnit)}, \\quad V_{d,\\beta} = ${formatLatexQuantity(vd, vUnit)}, \\quad V_{ss} = ${formatLatexQuantity(vss, vUnit)}`,
+          'V_c = \\frac{D}{A + B}, \\quad CL = \\frac{D}{A/\\alpha + B/\\beta}, \\quad V_{d,\\beta} = \\frac{CL}{\\beta}, \\quad V_{ss} = V_c\\!\\left(1 + \\frac{k_{12}}{k_{21}}\\right), \\quad t_{1/2,\\alpha} = \\frac{\\ln 2}{\\alpha}, \\quad t_{1/2,\\beta} = \\frac{\\ln 2}{\\beta}',
+        substitutedLatex: `V_c = \\frac{${numeratorLatex}}{(${formatLatexNumber(A)} + ${formatLatexNumber(B)})${scaleTerm}} = ${formatLatexQuantity(vc, vUnit)}, \\quad CL = \\frac{${numeratorLatex}}{(${formatLatexNumber(A)}/${formatLatexNumber(alpha)} + ${formatLatexNumber(B)}/${formatLatexNumber(beta)})${scaleTerm}} = ${formatLatexQuantity(cl, clUnit)}, \\quad V_{d,\\beta} = \\frac{${formatLatexNumber(cl)}}{${formatLatexNumber(beta)}} = ${formatLatexQuantity(vd, vUnit)}, \\quad V_{ss} = ${formatLatexNumber(vc)}\\!\\left(1 + \\frac{${formatLatexNumber(k12)}}{${formatLatexNumber(k21)}}\\right) = ${formatLatexQuantity(vss, vUnit)}, \\quad t_{1/2,\\alpha} = \\frac{0.69315}{${formatLatexNumber(alpha)}} = ${formatLatexQuantity(tHalfAlpha, hlUnit)}, \\quad t_{1/2,\\beta} = \\frac{0.69315}{${formatLatexNumber(beta)}} = ${formatLatexQuantity(tHalfBeta, hlUnit)}`,
         resultValue: cl,
         resultFormatted: formatDisplayNumber(cl),
         resultUnit: clUnit,
@@ -166,6 +170,8 @@ export function buildIvInfusionCompartmentalSteps(args: {
           makeNumericIntermediate('CL', cl, { symbolLatex: 'CL', unit: clUnit }),
           makeNumericIntermediate('Vd,β', vd, { symbolLatex: 'V_{d,\\beta}', unit: vUnit }),
           makeNumericIntermediate('Vss', vss, { symbolLatex: 'V_{ss}', unit: vUnit }),
+          makeNumericIntermediate('t½,α', tHalfAlpha, { symbolLatex: 't_{1/2,\\alpha}', unit: hlUnit }),
+          makeNumericIntermediate('t½,β', tHalfBeta, { symbolLatex: 't_{1/2,\\beta}', unit: hlUnit }),
         ],
         notes: [
           'Area-under-the-curve invariance ensures bolus-equivalent macro constants yield exact systemic CL and Vss.',

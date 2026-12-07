@@ -1,7 +1,10 @@
 import {
+  EMPTY_DERIVATION_TRACE,
   formatLatexFixed,
   formatLatexNumber,
   formatLatexQuantity,
+  getDosingUnitScaleLatex,
+  getMmTimeScaleLatex,
   makeNumericIntermediate,
   type DerivationIntermediateValue,
   type DerivationStep,
@@ -29,7 +32,7 @@ export function buildMmTargetDoseDerivationTrace(
     !solution.requiredDailyDose ||
     !solution.sensitivity
   ) {
-    return { sections: [] };
+    return EMPTY_DERIVATION_TRACE;
   }
 
   const du = params.displayUnits;
@@ -41,10 +44,11 @@ export function buildMmTargetDoseDerivationTrace(
   const kmDisp = solution.km.display;
   const cssDisp = solution.targetCss.display;
   const sf = solution.saltFactor * solution.bioavailability;
+  const vmaxSym = params.apparentParameters ? '(V_{\\max}/F)' : 'V_{\\max}';
+  const vdSym = params.apparentParameters ? '(V_d/F)' : 'V_d';
 
   const steps: DerivationStep[] = [];
 
-  // Step 1 (when 2-point estimator used): Mullen / Eadie-Hofstee closed-form Vmax & Km
   if (params.estimationMethod === 'two-point' && params.referencePairs) {
     const [p1, p2] = params.referencePairs;
     const [low, high] =
@@ -87,7 +91,6 @@ export function buildMmTargetDoseDerivationTrace(
     });
   }
 
-  // Step 2: Required Active & Prescribed Dosing Rate
   const showSf = sf < 1 - 1e-12;
   const rActiveDailyDisp = solution.requiredActiveDailyRate.display;
   const reqDailyDisp = solution.requiredDailyDose.display;
@@ -116,7 +119,7 @@ export function buildMmTargetDoseDerivationTrace(
   if (solution.signedDeltaDailyDose && solution.dosePercentChange !== null) {
     rateIntermediates.push(
       makeNumericIntermediate(
-        `Delta vs Current (${solution.dosePercentChange >= 0 ? '+' : ''}${solution.dosePercentChange.toFixed(1)}%)`,
+        `Delta vs Current (${solution.dosePercentChange >= 0 ? '+' : ''}${formatDisplayNumber(solution.dosePercentChange)}%)`,
         solution.signedDeltaDailyDose.display,
         { symbolLatex: '\\Delta D', unit: solution.signedDeltaDailyDose.unit },
       ),
@@ -127,8 +130,8 @@ export function buildMmTargetDoseDerivationTrace(
     id: 'mm-required-rate',
     title: 'Capacity-Limited Steady-State Dosing Rate & Prescribed Daily Dose',
     symbolicLatex: showSf
-      ? 'R_{\\text{act}} = \\frac{V_{\\max} \\cdot C_{ss}}{K_m + C_{ss}}, \\quad D_{\\text{day}} = \\frac{R_{\\text{act}}}{S \\cdot F}'
-      : 'R_{\\text{act}} = \\frac{V_{\\max} \\cdot C_{ss}}{K_m + C_{ss}}',
+      ? `R_{\\text{act}} = \\frac{${vmaxSym} \\cdot C_{ss}}{K_m + C_{ss}}, \\quad D_{\\text{day}} = \\frac{R_{\\text{act}}}{S \\cdot F}`
+      : `D_{\\text{day}} = \\frac{${vmaxSym} \\cdot C_{ss}}{K_m + C_{ss}}`,
     substitutedLatex: showSf
       ? `R_{\\text{act}} = \\frac{${formatLatexNumber(vmaxDailyDisp)} \\times ${formatLatexNumber(cssDisp)}}{${formatLatexNumber(kmDisp)} + ${formatLatexNumber(cssDisp)}} = ${formatLatexQuantity(rActiveDailyDisp, `${doseUnit}/day`)}, \\quad D_{\\text{day}} = \\frac{${formatLatexNumber(rActiveDailyDisp)}}{${formatLatexNumber(solution.saltFactor)} \\times ${formatLatexNumber(solution.bioavailability)}} = ${formatLatexQuantity(reqDailyDisp, `${doseUnit}/day`)}`
       : `D_{\\text{day}} = \\frac{${formatLatexNumber(vmaxDailyDisp)} \\times ${formatLatexNumber(cssDisp)}}{${formatLatexNumber(kmDisp)} + ${formatLatexNumber(cssDisp)}} = ${formatLatexQuantity(reqDailyDisp, `${doseUnit}/day`)}`,
@@ -143,7 +146,6 @@ export function buildMmTargetDoseDerivationTrace(
     ],
   });
 
-  // Step 3: Practical Rounded Daily Dose & Predicted Css
   if (solution.practicalDailyDose) {
     const pracDisp = solution.practicalDailyDose.display;
     const pracActiveDay = pracDisp * sf;
@@ -151,11 +153,10 @@ export function buildMmTargetDoseDerivationTrace(
     steps.push({
       id: 'mm-practical-dose',
       title: 'Practical Rounded Daily Dose & Predicted Steady-State Css',
-      symbolicLatex:
-        'R_{\\text{prac}} = S \\cdot F \\cdot D_{\\text{prac}}, \\quad C_{ss,\\text{pred}} = \\frac{K_m \\cdot R_{\\text{prac}}}{V_{\\max} - R_{\\text{prac}}}',
+      symbolicLatex: `R_{\\text{prac}} = S \\cdot F \\cdot D_{\\text{prac}}, \\quad C_{ss,\\text{pred}} = \\frac{K_m \\cdot R_{\\text{prac}}}{${vmaxSym} - R_{\\text{prac}}}`,
       substitutedLatex: predCss
         ? `C_{ss,\\text{pred}} = \\frac{${formatLatexNumber(kmDisp)} \\times ${formatLatexNumber(pracActiveDay)}}{${formatLatexNumber(vmaxDailyDisp)} - ${formatLatexNumber(pracActiveDay)}} = ${formatLatexQuantity(predCss.display, cUnit)}`
-        : `R_{\\text{prac}} = ${formatLatexQuantity(pracActiveDay, `${doseUnit}/day`)} \\ge V_{\\max} = ${formatLatexQuantity(vmaxDailyDisp, `${doseUnit}/day`)}\\;(\\text{Exceeds } V_{\\max})`,
+        : `R_{\\text{prac}} = ${formatLatexQuantity(pracActiveDay, `${doseUnit}/day`)} \\ge ${vmaxSym} = ${formatLatexQuantity(vmaxDailyDisp, `${doseUnit}/day`)}\\;(\\text{Exceeds } V_{\\max})`,
       resultValue: predCss ? predCss.display : null,
       resultFormatted: predCss ? formatDisplayNumber(predCss.display) : null,
       resultUnit: cUnit,
@@ -177,7 +178,6 @@ export function buildMmTargetDoseDerivationTrace(
     });
   }
 
-  // Step 4: Saturation Fraction & Disproportionate-Jump Elasticity
   const sens = solution.sensitivity;
   steps.push({
     id: 'mm-sensitivity',
@@ -194,23 +194,30 @@ export function buildMmTargetDoseDerivationTrace(
       }),
       ...(sens.probeConcIncreasePercent !== null
         ? [
-            makeNumericIntermediate(`+${sens.probeDoseIncreasePercent}% Dose Probe → ΔC`, sens.probeConcIncreasePercent, {
-              formatted: `+${sens.probeConcIncreasePercent.toFixed(1)}%`,
-            }),
+            makeNumericIntermediate(
+              `+${sens.probeDoseIncreasePercent}% Dose Probe → ΔC`,
+              sens.probeConcIncreasePercent,
+              { formatted: `+${sens.probeConcIncreasePercent.toFixed(1)}%` },
+            ),
           ]
         : []),
     ],
     notes: [sens.probeSummary, ...(sens.actualSummary ? [sens.actualSummary] : [])],
   });
 
-  // Step 5: Analytical t90% & Optional Loading Dose (when Vd known)
   if (solution.vd && solution.timeTo90PercentSteadyState) {
     const vdDisp = solution.vd.display;
     const t90Disp = solution.timeTo90PercentSteadyState.display;
     const c0Disp = solution.currentCss?.display ?? 0;
+    const kmPlusCss = kmDisp + cssDisp;
+    const unitScale = getDosingUnitScaleLatex(du);
+    const t90Scale = getMmTimeScaleLatex(du);
 
     const t90Intermediates: DerivationIntermediateValue[] = [
-      makeNumericIntermediate('Vd', vdDisp, { symbolLatex: 'V_d', unit: solution.vd.unit }),
+      makeNumericIntermediate(params.apparentParameters ? 'Vd/F' : 'Vd', vdDisp, {
+        symbolLatex: vdSym,
+        unit: solution.vd.unit,
+      }),
       makeNumericIntermediate('Initial Concentration (C₀)', c0Disp, {
         symbolLatex: 'C_0',
         unit: cUnit,
@@ -232,16 +239,16 @@ export function buildMmTargetDoseDerivationTrace(
       );
     }
 
+    const t90Sub = `t_{90\\%} = \\frac{${formatLatexNumber(vdDisp)} \\cdot (${formatLatexNumber(kmDisp)} + ${formatLatexNumber(cssDisp)})}{${formatLatexNumber(vmaxHourlyDisp)} \\cdot ${formatLatexNumber(kmDisp)}}\\!\\left[${formatLatexNumber(kmPlusCss)}\\ln 10 - 0.90(${formatLatexNumber(cssDisp)} - ${formatLatexNumber(c0Disp)})\\right]${t90Scale} = ${formatLatexQuantity(t90Disp, tUnit)}`;
     const ldPart = solution.loadingDose
-      ? `, \\quad LD = \\frac{${formatLatexNumber(vdDisp)}(${formatLatexNumber(cssDisp)} - ${formatLatexNumber(c0Disp)})}{${formatLatexNumber(sf)}} = ${formatLatexQuantity(solution.loadingDose.display, solution.loadingDose.unit)}`
+      ? `, \\quad LD = \\frac{${formatLatexNumber(vdDisp)}(${formatLatexNumber(cssDisp)} - ${formatLatexNumber(c0Disp)})${unitScale}}{${formatLatexNumber(sf)}} = ${formatLatexQuantity(solution.loadingDose.display, solution.loadingDose.unit)}`
       : '';
 
     steps.push({
       id: 'mm-t90-loading',
       title: 'Analytical Time to 90% Steady State (t₉₀%) & Optional Loading Dose',
-      symbolicLatex:
-        't_{90\\%} = \\frac{V_d(K_m + C_{ss})}{V_{\\max} K_m}\\!\\left[(K_m + C_{ss})\\ln 10 - 0.90(C_{ss} - C_0)\\right], \\quad LD = \\frac{V_d(C_{\\text{target}} - C_0)}{S \\cdot F}',
-      substitutedLatex: `t_{90\\%} = ${formatLatexQuantity(t90Disp, tUnit)}${ldPart}`,
+      symbolicLatex: `t_{90\\%} = \\frac{${vdSym}(K_m + C_{ss})}{${vmaxSym} K_m}\\!\\left[(K_m + C_{ss})\\ln 10 - 0.90(C_{ss} - C_0)\\right], \\quad LD = \\frac{${vdSym}(C_{\\text{target}} - C_0)}{S \\cdot F}`,
+      substitutedLatex: `${t90Sub}${ldPart}`,
       resultValue: t90Disp,
       resultFormatted: formatDisplayNumber(t90Disp),
       resultUnit: tUnit,

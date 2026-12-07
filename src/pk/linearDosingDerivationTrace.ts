@@ -4,8 +4,10 @@ import {
   type TargetPeakTroughSolution,
 } from './clinicalDosingTypes';
 import {
+  EMPTY_DERIVATION_TRACE,
   formatLatexNumber,
   formatLatexQuantity,
+  getDosingUnitScaleLatex,
   makeNumericIntermediate,
   type DerivationIntermediateValue,
   type DerivationStep,
@@ -54,9 +56,7 @@ function buildActiveLinearPkStep(params: ResolvedLinearPkParameters): Derivation
     resultFormatted: formatDisplayNumber(keDisp),
     resultUnit: du.rateConstant.label,
     intermediates,
-    notes: [
-      `Source: ${params.sourceLabel} (${ADMINISTRATION_ROUTE_LABELS[params.route]}).`,
-    ],
+    notes: [`Source: ${params.sourceLabel} (${ADMINISTRATION_ROUTE_LABELS[params.route]}).`],
   };
 }
 
@@ -65,7 +65,7 @@ export function buildTargetCssDerivationTrace(
   solution: Omit<TargetCssSolution, 'derivationTrace'>,
 ): DerivationTrace {
   if (solution.status !== 'ok' || !solution.targetCss) {
-    return { sections: [] };
+    return EMPTY_DERIVATION_TRACE;
   }
   const du = params.displayUnits;
   const clDisp = du.clearance.fromBase(params.clBase);
@@ -73,6 +73,7 @@ export function buildTargetCssDerivationTrace(
   const keDisp = du.rateConstant.fromBase(params.keBase);
   const tHalfDisp = du.halfLife.fromBase(params.tHalfBase);
   const cssDisp = solution.targetCss.display;
+  const unitScale = getDosingUnitScaleLatex(du);
   const steps: DerivationStep[] = [buildActiveLinearPkStep(params)];
 
   if (solution.regimenStyle === 'continuous-infusion' && solution.infusionRate) {
@@ -80,7 +81,7 @@ export function buildTargetCssDerivationTrace(
       id: 'dosing-css-infusion-rate',
       title: 'Continuous IV Infusion Rate (R₀)',
       symbolicLatex: 'R_0 = CL \\cdot C_{ss}',
-      substitutedLatex: `R_0 = ${formatLatexQuantity(clDisp, du.clearance.label)} \\times ${formatLatexQuantity(cssDisp, du.concentration.label)} = ${formatLatexQuantity(solution.infusionRate.display, solution.infusionRate.unit)}`,
+      substitutedLatex: `R_0 = ${formatLatexNumber(clDisp)} \\times ${formatLatexNumber(cssDisp)}${unitScale} = ${formatLatexQuantity(solution.infusionRate.display, solution.infusionRate.unit)}`,
       resultValue: solution.infusionRate.display,
       resultFormatted: formatDisplayNumber(solution.infusionRate.display),
       resultUnit: solution.infusionRate.unit,
@@ -99,7 +100,7 @@ export function buildTargetCssDerivationTrace(
         id: 'dosing-css-loading',
         title: 'Optional IV Bolus Loading Dose (LD)',
         symbolicLatex: 'LD = V_d \\cdot C_{ss}',
-        substitutedLatex: `LD = ${formatLatexQuantity(vdDisp, du.volume.label)} \\times ${formatLatexQuantity(cssDisp, du.concentration.label)} = ${formatLatexQuantity(solution.loadingDose.display, solution.loadingDose.unit)}`,
+        substitutedLatex: `LD = ${formatLatexNumber(vdDisp)} \\times ${formatLatexNumber(cssDisp)}${unitScale} = ${formatLatexQuantity(solution.loadingDose.display, solution.loadingDose.unit)}`,
         resultValue: solution.loadingDose.display,
         resultFormatted: formatDisplayNumber(solution.loadingDose.display),
         resultUnit: solution.loadingDose.unit,
@@ -124,8 +125,8 @@ export function buildTargetCssDerivationTrace(
         ? 'MD = \\frac{CL \\cdot C_{ss,\\text{avg}} \\cdot \\tau}{F}'
         : `MD = ${clSym} \\cdot C_{ss,\\text{avg}} \\cdot \\tau`,
       substitutedLatex: showF
-        ? `MD = \\frac{${formatLatexNumber(clDisp)} \\times ${formatLatexNumber(cssDisp)} \\times ${formatLatexNumber(tauDisp)}}{${formatLatexNumber(f)}} = ${formatLatexQuantity(solution.maintenanceDose.display, solution.maintenanceDose.unit)}`
-        : `MD = ${formatLatexNumber(clDisp)} \\times ${formatLatexNumber(cssDisp)} \\times ${formatLatexNumber(tauDisp)} = ${formatLatexQuantity(solution.maintenanceDose.display, solution.maintenanceDose.unit)}`,
+        ? `MD = \\frac{${formatLatexNumber(clDisp)} \\times ${formatLatexNumber(cssDisp)} \\times ${formatLatexNumber(tauDisp)}${unitScale}}{${formatLatexNumber(f)}} = ${formatLatexQuantity(solution.maintenanceDose.display, solution.maintenanceDose.unit)}`
+        : `MD = ${formatLatexNumber(clDisp)} \\times ${formatLatexNumber(cssDisp)} \\times ${formatLatexNumber(tauDisp)}${unitScale} = ${formatLatexQuantity(solution.maintenanceDose.display, solution.maintenanceDose.unit)}`,
       resultValue: solution.maintenanceDose.display,
       resultFormatted: formatDisplayNumber(solution.maintenanceDose.display),
       resultUnit: solution.maintenanceDose.unit,
@@ -150,7 +151,8 @@ export function buildTargetCssDerivationTrace(
       steps.push({
         id: 'dosing-css-loading',
         title: 'Accumulation Factor (R_acc) & Optional Loading Dose (LD)',
-        symbolicLatex: 'R_{\\text{acc}} = \\frac{1}{1 - e^{-k_e \\tau}}, \\quad LD = MD \\cdot R_{\\text{acc}}',
+        symbolicLatex:
+          'R_{\\text{acc}} = \\frac{1}{1 - e^{-k_e \\tau}}, \\quad LD = MD \\cdot R_{\\text{acc}}',
         substitutedLatex: `R_{\\text{acc}} = \\frac{1}{1 - e^{-${formatLatexNumber(keDisp)} \\cdot ${formatLatexNumber(tauDisp)}}} = ${formatLatexNumber(rAcc)}, \\quad LD = ${formatLatexNumber(solution.maintenanceDose.display)} \\times ${formatLatexNumber(rAcc)} = ${formatLatexQuantity(solution.loadingDose.display, solution.loadingDose.unit)}`,
         resultValue: solution.loadingDose.display,
         resultFormatted: formatDisplayNumber(solution.loadingDose.display),
@@ -165,10 +167,14 @@ export function buildTargetCssDerivationTrace(
                   symbolLatex: 'C_{ss,\\max}',
                   unit: solution.predictedSteadyStatePeak.unit,
                 }),
-                makeNumericIntermediate('Predicted SS Trough', solution.predictedSteadyStateTrough.display, {
-                  symbolLatex: 'C_{ss,\\min}',
-                  unit: solution.predictedSteadyStateTrough.unit,
-                }),
+                makeNumericIntermediate(
+                  'Predicted SS Trough',
+                  solution.predictedSteadyStateTrough.display,
+                  {
+                    symbolLatex: 'C_{ss,\\min}',
+                    unit: solution.predictedSteadyStateTrough.unit,
+                  },
+                ),
               ]
             : []),
         ],
@@ -204,7 +210,7 @@ export function buildPeakTroughDerivationTrace(
   solution: Omit<TargetPeakTroughSolution, 'derivationTrace'>,
 ): DerivationTrace {
   if (!solution.targetPeak || !solution.targetTrough || !solution.tauMax) {
-    return { sections: [] };
+    return EMPTY_DERIVATION_TRACE;
   }
   const du = params.displayUnits;
   const keDisp = du.rateConstant.fromBase(params.keBase);
@@ -214,6 +220,7 @@ export function buildPeakTroughDerivationTrace(
   const troughDisp = solution.targetTrough.display;
   const tInfDisp = solution.infusionDuration?.display ?? 0;
   const hasInfusion = tInfDisp > 0;
+  const unitScale = getDosingUnitScaleLatex(du);
 
   const steps: DerivationStep[] = [
     buildActiveLinearPkStep(params),
@@ -234,10 +241,14 @@ export function buildPeakTroughDerivationTrace(
       intermediates: [
         ...(solution.suggestedInterval
           ? [
-              makeNumericIntermediate('Practical Suggested Interval', solution.suggestedInterval.display, {
-                symbolLatex: '\\tau_{\\text{prac}}',
-                unit: solution.suggestedInterval.unit,
-              }),
+              makeNumericIntermediate(
+                'Practical Suggested Interval',
+                solution.suggestedInterval.display,
+                {
+                  symbolLatex: '\\tau_{\\text{prac}}',
+                  unit: solution.suggestedInterval.unit,
+                },
+              ),
             ]
           : []),
         ...(solution.selectedInterval
@@ -266,6 +277,7 @@ export function buildPeakTroughDerivationTrace(
     const tauDisp = solution.selectedInterval.display;
     const f = params.bioavailability;
     const showF = params.route === 'extravascular' && !params.apparentParameters;
+    const vdSym = params.apparentParameters ? '(V_d/F)' : 'V_d';
 
     steps.push({
       id: 'dosing-pt-maintenance',
@@ -276,26 +288,34 @@ export function buildPeakTroughDerivationTrace(
         ? 'MD = \\frac{CL \\cdot T_{\\text{inf}} \\cdot C_{\\text{peak}} \\cdot (1 - e^{-k_e \\tau})}{1 - e^{-k_e T_{\\text{inf}}}}'
         : showF
           ? 'MD = \\frac{V_d \\cdot C_{\\text{peak}} \\cdot (1 - e^{-k_e \\tau})}{F}'
-          : 'MD = V_d \\cdot C_{\\text{peak}} \\cdot (1 - e^{-k_e \\tau})',
+          : `MD = ${vdSym} \\cdot C_{\\text{peak}} \\cdot (1 - e^{-k_e \\tau})`,
       substitutedLatex: hasInfusion
-        ? `MD = \\frac{${formatLatexNumber(clDisp)} \\cdot ${formatLatexNumber(tInfDisp)} \\cdot ${formatLatexNumber(peakDisp)} \\cdot (1 - e^{-${formatLatexNumber(keDisp)} \\cdot ${formatLatexNumber(tauDisp)}})}{1 - e^{-${formatLatexNumber(keDisp)} \\cdot ${formatLatexNumber(tInfDisp)}}} = ${formatLatexQuantity(solution.maintenanceDose.display, solution.maintenanceDose.unit)}`
+        ? `MD = \\frac{${formatLatexNumber(clDisp)} \\cdot ${formatLatexNumber(tInfDisp)} \\cdot ${formatLatexNumber(peakDisp)} \\cdot (1 - e^{-${formatLatexNumber(keDisp)} \\cdot ${formatLatexNumber(tauDisp)}})${unitScale}}{1 - e^{-${formatLatexNumber(keDisp)} \\cdot ${formatLatexNumber(tInfDisp)}}} = ${formatLatexQuantity(solution.maintenanceDose.display, solution.maintenanceDose.unit)}`
         : showF
-          ? `MD = \\frac{${formatLatexNumber(vdDisp)} \\cdot ${formatLatexNumber(peakDisp)} \\cdot (1 - e^{-${formatLatexNumber(keDisp)} \\cdot ${formatLatexNumber(tauDisp)}})}{${formatLatexNumber(f)}} = ${formatLatexQuantity(solution.maintenanceDose.display, solution.maintenanceDose.unit)}`
-          : `MD = ${formatLatexNumber(vdDisp)} \\cdot ${formatLatexNumber(peakDisp)} \\cdot (1 - e^{-${formatLatexNumber(keDisp)} \\cdot ${formatLatexNumber(tauDisp)}}) = ${formatLatexQuantity(solution.maintenanceDose.display, solution.maintenanceDose.unit)}`,
+          ? `MD = \\frac{${formatLatexNumber(vdDisp)} \\cdot ${formatLatexNumber(peakDisp)} \\cdot (1 - e^{-${formatLatexNumber(keDisp)} \\cdot ${formatLatexNumber(tauDisp)}})${unitScale}}{${formatLatexNumber(f)}} = ${formatLatexQuantity(solution.maintenanceDose.display, solution.maintenanceDose.unit)}`
+          : `MD = ${formatLatexNumber(vdDisp)} \\cdot ${formatLatexNumber(peakDisp)} \\cdot (1 - e^{-${formatLatexNumber(keDisp)} \\cdot ${formatLatexNumber(tauDisp)}})${unitScale} = ${formatLatexQuantity(solution.maintenanceDose.display, solution.maintenanceDose.unit)}`,
       resultValue: solution.maintenanceDose.display,
       resultFormatted: formatDisplayNumber(solution.maintenanceDose.display),
       resultUnit: solution.maintenanceDose.unit,
       intermediates: [
         ...(solution.maintenanceDoseMin && solution.maintenanceDoseMax
           ? [
-              makeNumericIntermediate('Minimum Feasible MD (Trough Bound)', solution.maintenanceDoseMin.display, {
-                symbolLatex: 'MD_{\\min}',
-                unit: solution.maintenanceDoseMin.unit,
-              }),
-              makeNumericIntermediate('Maximum Feasible MD (Peak Bound)', solution.maintenanceDoseMax.display, {
-                symbolLatex: 'MD_{\\max}',
-                unit: solution.maintenanceDoseMax.unit,
-              }),
+              makeNumericIntermediate(
+                'Minimum Feasible MD (Trough Bound)',
+                solution.maintenanceDoseMin.display,
+                {
+                  symbolLatex: 'MD_{\\min}',
+                  unit: solution.maintenanceDoseMin.unit,
+                },
+              ),
+              makeNumericIntermediate(
+                'Maximum Feasible MD (Peak Bound)',
+                solution.maintenanceDoseMax.display,
+                {
+                  symbolLatex: 'MD_{\\max}',
+                  unit: solution.maintenanceDoseMax.unit,
+                },
+              ),
             ]
           : []),
       ],
@@ -317,10 +337,14 @@ export function buildPeakTroughDerivationTrace(
                 symbolLatex: 'C_{ss,\\max}',
                 unit: solution.predictedSteadyStatePeak.unit,
               }),
-              makeNumericIntermediate('Predicted SS Trough', solution.predictedSteadyStateTrough.display, {
-                symbolLatex: 'C_{ss,\\min}',
-                unit: solution.predictedSteadyStateTrough.unit,
-              }),
+              makeNumericIntermediate(
+                'Predicted SS Trough',
+                solution.predictedSteadyStateTrough.display,
+                {
+                  symbolLatex: 'C_{ss,\\min}',
+                  unit: solution.predictedSteadyStateTrough.unit,
+                },
+              ),
             ]
           : []),
       ],

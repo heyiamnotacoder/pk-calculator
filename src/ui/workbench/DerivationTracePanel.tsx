@@ -154,36 +154,38 @@ export function DerivationTracePanel({
               }
               data-testid={`derivation-section-${section.id}`}
             >
-              <button
-                type="button"
-                className="pk-trace-accordion-trigger"
-                aria-expanded={expanded}
-                aria-controls={contentId}
-                onClick={() => dispatch({ type: 'TOGGLE_SECTION', sectionId: section.id })}
-              >
-                <div className="pk-trace-accordion-heading">
-                  <span className="pk-trace-accordion-title">{section.title}</span>
-                  <span className="pk-trace-accordion-subtitle">
-                    {section.subtitle} · {section.steps.length}{' '}
-                    {section.steps.length === 1 ? 'step' : 'steps'}
-                  </span>
-                </div>
+              <h4 className="pk-trace-accordion-header-wrap">
+                <button
+                  type="button"
+                  className="pk-trace-accordion-trigger"
+                  aria-expanded={expanded}
+                  aria-controls={contentId}
+                  onClick={() => dispatch({ type: 'TOGGLE_SECTION', sectionId: section.id })}
+                >
+                  <div className="pk-trace-accordion-heading">
+                    <span className="pk-trace-accordion-title">{section.title}</span>
+                    <span className="pk-trace-accordion-subtitle">
+                      {section.subtitle} · {section.steps.length}{' '}
+                      {section.steps.length === 1 ? 'step' : 'steps'}
+                    </span>
+                  </div>
 
-                <div className="pk-trace-accordion-meta">
-                  {section.badges && section.badges.length > 0 && (
-                    <div className="pk-trace-badge-row">
-                      {section.badges.map((badge) => (
-                        <span key={badge} className="pk-meta-pill pk-trace-badge">
-                          {badge}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  <span className="pk-trace-chevron" aria-hidden="true">
-                    {expanded ? '▾' : '▸'}
-                  </span>
-                </div>
-              </button>
+                  <div className="pk-trace-accordion-meta">
+                    {section.badges && section.badges.length > 0 && (
+                      <div className="pk-trace-badge-row">
+                        {section.badges.map((badge) => (
+                          <span key={badge} className="pk-meta-pill pk-trace-badge">
+                            {badge}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <span className="pk-trace-chevron" aria-hidden="true">
+                      {expanded ? '▾' : '▸'}
+                    </span>
+                  </div>
+                </button>
+              </h4>
 
               {expanded && (
                 <div id={contentId} className="pk-trace-accordion-body">

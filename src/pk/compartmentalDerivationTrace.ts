@@ -1,5 +1,6 @@
 import { type ModelCurveParameters } from './compartmentalTypes';
 import {
+  buildDoseDenominatorScale,
   formatLatexNumber,
   formatLatexQuantity,
   formatWeightingLatex,
@@ -11,7 +12,7 @@ import {
 import { buildIvInfusionCompartmentalSteps } from './ivInfusionCompartmentalTrace';
 import { buildMmCompartmentalSteps } from './mmCompartmentalTrace';
 import { type ModelFitMetrics } from './modelDiagnostics';
-import { formatDisplayNumber } from './numericFormat';
+import { formatCvPercent, formatDisplayNumber } from './numericFormat';
 import {
   type CompartmentalParameterKey,
   type ParameterEstimate,
@@ -37,26 +38,6 @@ export interface BuildCompartmentalTraceInput {
   readonly displayUnits: DerivedDisplayUnits;
 }
 
-function buildDoseDenominatorScale(
-  displayUnits: DerivedDisplayUnits,
-  rawDoseMg: number,
-  effectiveDoseMg: number,
-  bioavailability: number | null | undefined,
-  apparentParameters: boolean,
-): {
-  readonly numeratorLatex: string;
-  readonly concScale: number;
-  readonly hasConcScale: boolean;
-} {
-  const concScale = 1 / displayUnits.concentration.fromBase(1);
-  const hasConcScale = Math.abs(concScale - 1) > 1e-12;
-  const numeratorLatex =
-    !apparentParameters && bioavailability !== undefined && bioavailability !== null
-      ? `${formatLatexNumber(bioavailability)} \\times ${formatLatexNumber(rawDoseMg)}\\,\\text{mg}`
-      : `${formatLatexNumber(effectiveDoseMg)}\\,\\text{mg}`;
-  return { numeratorLatex, concScale, hasConcScale };
-}
-
 function buildPrecisionStep(
   weightingScheme: WeightingScheme,
   metrics: ModelFitMetrics,
@@ -66,11 +47,9 @@ function buildPrecisionStep(
   const weightingInfo = formatWeightingLatex(weightingScheme);
   const fittedParams = Object.values(parameters).filter((p) => p.display !== null);
   const intermediates: DerivationIntermediateValue[] = fittedParams.slice(0, 8).map((p) =>
-    makeNumericIntermediate(
-      `${p.symbol} (${p.cvPercent !== null ? `CV ${p.cvPercent.toFixed(1)}%` : 'CV N/A'})`,
-      p.display!,
-      { unit: p.unit },
-    ),
+    makeNumericIntermediate(`${p.symbol} (CV ${formatCvPercent(p.cvPercent)})`, p.display!, {
+      unit: p.unit,
+    }),
   );
 
   return {
@@ -112,14 +91,15 @@ export function buildCompartmentalDerivationTrace(
   const clUnit = displayUnits.clearance.label;
   const vUnit = displayUnits.volume.label;
   const hlUnit = displayUnits.halfLife.label;
-  const { numeratorLatex, concScale, hasConcScale } = buildDoseDenominatorScale(
+  const isExtravascular =
+    curveDisplay.kind === 'extravascular-1comp' || curveDisplay.kind === 'mm-extravascular';
+  const { numeratorLatex, scaleTerm } = buildDoseDenominatorScale({
     displayUnits,
     rawDoseMg,
     effectiveDoseMg,
     bioavailability,
-    apparentParameters,
-  );
-  const scaleTerm = hasConcScale ? ` \\times ${formatLatexNumber(concScale)}` : '';
+    applyBioavailabilityFactor: isExtravascular && !apparentParameters,
+  });
 
   const steps: DerivationStep[] = [];
   const badges: string[] = [label, `Weighting: ${weightingScheme}`];
@@ -199,7 +179,7 @@ export function buildCompartmentalDerivationTrace(
       title: 'Macro-to-Micro Rate Constant Conversions (k₂₁, k₁₀, k₁₂)',
       symbolicLatex:
         'k_{21} = \\frac{A\\beta + B\\alpha}{A + B}, \\quad k_{10} = \\frac{\\alpha\\beta}{k_{21}}, \\quad k_{12} = \\alpha + \\beta - k_{21} - k_{10}',
-      substitutedLatex: `k_{21} = \\frac{${formatLatexNumber(A)}\\cdot ${formatLatexNumber(beta)} + ${formatLatexNumber(B)}\\cdot ${formatLatexNumber(alpha)}}{${formatLatexNumber(A)} + ${formatLatexNumber(B)}} = ${formatLatexQuantity(k21, rUnit)}, \\quad k_{10} = ${formatLatexQuantity(k10, rUnit)}, \\quad k_{12} = ${formatLatexQuantity(k12, rUnit)}`,
+      substitutedLatex: `k_{21} = \\frac{${formatLatexNumber(A)}\\cdot ${formatLatexNumber(beta)} + ${formatLatexNumber(B)}\\cdot ${formatLatexNumber(alpha)}}{${formatLatexNumber(A)} + ${formatLatexNumber(B)}} = ${formatLatexQuantity(k21, rUnit)}, \\quad k_{10} = \\frac{${formatLatexNumber(alpha)}\\cdot ${formatLatexNumber(beta)}}{${formatLatexNumber(k21)}} = ${formatLatexQuantity(k10, rUnit)}, \\quad k_{12} = ${formatLatexNumber(alpha)} + ${formatLatexNumber(beta)} - ${formatLatexNumber(k21)} - ${formatLatexNumber(k10)} = ${formatLatexQuantity(k12, rUnit)}`,
       resultValue: k10,
       resultFormatted: formatDisplayNumber(k10),
       resultUnit: rUnit,
@@ -215,8 +195,8 @@ export function buildCompartmentalDerivationTrace(
       id: 'comp-physiological-params',
       title: 'Physiological Volumes, Clearance & Phase Half-Lives',
       symbolicLatex:
-        'V_c = \\frac{D}{A + B}, \\quad CL = \\frac{D}{A/\\alpha + B/\\beta}, \\quad V_{d,\\beta} = \\frac{CL}{\\beta}, \\quad V_{ss} = V_c\\!\\left(1 + \\frac{k_{12}}{k_{21}}\\right)',
-      substitutedLatex: `V_c = ${formatLatexQuantity(vc, vUnit)}, \\quad CL = ${formatLatexQuantity(cl, clUnit)}, \\quad V_{d,\\beta} = ${formatLatexQuantity(vd, vUnit)}, \\quad V_{ss} = ${formatLatexQuantity(vss, vUnit)}, \\quad t_{1/2,\\alpha} = ${formatLatexQuantity(tHalfAlpha, hlUnit)}, \\quad t_{1/2,\\beta} = ${formatLatexQuantity(tHalfBeta, hlUnit)}`,
+        'V_c = \\frac{D}{A + B}, \\quad CL = \\frac{D}{A/\\alpha + B/\\beta}, \\quad V_{d,\\beta} = \\frac{CL}{\\beta}, \\quad V_{ss} = V_c\\!\\left(1 + \\frac{k_{12}}{k_{21}}\\right), \\quad t_{1/2,\\alpha} = \\frac{\\ln 2}{\\alpha}, \\quad t_{1/2,\\beta} = \\frac{\\ln 2}{\\beta}',
+      substitutedLatex: `V_c = \\frac{${numeratorLatex}}{(${formatLatexNumber(A)} + ${formatLatexNumber(B)})${scaleTerm}} = ${formatLatexQuantity(vc, vUnit)}, \\quad CL = \\frac{${numeratorLatex}}{(${formatLatexNumber(A)}/${formatLatexNumber(alpha)} + ${formatLatexNumber(B)}/${formatLatexNumber(beta)})${scaleTerm}} = ${formatLatexQuantity(cl, clUnit)}, \\quad V_{d,\\beta} = \\frac{${formatLatexNumber(cl)}}{${formatLatexNumber(beta)}} = ${formatLatexQuantity(vd, vUnit)}, \\quad V_{ss} = ${formatLatexNumber(vc)}\\!\\left(1 + \\frac{${formatLatexNumber(k12)}}{${formatLatexNumber(k21)}}\\right) = ${formatLatexQuantity(vss, vUnit)}, \\quad t_{1/2,\\alpha} = \\frac{0.69315}{${formatLatexNumber(alpha)}} = ${formatLatexQuantity(tHalfAlpha, hlUnit)}, \\quad t_{1/2,\\beta} = \\frac{0.69315}{${formatLatexNumber(beta)}} = ${formatLatexQuantity(tHalfBeta, hlUnit)}`,
       resultValue: cl,
       resultFormatted: formatDisplayNumber(cl),
       resultUnit: clUnit,
@@ -287,7 +267,7 @@ export function buildCompartmentalDerivationTrace(
       symbolicLatex: apparentParameters
         ? 'V_d/F = \\frac{D}{S_0}, \\quad CL/F = (V_d/F)\\cdot k_e, \\quad t_{1/2,a} = \\frac{\\ln 2}{k_a}, \\quad t_{1/2} = \\frac{\\ln 2}{k_e}'
         : 'V_d = \\frac{F \\cdot D}{S_0}, \\quad CL = V_d \\cdot k_e, \\quad t_{1/2,a} = \\frac{\\ln 2}{k_a}, \\quad t_{1/2} = \\frac{\\ln 2}{k_e}',
-      substitutedLatex: `${vdSym} = \\frac{${numeratorLatex}}{${formatLatexNumber(scale)}${scaleTerm}} = ${formatLatexQuantity(vd, vUnit)}, \\quad ${clSym} = ${formatLatexQuantity(cl, clUnit)}, \\quad t_{1/2,a} = ${formatLatexQuantity(tHalfKa, hlUnit)}, \\quad t_{1/2} = ${formatLatexQuantity(tHalfKe, hlUnit)}`,
+      substitutedLatex: `${vdSym} = \\frac{${numeratorLatex}}{${formatLatexNumber(scale)}${scaleTerm}} = ${formatLatexQuantity(vd, vUnit)}, \\quad ${clSym} = ${formatLatexNumber(vd)} \\times ${formatLatexNumber(ke)} = ${formatLatexQuantity(cl, clUnit)}, \\quad t_{1/2,a} = \\frac{0.69315}{${formatLatexNumber(ka)}} = ${formatLatexQuantity(tHalfKa, hlUnit)}, \\quad t_{1/2} = \\frac{0.69315}{${formatLatexNumber(ke)}} = ${formatLatexQuantity(tHalfKe, hlUnit)}`,
       resultValue: cl,
       resultFormatted: formatDisplayNumber(cl),
       resultUnit: clUnit,
@@ -313,6 +293,7 @@ export function buildCompartmentalDerivationTrace(
       parameters: p,
       apparentParameters,
       bioavailability,
+      tInfAutoEstimated,
       numeratorLatex,
       scaleTerm,
       displayUnits,

@@ -16,12 +16,12 @@ describe('derivationTraceAccordionReducer', () => {
     expect(isSectionExpanded(state, 'feathering')).toBe(false);
   });
 
-  it('toggles an individual section open and closed in both default modes', () => {
-    const collapsedDefault = createInitialAccordionState({
+  it('toggles an individual section open and closed in collapsed-by-default mode', () => {
+    const initial = createInitialAccordionState({
       defaultExpanded: false,
       initialExpandedIds: ['nca-terminal-phase'],
     });
-    const opened = derivationTraceAccordionReducer(collapsedDefault, {
+    const opened = derivationTraceAccordionReducer(initial, {
       type: 'TOGGLE_SECTION',
       sectionId: 'feathering',
     });
@@ -32,9 +32,10 @@ describe('derivationTraceAccordionReducer', () => {
       sectionId: 'nca-terminal-phase',
     });
     expect(isSectionExpanded(closed, 'nca-terminal-phase')).toBe(false);
+  });
 
+  it('toggles an individual section closed without collapsing sibling sections in expanded-by-default mode', () => {
     const expandedDefault = createInitialAccordionState({ defaultExpanded: true });
-    expect(isSectionExpanded(expandedDefault, 'dosing-target-css')).toBe(true);
     const collapsedOne = derivationTraceAccordionReducer(expandedDefault, {
       type: 'TOGGLE_SECTION',
       sectionId: 'dosing-target-css',
@@ -43,11 +44,14 @@ describe('derivationTraceAccordionReducer', () => {
     expect(isSectionExpanded(collapsedOne, 'dosing-peak-trough')).toBe(true);
   });
 
-  it('expands all and collapses all sections deterministically', () => {
+  it('expands all sections via EXPAND_ALL', () => {
     const initial = createInitialAccordionState();
     const expanded = derivationTraceAccordionReducer(initial, { type: 'EXPAND_ALL' });
     expect(isSectionExpanded(expanded, 'any-section')).toBe(true);
+  });
 
+  it('collapses all sections via COLLAPSE_ALL', () => {
+    const expanded = createInitialAccordionState({ defaultExpanded: true });
     const collapsed = derivationTraceAccordionReducer(expanded, { type: 'COLLAPSE_ALL' });
     expect(isSectionExpanded(collapsed, 'any-section')).toBe(false);
   });

@@ -3,9 +3,10 @@ import {
   type ResolvedLinearPkParameters,
 } from './clinicalDosingTypes';
 import {
-  formatLatexFixed,
+  EMPTY_DERIVATION_TRACE,
   formatLatexNumber,
   formatLatexQuantity,
+  getDosingUnitScaleLatex,
   makeNumericIntermediate,
   type DerivationStep,
   type DerivationTrace,
@@ -23,7 +24,7 @@ export function buildDoseAdjustmentDerivationTrace(
     !solution.observedCss ||
     !solution.targetCss
   ) {
-    return { sections: [] };
+    return EMPTY_DERIVATION_TRACE;
   }
 
   const cObs = solution.observedCss.display;
@@ -31,6 +32,7 @@ export function buildDoseAdjustmentDerivationTrace(
   const curVal = solution.currentDoseOrRate.display;
   const newVal = solution.newDoseOrRate.display;
   const unit = solution.newDoseOrRate.unit;
+  const pctChange = solution.percentChange ?? 0;
   const isContinuous = solution.regimenStyle === 'continuous-infusion';
   const sameInterval =
     !isContinuous &&
@@ -55,7 +57,7 @@ export function buildDoseAdjustmentDerivationTrace(
       id: 'dosing-adj-proportional',
       title: 'Linear Steady-State Proportionality & Exact Signed Delta',
       symbolicLatex: propSymbolic,
-      substitutedLatex: `${propSubstituted} \\quad (${(solution.percentChange ?? 0) >= 0 ? '+' : ''}${formatLatexFixed(solution.percentChange ?? 0, 1)}\\%)`,
+      substitutedLatex: `${propSubstituted} \\quad (${pctChange >= 0 ? '+' : ''}${formatLatexNumber(pctChange)}\\%)`,
       resultValue: newVal,
       resultFormatted: formatDisplayNumber(newVal),
       resultUnit: unit,
@@ -71,10 +73,12 @@ export function buildDoseAdjustmentDerivationTrace(
         ...(solution.impliedClearance
           ? [
               makeNumericIntermediate(
-                'Implied Patient Clearance',
+                params?.apparentParameters
+                  ? 'Implied Apparent Clearance (CL/F)'
+                  : 'Implied Patient Clearance',
                 solution.impliedClearance.display,
                 {
-                  symbolLatex: 'CL_{\\text{imp}}',
+                  symbolLatex: params?.apparentParameters ? '(CL/F)_{\\text{imp}}' : 'CL_{\\text{imp}}',
                   unit: solution.impliedClearance.unit,
                 },
               ),
@@ -93,19 +97,20 @@ export function buildDoseAdjustmentDerivationTrace(
     const impliedClDisp = solution.impliedClearance.display;
     const impliedKeDisp = du.rateConstant.fromBase(solution.impliedClearance.base / params.vdBase);
     const f = isContinuous ? 1 : params.bioavailability;
+    const showF = !isContinuous && !params.apparentParameters && f < 1;
+    const vdSym = params.apparentParameters ? '(V_d/F)' : 'V_d';
+    const unitScale = getDosingUnitScaleLatex(du);
 
     if (solution.catchUpLoadingBoost) {
       steps.push({
         id: 'dosing-adj-transition',
         title: 'Catch-Up Loading Boost (ΔLD)',
-        symbolicLatex:
-          f < 1
-            ? '\\Delta LD = \\frac{V_d (C_{\\text{target}} - C_{\\text{obs}})}{F}'
-            : '\\Delta LD = V_d (C_{\\text{target}} - C_{\\text{obs}})',
-        substitutedLatex:
-          f < 1
-            ? `\\Delta LD = \\frac{${formatLatexNumber(vdDisp)} \\cdot (${formatLatexNumber(cTgt)} - ${formatLatexNumber(cObs)})}{${formatLatexNumber(f)}} = ${formatLatexQuantity(solution.catchUpLoadingBoost.display, solution.catchUpLoadingBoost.unit)}`
-            : `\\Delta LD = ${formatLatexNumber(vdDisp)} \\cdot (${formatLatexNumber(cTgt)} - ${formatLatexNumber(cObs)}) = ${formatLatexQuantity(solution.catchUpLoadingBoost.display, solution.catchUpLoadingBoost.unit)}`,
+        symbolicLatex: showF
+          ? '\\Delta LD = \\frac{V_d (C_{\\text{target}} - C_{\\text{obs}})}{F}'
+          : `\\Delta LD = ${vdSym} (C_{\\text{target}} - C_{\\text{obs}})`,
+        substitutedLatex: showF
+          ? `\\Delta LD = \\frac{${formatLatexNumber(vdDisp)} \\cdot (${formatLatexNumber(cTgt)} - ${formatLatexNumber(cObs)})${unitScale}}{${formatLatexNumber(f)}} = ${formatLatexQuantity(solution.catchUpLoadingBoost.display, solution.catchUpLoadingBoost.unit)}`
+          : `\\Delta LD = ${formatLatexNumber(vdDisp)} \\cdot (${formatLatexNumber(cTgt)} - ${formatLatexNumber(cObs)})${unitScale} = ${formatLatexQuantity(solution.catchUpLoadingBoost.display, solution.catchUpLoadingBoost.unit)}`,
         resultValue: solution.catchUpLoadingBoost.display,
         resultFormatted: formatDisplayNumber(solution.catchUpLoadingBoost.display),
         resultUnit: solution.catchUpLoadingBoost.unit,

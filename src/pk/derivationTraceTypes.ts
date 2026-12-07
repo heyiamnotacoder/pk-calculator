@@ -1,5 +1,5 @@
 import { formatDisplayNumber } from './numericFormat';
-import { type WeightingScheme } from './types';
+import { type DerivedDisplayUnits, type WeightingScheme } from './types';
 
 export type DerivationTraceStageId =
   | 'nca-terminal-phase'
@@ -207,3 +207,70 @@ export function makeTextIntermediate(
     formatted: text,
   };
 }
+
+/**
+ * Shared dose numerator & concentration-to-base scale helper for NCA and compartmental
+ * clearance / volume derivations (avoids duplicated scale logic across trace builders).
+ */
+export function buildDoseDenominatorScale(args: {
+  readonly displayUnits: DerivedDisplayUnits;
+  readonly rawDoseMg: number;
+  readonly effectiveDoseMg: number;
+  readonly bioavailability?: number | null;
+  readonly applyBioavailabilityFactor: boolean;
+}): {
+  readonly numeratorLatex: string;
+  readonly concScale: number;
+  readonly hasConcScale: boolean;
+  readonly scaleTerm: string;
+} {
+  const { displayUnits, rawDoseMg, effectiveDoseMg, bioavailability, applyBioavailabilityFactor } =
+    args;
+  const concScale = displayUnits.concentration.toBase(1);
+  const hasConcScale = Math.abs(concScale - 1) > 1e-12;
+  const numeratorLatex =
+    applyBioavailabilityFactor && bioavailability !== undefined && bioavailability !== null
+      ? `${formatLatexNumber(bioavailability)} \\times ${formatLatexNumber(rawDoseMg)}\\,\\text{mg}`
+      : `${formatLatexNumber(effectiveDoseMg)}\\,\\text{mg}`;
+  return {
+    numeratorLatex,
+    concScale,
+    hasConcScale,
+    scaleTerm: hasConcScale ? ` \\times ${formatLatexNumber(concScale)}` : '',
+  };
+}
+
+/**
+ * Shared dimensional conversion factor converting (displayVolume * displayConc) or
+ * (displayClearance * displayConc * displayTime) into displayDose.
+ * Returns "" when units are directly compatible (scale === 1), otherwise " \\times k".
+ */
+export function getDosingUnitScaleLatex(displayUnits: DerivedDisplayUnits): string {
+  const scale = displayUnits.dose.fromBase(
+    displayUnits.volume.toBase(1) * displayUnits.concentration.toBase(1),
+  );
+  return Math.abs(scale - 1) > 1e-12 ? ` \\times ${formatLatexNumber(scale)}` : '';
+}
+
+/**
+ * Dimensional conversion factor converting (displayConc/displayTime * displayVolume) into displayVmax.
+ */
+export function getVmaxProductScaleLatex(displayUnits: DerivedDisplayUnits): string {
+  const scale = displayUnits.vmax.fromBase(
+    displayUnits.volume.toBase(1) *
+      displayUnits.concentration.toBase(1) *
+      displayUnits.rateConstant.toBase(1),
+  );
+  return Math.abs(scale - 1) > 1e-12 ? ` \\times ${formatLatexNumber(scale)}` : '';
+}
+
+/**
+ * Dimensional conversion factor converting (displayVolume * displayConc / displayVmax) into displayTime.
+ */
+export function getMmTimeScaleLatex(displayUnits: DerivedDisplayUnits): string {
+  const scale =
+    (displayUnits.volume.toBase(1) * displayUnits.concentration.toBase(1)) /
+    (displayUnits.vmax.toBase(1) * displayUnits.time.toBase(1));
+  return Math.abs(scale - 1) > 1e-12 ? ` \\times ${formatLatexNumber(scale)}` : '';
+}
+
