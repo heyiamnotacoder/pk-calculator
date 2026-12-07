@@ -64,7 +64,11 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
 
     render(<App storage={storage} initialView="workbench" />);
 
-    // Initially blocked
+    // Initially blocked: Input & Dose starts centered with no preview column mounted
+    const inputStage = screen.getByRole('region', { name: /input and dose/i });
+    expect(inputStage).toHaveAttribute('data-layout', 'centered');
+    expect(screen.getByTestId('input-dose-input-col')).toBeInTheDocument();
+    expect(screen.queryByTestId('input-dose-preview-col')).not.toBeInTheDocument();
     expect(screen.getByTestId('gate-status-banner')).toHaveTextContent(/enter a positive administered dose/i);
     expect(screen.queryByRole('figure', { name: /linear concentration–time plot/i })).not.toBeInTheDocument();
 
@@ -85,7 +89,9 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     await user.type(timeInputs[2]!, '6');
     await user.type(concInputs[2]!, '4.1');
 
-    // Gate now passes and both Linear and Semi-Log plots appear reactively
+    // Gate now passes: stage switches to split layout and both Linear and Semi-Log plots appear reactively
+    expect(inputStage).toHaveAttribute('data-layout', 'split');
+    expect(screen.getByTestId('input-dose-preview-col')).toBeInTheDocument();
     expect(screen.getByRole('figure', { name: /linear concentration–time plot/i })).toBeInTheDocument();
     expect(screen.getByRole('figure', { name: /semi-log concentration–time plot/i })).toBeInTheDocument();
 

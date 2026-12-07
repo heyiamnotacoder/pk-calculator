@@ -200,10 +200,11 @@ export function InputDoseStage({
 
   return (
     <section
-      className={gate.ready ? 'pk-input-live-split' : 'pk-input-centered'}
+      data-layout={gate.ready ? 'split' : 'centered'}
+      className={gate.ready ? 'pk-input-layout pk-input-layout-split' : 'pk-input-layout'}
       aria-label="Input and Dose"
     >
-      <div className="pk-stack">
+      <div className="pk-stack pk-input-col" data-testid="input-dose-input-col">
         {!gate.ready && (
           <div data-testid="gate-status-banner" className="pk-gate-banner pk-gate-banner-blocked">
             <h2 className="pk-gate-title">
@@ -221,7 +222,10 @@ export function InputDoseStage({
       </div>
 
       {gate.ready && (
-        <div className="pk-stack pk-sticky-pane">
+        <div
+          className="pk-stack pk-sticky-pane pk-input-preview-col"
+          data-testid="input-dose-preview-col"
+        >
           <div data-testid="gate-status-banner" className="pk-gate-banner pk-gate-banner-ready">
             <div className="flex items-start gap-3">
               <CheckCircle2

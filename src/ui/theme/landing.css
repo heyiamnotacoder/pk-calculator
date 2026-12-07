@@ -295,25 +295,59 @@
   color: var(--md-sys-color-on-surface-variant);
 }
 
-/* Stage 1 Centered Primary Focus Layout (when entering data — NEVER sidelined!) */
-.pk-input-centered {
-  max-width: 1040px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+/*
+ * Stage 1 Centered-to-Sideways progressive layout: before the gate unlocks, track 1 (1fr) and
+ * track 3 (minmax(0, 1fr)) share free space equally so the input column stays centered in track 2.
+ * Once Dose + 3 positive Observations unlock plotting (.pk-input-layout-split), track 1 collapses
+ * to 0fr (animated in motion.css) so the input column glides smoothly left while live plots arrive
+ * in track 3.
+ */
+.pk-input-layout {
+  display: grid;
+  grid-template-columns: 1fr minmax(470px, 1040px) minmax(0, 1fr);
+  column-gap: 0;
+  row-gap: 18px;
+  align-items: start;
+  overflow-x: clip;
+  overflow-clip-margin: 8px;
 }
 
-.pk-input-live-split {
-  display: grid;
-  grid-template-columns: minmax(470px, 1.05fr) minmax(420px, 1fr);
-  gap: 20px;
-  align-items: start;
+.pk-input-layout-split {
+  grid-template-columns: 0fr minmax(470px, 51%) minmax(0, 1fr);
+}
+
+.pk-input-col {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.pk-input-preview-col {
+  grid-column: 3;
+  min-width: 0;
+  padding-left: 20px;
 }
 
 @media (max-width: 1120px) {
-  .pk-input-live-split {
+  .pk-input-layout,
+  .pk-input-layout-split {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pk-input-col {
+    grid-column: 1;
+    width: 100%;
+    max-width: 1040px;
+    justify-self: center;
+  }
+
+  .pk-input-layout-split .pk-input-col {
+    max-width: none;
+    justify-self: stretch;
+  }
+
+  .pk-input-preview-col {
+    grid-column: 1;
+    padding-left: 0;
   }
 }
 

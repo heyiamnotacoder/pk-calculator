@@ -2,6 +2,7 @@ import { type ChangeEvent, type ReactNode } from 'react';
 import {
   Activity,
   Download,
+  FolderOpen,
   Moon,
   Pill,
   Printer,
@@ -9,7 +10,6 @@ import {
   Sigma,
   SlidersHorizontal,
   Sun,
-  Upload,
   X,
 } from 'lucide-react';
 import { type ConcentrationTimeProfile, type ProfileGateResult } from '../../pk';
@@ -189,20 +189,20 @@ export function WorkbenchShell({
               type="button"
               className="md-btn md-btn-tonal md-btn-sm"
               aria-label="Export JSON"
-              title="Export workspace snapshot (JSON)"
+              title="Save workspace snapshot (.json)"
               onClick={exportControls.onExportSnapshot}
             >
               <Download size={14} strokeWidth={2.1} aria-hidden="true" />
-              <span className="pk-topbar-label-hide-sm">Export</span>
+              <span className="pk-topbar-label-hide-sm">Export JSON</span>
             </button>
           )}
 
           <label
             className="md-btn md-btn-outlined md-btn-sm pk-import-json-label"
-            title="Import saved workspace snapshot (JSON)"
+            title="Restore saved workspace snapshot (.json)"
           >
-            <Upload size={14} strokeWidth={2.1} aria-hidden="true" />
-            <span className="pk-topbar-label-hide-sm">Import</span>
+            <FolderOpen size={14} strokeWidth={2.1} aria-hidden="true" />
+            <span className="pk-topbar-label-hide-sm">Import JSON</span>
             <input
               type="file"
               accept=".json,application/json"

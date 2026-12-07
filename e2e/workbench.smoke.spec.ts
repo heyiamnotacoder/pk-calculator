@@ -70,13 +70,37 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     await page.getByRole('button', { name: /switch to light theme/i }).click();
     await expect(root).toHaveAttribute('data-theme', 'light');
 
-    // Enter Stage 1 via primary Landing Page CTA
+    // Enter Stage 1 via primary Landing Page CTA: starts centered before gate unlocks
     await page.getByRole('button', { name: /start pk analysis/i }).click();
     await expect(page.getByRole('button', { name: /^export json$/i })).toHaveCount(0);
     expect(await connectedGroupLayoutProblems(page)).toEqual([]);
 
-    // 2. Switch to Presets pill, load 2-Comp IV Bolus preset, and open Plot & Model ID
+    const inputStage = page.getByRole('region', { name: /input and dose/i });
+    const inputCol = page.getByTestId('input-dose-input-col');
+    await expect(inputStage).toHaveAttribute('data-layout', 'centered');
+    await expect(page.getByTestId('input-dose-preview-col')).toHaveCount(0);
+    const inputStageBox = await inputStage.boundingBox();
+    const inputCenteredBox = await inputCol.boundingBox();
+    expect(inputStageBox).not.toBeNull();
+    expect(inputCenteredBox).not.toBeNull();
+    expect(
+      Math.abs(
+        inputStageBox!.x +
+          inputStageBox!.width / 2 -
+          (inputCenteredBox!.x + inputCenteredBox!.width / 2),
+      ),
+    ).toBeLessThan(8);
+
+    // 2. Switch to Presets pill, load 2-Comp IV Bolus preset (glides Stage 1 to split), and open Plot & Model ID
     await selectPreset(page, /2-comp iv bolus/i);
+    await expect(inputStage).toHaveAttribute('data-layout', 'split');
+    await expect(page.getByTestId('input-dose-preview-col')).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await inputCol.boundingBox();
+        return box ? Math.abs(box.x - inputStageBox!.x) : Number.POSITIVE_INFINITY;
+      })
+      .toBeLessThan(8);
     expect(await partialMetricRows(page)).toEqual([]);
     await page.getByRole('navigation', { name: /workbench stages/i })
       .getByRole('button', { name: /plot & model id/i })
@@ -206,15 +230,25 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
       .getByRole('button', { name: /clinical dosing/i })
       .click();
 
-    // Before entering Target Css: input column is centered and results panel is not mounted
+    // Before entering Target Css: header card hugs mode pill width, input column is centered and covers the pill
+    const dosingHeaderCard = page.getByTestId('clinical-dosing-header-card');
+    const dosingModeTabs = page.getByRole('tablist', { name: /clinical target-to-dose mode/i });
     const dosingPanel = page.getByRole('tabpanel');
     const dosingInputCol = page.getByTestId('clinical-dosing-input-col');
     await expect(dosingPanel).toHaveAttribute('data-layout', 'centered');
     await expect(page.getByTestId('clinical-dosing-results')).toHaveCount(0);
+    const headerCardBox = await dosingHeaderCard.boundingBox();
+    const modeTabsBox = await dosingModeTabs.boundingBox();
     const panelBox = await dosingPanel.boundingBox();
     const centeredBox = await dosingInputCol.boundingBox();
+    expect(headerCardBox).not.toBeNull();
+    expect(modeTabsBox).not.toBeNull();
     expect(panelBox).not.toBeNull();
     expect(centeredBox).not.toBeNull();
+    expect(modeTabsBox!.height).toBeLessThan(48);
+    expect(headerCardBox!.width).toBeLessThanOrEqual(modeTabsBox!.width + 140);
+    expect(centeredBox!.width).toBeGreaterThanOrEqual(modeTabsBox!.width);
+    expect(Math.abs(headerCardBox!.width - centeredBox!.width)).toBeLessThan(8);
     const panelCenterX = panelBox!.x + panelBox!.width / 2;
     const inputCenterX = centeredBox!.x + centeredBox!.width / 2;
     expect(Math.abs(panelCenterX - inputCenterX)).toBeLessThan(8);

@@ -319,7 +319,7 @@
 }
 
 /* Responsive Layout Breakpoints */
-@media (max-width: 1400px) {
+@media (max-width: 1480px) {
   .pk-topbar {
     grid-template-columns: minmax(0, 1fr) auto;
     row-gap: 10px;

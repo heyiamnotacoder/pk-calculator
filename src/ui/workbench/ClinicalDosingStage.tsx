@@ -120,8 +120,14 @@ export function ClinicalDosingStage({
   const hasResults = isMmMode ? mmView.hasResults : linearView.hasResults;
 
   return (
-    <section className="pk-stack" aria-label="Clinical Dosing Target-to-Dose Queries">
-      <div className="md-surface-card pk-dosing-header-card">
+    <section
+      className="pk-stack pk-dosing-stage"
+      aria-label="Clinical Dosing Target-to-Dose Queries"
+    >
+      <div
+        className="md-surface-card pk-dosing-header-card"
+        data-testid="clinical-dosing-header-card"
+      >
         <div className="pk-card-header">
           <div>
             <h2 className="pk-card-title">

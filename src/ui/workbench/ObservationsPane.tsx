@@ -13,7 +13,7 @@ import { type ObservationInputMode, type WorkbenchAction } from './workbenchRedu
 
 const OBSERVATION_INPUT_OPTIONS: readonly ConnectedButtonGroupOption<ObservationInputMode>[] = [
   { value: 'manual', label: 'Manual Entry' },
-  { value: 'file', label: 'Upload File' },
+  { value: 'file', label: 'Upload CSV/TSV' },
   { value: 'paste', label: 'Paste Data' },
   { value: 'presets', label: 'Presets' },
 ];
@@ -30,7 +30,7 @@ export interface ObservationsPaneProps {
 
 /**
  * Single Concentration–Time Observations pane combining the four entry methods (Manual Entry,
- * Upload File, Paste Data, and Presets) behind a pill switcher so only one input method is
+ * Upload CSV/TSV, Paste Data, and Presets) behind a pill switcher so only one input method is
  * shown at a time.
  */
 export function ObservationsPane({
