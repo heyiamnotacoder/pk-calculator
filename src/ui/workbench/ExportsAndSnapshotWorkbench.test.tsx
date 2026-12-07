@@ -151,6 +151,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
     await waitFor(() => {
       expect(screen.getByTestId('nca-metric-aucInf').textContent).toBe(originalAucText);
     });
+    expect(exportAdapter.readFiles).toContain('pk-snapshot-PRESET-ORAL.json');
     expect(screen.getByTestId('comp-param-cl').textContent).toBe(originalClText);
     expect(screen.getByTestId('snapshot-feedback-banner')).toHaveTextContent(/restored/i);
 
@@ -190,7 +191,9 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
       within(report).getByRole('figure', { name: /semi-log concentration–time plot/i }),
     ).toBeInTheDocument();
     expect(within(report).getByTestId('residual-diagnostics-panel')).toBeInTheDocument();
-    expect(within(report).getByTestId('nca-metrics-panel')).toBeInTheDocument();
+    const reportNca = within(report).getByTestId('nca-metrics-panel');
+    expect(reportNca).toBeInTheDocument();
+    expect(within(reportNca).queryByRole('group', { name: /trapezoidal rule/i })).not.toBeInTheDocument();
     expect(within(report).getByTestId('compartmental-parameters-panel')).toBeInTheDocument();
 
     // KaTeX Derivation Trace is pre-expanded in the print report with zero errors

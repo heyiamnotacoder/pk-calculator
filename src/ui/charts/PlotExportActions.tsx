@@ -13,11 +13,13 @@ export function PlotExportActions({ svgRef, filenameBase, plotLabel }: PlotExpor
   const exportAdapter = useExportAdapter();
   const mode = useOptionalThemeMode();
   const [exportingPng, setExportingPng] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const handleSvgExport = () => {
     if (!svgRef.current) {
       return;
     }
+    setExportError(null);
     exportPlotAsSvg(svgRef.current, filenameBase, exportAdapter, { theme: mode });
   };
 
@@ -25,13 +27,14 @@ export function PlotExportActions({ svgRef, filenameBase, plotLabel }: PlotExpor
     if (!svgRef.current || exportingPng) {
       return;
     }
+    setExportError(null);
     setExportingPng(true);
     void exportPlotAsPng(svgRef.current, filenameBase, exportAdapter, {
       theme: mode,
       scale: 3,
     })
       .catch(() => {
-        // Ignore browser canvas rasterization cancellation errors
+        setExportError('PNG export failed');
       })
       .finally(() => {
         setExportingPng(false);
@@ -57,6 +60,11 @@ export function PlotExportActions({ svgRef, filenameBase, plotLabel }: PlotExpor
       >
         {exportingPng ? 'PNG…' : 'PNG'}
       </button>
+      {exportError && (
+        <span role="status" className="pk-plot-export-error">
+          {exportError}
+        </span>
+      )}
     </div>
   );
 }

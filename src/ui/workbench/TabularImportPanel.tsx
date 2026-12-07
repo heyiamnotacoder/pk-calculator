@@ -1,5 +1,5 @@
 import { useId, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react';
-import { readFileAsText } from '../../export';
+import { readBrowserFileAsText } from '../fileReader';
 import {
   type ParsedTabularData,
   type SubjectOption,
@@ -97,7 +97,7 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
     }
     try {
       setUploadError(null);
-      const text = await readFileAsText(file);
+      const text = await readBrowserFileAsText(file);
       onImportRawText(text, file.name);
     } catch {
       setUploadError(`Could not read "${file.name}".`);

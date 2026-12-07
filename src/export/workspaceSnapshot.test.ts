@@ -27,6 +27,10 @@ function buildConfiguredWorkbenchState(): WorkbenchState {
   state = workbenchReducer(state, { type: 'SELECT_STAGE', stage: 'parameters-proof' });
   state = workbenchReducer(state, {
     type: 'CLINICAL_DOSING',
+    action: { type: 'SET_STANDALONE_PARAM_MODE', paramMode: 'cl-thalf' },
+  });
+  state = workbenchReducer(state, {
+    type: 'CLINICAL_DOSING',
     action: { type: 'SET_FIELD', field: 'targetCssInput', value: '12' },
   });
   return state;
@@ -45,7 +49,7 @@ describe('workspaceSnapshot (Seam 1 — Deterministic JSON Snapshot)', () => {
     expect(parsed.schemaVersion).toBe(SNAPSHOT_SCHEMA_VERSION);
   });
 
-  it('round-trips profile inputs, exclusions, policies, overrides, and clinical dosing state through RESTORE_SNAPSHOT', () => {
+  it('round-trips profile inputs, exclusions, policies, overrides, and clinical dosing state including cl-thalf through RESTORE_SNAPSHOT', () => {
     const original = buildConfiguredWorkbenchState();
     const json = serializeWorkspaceSnapshot(original);
 
@@ -68,6 +72,7 @@ describe('workspaceSnapshot (Seam 1 — Deterministic JSON Snapshot)', () => {
     expect(restored.bioavailabilityInput).toBe('0.8');
     expect(restored.selectedModelOverride).toBe('1comp-extravascular');
     expect(restored.showFeatheringOverlay).toBe(true);
+    expect(restored.clinicalDosing.standaloneParamMode).toBe('cl-thalf');
     expect(restored.clinicalDosing.targetCssInput).toBe('12');
 
     const originalProfile = selectActiveProfile(original);
@@ -87,13 +92,7 @@ describe('workspaceSnapshot (Seam 1 — Deterministic JSON Snapshot)', () => {
       inferredRoute: originalCandidate?.route ?? originalModeling.routeInference.resolvedRoute,
     });
 
-    const json = serializeWorkspaceSnapshot(original, {
-      activeModelId: originalCandidate?.modelId ?? null,
-      activeRoute: originalCandidate?.route ?? originalModeling.routeInference.resolvedRoute,
-      ncaAucInfDisplay: originalNca.metrics.aucInf.display,
-      ncaClDisplay: originalNca.metrics.cl.display,
-    });
-
+    const json = serializeWorkspaceSnapshot(original);
     const parsed = parseWorkspaceSnapshot(json);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) {
@@ -116,7 +115,16 @@ describe('workspaceSnapshot (Seam 1 — Deterministic JSON Snapshot)', () => {
 
     expect(restoredModeling).toEqual(originalModeling);
     expect(restoredNca).toEqual(originalNca);
-    expect(parsed.snapshot.resultsSummary?.ncaAucInfDisplay).toBe(originalNca.metrics.aucInf.display);
+  });
+
+  it('toggles print report state and closes print report cleanly when selecting a stage', () => {
+    let state = createInitialWorkbenchState(null);
+    state = workbenchReducer(state, { type: 'TOGGLE_PRINT_REPORT' });
+    expect(state.printReportOpen).toBe(true);
+
+    state = workbenchReducer(state, { type: 'SELECT_STAGE', stage: 'plot-model-id' });
+    expect(state.printReportOpen).toBe(false);
+    expect(state.activeStage).toBe('plot-model-id');
   });
 
   it('rejects malformed JSON strings with a clear error message', () => {
@@ -128,12 +136,19 @@ describe('workspaceSnapshot (Seam 1 — Deterministic JSON Snapshot)', () => {
     }
   });
 
-  it('rejects snapshots with unsupported schema versions or wrong format identifiers', () => {
-    const state = buildConfiguredWorkbenchState();
-    const valid = JSON.parse(serializeWorkspaceSnapshot(state)) as Record<string, unknown>;
+  it('rejects snapshots with unsupported schema versions', () => {
+    const valid = JSON.parse(
+      serializeWorkspaceSnapshot(buildConfiguredWorkbenchState()),
+    ) as Record<string, unknown>;
 
     const badVersion = parseWorkspaceSnapshot(JSON.stringify({ ...valid, schemaVersion: 99 }));
     expect(badVersion.ok).toBe(false);
+  });
+
+  it('rejects snapshots with mismatched format identifiers', () => {
+    const valid = JSON.parse(
+      serializeWorkspaceSnapshot(buildConfiguredWorkbenchState()),
+    ) as Record<string, unknown>;
 
     const badFormat = parseWorkspaceSnapshot(
       JSON.stringify({ ...valid, format: 'unrelated-format' }),

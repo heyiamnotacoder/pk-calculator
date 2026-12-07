@@ -43,6 +43,12 @@
   cursor: wait;
 }
 
+.pk-plot-export-error {
+  font-size: 0.72rem;
+  color: var(--md-sys-color-error);
+  font-weight: 500;
+}
+
 .pk-residual-subplot-header {
   display: flex;
   align-items: center;
@@ -84,6 +90,11 @@
 
 .pk-import-json-label {
   position: relative;
+}
+
+.pk-import-json-label:focus-within {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
 }
 
 .pk-snapshot-banner {
@@ -195,7 +206,7 @@
     --pk-plot-blq: #9a5b13;
     --pk-plot-excluded: #6f797a;
     --pk-plot-grid-major: rgba(63, 72, 74, 0.16);
-    --pk-plot-grid-minor: rgba(63, 72, 74, 0.08);
+    --pk-plot-grid-minor: rgba(63, 72, 74, 0.07);
   }
 
   * {

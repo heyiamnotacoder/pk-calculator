@@ -29,6 +29,21 @@ export interface ParametersProofStageProps {
   readonly dispatch: Dispatch<WorkbenchAction>;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
+export function collectProfileDerivationTraceSections(
+  nca: NcaResult,
+  modelingContext: Pick<ModelingViewContext, 'modeling' | 'activeCandidate'>,
+): DerivationTraceSection[] {
+  const { modeling, activeCandidate } = modelingContext;
+  const activeFeathering = selectActiveFeathering(modeling, activeCandidate);
+  return [
+    ...nca.derivationTrace.sections,
+    ...(activeFeathering ? activeFeathering.derivationTrace.sections : []),
+    ...(modeling ? modeling.derivationTrace.sections : []),
+    ...(activeCandidate ? activeCandidate.derivationTrace.sections : []),
+  ];
+}
+
 export function ParametersProofStage({
   profile,
   gate,
@@ -65,14 +80,7 @@ export function ParametersProofStage({
 
   const { modeling, activeCandidate, modelOverride } = modelingContext;
   const isManualOverride = isManualModelOverride(modeling, activeCandidate, modelOverride);
-  const activeFeathering = selectActiveFeathering(modeling, activeCandidate);
-
-  const traceSections: DerivationTraceSection[] = [
-    ...nca.derivationTrace.sections,
-    ...(activeFeathering ? activeFeathering.derivationTrace.sections : []),
-    ...(modeling ? modeling.derivationTrace.sections : []),
-    ...(activeCandidate ? activeCandidate.derivationTrace.sections : []),
-  ];
+  const traceSections = collectProfileDerivationTraceSections(nca, modelingContext);
 
   return (
     <section className="pk-stack" aria-label="Parameters and Proof">

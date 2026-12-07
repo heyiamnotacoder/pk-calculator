@@ -5,21 +5,19 @@ import {
   extractLinkedLinearParameters,
   extractLinkedMichaelisMentenParameters,
   isManualModelOverride,
-  selectActiveFeathering,
   type ConcentrationTimeProfile,
-  type DerivationTraceSection,
   type NcaResult,
 } from '../../pk';
 import { ConcentrationTimePlot } from '../charts/ConcentrationTimePlot';
 import { RegimenPreviewPlot } from '../charts/RegimenPreviewPlot';
 import { ResidualDiagnosticsPlot } from '../charts/ResidualDiagnosticsPlot';
-import { type PlotModelOverlay } from '../charts/plotScales';
 import { useExportAdapter } from '../export/ExportProvider';
 import { formatNumericValue } from '../format';
 import { CompartmentalParametersPanel } from './CompartmentalParametersPanel';
 import { DerivationTracePanel } from './DerivationTracePanel';
 import { NcaSummaryPanel } from './NcaSummaryPanel';
-import { type ModelingViewContext } from './PlotModelIdStage';
+import { collectProfileDerivationTraceSections } from './ParametersProofStage';
+import { buildModelingPlotOverlay, type ModelingViewContext } from './PlotModelIdStage';
 import { selectActiveClinicalDosingView } from './clinicalDosingViewSelector';
 import { selectActiveMmClinicalDosingView } from './mmClinicalDosingViewSelector';
 import { WEIGHTING_SCHEME_LABELS } from './modelingLabels';
@@ -39,8 +37,6 @@ export interface PrintableReportProps {
   readonly actions: PrintableReportActions;
 }
 
-const NOOP = () => undefined;
-
 export function PrintableReport({
   profile,
   nca,
@@ -51,21 +47,10 @@ export function PrintableReport({
   const exportAdapter = useExportAdapter();
   const { modeling, activeCandidate, modelOverride, showFeatheringOverlay } = modelingContext;
   const isManualOverride = isManualModelOverride(modeling, activeCandidate, modelOverride);
-  const activeFeathering = useMemo(
-    () => selectActiveFeathering(modeling, activeCandidate),
-    [modeling, activeCandidate],
-  );
 
-  const modelOverlay = useMemo<PlotModelOverlay | null>(
-    () =>
-      modeling
-        ? {
-            activeCandidate,
-            feathering: activeFeathering,
-            showFeathering: showFeatheringOverlay,
-          }
-        : null,
-    [modeling, activeCandidate, activeFeathering, showFeatheringOverlay],
+  const modelOverlay = useMemo(
+    () => buildModelingPlotOverlay({ modeling, activeCandidate, showFeatheringOverlay }),
+    [modeling, activeCandidate, showFeatheringOverlay],
   );
 
   const linearSimulation = useMemo(() => {
@@ -81,12 +66,10 @@ export function PrintableReport({
   const activeSimulation =
     clinicalDosing.mode === 'michaelis-menten' ? mmSimulation : linearSimulation;
 
-  const traceSections: DerivationTraceSection[] = [
-    ...nca.derivationTrace.sections,
-    ...(activeFeathering ? activeFeathering.derivationTrace.sections : []),
-    ...(modeling ? modeling.derivationTrace.sections : []),
-    ...(activeCandidate ? activeCandidate.derivationTrace.sections : []),
-  ];
+  const traceSections = useMemo(
+    () => collectProfileDerivationTraceSections(nca, { modeling, activeCandidate }),
+    [nca, modeling, activeCandidate],
+  );
 
   const primaryDose = profile.dosingEvents[0];
   const resolvedRoute = activeCandidate?.route ?? modeling?.routeInference.resolvedRoute ?? null;
@@ -234,11 +217,7 @@ export function PrintableReport({
         />
       )}
 
-      <NcaSummaryPanel
-        nca={nca}
-        onChangeTrapezoidalRule={NOOP}
-        onResetTerminalPhase={NOOP}
-      />
+      <NcaSummaryPanel nca={nca} />
 
       <DerivationTracePanel
         title="Derivation Trace (Complete Audit Proof)"

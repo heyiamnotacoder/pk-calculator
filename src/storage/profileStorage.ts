@@ -84,9 +84,11 @@ export function createBrowserStorageAdapter(storage?: Storage): StorageAdapter {
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+const isRecord = isPlainRecord;
 
 function isTerminalOverride(value: unknown): value is TerminalPhaseOverride {
   return value === null || value === 'include' || value === 'exclude';
@@ -245,15 +247,20 @@ export function loadPersistedProfile(adapter: StorageAdapter): ConcentrationTime
   return parseProfilePayload(parsed);
 }
 
+export function sanitizeProfileForPersistence(
+  profile: ConcentrationTimeProfile,
+): ConcentrationTimeProfile {
+  return {
+    ...profile,
+    observations: profile.observations.filter((obs) => Number.isFinite(obs.time)),
+  };
+}
+
 export function savePersistedProfile(
   adapter: StorageAdapter,
   profile: ConcentrationTimeProfile,
 ): void {
-  const serializableProfile: ConcentrationTimeProfile = {
-    ...profile,
-    observations: profile.observations.filter((obs) => Number.isFinite(obs.time)),
-  };
-  adapter.setItem(PROFILE_STORAGE_KEY, JSON.stringify(serializableProfile));
+  adapter.setItem(PROFILE_STORAGE_KEY, JSON.stringify(sanitizeProfileForPersistence(profile)));
 }
 
 export function clearPersistedProfile(adapter: StorageAdapter): void {

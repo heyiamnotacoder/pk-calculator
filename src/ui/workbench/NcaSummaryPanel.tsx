@@ -7,8 +7,8 @@ import { formatNumericValue } from '../format';
 
 export interface NcaSummaryPanelProps {
   readonly nca: NcaResult;
-  readonly onChangeTrapezoidalRule: (rule: TrapezoidalRule) => void;
-  readonly onResetTerminalPhase: () => void;
+  readonly onChangeTrapezoidalRule?: (rule: TrapezoidalRule) => void;
+  readonly onResetTerminalPhase?: () => void;
 }
 
 interface MetricCardSpec {
@@ -100,34 +100,36 @@ export function NcaSummaryPanel({
           </p>
         </div>
 
-        <div className="pk-nca-controls">
-          <div className="md-segmented" role="group" aria-label="Trapezoidal Rule">
-            <button
-              type="button"
-              aria-pressed={activeRule === 'linear-up-log-down'}
-              className={
-                activeRule === 'linear-up-log-down'
-                  ? 'md-segmented-btn md-segmented-btn-active'
-                  : 'md-segmented-btn'
-              }
-              onClick={() => onChangeTrapezoidalRule('linear-up-log-down')}
-            >
-              Linear-Up / Log-Down
-            </button>
-            <button
-              type="button"
-              aria-pressed={activeRule === 'linear'}
-              className={
-                activeRule === 'linear'
-                  ? 'md-segmented-btn md-segmented-btn-active'
-                  : 'md-segmented-btn'
-              }
-              onClick={() => onChangeTrapezoidalRule('linear')}
-            >
-              Linear Trapezoidal
-            </button>
+        {onChangeTrapezoidalRule && (
+          <div className="pk-nca-controls">
+            <div className="md-segmented" role="group" aria-label="Trapezoidal Rule">
+              <button
+                type="button"
+                aria-pressed={activeRule === 'linear-up-log-down'}
+                className={
+                  activeRule === 'linear-up-log-down'
+                    ? 'md-segmented-btn md-segmented-btn-active'
+                    : 'md-segmented-btn'
+                }
+                onClick={() => onChangeTrapezoidalRule('linear-up-log-down')}
+              >
+                Linear-Up / Log-Down
+              </button>
+              <button
+                type="button"
+                aria-pressed={activeRule === 'linear'}
+                className={
+                  activeRule === 'linear'
+                    ? 'md-segmented-btn md-segmented-btn-active'
+                    : 'md-segmented-btn'
+                }
+                onClick={() => onChangeTrapezoidalRule('linear')}
+              >
+                Linear Trapezoidal
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       <div className="pk-terminal-bar">
@@ -157,10 +159,10 @@ export function NcaSummaryPanel({
           )}
         </div>
 
-        {terminalPhase.mode === 'manual' && (
+        {terminalPhase.mode === 'manual' && onResetTerminalPhase && (
           <button
             type="button"
-            className="md-btn md-btn-outlined"
+            className="md-btn md-btn-outlined pk-no-print"
             aria-label="Reset Terminal Phase to Auto"
             onClick={onResetTerminalPhase}
           >

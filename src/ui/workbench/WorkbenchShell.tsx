@@ -1,14 +1,17 @@
 import { type ChangeEvent, type ReactNode } from 'react';
-import { readFileAsText } from '../../export';
 import { type ConcentrationTimeProfile, type ProfileGateResult } from '../../pk';
+import { useExportAdapter } from '../export/ExportProvider';
 import { useTheme } from '../theme/ThemeProvider';
 import { type SnapshotFeedback } from './workbenchState';
 
-export type WorkbenchStageId =
-  | 'input-dose'
-  | 'plot-model-id'
-  | 'parameters-proof'
-  | 'clinical-dosing';
+export const WORKBENCH_STAGE_IDS = [
+  'input-dose',
+  'plot-model-id',
+  'parameters-proof',
+  'clinical-dosing',
+] as const;
+
+export type WorkbenchStageId = (typeof WORKBENCH_STAGE_IDS)[number];
 
 export interface WorkbenchStageMeta {
   readonly id: WorkbenchStageId;
@@ -29,6 +32,7 @@ export interface WorkbenchExportControls {
   readonly snapshotFeedback: SnapshotFeedback | null;
   readonly onExportSnapshot: () => void;
   readonly onImportSnapshotText: (rawJson: string) => void;
+  readonly onImportSnapshotError: (message: string) => void;
   readonly onTogglePrintReport: () => void;
   readonly onDismissSnapshotFeedback: () => void;
 }
@@ -53,6 +57,7 @@ export function WorkbenchShell({
   children,
 }: WorkbenchShellProps) {
   const { mode, toggleTheme } = useTheme();
+  const exportAdapter = useExportAdapter();
   const nextThemeLabel = mode === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
 
   const handleSnapshotFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -61,9 +66,16 @@ export function WorkbenchShell({
     if (!file) {
       return;
     }
-    void readFileAsText(file).then((rawJson) => {
-      exportControls.onImportSnapshotText(rawJson);
-    });
+    void exportAdapter
+      .readFileAsText(file)
+      .then((rawJson) => {
+        exportControls.onImportSnapshotText(rawJson);
+      })
+      .catch(() => {
+        exportControls.onImportSnapshotError(
+          `Could not read snapshot file "${file.name}". Please check the file and try again.`,
+        );
+      });
   };
 
   return (

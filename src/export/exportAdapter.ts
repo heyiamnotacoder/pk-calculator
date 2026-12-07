@@ -1,3 +1,5 @@
+import { readBrowserFileAsText } from '../ui/fileReader';
+
 export interface DownloadPayload {
   readonly filename: string;
   readonly mimeType: string;
@@ -13,12 +15,14 @@ export interface PngRenderOptions {
 export interface ExportAdapter {
   download(payload: DownloadPayload): void;
   svgToPngBlob(svgMarkup: string, options: PngRenderOptions): Promise<Blob>;
+  readFileAsText(file: File): Promise<string>;
   print(): void;
 }
 
 export interface MemoryExportAdapter extends ExportAdapter {
   readonly downloads: DownloadPayload[];
   readonly pngRenderCalls: PngRenderOptions[];
+  readonly readFiles: string[];
   printCount: number;
 }
 
@@ -30,33 +34,27 @@ export function sanitizeFilenamePart(raw: string): string {
   return cleaned.length > 0 ? cleaned : 'profile';
 }
 
-export function readFileAsText(file: File): Promise<string> {
-  if (typeof file.text === 'function') {
-    return file.text();
-  }
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-    reader.onerror = () => reject(reader.error ?? new Error('Unable to read uploaded file.'));
-    reader.readAsText(file);
-  });
-}
-
 export function createMemoryExportAdapter(): MemoryExportAdapter {
   const downloads: DownloadPayload[] = [];
   const pngRenderCalls: PngRenderOptions[] = [];
+  const readFiles: string[] = [];
   const adapter: MemoryExportAdapter = {
     downloads,
     pngRenderCalls,
+    readFiles,
     printCount: 0,
     download(payload) {
       downloads.push(payload);
     },
     svgToPngBlob(_svgMarkup, options) {
       pngRenderCalls.push(options);
-      // Minimal valid 8-byte PNG signature + stub header bytes for jsdom/unit verification
+      // Minimal valid 8-byte PNG signature for unit/jsdom verification
       const pngSignature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
       return Promise.resolve(new Blob([pngSignature], { type: 'image/png' }));
+    },
+    readFileAsText(file) {
+      readFiles.push(file.name);
+      return readBrowserFileAsText(file);
     },
     print() {
       adapter.printCount += 1;
@@ -134,6 +132,9 @@ export function createBrowserExportAdapter(): ExportAdapter {
     },
     svgToPngBlob(svgMarkup, options) {
       return rasterizeSvgToPngBlob(svgMarkup, options);
+    },
+    readFileAsText(file) {
+      return readBrowserFileAsText(file);
     },
     print() {
       if (typeof window !== 'undefined' && typeof window.print === 'function') {

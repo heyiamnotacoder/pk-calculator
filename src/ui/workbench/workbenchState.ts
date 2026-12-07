@@ -109,6 +109,7 @@ export type WorkbenchAction =
   | { readonly type: 'CLINICAL_DOSING'; readonly action: ClinicalDosingAction }
   | { readonly type: 'RESTORE_SNAPSHOT'; readonly snapshot: WorkspaceSnapshot }
   | { readonly type: 'SET_PRINT_REPORT_OPEN'; readonly open: boolean }
+  | { readonly type: 'TOGGLE_PRINT_REPORT' }
   | { readonly type: 'SET_SNAPSHOT_FEEDBACK'; readonly feedback: SnapshotFeedback | null }
   | { readonly type: 'RESET_PROFILE' };
 
@@ -149,6 +150,7 @@ export const CLEARS_ACTIVE_PRESET: Readonly<Record<WorkbenchAction['type'], bool
   CLINICAL_DOSING: false,
   RESTORE_SNAPSHOT: false,
   SET_PRINT_REPORT_OPEN: false,
+  TOGGLE_PRINT_REPORT: false,
   SET_SNAPSHOT_FEEDBACK: false,
   RESET_PROFILE: true,
 };
@@ -189,23 +191,29 @@ export function profileToMeta(profile: ConcentrationTimeProfile): ProfileMetaSta
   };
 }
 
+function hydrateInputsFromProfile(profile: ConcentrationTimeProfile) {
+  const primaryDose = profile.dosingEvents[0];
+  const primaryAmount = primaryDose?.amount ?? null;
+  return {
+    meta: profileToMeta(profile),
+    doseInput: primaryAmount !== null ? String(primaryAmount) : '',
+    bodyWeightInput: profile.bodyWeightKg !== null ? String(profile.bodyWeightKg) : '',
+    infusionDurationInput:
+      primaryDose?.infusionDuration !== undefined ? String(primaryDose.infusionDuration) : '',
+    bioavailabilityInput:
+      primaryDose?.bioavailability !== undefined ? String(primaryDose.bioavailability) : '',
+    drafts: observationsToDrafts(profile.observations),
+  };
+}
+
 export function createInitialWorkbenchState(
   persisted: ConcentrationTimeProfile | null,
 ): WorkbenchState {
   if (persisted) {
-    const primaryDose = persisted.dosingEvents[0];
-    const primaryAmount = primaryDose?.amount ?? null;
     return {
       activeStage: 'input-dose',
-      meta: profileToMeta(persisted),
-      doseInput: primaryAmount !== null ? String(primaryAmount) : '',
-      bodyWeightInput: persisted.bodyWeightKg !== null ? String(persisted.bodyWeightKg) : '',
-      infusionDurationInput:
-        primaryDose?.infusionDuration !== undefined ? String(primaryDose.infusionDuration) : '',
-      bioavailabilityInput:
-        primaryDose?.bioavailability !== undefined ? String(primaryDose.bioavailability) : '',
+      ...hydrateInputsFromProfile(persisted),
       flipFlopMode: false,
-      drafts: observationsToDrafts(persisted.observations),
       activePresetId: null,
       activeImport: null,
       selectedModelOverride: null,
@@ -237,19 +245,10 @@ export function createInitialWorkbenchState(
 
 export function createWorkbenchStateFromSnapshot(snapshot: WorkspaceSnapshot): WorkbenchState {
   const { profile, overrides, clinicalDosing } = snapshot;
-  const primaryDose = profile.dosingEvents[0];
-  const primaryAmount = primaryDose?.amount ?? null;
   return {
     activeStage: overrides.activeStage,
-    meta: profileToMeta(profile),
-    doseInput: primaryAmount !== null ? String(primaryAmount) : '',
-    bodyWeightInput: profile.bodyWeightKg !== null ? String(profile.bodyWeightKg) : '',
-    infusionDurationInput:
-      primaryDose?.infusionDuration !== undefined ? String(primaryDose.infusionDuration) : '',
-    bioavailabilityInput:
-      primaryDose?.bioavailability !== undefined ? String(primaryDose.bioavailability) : '',
+    ...hydrateInputsFromProfile(profile),
     flipFlopMode: overrides.flipFlopMode,
-    drafts: observationsToDrafts(profile.observations),
     activePresetId: overrides.activePresetId,
     activeImport: null,
     selectedModelOverride: overrides.selectedModelOverride,

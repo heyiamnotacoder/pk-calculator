@@ -1,41 +1,34 @@
 import {
+  CLINICAL_DOSING_MODES,
+  MM_STANDALONE_PARAM_MODES,
+  MM_VMAX_INPUT_PERIODS,
+  STANDALONE_PARAM_MODES,
   isAdministrationRoute,
   isConcentrationUnit,
   isDoseUnit,
   isPresetId,
   isStructuralModelId,
   isTimeUnit,
-  type AdministrationRoute,
   type ConcentrationTimeProfile,
   type PresetId,
   type ProfileUnits,
   type StructuralModelId,
 } from '../pk';
-import { parseProfilePayload } from '../storage/profileStorage';
+import {
+  isPlainRecord,
+  parseProfilePayload,
+  sanitizeProfileForPersistence,
+} from '../storage/profileStorage';
 import {
   createInitialClinicalDosingState,
   type ClinicalDosingState,
   type ClinicalDosingTextField,
 } from '../ui/workbench/clinicalDosingReducer';
-import { type WorkbenchStageId } from '../ui/workbench/WorkbenchShell';
+import { WORKBENCH_STAGE_IDS, type WorkbenchStageId } from '../ui/workbench/WorkbenchShell';
 import { selectActiveProfile, type WorkbenchState } from '../ui/workbench/workbenchState';
 
 export const SNAPSHOT_FORMAT_ID = 'pk-calculator-workspace-snapshot' as const;
 export const SNAPSHOT_SCHEMA_VERSION = 1 as const;
-
-const WORKBENCH_STAGE_IDS: readonly WorkbenchStageId[] = [
-  'input-dose',
-  'plot-model-id',
-  'parameters-proof',
-  'clinical-dosing',
-];
-
-export interface SnapshotAnalyticalSummary {
-  readonly activeModelId: StructuralModelId | null;
-  readonly activeRoute: AdministrationRoute | null;
-  readonly ncaAucInfDisplay: number | null;
-  readonly ncaClDisplay: number | null;
-}
 
 export interface WorkspaceSnapshotOverrides {
   readonly activeStage: WorkbenchStageId;
@@ -51,26 +44,19 @@ export interface WorkspaceSnapshot {
   readonly profile: ConcentrationTimeProfile;
   readonly overrides: WorkspaceSnapshotOverrides;
   readonly clinicalDosing: ClinicalDosingState;
-  readonly resultsSummary?: SnapshotAnalyticalSummary;
 }
 
 export type ParseWorkspaceSnapshotResult =
   | { readonly ok: true; readonly snapshot: WorkspaceSnapshot }
   | { readonly ok: false; readonly error: string };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isWorkbenchStageId(value: unknown): value is WorkbenchStageId {
-  return (
-    typeof value === 'string' && (WORKBENCH_STAGE_IDS as readonly string[]).includes(value)
-  );
+function isOneOf<T extends string>(value: unknown, allowed: readonly T[]): value is T {
+  return typeof value === 'string' && (allowed as readonly string[]).includes(value);
 }
 
 function parseUnits(raw: unknown, fallback: ProfileUnits): ProfileUnits {
   if (
-    isRecord(raw) &&
+    isPlainRecord(raw) &&
     isTimeUnit(raw.time) &&
     isConcentrationUnit(raw.concentration) &&
     isDoseUnit(raw.dose)
@@ -86,7 +72,7 @@ function parseUnits(raw: unknown, fallback: ProfileUnits): ProfileUnits {
 
 function parseClinicalDosingState(raw: unknown): ClinicalDosingState {
   const defaults = createInitialClinicalDosingState();
-  if (!isRecord(raw)) {
+  if (!isPlainRecord(raw)) {
     return defaults;
   }
 
@@ -97,26 +83,15 @@ function parseClinicalDosingState(raw: unknown): ClinicalDosingState {
   ): boolean => (typeof raw[key] === 'boolean' ? raw[key] : defaults[key]);
   const pickSource = (val: unknown): ClinicalDosingState['sourcePreference'] =>
     val === 'linked' || val === 'standalone' || val === null ? val : null;
-  const pickMode = (val: unknown): ClinicalDosingState['mode'] =>
-    val === 'target-css' ||
-    val === 'peak-trough' ||
-    val === 'dose-adjustment' ||
-    val === 'michaelis-menten'
-      ? val
-      : defaults.mode;
-  const pickParamMode = (val: unknown): ClinicalDosingState['standaloneParamMode'] =>
-    val === 'cl-vd' || val === 'ke-vd' || val === 'thalf-vd' ? val : defaults.standaloneParamMode;
   const pickStyle = (val: unknown): ClinicalDosingState['cssRegimenStyle'] =>
     val === 'intermittent' || val === 'continuous-infusion' ? val : 'intermittent';
-  const pickMmMode = (val: unknown): ClinicalDosingState['mmStandaloneMode'] =>
-    val === 'two-point' || val === 'manual-vmax-km' ? val : defaults.mmStandaloneMode;
-  const pickVmaxPeriod = (val: unknown): ClinicalDosingState['mmVmaxPeriod'] =>
-    val === 'day' || val === 'time-unit' ? val : defaults.mmVmaxPeriod;
 
   return {
     sourcePreference: pickSource(raw.sourcePreference),
-    mode: pickMode(raw.mode),
-    standaloneParamMode: pickParamMode(raw.standaloneParamMode),
+    mode: isOneOf(raw.mode, CLINICAL_DOSING_MODES) ? raw.mode : defaults.mode,
+    standaloneParamMode: isOneOf(raw.standaloneParamMode, STANDALONE_PARAM_MODES)
+      ? raw.standaloneParamMode
+      : defaults.standaloneParamMode,
     standaloneRoute: isAdministrationRoute(raw.standaloneRoute)
       ? raw.standaloneRoute
       : defaults.standaloneRoute,
@@ -146,11 +121,15 @@ function parseClinicalDosingState(raw: unknown): ClinicalDosingState {
     adjustTargetCssInput: pickString('adjustTargetCssInput'),
     includeLoadingBoost: pickBoolean('includeLoadingBoost'),
     mmSourcePreference: pickSource(raw.mmSourcePreference),
-    mmStandaloneMode: pickMmMode(raw.mmStandaloneMode),
+    mmStandaloneMode: isOneOf(raw.mmStandaloneMode, MM_STANDALONE_PARAM_MODES)
+      ? raw.mmStandaloneMode
+      : defaults.mmStandaloneMode,
     mmRoute: isAdministrationRoute(raw.mmRoute) ? raw.mmRoute : defaults.mmRoute,
     mmUnits: parseUnits(raw.mmUnits, defaults.mmUnits),
     mmBodyWeightInput: pickString('mmBodyWeightInput'),
-    mmVmaxPeriod: pickVmaxPeriod(raw.mmVmaxPeriod),
+    mmVmaxPeriod: isOneOf(raw.mmVmaxPeriod, MM_VMAX_INPUT_PERIODS)
+      ? raw.mmVmaxPeriod
+      : defaults.mmVmaxPeriod,
     mmVmaxInput: pickString('mmVmaxInput'),
     mmKmInput: pickString('mmKmInput'),
     mmVdInput: pickString('mmVdInput'),
@@ -173,39 +152,8 @@ function parseClinicalDosingState(raw: unknown): ClinicalDosingState {
   };
 }
 
-function parseResultsSummary(raw: unknown): SnapshotAnalyticalSummary | undefined {
-  if (!isRecord(raw)) {
-    return undefined;
-  }
-  const activeModelId = isStructuralModelId(raw.activeModelId) ? raw.activeModelId : null;
-  const activeRoute = isAdministrationRoute(raw.activeRoute) ? raw.activeRoute : null;
-  const ncaAucInfDisplay =
-    typeof raw.ncaAucInfDisplay === 'number' && Number.isFinite(raw.ncaAucInfDisplay)
-      ? raw.ncaAucInfDisplay
-      : null;
-  const ncaClDisplay =
-    typeof raw.ncaClDisplay === 'number' && Number.isFinite(raw.ncaClDisplay)
-      ? raw.ncaClDisplay
-      : null;
-
-  return {
-    activeModelId,
-    activeRoute,
-    ncaAucInfDisplay,
-    ncaClDisplay,
-  };
-}
-
-export function createWorkspaceSnapshot(
-  state: WorkbenchState,
-  resultsSummary?: SnapshotAnalyticalSummary,
-): WorkspaceSnapshot {
-  const activeProfile = selectActiveProfile(state);
-  const serializableProfile: ConcentrationTimeProfile = {
-    ...activeProfile,
-    observations: activeProfile.observations.filter((obs) => Number.isFinite(obs.time)),
-  };
-
+export function createWorkspaceSnapshot(state: WorkbenchState): WorkspaceSnapshot {
+  const serializableProfile = sanitizeProfileForPersistence(selectActiveProfile(state));
   return {
     format: SNAPSHOT_FORMAT_ID,
     schemaVersion: SNAPSHOT_SCHEMA_VERSION,
@@ -218,7 +166,6 @@ export function createWorkspaceSnapshot(
       showFeatheringOverlay: state.showFeatheringOverlay,
     },
     clinicalDosing: state.clinicalDosing,
-    ...(resultsSummary !== undefined ? { resultsSummary } : {}),
   };
 }
 
@@ -226,12 +173,8 @@ export function createWorkspaceSnapshot(
  * Deterministically serializes the workspace state to formatted JSON with zero
  * non-deterministic timestamps or random identifiers.
  */
-export function serializeWorkspaceSnapshot(
-  state: WorkbenchState,
-  resultsSummary?: SnapshotAnalyticalSummary,
-): string {
-  const snapshot = createWorkspaceSnapshot(state, resultsSummary);
-  return `${JSON.stringify(snapshot, null, 2)}\n`;
+export function serializeWorkspaceSnapshot(state: WorkbenchState): string {
+  return `${JSON.stringify(createWorkspaceSnapshot(state), null, 2)}\n`;
 }
 
 export function parseWorkspaceSnapshot(rawJson: string): ParseWorkspaceSnapshotResult {
@@ -245,7 +188,7 @@ export function parseWorkspaceSnapshot(rawJson: string): ParseWorkspaceSnapshotR
     };
   }
 
-  if (!isRecord(parsed)) {
+  if (!isPlainRecord(parsed)) {
     return {
       ok: false,
       error: 'Snapshot root must be a JSON object.',
@@ -274,9 +217,9 @@ export function parseWorkspaceSnapshot(rawJson: string): ParseWorkspaceSnapshotR
     };
   }
 
-  const rawOverrides = isRecord(parsed.overrides) ? parsed.overrides : {};
+  const rawOverrides = isPlainRecord(parsed.overrides) ? parsed.overrides : {};
   const overrides: WorkspaceSnapshotOverrides = {
-    activeStage: isWorkbenchStageId(rawOverrides.activeStage)
+    activeStage: isOneOf(rawOverrides.activeStage, WORKBENCH_STAGE_IDS)
       ? rawOverrides.activeStage
       : 'input-dose',
     activePresetId: isPresetId(rawOverrides.activePresetId) ? rawOverrides.activePresetId : null,
@@ -290,8 +233,6 @@ export function parseWorkspaceSnapshot(rawJson: string): ParseWorkspaceSnapshotR
         : false,
   };
 
-  const resultsSummary = parseResultsSummary(parsed.resultsSummary);
-
   return {
     ok: true,
     snapshot: {
@@ -300,7 +241,6 @@ export function parseWorkspaceSnapshot(rawJson: string): ParseWorkspaceSnapshotR
       profile,
       overrides,
       clinicalDosing: parseClinicalDosingState(parsed.clinicalDosing),
-      ...(resultsSummary !== undefined ? { resultsSummary } : {}),
     },
   };
 }

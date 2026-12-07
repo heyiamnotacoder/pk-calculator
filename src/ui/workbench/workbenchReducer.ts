@@ -81,7 +81,7 @@ function applyWorkbenchTransition(
 ): WorkbenchState {
   switch (action.type) {
     case 'SELECT_STAGE':
-      return { ...state, activeStage: action.stage };
+      return { ...state, activeStage: action.stage, printReportOpen: false };
 
     case 'IMPORT_RAW_TEXT': {
       const parsed = parseDelimitedTable(action.rawText, action.sourceName);
@@ -367,6 +367,12 @@ function applyWorkbenchTransition(
       return {
         ...state,
         printReportOpen: action.open,
+      };
+
+    case 'TOGGLE_PRINT_REPORT':
+      return {
+        ...state,
+        printReportOpen: !state.printReportOpen,
       };
 
     case 'SET_SNAPSHOT_FEEDBACK':

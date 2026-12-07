@@ -73,6 +73,7 @@ export function App({ storage, exportAdapter }: AppProps) {
         action.type !== 'TOGGLE_FLIP_FLOP_MODE' &&
         action.type !== 'CLINICAL_DOSING' &&
         action.type !== 'SET_PRINT_REPORT_OPEN' &&
+        action.type !== 'TOGGLE_PRINT_REPORT' &&
         action.type !== 'SET_SNAPSHOT_FEEDBACK'
       ) {
         shouldPersistRef.current = true;
@@ -153,21 +154,13 @@ export function App({ storage, exportAdapter }: AppProps) {
   }, [activeExportAdapter, profile, nca, modeling, activeCandidate]);
 
   const handleExportSnapshot = useCallback(() => {
-    const summary = nca
-      ? {
-          activeModelId: activeCandidate?.modelId ?? null,
-          activeRoute: activeCandidate?.route ?? modeling?.routeInference.resolvedRoute ?? null,
-          ncaAucInfDisplay: nca.metrics.aucInf.display,
-          ncaClDisplay: nca.metrics.cl.display,
-        }
-      : undefined;
-    const json = serializeWorkspaceSnapshot(state, summary);
+    const json = serializeWorkspaceSnapshot(state);
     activeExportAdapter.download({
       filename: `pk-snapshot-${sanitizeFilenamePart(profile.subjectId)}.json`,
       mimeType: 'application/json;charset=utf-8',
       content: json,
     });
-  }, [activeExportAdapter, state, profile.subjectId, nca, activeCandidate, modeling]);
+  }, [activeExportAdapter, state, profile.subjectId]);
 
   const handleImportSnapshotText = useCallback(
     (rawJson: string) => {
@@ -184,6 +177,16 @@ export function App({ storage, exportAdapter }: AppProps) {
     [dispatch],
   );
 
+  const handleImportSnapshotError = useCallback(
+    (message: string) => {
+      dispatch({
+        type: 'SET_SNAPSHOT_FEEDBACK',
+        feedback: { kind: 'error', message },
+      });
+    },
+    [dispatch],
+  );
+
   const exportControls: WorkbenchExportControls = useMemo(
     () => ({
       canPrintReport: Boolean(gate.ready && nca),
@@ -191,8 +194,8 @@ export function App({ storage, exportAdapter }: AppProps) {
       snapshotFeedback: state.snapshotFeedback,
       onExportSnapshot: handleExportSnapshot,
       onImportSnapshotText: handleImportSnapshotText,
-      onTogglePrintReport: () =>
-        dispatch({ type: 'SET_PRINT_REPORT_OPEN', open: !state.printReportOpen }),
+      onImportSnapshotError: handleImportSnapshotError,
+      onTogglePrintReport: () => dispatch({ type: 'TOGGLE_PRINT_REPORT' }),
       onDismissSnapshotFeedback: () =>
         dispatch({ type: 'SET_SNAPSHOT_FEEDBACK', feedback: null }),
     }),
@@ -203,6 +206,7 @@ export function App({ storage, exportAdapter }: AppProps) {
       state.snapshotFeedback,
       handleExportSnapshot,
       handleImportSnapshotText,
+      handleImportSnapshotError,
       dispatch,
     ],
   );
@@ -244,12 +248,7 @@ export function App({ storage, exportAdapter }: AppProps) {
       <ThemeProvider storage={activeStorage}>
         <WorkbenchShell
           activeStage={state.activeStage}
-          onSelectStage={(stage) => {
-            if (state.printReportOpen) {
-              dispatch({ type: 'SET_PRINT_REPORT_OPEN', open: false });
-            }
-            dispatch({ type: 'SELECT_STAGE', stage });
-          }}
+          onSelectStage={(stage) => dispatch({ type: 'SELECT_STAGE', stage })}
           profile={profile}
           gate={gate}
           onResetProfile={() => dispatch({ type: 'RESET_PROFILE' })}

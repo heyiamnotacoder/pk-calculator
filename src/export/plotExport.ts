@@ -87,6 +87,12 @@ function resolvePlotPalette(svg: SVGSVGElement, theme: PlotExportTheme): Resolve
   if (typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
     return base;
   }
+  const domTheme =
+    svg.closest('[data-theme]')?.getAttribute('data-theme') ??
+    document.documentElement.getAttribute('data-theme');
+  if (domTheme && domTheme !== theme) {
+    return base;
+  }
   const style = window.getComputedStyle(svg);
   return {
     cardBg: readTokenOrFallback(style, '--md-sys-color-surface-container-lowest', base.cardBg),
