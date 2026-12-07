@@ -26,3 +26,7 @@ export * from './ivInfusionTwoComp';
 export * from './extravascularOneComp';
 export * from './routeInference';
 export * from './modelIdentification';
+export * from './clinicalDosingTypes';
+export * from './linearClinicalParams';
+export * from './linearClinicalDosing';
+export * from './regimenSimulation';
