@@ -432,7 +432,6 @@
   top: 78px;
 }
 
-/* Segmented Pill Controls (Fable 5 expressive track style) */
 .pk-stage-toolbar {
   display: flex;
   align-items: center;
@@ -442,6 +441,10 @@
   margin-bottom: 4px;
 }
 
+/*
+ * Legacy pill track: only the Clinical Dosing mode tablist still uses it, until the Tabs
+ * primitive lands (ADR 0004). Single-select choices use ConnectedButtonGroup instead.
+ */
 .md-segmented {
   display: inline-flex;
   align-items: center;

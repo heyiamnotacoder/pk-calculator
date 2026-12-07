@@ -1,0 +1,96 @@
+/*
+ * M3 Expressive connected button group (small size).
+ * Spec: m3.material.io/components/button-groups/specs
+ *   2px between buttons, fully round outer corners, 8px inner corners,
+ *   the selected button morphs fully round without moving its neighbours.
+ */
+
+.md-connected-group {
+  display: inline-flex;
+  /* Hug the labels even inside column-flex or stretch-aligned parents. */
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  gap: 2px;
+}
+
+.md-connected-group--fill {
+  display: flex;
+  align-self: stretch;
+  width: 100%;
+}
+
+.md-connected-group__button {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 48px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 8px;
+  background-color: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
+  font-family: var(--md-sys-typescale-font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  letter-spacing: 0.00625em;
+  text-align: center;
+  cursor: pointer;
+  isolation: isolate;
+  transition:
+    border-radius var(--md-sys-motion-expressive-fast-spatial),
+    background-color var(--md-sys-motion-expressive-fast-effects),
+    color var(--md-sys-motion-expressive-fast-effects);
+}
+
+.md-connected-group--fill > .md-connected-group__button {
+  flex: 1 1 0;
+}
+
+.md-connected-group__button:first-child {
+  border-start-start-radius: var(--md-sys-shape-corner-full);
+  border-end-start-radius: var(--md-sys-shape-corner-full);
+}
+
+.md-connected-group__button:last-child {
+  border-start-end-radius: var(--md-sys-shape-corner-full);
+  border-end-end-radius: var(--md-sys-shape-corner-full);
+}
+
+.md-connected-group__button[aria-pressed='true'] {
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  cursor: default;
+}
+
+/* State layer: hover 8%, pressed 10% of the content colour. */
+.md-connected-group__button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-color: currentColor;
+  opacity: 0;
+  transition: opacity var(--md-sys-motion-expressive-fast-effects);
+}
+
+.md-connected-group__button:hover::before {
+  opacity: 0.08;
+}
+
+.md-connected-group__button:active::before {
+  opacity: 0.1;
+}
+
+.md-connected-group__button[aria-pressed='true']::before {
+  opacity: 0;
+}
+
+.md-connected-group__button:focus-visible {
+  outline: 3px solid var(--md-sys-color-secondary);
+  outline-offset: 2px;
+  z-index: 1;
+}

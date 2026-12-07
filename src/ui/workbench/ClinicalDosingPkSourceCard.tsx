@@ -1,4 +1,5 @@
-import { ADMINISTRATION_ROUTE_LABELS } from '../../pk';
+import { ADMINISTRATION_ROUTE_LABELS, type DosingSourceKind } from '../../pk';
+import { ConnectedButtonGroup, type ConnectedButtonGroupOption } from '../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../format';
 import { ClinicalDosingStandaloneForm } from './ClinicalDosingStandaloneForm';
 import {
@@ -13,6 +14,11 @@ export interface ClinicalDosingPkSourceCardProps {
   readonly onAction: (action: ClinicalDosingAction) => void;
   readonly onGoToInputStage: () => void;
 }
+
+const SOURCE_OPTIONS: readonly ConnectedButtonGroupOption<DosingSourceKind>[] = [
+  { value: 'linked', label: 'Linked to Fitted Profile' },
+  { value: 'standalone', label: 'Standalone (Manual PK)' },
+];
 
 export function ClinicalDosingPkSourceCard({
   state,
@@ -37,32 +43,13 @@ export function ClinicalDosingPkSourceCard({
         </div>
       </div>
 
-      <div className="md-segmented" role="group" aria-label="Parameter source mode">
-        <button
-          type="button"
-          className={
-            effectiveSource === 'linked'
-              ? 'md-segmented-btn md-segmented-btn-active'
-              : 'md-segmented-btn'
-          }
-          aria-pressed={effectiveSource === 'linked'}
-          onClick={() => onAction({ type: 'SET_SOURCE_PREFERENCE', source: 'linked' })}
-        >
-          Linked to Fitted Profile
-        </button>
-        <button
-          type="button"
-          className={
-            effectiveSource === 'standalone'
-              ? 'md-segmented-btn md-segmented-btn-active'
-              : 'md-segmented-btn'
-          }
-          aria-pressed={effectiveSource === 'standalone'}
-          onClick={() => onAction({ type: 'SET_SOURCE_PREFERENCE', source: 'standalone' })}
-        >
-          Standalone (Manual PK)
-        </button>
-      </div>
+      <ConnectedButtonGroup
+        label="Parameter source mode"
+        options={SOURCE_OPTIONS}
+        value={effectiveSource}
+        onChange={(source) => onAction({ type: 'SET_SOURCE_PREFERENCE', source })}
+        fill
+      />
 
       {effectiveSource === 'linked' && linkedExtraction.status === 'ready' && activeParams && (
         <div className="pk-dosing-linked-summary" data-testid="clinical-dosing-linked-summary">

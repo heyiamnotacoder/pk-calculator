@@ -1,7 +1,5 @@
 import { useId } from 'react';
 import {
-  ADMINISTRATION_ROUTES,
-  ADMINISTRATION_ROUTE_LABELS,
   CONCENTRATION_UNITS,
   DOSE_UNITS,
   isWeightBasedDoseUnit,
@@ -13,7 +11,9 @@ import {
   type StandaloneParameterResolutionResult,
   type TimeUnit,
 } from '../../pk';
+import { ConnectedButtonGroup, type ConnectedButtonGroupOption } from '../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../format';
+import { ADMINISTRATION_ROUTE_CHOICES } from './dosingLabels';
 import {
   getStandaloneDisplayUnits,
   type ClinicalDosingAction,
@@ -28,11 +28,11 @@ export interface ClinicalDosingStandaloneFormProps {
   readonly onAction: (action: ClinicalDosingAction) => void;
 }
 
-const PARAM_MODE_OPTIONS: readonly { readonly id: StandaloneParamMode; readonly label: string }[] = [
-  { id: 'cl-vd', label: 'CL & Vd' },
-  { id: 'ke-vd', label: 'ke & Vd' },
-  { id: 'thalf-vd', label: 't½ & Vd' },
-  { id: 'cl-thalf', label: 'CL & t½' },
+const PARAM_MODE_OPTIONS: readonly ConnectedButtonGroupOption<StandaloneParamMode>[] = [
+  { value: 'cl-vd', label: 'CL & Vd' },
+  { value: 'ke-vd', label: 'ke & Vd' },
+  { value: 'thalf-vd', label: 't½ & Vd' },
+  { value: 'cl-thalf', label: 'CL & t½' },
 ];
 
 export function ClinicalDosingStandaloneForm({
@@ -140,42 +140,24 @@ export function ClinicalDosingStandaloneForm({
 
       <div className="md-field">
         <span className="md-field-label">Administration Route</span>
-        <div className="md-segmented" role="group" aria-label="Standalone Administration Route">
-          {ADMINISTRATION_ROUTES.map((route) => (
-            <button
-              key={route}
-              type="button"
-              className={
-                state.standaloneRoute === route ? 'md-segmented-btn md-segmented-btn-active' : 'md-segmented-btn'
-              }
-              aria-pressed={state.standaloneRoute === route}
-              onClick={() => onAction({ type: 'SET_STANDALONE_ROUTE', route })}
-            >
-              {ADMINISTRATION_ROUTE_LABELS[route]}
-            </button>
-          ))}
-        </div>
+        <ConnectedButtonGroup
+          label="Standalone Administration Route"
+          options={ADMINISTRATION_ROUTE_CHOICES}
+          value={state.standaloneRoute}
+          onChange={(route) => onAction({ type: 'SET_STANDALONE_ROUTE', route })}
+          fill
+        />
       </div>
 
       <div className="md-field">
         <span className="md-field-label">Known PK Parameter Pair</span>
-        <div className="md-segmented" role="group" aria-label="Standalone PK parameterization">
-          {PARAM_MODE_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              className={
-                state.standaloneParamMode === opt.id
-                  ? 'md-segmented-btn md-segmented-btn-active'
-                  : 'md-segmented-btn'
-              }
-              aria-pressed={state.standaloneParamMode === opt.id}
-              onClick={() => onAction({ type: 'SET_STANDALONE_PARAM_MODE', paramMode: opt.id })}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+        <ConnectedButtonGroup
+          label="Standalone PK parameterization"
+          options={PARAM_MODE_OPTIONS}
+          value={state.standaloneParamMode}
+          onChange={(paramMode) => onAction({ type: 'SET_STANDALONE_PARAM_MODE', paramMode })}
+          fill
+        />
       </div>
 
       <div className="pk-dosing-field-grid">

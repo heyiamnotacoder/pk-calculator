@@ -26,3 +26,8 @@ Follow this visual and product-flow specification for all UI work (including V2�
 - **Fonts**: `Plus Jakarta Sans` (tight `-0.035em` expressive display headings) and `JetBrains Mono` (`tabular-nums`) for numeric values, units, tables, and axis ticks.
 - **Shape & Elevation**: Large expressive `28px–32px` container corners with tonal surface separation (zero harsh wireframe borders in dark mode).
 - **Charts**: Keep all scientific plotting in `src/ui/charts/` using D3 scales + React SVG, keep `src/export/plotExport.ts` synchronized with `src/ui/theme/tokens.css`, and preserve `@media print` rules.
+
+## 4. Primitives Layer (ADR 0004)
+- **Compose, never hand-write controls**: Feature components use the primitives in `src/ui/components/`. Never write control markup or control CSS classes inside `src/ui/workbench/`. The legacy `md-segmented` track survives only on the Clinical Dosing mode tablist until a Tabs primitive replaces it; do not reuse it.
+- **Single-select choices** of 2–5 short options use `ConnectedButtonGroup` (M3 Expressive connected button group: 2px gaps, fully round outer corners, 8px inner corners, the selected button morphs fully round). It hugs its content by default; pass `fill` only when it should span its container with equal segments.
+- **A missing primitive is a new primitive**: if a feature needs a control the layer lacks, add it to `src/ui/components/` with its own test file, rather than styling one inline.

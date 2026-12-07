@@ -1,6 +1,8 @@
 import { useId } from 'react';
+import { ConnectedButtonGroup } from '../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../format';
 import { ClinicalDosingAdjustmentFields } from './ClinicalDosingAdjustmentFields';
+import { REGIMEN_STYLE_OPTIONS } from './dosingLabels';
 import {
   getStandaloneDisplayUnits,
   type ClinicalDosingAction,
@@ -63,36 +65,13 @@ export function ClinicalDosingQueryCard({
           {!isExtravascular && (
             <div className="md-field">
               <span className="md-field-label">Regimen Type</span>
-              <div className="md-segmented" role="group" aria-label="Target Css regimen type">
-                <button
-                  type="button"
-                  className={
-                    effectiveCssRegimenStyle === 'intermittent'
-                      ? 'md-segmented-btn md-segmented-btn-active'
-                      : 'md-segmented-btn'
-                  }
-                  aria-pressed={effectiveCssRegimenStyle === 'intermittent'}
-                  onClick={() =>
-                    onAction({ type: 'SET_CSS_REGIMEN_STYLE', style: 'intermittent' })
-                  }
-                >
-                  Intermittent Dosing
-                </button>
-                <button
-                  type="button"
-                  className={
-                    effectiveCssRegimenStyle === 'continuous-infusion'
-                      ? 'md-segmented-btn md-segmented-btn-active'
-                      : 'md-segmented-btn'
-                  }
-                  aria-pressed={effectiveCssRegimenStyle === 'continuous-infusion'}
-                  onClick={() =>
-                    onAction({ type: 'SET_CSS_REGIMEN_STYLE', style: 'continuous-infusion' })
-                  }
-                >
-                  Continuous IV Infusion
-                </button>
-              </div>
+              <ConnectedButtonGroup
+                label="Target Css regimen type"
+                options={REGIMEN_STYLE_OPTIONS}
+                value={effectiveCssRegimenStyle}
+                onChange={(style) => onAction({ type: 'SET_CSS_REGIMEN_STYLE', style })}
+                fill
+              />
             </div>
           )}
 

@@ -4,7 +4,13 @@ import {
   type NcaResult,
   type TrapezoidalRule,
 } from '../../pk';
+import { ConnectedButtonGroup, type ConnectedButtonGroupOption } from '../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../format';
+
+const TRAPEZOIDAL_RULE_OPTIONS: readonly ConnectedButtonGroupOption<TrapezoidalRule>[] = [
+  { value: 'linear-up-log-down', label: 'Linear-Up / Log-Down' },
+  { value: 'linear', label: 'Linear Trapezoidal' },
+];
 
 export interface NcaSummaryPanelProps {
   readonly nca: NcaResult;
@@ -151,32 +157,12 @@ export function NcaSummaryPanel({
 
         {onChangeTrapezoidalRule && (
           <div className="pk-nca-controls">
-            <div className="md-segmented" role="group" aria-label="Trapezoidal Rule">
-              <button
-                type="button"
-                aria-pressed={activeRule === 'linear-up-log-down'}
-                className={
-                  activeRule === 'linear-up-log-down'
-                    ? 'md-segmented-btn md-segmented-btn-active'
-                    : 'md-segmented-btn'
-                }
-                onClick={() => onChangeTrapezoidalRule('linear-up-log-down')}
-              >
-                Linear-Up / Log-Down
-              </button>
-              <button
-                type="button"
-                aria-pressed={activeRule === 'linear'}
-                className={
-                  activeRule === 'linear'
-                    ? 'md-segmented-btn md-segmented-btn-active'
-                    : 'md-segmented-btn'
-                }
-                onClick={() => onChangeTrapezoidalRule('linear')}
-              >
-                Linear Trapezoidal
-              </button>
-            </div>
+            <ConnectedButtonGroup
+              label="Trapezoidal Rule"
+              options={TRAPEZOIDAL_RULE_OPTIONS}
+              value={activeRule}
+              onChange={onChangeTrapezoidalRule}
+            />
           </div>
         )}
       </div>

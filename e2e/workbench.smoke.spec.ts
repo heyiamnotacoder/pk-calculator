@@ -120,6 +120,14 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     // Verify Direct Clinical Dosing route from Landing Page works in one click
     await page.getByRole('button', { name: /direct clinical dosing/i }).click();
     await expect(page.getByTestId('clinical-dosing-standalone-form')).toBeVisible();
+
+    // Connected button groups end at their last button: no empty track tail (ADR 0004)
+    const sourceGroup = page.getByRole('group', { name: 'Parameter source mode' });
+    const groupBox = await sourceGroup.boundingBox();
+    const lastButtonBox = await sourceGroup.getByRole('button').last().boundingBox();
+    expect(groupBox && lastButtonBox).toBeTruthy();
+    expect(Math.abs(groupBox!.x + groupBox!.width - (lastButtonBox!.x + lastButtonBox!.width))).toBeLessThan(1);
+
     await page.getByRole('navigation', { name: /workbench stages/i })
       .getByRole('button', { name: /input & dose/i })
       .click();

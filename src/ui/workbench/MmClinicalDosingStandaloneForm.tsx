@@ -1,7 +1,5 @@
 import { useId } from 'react';
 import {
-  ADMINISTRATION_ROUTES,
-  ADMINISTRATION_ROUTE_LABELS,
   CONCENTRATION_UNITS,
   DOSE_UNITS,
   isWeightBasedDoseUnit,
@@ -9,10 +7,13 @@ import {
   type ConcentrationUnit,
   type DoseUnit,
   type MmParameterResolutionResult,
+  type MmStandaloneParamMode,
   type ResolvedMmPkParameters,
   type TimeUnit,
 } from '../../pk';
+import { ConnectedButtonGroup, type ConnectedButtonGroupOption } from '../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../format';
+import { ADMINISTRATION_ROUTE_CHOICES } from './dosingLabels';
 import { MmStandaloneParameterInputs } from './MmStandaloneParameterInputs';
 import {
   getMmStandaloneDisplayUnits,
@@ -26,6 +27,11 @@ export interface MmClinicalDosingStandaloneFormProps {
   readonly resolution: MmParameterResolutionResult | null;
   readonly onAction: (action: ClinicalDosingAction) => void;
 }
+
+const MM_STANDALONE_MODE_OPTIONS: readonly ConnectedButtonGroupOption<MmStandaloneParamMode>[] = [
+  { value: 'two-point', label: '2-Point Estimator (Phenytoin)' },
+  { value: 'manual-vmax-km', label: 'Manual (Vmax, Km, Vd)' },
+];
 
 export function MmClinicalDosingStandaloneForm({
   state,
@@ -41,36 +47,13 @@ export function MmClinicalDosingStandaloneForm({
     <div className="pk-dosing-standalone-form" data-testid="mm-dosing-standalone-form">
       <div className="md-field">
         <span className="md-field-label">Parameter Input Method</span>
-        <div
-          className="md-segmented"
-          role="group"
-          aria-label="Michaelis–Menten standalone input mode"
-        >
-          <button
-            type="button"
-            className={
-              state.mmStandaloneMode === 'two-point'
-                ? 'md-segmented-btn md-segmented-btn-active'
-                : 'md-segmented-btn'
-            }
-            aria-pressed={state.mmStandaloneMode === 'two-point'}
-            onClick={() => onAction({ type: 'SET_MM_STANDALONE_MODE', mode: 'two-point' })}
-          >
-            2-Point Estimator (Phenytoin)
-          </button>
-          <button
-            type="button"
-            className={
-              state.mmStandaloneMode === 'manual-vmax-km'
-                ? 'md-segmented-btn md-segmented-btn-active'
-                : 'md-segmented-btn'
-            }
-            aria-pressed={state.mmStandaloneMode === 'manual-vmax-km'}
-            onClick={() => onAction({ type: 'SET_MM_STANDALONE_MODE', mode: 'manual-vmax-km' })}
-          >
-            Manual (Vmax, Km, Vd)
-          </button>
-        </div>
+        <ConnectedButtonGroup
+          label="Michaelis–Menten standalone input mode"
+          options={MM_STANDALONE_MODE_OPTIONS}
+          value={state.mmStandaloneMode}
+          onChange={(mode) => onAction({ type: 'SET_MM_STANDALONE_MODE', mode })}
+          fill
+        />
       </div>
 
       <div className="pk-dosing-units-grid">
@@ -159,27 +142,13 @@ export function MmClinicalDosingStandaloneForm({
 
       <div className="md-field">
         <span className="md-field-label">Administration Route</span>
-        <div
-          className="md-segmented"
-          role="group"
-          aria-label="Michaelis–Menten Administration Route"
-        >
-          {ADMINISTRATION_ROUTES.map((route) => (
-            <button
-              key={route}
-              type="button"
-              className={
-                state.mmRoute === route
-                  ? 'md-segmented-btn md-segmented-btn-active'
-                  : 'md-segmented-btn'
-              }
-              aria-pressed={state.mmRoute === route}
-              onClick={() => onAction({ type: 'SET_MM_ROUTE', route })}
-            >
-              {ADMINISTRATION_ROUTE_LABELS[route]}
-            </button>
-          ))}
-        </div>
+        <ConnectedButtonGroup
+          label="Michaelis–Menten Administration Route"
+          options={ADMINISTRATION_ROUTE_CHOICES}
+          value={state.mmRoute}
+          onChange={(route) => onAction({ type: 'SET_MM_ROUTE', route })}
+          fill
+        />
       </div>
 
       <MmStandaloneParameterInputs

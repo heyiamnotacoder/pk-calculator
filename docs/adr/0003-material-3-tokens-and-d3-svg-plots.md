@@ -1,5 +1,7 @@
 # 0003: Tailwind CSS v4, Expressive Scientific Instrument Tokens, and D3/SVG Plotting
 
+> Partly superseded by [0004](./0004-own-m3-expressive-primitives.md): controls now come from the `src/ui/components/` primitives layer. D3/SVG plotting and the token file stand.
+
 The UI pairs **Tailwind CSS v4** (`@tailwindcss/vite`) and **Lucide** icons with an expressive, tonal CSS custom-property design system (Porcelain Light and Obsidian Dark themes with bundled local `Plus Jakarta Sans` and `JetBrains Mono` typography), while rendering all pharmacokinetic plots using D3 scales with React SVG rather than a general-purpose dashboard chart wrapper.
 
 ## Considered Options
