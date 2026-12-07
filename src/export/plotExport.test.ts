@@ -46,7 +46,7 @@ describe('plotExport (Seam 1 — Standalone Vector SVG & High-DPI PNG)', () => {
     expect(result.markup).toContain('height="340"');
     expect(result.markup).toContain('data-export-background="true"');
     expect(result.markup).not.toContain('var(--');
-    expect(result.markup).toContain('#006874');
+    expect(result.markup).toContain('#6750a4');
   });
 
   it('strips transient hover crosshairs and interactive hit-test rectangles from exported SVG markup', () => {

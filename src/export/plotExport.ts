@@ -37,40 +37,40 @@ interface ResolvedPlotPalette {
 
 const LIGHT_PALETTE: ResolvedPlotPalette = {
   cardBg: '#ffffff',
-  plotBg: '#f5fafb',
-  onSurface: '#171d1e',
-  onSurfaceVariant: '#3f484a',
-  outline: '#6f797a',
-  gridMajor: 'rgba(63, 72, 74, 0.16)',
-  gridMinor: 'rgba(63, 72, 74, 0.07)',
-  linear: '#006874',
-  semiLog: '#41518c',
-  fitted: '#0c7c59',
-  featherDist: '#c2590a',
-  terminal: '#b52b54',
-  blq: '#9a5b13',
-  excluded: '#6f797a',
-  fontSans: 'Inter, Roboto, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif',
-  fontMono: 'JetBrains Mono, SF Mono, Roboto Mono, ui-monospace, Menlo, monospace',
+  plotBg: '#f7f2fa',
+  onSurface: '#1d1b20',
+  onSurfaceVariant: '#49454f',
+  outline: '#79747e',
+  gridMajor: 'rgba(29, 27, 32, 0.09)',
+  gridMinor: 'rgba(29, 27, 32, 0.04)',
+  linear: '#6750a4',
+  semiLog: '#4f46e5',
+  fitted: '#0f766e',
+  featherDist: '#c26a0a',
+  terminal: '#b3265e',
+  blq: '#9a5b00',
+  excluded: '#79747e',
+  fontSans: 'Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif',
+  fontMono: 'JetBrains Mono, SF Mono, ui-monospace, Menlo, monospace',
 };
 
 const DARK_PALETTE: ResolvedPlotPalette = {
-  cardBg: '#090f10',
-  plotBg: '#0e1415',
-  onSurface: '#dee3e5',
-  onSurfaceVariant: '#bfc8ca',
-  outline: '#899294',
-  gridMajor: 'rgba(191, 200, 202, 0.16)',
-  gridMinor: 'rgba(191, 200, 202, 0.06)',
-  linear: '#82d3e0',
-  semiLog: '#b4c5ff',
-  fitted: '#6ee7b7',
-  featherDist: '#f5a65b',
-  terminal: '#ff8fab',
-  blq: '#f2b872',
-  excluded: '#899294',
-  fontSans: 'Inter, Roboto, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif',
-  fontMono: 'JetBrains Mono, SF Mono, Roboto Mono, ui-monospace, Menlo, monospace',
+  cardBg: '#1d1b20',
+  plotBg: '#18161c',
+  onSurface: '#e6e0e9',
+  onSurfaceVariant: '#cac4d0',
+  outline: '#938f99',
+  gridMajor: 'rgba(230, 224, 233, 0.08)',
+  gridMinor: 'rgba(230, 224, 233, 0.032)',
+  linear: '#d0bcff',
+  semiLog: '#a5b4fc',
+  fitted: '#7ee2b8',
+  featherDist: '#fcd34d',
+  terminal: '#f48fb1',
+  blq: '#fcd34d',
+  excluded: '#938f99',
+  fontSans: 'Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif',
+  fontMono: 'JetBrains Mono, SF Mono, ui-monospace, Menlo, monospace',
 };
 
 function readTokenOrFallback(
@@ -209,7 +209,9 @@ export function serializeStandaloneSvg(
   }
 
   // Strip interactive-only transient overlays so exported figures stay publication-clean
-  const transientNodes = clone.querySelectorAll('.pk-plot-crosshair, .pk-regimen-hit-area');
+  const transientNodes = clone.querySelectorAll(
+    '.pk-plot-crosshair, .pk-regimen-hit-area, .pk-plot-area-fill, .pk-plot-area-gradient',
+  );
   transientNodes.forEach((node) => node.remove());
 
   const styleEl = document.createElementNS('http://www.w3.org/2000/svg', 'style');

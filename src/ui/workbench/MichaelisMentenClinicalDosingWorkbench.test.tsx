@@ -9,7 +9,7 @@ describe('V1.8 Clinical Dosing (Michaelis–Menten Target-to-Dose) Workbench (Se
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     // Load 1-Comp Michaelis–Menten preset (Vmax = 80 mg/h = 1920 mg/day, Km = 4 mg/L, Vd = 40 L)
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
@@ -57,7 +57,7 @@ describe('V1.8 Clinical Dosing (Michaelis–Menten Target-to-Dose) Workbench (Se
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     // Jump straight to Clinical Dosing on blank workbench -> Michaelis–Menten tab
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
@@ -129,7 +129,7 @@ describe('V1.8 Clinical Dosing (Michaelis–Menten Target-to-Dose) Workbench (Se
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
     await user.click(screen.getByRole('tab', { name: /michaelis–menten/i }));

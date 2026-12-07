@@ -1,4 +1,4 @@
-/* V1.3 Non-Compartmental Analysis (NCA), Terminal Phase Plot & Interactive Controls */
+/* Non-Compartmental Analysis (NCA), Terminal Phase Plot & Open Dot-Coded Metrics */
 
 .pk-plot-terminal-line {
   stroke: var(--pk-plot-terminal);
@@ -16,7 +16,7 @@
   fill: none;
   stroke: var(--pk-plot-terminal);
   stroke-width: 1.75;
-  opacity: 0.72;
+  opacity: 0.78;
 }
 
 .pk-legend-swatch-terminal {
@@ -41,7 +41,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
 }
 
 .pk-terminal-bar {
@@ -51,10 +51,10 @@
   flex-wrap: wrap;
   gap: 10px;
   padding: 10px 14px;
-  margin-bottom: 14px;
-  border-radius: var(--md-sys-shape-corner-medium);
-  background-color: var(--md-sys-color-surface-container-low);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  margin-bottom: 16px;
+  border-radius: 14px;
+  background-color: var(--pk-surface-well);
+  border: 1px solid var(--pk-hairline);
 }
 
 .pk-terminal-bar-meta {
@@ -65,95 +65,39 @@
 }
 
 .pk-meta-pill-auto {
-  background-color: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
+  background-color: var(--pk-kinetic-container);
+  color: var(--pk-on-kinetic-container);
 }
 
 .pk-meta-pill-manual {
-  background-color: var(--pk-plot-terminal-container);
-  color: var(--pk-plot-on-terminal-container);
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
 }
 
 .pk-terminal-stats {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--md-sys-color-on-surface-variant);
+  font-family: var(--md-sys-typescale-font-mono);
   font-variant-numeric: tabular-nums;
 }
 
+/* Warm Amber Clinical Caution Banner (distinct from hard errors) */
 .pk-nca-warnings {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 12px 14px;
-  margin-bottom: 14px;
-  border-radius: var(--md-sys-shape-corner-medium);
-  background-color: var(--md-sys-color-error-container);
-  color: var(--md-sys-color-on-error-container);
-  font-size: 0.82rem;
+  padding: 12px 15px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  background-color: var(--pk-caution-container);
+  color: var(--pk-on-caution-container);
+  border: 1px solid var(--pk-caution-border);
+  font-size: 0.81rem;
+  line-height: 1.45;
 }
 
 .pk-nca-warning-item {
   margin: 0;
-}
-
-.pk-nca-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-  gap: 12px;
-}
-
-.pk-nca-metric-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
-  border-radius: var(--md-sys-shape-corner-medium);
-  background-color: var(--md-sys-color-surface-container-low);
-  border: 1px solid var(--md-sys-color-outline-variant);
-}
-
-.pk-nca-metric-tile-warning {
-  background-color: var(--md-sys-color-error-container);
-  color: var(--md-sys-color-on-error-container);
-  border-color: var(--md-sys-color-error);
-}
-
-.pk-nca-metric-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.pk-nca-metric-symbol {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--md-sys-color-primary);
-}
-
-.pk-nca-metric-tile-warning .pk-nca-metric-symbol,
-.pk-nca-metric-tile-warning .pk-nca-metric-unit,
-.pk-nca-metric-tile-warning .pk-nca-metric-name {
-  color: var(--md-sys-color-on-error-container);
-}
-
-.pk-nca-metric-unit {
-  font-size: 0.72rem;
-  font-family: var(--md-sys-typescale-font-mono);
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.pk-nca-metric-value {
-  font-size: 1.15rem;
-  font-weight: 600;
-  font-family: var(--md-sys-typescale-font-mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-
-.pk-nca-metric-name {
-  font-size: 0.74rem;
-  color: var(--md-sys-color-on-surface-variant);
 }
 
 .pk-obs-badge-terminal {
@@ -163,6 +107,6 @@
 
 .pk-mono-cell {
   font-family: var(--md-sys-typescale-font-mono);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-variant-numeric: tabular-nums;
 }

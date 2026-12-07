@@ -198,15 +198,15 @@
     --md-sys-color-on-surface-variant: #374042;
     --md-sys-color-outline: #5c6668;
     --md-sys-color-outline-variant: #c4cdd0;
-    --pk-plot-linear: #006874;
-    --pk-plot-semilog: #41518c;
-    --pk-plot-fitted: #0c7c59;
-    --pk-plot-feather-dist: #c2590a;
-    --pk-plot-terminal: #b52b54;
-    --pk-plot-blq: #9a5b13;
-    --pk-plot-excluded: #6f797a;
-    --pk-plot-grid-major: rgba(63, 72, 74, 0.16);
-    --pk-plot-grid-minor: rgba(63, 72, 74, 0.07);
+    --pk-plot-linear: #6750a4;
+    --pk-plot-semilog: #4f46e5;
+    --pk-plot-fitted: #0f766e;
+    --pk-plot-feather-dist: #c26a0a;
+    --pk-plot-terminal: #b3265e;
+    --pk-plot-blq: #9a5b00;
+    --pk-plot-excluded: #79747e;
+    --pk-plot-grid-major: rgba(29, 27, 32, 0.14);
+    --pk-plot-grid-minor: rgba(29, 27, 32, 0.06);
   }
 
   * {

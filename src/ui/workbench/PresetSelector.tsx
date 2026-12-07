@@ -1,3 +1,4 @@
+import { FlaskConical } from 'lucide-react';
 import { TEXTBOOK_PRESETS, type PresetId } from '../../pk';
 
 export interface PresetSelectorProps {
@@ -11,15 +12,17 @@ export function PresetSelector({ activePresetId, onSelectPreset }: PresetSelecto
     : undefined;
 
   return (
-    <div className="md-surface-card pk-presets-card">
-      <div className="pk-card-header pk-presets-header">
-        <div>
-          <h2 className="pk-card-title">Textbook Verification Presets</h2>
-          <p className="pk-card-description">
-            Load a classic single-dose Concentration–Time Profile in one click to verify plotting
-            and kinetic curvature.
+    <div className="pk-presets-footer-strip">
+      <div className="flex flex-col gap-1">
+        <span className="pk-presets-footer-label flex items-center gap-2">
+          <FlaskConical size={14} strokeWidth={2.1} aria-hidden="true" />
+          Need sample data? Load a verification preset:
+        </span>
+        {activePreset && (
+          <p className="m-0 text-xs text-[var(--md-sys-color-on-surface-variant)]" data-testid="active-preset-summary">
+            <strong>{activePreset.name}:</strong> {activePreset.summary}
           </p>
-        </div>
+        )}
       </div>
 
       <div
@@ -34,9 +37,7 @@ export function PresetSelector({ activePresetId, onSelectPreset }: PresetSelecto
               key={preset.id}
               type="button"
               aria-pressed={isSelected}
-              className={
-                isSelected ? 'md-chip md-chip-selected' : 'md-chip'
-              }
+              className={isSelected ? 'md-chip md-chip-selected' : 'md-chip'}
               onClick={() => onSelectPreset(preset.id)}
               title={preset.summary}
             >
@@ -45,12 +46,6 @@ export function PresetSelector({ activePresetId, onSelectPreset }: PresetSelecto
           );
         })}
       </div>
-
-      {activePreset && (
-        <p className="pk-helper-note" data-testid="active-preset-summary">
-          <strong>{activePreset.name}:</strong> {activePreset.summary}
-        </p>
-      )}
     </div>
   );
 }

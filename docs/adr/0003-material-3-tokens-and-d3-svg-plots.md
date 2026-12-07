@@ -1,13 +1,15 @@
-# 0003: Material Design 3 Token System and Custom D3/SVG Scientific Plotting
+# 0003: Tailwind CSS v4, Expressive Scientific Instrument Tokens, and D3/SVG Plotting
 
-The UI implements Google's Material Design 3 specification directly via M3 tonal design tokens (light and dark surfaces, elevation, typography, and shape scales) paired with accessible React primitives, and renders all pharmacokinetic plots using D3 scales with React SVG rather than a general-purpose dashboard chart wrapper.
+The UI pairs **Tailwind CSS v4** (`@tailwindcss/vite`) and **Lucide** icons with an expressive, tonal CSS custom-property design system (Porcelain Light and Obsidian Dark themes with bundled local `Plus Jakarta Sans` and `JetBrains Mono` typography), while rendering all pharmacokinetic plots using D3 scales with React SVG rather than a general-purpose dashboard chart wrapper.
 
 ## Considered Options
 
-- **`@mui/material` + Recharts**: Faster initial component scaffolding, but MUI defaults heavily toward Material 2 styling requiring extensive overrides, and Recharts lacks robust scientific semi-log axis handling, feathered residual overlays, and point-level click-to-toggle interactions.
-- **Direct M3 tokens + D3/SVG scientific plotting (chosen)**: Authentic Material Design 3 appearance, zero bundle bloat, exact control over logarithmic scales, interactive Observation toggling (outlier / Terminal Phase), feathered peeling overlays, residual subplots, and clean vector SVG / high-DPI PNG export.
+- **`@mui/material` + Recharts**: Heavy default Material 2 styling requiring extensive overrides, and Recharts lacks robust scientific semi-log axis handling, feathered residual overlays, and point-level click-to-toggle interactions.
+- **Hand-rolled strict Material 3 CSS only**: Lightweight, but lacked rapid utility composition, icon primitives, and visual warmth/depth for dense scientific multi-pane workflows.
+- **Tailwind CSS v4 + Expressive Scientific Instrument tokens + Lucide + D3/SVG plotting (chosen)**: Zero runtime CSS-in-JS overhead, crisp local typography, expressive 2-pane tactile instrument layout (floating pill stage dock, sticky control & KaTeX equation dock beside wide visualization canvases), distinct semantic tiers (kinetic mint, iris-indigo primary, rose terminal slope, amber clinical caution vs. crimson error), and exact D3/SVG control over semi-log scales, AUC gradients, synchronized hover crosshairs, and standalone vector SVG / high-DPI PNG export.
 
 ## Consequences
 
-- UI components must maintain consistent M3 accessibility (focus rings, ARIA roles, keyboard navigation) across custom primitives or lightweight headless primitives.
-- Chart rendering is a first-class modular layer (`src/ui/charts/`) decoupled from the pure PK computation engine (`src/pk/`).
+- UI tokens live in `src/ui/theme/tokens.css` and are kept synchronized with `src/export/plotExport.ts` so exported SVGs/PNGs remain theme-accurate without unresolved CSS variables.
+- Chart rendering remains a first-class modular layer (`src/ui/charts/`) strictly decoupled from the pure PK computation engine (`src/pk/`).
+- Future milestones (V2–V5) must follow `.agents/rules/frontend-design-system.md` to preserve visual consistency across stages.

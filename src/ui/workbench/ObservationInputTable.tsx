@@ -1,4 +1,5 @@
 import { useMemo, type Dispatch } from 'react';
+import { ArrowUpDown, Plus, Table2, Trash2 } from 'lucide-react';
 import {
   resolveBlqPolicy,
   type ConcentrationTimeProfile,
@@ -39,26 +40,31 @@ export function ObservationInputTable({
     <div className="md-surface-card">
       <div className="pk-card-header">
         <div>
-          <h2 className="pk-card-title">Concentration–Time Profile Observations</h2>
+          <h2 className="pk-card-title flex items-center gap-2">
+            <Table2 size={16} strokeWidth={2.2} className="text-[var(--md-sys-color-primary)]" aria-hidden="true" />
+            Concentration–Time Profile Observations
+          </h2>
           <p className="pk-card-description">
-            Type numeric concentrations or enter BLQ / &lt;LLOQ / 0. At least 3 positive non-BLQ
-            Observations unlock plotting.
+            Enter numeric concentrations or BLQ / &lt;LLOQ / 0. Three positive Observations unlock
+            plotting.
           </p>
         </div>
         <div className="pk-table-actions">
           <button
             type="button"
-            className="md-btn md-btn-text"
+            className="md-btn md-btn-text md-btn-sm"
             onClick={() => dispatch({ type: 'SORT_OBSERVATIONS' })}
           >
+            <ArrowUpDown size={13} aria-hidden="true" />
             Sort by time
           </button>
           <button
             type="button"
-            className="md-btn md-btn-tonal"
+            className="md-btn md-btn-tonal md-btn-sm"
             onClick={() => dispatch({ type: 'ADD_OBSERVATION' })}
           >
-            + Add observation
+            <Plus size={14} aria-hidden="true" />
+            Add observation
           </button>
         </div>
       </div>
@@ -190,7 +196,7 @@ export function ObservationInputTable({
                         title="Insert observation below"
                         onClick={() => dispatch({ type: 'ADD_OBSERVATION', afterId: draft.id })}
                       >
-                        +
+                        <Plus size={14} aria-hidden="true" />
                       </button>
                       <button
                         type="button"
@@ -199,7 +205,7 @@ export function ObservationInputTable({
                         title="Delete observation"
                         onClick={() => dispatch({ type: 'DELETE_OBSERVATION', id: draft.id })}
                       >
-                        ×
+                        <Trash2 size={14} aria-hidden="true" />
                       </button>
                     </div>
                   </td>

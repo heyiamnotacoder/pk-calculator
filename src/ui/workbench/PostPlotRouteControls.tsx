@@ -28,6 +28,7 @@ export interface PostPlotRouteControlsProps {
   readonly activeCandidate: ModelCandidateResult | null;
   readonly timeUnit: TimeUnit;
   readonly inputs: PostPlotControlInputs;
+  readonly embedded?: boolean;
   readonly dispatch: Dispatch<WorkbenchAction>;
 }
 
@@ -36,6 +37,7 @@ export function PostPlotRouteControls({
   activeCandidate,
   timeUnit,
   inputs,
+  embedded = false,
   dispatch,
 }: PostPlotRouteControlsProps) {
   const tInfInputId = useId();
@@ -67,7 +69,11 @@ export function PostPlotRouteControls({
 
   return (
     <aside
-      className="md-surface-card pk-post-plot-card"
+      className={
+        embedded
+          ? 'pk-post-plot-card pk-post-plot-embedded'
+          : 'md-surface-card pk-post-plot-card'
+      }
       aria-label="Post-plot Administration Route and Dosing Controls"
       data-testid="post-plot-route-controls"
     >

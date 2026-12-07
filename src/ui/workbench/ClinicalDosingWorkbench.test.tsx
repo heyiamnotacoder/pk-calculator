@@ -9,7 +9,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     // Load 1-Comp IV Bolus preset (CL = 3.75 L/h, Vd = 25 L, ke = 0.15 h^-1, t1/2 = 4.62 h)
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
@@ -76,7 +76,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     // Jump straight to Clinical Dosing on a blank workbench (no Concentration–Time Profile uploaded)
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
@@ -132,7 +132,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /1-comp oral/i }));
@@ -156,7 +156,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /michaelis–menten/i }));

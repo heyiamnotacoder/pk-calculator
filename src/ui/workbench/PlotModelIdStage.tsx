@@ -1,4 +1,5 @@
 import { useMemo, useState, type Dispatch } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import {
   isManualModelOverride,
   selectActiveFeathering,
@@ -16,10 +17,8 @@ import { CompartmentalParametersPanel } from './CompartmentalParametersPanel';
 import { ModelIdentificationPanel } from './ModelIdentificationPanel';
 import { NcaSummaryPanel } from './NcaSummaryPanel';
 import { ObservationControlsTable } from './ObservationControlsTable';
-import {
-  PostPlotRouteControls,
-  type PostPlotControlInputs,
-} from './PostPlotRouteControls';
+import { PlotInstrumentDock } from './PlotInstrumentDock';
+import { type PostPlotControlInputs } from './PostPlotRouteControls';
 import { type WorkbenchAction } from './workbenchReducer';
 
 type PlotViewLayout = 'dual' | 'linear' | 'semi-log';
@@ -67,6 +66,7 @@ export function PlotModelIdStage({
 }: PlotModelIdStageProps) {
   const [layout, setLayout] = useState<PlotViewLayout>('dual');
   const [clickMode, setClickMode] = useState<PlotInteractionMode>('outlier');
+  const [syncedHoverId, setSyncedHoverId] = useState<string | null>(null);
 
   const { modeling, activeCandidate, modelOverride, showFeatheringOverlay, postPlotInputs } =
     modelingContext;
@@ -109,12 +109,13 @@ export function PlotModelIdStage({
             <li key={issue.code}>{issue.message}</li>
           ))}
         </ul>
-        <div className="pk-table-actions" style={{ marginTop: 16 }}>
+        <div className="pk-table-actions mt-4">
           <button
             type="button"
             className="md-btn md-btn-filled"
             onClick={() => dispatch({ type: 'SELECT_STAGE', stage: 'input-dose' })}
           >
+            <ArrowLeft size={14} aria-hidden="true" />
             Return to Input &amp; Dose
           </button>
           {hasExcludedObservations && (
@@ -134,89 +135,98 @@ export function PlotModelIdStage({
   const isManualOverride = isManualModelOverride(modeling, activeCandidate, modelOverride);
 
   return (
-    <section className="pk-stack" aria-label="Plot and Model Identification">
-      <div className="pk-stage-toolbar">
-        <div>
-          <h2 className="pk-card-title">Interactive Concentration–Time Plots</h2>
-          <p className="pk-card-description">
-            Inspect Linear and Semi-Log curvature across {gate.activeObservationCount} active
-            Observations ({profile.subjectId}). Click any Observation on either plot to{' '}
-            {clickMode === 'terminal'
-              ? 'override Terminal Phase membership.'
-              : 'exclude or re-include it as an outlier.'}
-          </p>
-        </div>
+    <section className="pk-stage2-instrument-layout" aria-label="Plot and Model Identification">
+      <PlotInstrumentDock
+        profile={profile}
+        nca={nca}
+        modeling={modeling}
+        activeCandidate={activeCandidate}
+        postPlotInputs={postPlotInputs}
+        dispatch={dispatch}
+      />
 
-        <div className="pk-toolbar-controls">
-          <div className="md-segmented" role="group" aria-label="Plot click mode">
-            <button
-              type="button"
-              aria-pressed={clickMode === 'outlier'}
-              className={
-                clickMode === 'outlier'
-                  ? 'md-segmented-btn md-segmented-btn-active'
-                  : 'md-segmented-btn'
-              }
-              onClick={() => setClickMode('outlier')}
-            >
-              Toggle Outlier
-            </button>
-            <button
-              type="button"
-              aria-pressed={clickMode === 'terminal'}
-              className={
-                clickMode === 'terminal'
-                  ? 'md-segmented-btn md-segmented-btn-active'
-                  : 'md-segmented-btn'
-              }
-              onClick={() => setClickMode('terminal')}
-            >
-              Toggle Terminal Phase
-            </button>
+      <div className="pk-stack">
+        <div className="pk-stage-toolbar">
+          <div>
+            <h2 className="pk-card-title">Interactive Concentration–Time Plots</h2>
+            <p className="pk-card-description">
+              Inspect Linear and Semi-Log curvature across {gate.activeObservationCount} active
+              Observations ({profile.subjectId}). Click any point to{' '}
+              {clickMode === 'terminal'
+                ? 'override Terminal Phase membership.'
+                : 'exclude or re-include it as an outlier.'}
+            </p>
           </div>
 
-          <div className="md-segmented" role="group" aria-label="Plot scale layout">
-            <button
-              type="button"
-              aria-pressed={layout === 'dual'}
-              className={
-                layout === 'dual'
-                  ? 'md-segmented-btn md-segmented-btn-active'
-                  : 'md-segmented-btn'
-              }
-              onClick={() => setLayout('dual')}
-            >
-              Dual View
-            </button>
-            <button
-              type="button"
-              aria-pressed={layout === 'linear'}
-              className={
-                layout === 'linear'
-                  ? 'md-segmented-btn md-segmented-btn-active'
-                  : 'md-segmented-btn'
-              }
-              onClick={() => setLayout('linear')}
-            >
-              Linear
-            </button>
-            <button
-              type="button"
-              aria-pressed={layout === 'semi-log'}
-              className={
-                layout === 'semi-log'
-                  ? 'md-segmented-btn md-segmented-btn-active'
-                  : 'md-segmented-btn'
-              }
-              onClick={() => setLayout('semi-log')}
-            >
-              Semi-Log
-            </button>
+          <div className="pk-toolbar-controls">
+            <div className="md-segmented" role="group" aria-label="Plot click mode">
+              <button
+                type="button"
+                aria-pressed={clickMode === 'outlier'}
+                className={
+                  clickMode === 'outlier'
+                    ? 'md-segmented-btn md-segmented-btn-active'
+                    : 'md-segmented-btn'
+                }
+                onClick={() => setClickMode('outlier')}
+              >
+                Toggle Outlier
+              </button>
+              <button
+                type="button"
+                aria-pressed={clickMode === 'terminal'}
+                className={
+                  clickMode === 'terminal'
+                    ? 'md-segmented-btn md-segmented-btn-active'
+                    : 'md-segmented-btn'
+                }
+                onClick={() => setClickMode('terminal')}
+              >
+                Toggle Terminal Phase
+              </button>
+            </div>
+
+            <div className="md-segmented" role="group" aria-label="Plot scale layout">
+              <button
+                type="button"
+                aria-pressed={layout === 'dual'}
+                className={
+                  layout === 'dual'
+                    ? 'md-segmented-btn md-segmented-btn-active'
+                    : 'md-segmented-btn'
+                }
+                onClick={() => setLayout('dual')}
+              >
+                Dual View
+              </button>
+              <button
+                type="button"
+                aria-pressed={layout === 'linear'}
+                className={
+                  layout === 'linear'
+                    ? 'md-segmented-btn md-segmented-btn-active'
+                    : 'md-segmented-btn'
+                }
+                onClick={() => setLayout('linear')}
+              >
+                Linear
+              </button>
+              <button
+                type="button"
+                aria-pressed={layout === 'semi-log'}
+                className={
+                  layout === 'semi-log'
+                    ? 'md-segmented-btn md-segmented-btn-active'
+                    : 'md-segmented-btn'
+                }
+                onClick={() => setLayout('semi-log')}
+              >
+                Semi-Log
+              </button>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="pk-plots-with-controls">
         <div className={layout === 'dual' ? 'pk-plots-dual-wide' : 'pk-plots-pair'}>
           {(layout === 'dual' || layout === 'linear') && (
             <ConcentrationTimePlot
@@ -225,6 +235,8 @@ export function PlotModelIdStage({
               terminalPhase={nca.terminalPhase}
               modelOverlay={modelOverlay}
               interactionMode={clickMode}
+              syncedHoverId={syncedHoverId}
+              onHoverObservation={setSyncedHoverId}
               onClickObservation={handlePlotObservationClick}
             />
           )}
@@ -235,65 +247,57 @@ export function PlotModelIdStage({
               terminalPhase={nca.terminalPhase}
               modelOverlay={modelOverlay}
               interactionMode={clickMode}
+              syncedHoverId={syncedHoverId}
+              onHoverObservation={setSyncedHoverId}
               onClickObservation={handlePlotObservationClick}
             />
           )}
         </div>
 
         {modeling && (
-          <PostPlotRouteControls
+          <ModelIdentificationPanel
             modeling={modeling}
             activeCandidate={activeCandidate}
-            timeUnit={profile.units.time}
-            inputs={postPlotInputs}
+            modelOverride={modelOverride}
+            showFeatheringOverlay={showFeatheringOverlay}
+            concUnit={profile.units.concentration}
+            rateUnit={nca.metrics.lambdaZ.unit}
             dispatch={dispatch}
           />
         )}
-      </div>
 
-      {modeling && (
-        <ModelIdentificationPanel
-          modeling={modeling}
-          activeCandidate={activeCandidate}
-          modelOverride={modelOverride}
-          showFeatheringOverlay={showFeatheringOverlay}
-          concUnit={profile.units.concentration}
-          rateUnit={nca.metrics.lambdaZ.unit}
+        {modeling && activeCandidate && (
+          <ResidualDiagnosticsPlot
+            candidate={activeCandidate}
+            weightingScheme={modeling.weightingScheme}
+            units={profile.units}
+          />
+        )}
+
+        {modeling && activeCandidate && (
+          <CompartmentalParametersPanel
+            candidate={activeCandidate}
+            weightingScheme={modeling.weightingScheme}
+            isManualOverride={isManualOverride}
+          />
+        )}
+
+        <NcaSummaryPanel
+          nca={nca}
+          onChangeTrapezoidalRule={(trapezoidalRule) =>
+            dispatch({ type: 'SET_TRAPEZOIDAL_RULE', trapezoidalRule })
+          }
+          onResetTerminalPhase={() => dispatch({ type: 'RESET_TERMINAL_PHASE' })}
+        />
+
+        <ObservationControlsTable
+          profile={profile}
+          nca={nca}
+          hasExcludedObservations={hasExcludedObservations}
+          onToggleTerminalPhase={handleToggleTerminalPhase}
           dispatch={dispatch}
         />
-      )}
-
-      {modeling && activeCandidate && (
-        <ResidualDiagnosticsPlot
-          candidate={activeCandidate}
-          weightingScheme={modeling.weightingScheme}
-          units={profile.units}
-        />
-      )}
-
-      {modeling && activeCandidate && (
-        <CompartmentalParametersPanel
-          candidate={activeCandidate}
-          weightingScheme={modeling.weightingScheme}
-          isManualOverride={isManualOverride}
-        />
-      )}
-
-      <NcaSummaryPanel
-        nca={nca}
-        onChangeTrapezoidalRule={(trapezoidalRule) =>
-          dispatch({ type: 'SET_TRAPEZOIDAL_RULE', trapezoidalRule })
-        }
-        onResetTerminalPhase={() => dispatch({ type: 'RESET_TERMINAL_PHASE' })}
-      />
-
-      <ObservationControlsTable
-        profile={profile}
-        nca={nca}
-        hasExcludedObservations={hasExcludedObservations}
-        onToggleTerminalPhase={handleToggleTerminalPhase}
-        dispatch={dispatch}
-      />
+      </div>
     </section>
   );
 }

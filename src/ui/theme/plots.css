@@ -1,0 +1,278 @@
+/* Scientific D3/SVG Plots — Publication-Grade Minimal Instrument Styling */
+
+.pk-plots-pair {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.pk-plots-dual-wide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 1120px) {
+  .pk-plots-dual-wide {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pk-plot-card {
+  margin: 0;
+  background-color: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--pk-hairline);
+  border-radius: var(--md-sys-shape-corner-large);
+  padding: 18px 20px;
+  box-shadow: var(--md-sys-elevation-1);
+}
+
+.pk-plot-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.pk-plot-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--md-sys-color-on-surface);
+}
+
+.pk-plot-subtitle {
+  font-size: 0.74rem;
+  color: var(--md-sys-color-on-surface-variant);
+  font-family: var(--md-sys-typescale-font-mono);
+}
+
+.pk-plot-canvas-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.pk-plot-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.pk-plot-bg {
+  fill: var(--md-sys-color-surface-container-low);
+}
+
+.pk-plot-grid-major {
+  stroke: var(--pk-plot-grid-major);
+  stroke-width: 1;
+}
+
+.pk-plot-grid-minor {
+  stroke: var(--pk-plot-grid-minor);
+  stroke-width: 0.75;
+}
+
+.pk-plot-axis-line {
+  stroke: var(--pk-hairline-strong);
+  stroke-width: 1.25;
+}
+
+.pk-plot-tick {
+  stroke: var(--pk-hairline-strong);
+  stroke-width: 1;
+}
+
+.pk-plot-tick-label {
+  fill: var(--md-sys-color-on-surface-variant);
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 11px;
+}
+
+.pk-plot-axis-label {
+  fill: var(--md-sys-color-on-surface-variant);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.pk-plot-blq-note {
+  fill: var(--md-sys-color-on-surface-variant);
+  font-size: 10.5px;
+  font-style: italic;
+}
+
+.pk-plot-crosshair line {
+  stroke: var(--md-sys-color-primary);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  opacity: 0.65;
+}
+
+/* Subtle AUC Area Fill on Linear Curves */
+.pk-area-stop-linear-start {
+  stop-color: var(--pk-plot-linear);
+  stop-opacity: 0.2;
+}
+
+.pk-area-stop-linear-end {
+  stop-color: var(--pk-plot-linear);
+  stop-opacity: 0;
+}
+
+.pk-area-stop-fitted-start {
+  stop-color: var(--pk-plot-fitted);
+  stop-opacity: 0.2;
+}
+
+.pk-area-stop-fitted-end {
+  stop-color: var(--pk-plot-fitted);
+  stop-opacity: 0;
+}
+
+.pk-plot-line {
+  stroke: var(--pk-plot-linear);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.pk-plot-line-semilog {
+  stroke: var(--pk-plot-semilog);
+}
+
+.pk-plot-point-active {
+  fill: var(--pk-plot-linear);
+  stroke: var(--md-sys-color-surface-container-lowest);
+  stroke-width: 2;
+  cursor: pointer;
+  transition: r 120ms ease;
+}
+
+.pk-plot-point-semilog {
+  fill: var(--pk-plot-semilog);
+}
+
+.pk-plot-point-blq polygon {
+  fill: var(--md-sys-color-surface-container-lowest);
+  stroke: var(--pk-plot-blq);
+  stroke-width: 2;
+  cursor: pointer;
+}
+
+.pk-plot-point-blq-zero polygon {
+  fill: var(--pk-plot-blq);
+  stroke: var(--md-sys-color-surface-container-lowest);
+  stroke-width: 1.5;
+}
+
+.pk-plot-point-blq-omitted polygon {
+  fill: var(--md-sys-color-surface-container-lowest);
+  stroke: var(--pk-plot-blq);
+  stroke-width: 2;
+}
+
+.pk-plot-point-excluded circle {
+  fill: var(--md-sys-color-surface-container-lowest);
+  stroke: var(--pk-plot-excluded);
+  stroke-width: 1.75;
+  stroke-dasharray: 2 2;
+  cursor: pointer;
+}
+
+.pk-plot-point-excluded line {
+  stroke: var(--pk-plot-excluded);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+/* Frosted Glass Floating Tooltip */
+.pk-plot-tooltip {
+  position: absolute;
+  transform: translate(-50%, -115%);
+  min-width: 184px;
+  padding: 10px 13px;
+  border-radius: 14px;
+  background-color: var(--pk-surface-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--md-sys-color-on-surface);
+  border: 1px solid var(--pk-hairline-strong);
+  box-shadow: var(--md-sys-elevation-2);
+  pointer-events: none;
+  font-size: 0.77rem;
+  z-index: 10;
+}
+
+.pk-plot-tooltip-status {
+  font-weight: 700;
+  margin-bottom: 4px;
+  color: var(--md-sys-color-primary);
+}
+
+.pk-plot-tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pk-plot-tooltip-note {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--pk-hairline);
+  font-size: 0.71rem;
+  color: var(--md-sys-color-on-surface-variant);
+  line-height: 1.35;
+}
+
+.pk-plot-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 12px;
+  font-size: 0.75rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pk-legend-swatch {
+  width: 10px;
+  height: 10px;
+  display: inline-block;
+}
+
+.pk-legend-swatch-active {
+  border-radius: 50%;
+  background-color: var(--pk-plot-linear);
+}
+
+.pk-legend-swatch-semilog {
+  border-radius: 50%;
+  background-color: var(--pk-plot-semilog);
+}
+
+.pk-legend-swatch-blq-zero {
+  background-color: var(--pk-plot-blq);
+  transform: rotate(45deg);
+}
+
+.pk-legend-swatch-blq {
+  border: 2px solid var(--pk-plot-blq);
+  transform: rotate(45deg);
+}
+
+.pk-legend-swatch-excluded {
+  border-radius: 50%;
+  border: 2px dashed var(--pk-plot-excluded);
+}

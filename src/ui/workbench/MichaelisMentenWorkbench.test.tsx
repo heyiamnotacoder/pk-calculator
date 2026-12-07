@@ -9,7 +9,7 @@ describe('V1.6 Non-Linear Elimination (Michaelis–Menten) Workbench (Seam 2 —
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /michaelis–menten/i }));
@@ -63,7 +63,7 @@ describe('V1.6 Non-Linear Elimination (Michaelis–Menten) Workbench (Seam 2 —
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
@@ -85,7 +85,7 @@ describe('V1.6 Non-Linear Elimination (Michaelis–Menten) Workbench (Seam 2 —
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /1-comp oral/i }));
@@ -108,7 +108,7 @@ describe('V1.6 Non-Linear Elimination (Michaelis–Menten) Workbench (Seam 2 —
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /michaelis–menten/i }));

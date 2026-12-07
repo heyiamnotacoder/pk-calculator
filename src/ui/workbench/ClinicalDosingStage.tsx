@@ -1,4 +1,5 @@
 import { useId, useMemo, type Dispatch, type KeyboardEvent } from 'react';
+import { RotateCcw } from 'lucide-react';
 import {
   extractLinkedLinearParameters,
   extractLinkedMichaelisMentenParameters,
@@ -99,9 +100,10 @@ export function ClinicalDosingStage({
           </div>
           <button
             type="button"
-            className="md-btn md-btn-outlined"
+            className="md-btn md-btn-outlined md-btn-sm"
             onClick={() => onDosingAction({ type: 'RESET_CLINICAL_DOSING' })}
           >
+            <RotateCcw size={14} aria-hidden="true" />
             Reset Dosing Inputs
           </button>
         </div>
@@ -143,7 +145,7 @@ export function ClinicalDosingStage({
       >
         {isMmMode ? (
           <>
-            <div className="pk-stack">
+            <div className="pk-stack pk-sticky-pane">
               <MmClinicalDosingSourceCard
                 state={clinicalDosing}
                 view={mmView}
@@ -161,7 +163,7 @@ export function ClinicalDosingStage({
           </>
         ) : (
           <>
-            <div className="pk-stack">
+            <div className="pk-stack pk-sticky-pane">
               <ClinicalDosingPkSourceCard
                 state={clinicalDosing}
                 view={linearView}

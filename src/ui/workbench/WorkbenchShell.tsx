@@ -1,4 +1,17 @@
 import { type ChangeEvent, type ReactNode } from 'react';
+import {
+  Activity,
+  Download,
+  Moon,
+  Pill,
+  Printer,
+  RotateCcw,
+  Sigma,
+  SlidersHorizontal,
+  Sun,
+  Upload,
+  X,
+} from 'lucide-react';
 import { type ConcentrationTimeProfile, type ProfileGateResult } from '../../pk';
 import { useExportAdapter } from '../export/ExportProvider';
 import { useTheme } from '../theme/ThemeProvider';
@@ -26,7 +39,21 @@ const WORKBENCH_STAGES: readonly WorkbenchStageMeta[] = [
   { id: 'clinical-dosing', step: 4, label: 'Clinical Dosing' },
 ];
 
+function StageIcon({ stageId }: { readonly stageId: WorkbenchStageId }) {
+  switch (stageId) {
+    case 'input-dose':
+      return <SlidersHorizontal size={14} strokeWidth={2.2} aria-hidden="true" />;
+    case 'plot-model-id':
+      return <Activity size={14} strokeWidth={2.2} aria-hidden="true" />;
+    case 'parameters-proof':
+      return <Sigma size={14} strokeWidth={2.2} aria-hidden="true" />;
+    case 'clinical-dosing':
+      return <Pill size={14} strokeWidth={2.2} aria-hidden="true" />;
+  }
+}
+
 export interface WorkbenchExportControls {
+  readonly hasWorkspaceData: boolean;
   readonly canPrintReport: boolean;
   readonly printReportOpen: boolean;
   readonly snapshotFeedback: SnapshotFeedback | null;
@@ -38,7 +65,9 @@ export interface WorkbenchExportControls {
 }
 
 export interface WorkbenchShellProps {
+  readonly showLanding: boolean;
   readonly activeStage: WorkbenchStageId;
+  readonly onOpenLanding: () => void;
   readonly onSelectStage: (stage: WorkbenchStageId) => void;
   readonly profile: ConcentrationTimeProfile;
   readonly gate: ProfileGateResult;
@@ -48,7 +77,9 @@ export interface WorkbenchShellProps {
 }
 
 export function WorkbenchShell({
+  showLanding,
   activeStage,
+  onOpenLanding,
   onSelectStage,
   profile,
   gate,
@@ -82,40 +113,94 @@ export function WorkbenchShell({
     <div className="pk-workbench" data-testid="workbench-root" data-theme={mode}>
       <header className="pk-topbar">
         <div className="pk-topbar-brand">
-          <div className="pk-brand-mark" aria-hidden="true">
-            PK
-          </div>
-          <div>
-            <h1 className="pk-brand-title">PK Calculator</h1>
-            <p className="pk-brand-subtitle">
-              Deterministic Single-Profile Pharmacokinetic Workbench · {profile.subjectId}
-            </p>
-          </div>
-        </div>
-
-        <div className="pk-topbar-actions">
-          <span
-            className={
-              gate.ready
-                ? 'pk-status-chip pk-status-chip-ready'
-                : 'pk-status-chip pk-status-chip-blocked'
-            }
-          >
-            {gate.ready
-              ? `Ready · ${gate.activeObservationCount} active`
-              : `${gate.activeObservationCount}/3 observations`}
-          </span>
-
           <button
             type="button"
-            className="md-btn md-btn-outlined"
-            onClick={exportControls.onExportSnapshot}
+            className="pk-brand-home-btn"
+            onClick={onOpenLanding}
+            title="Return to PK Calculator Home"
           >
-            Export JSON
+            <div className="pk-brand-mark" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M3 19C5.5 19 6.5 5 9 5C11.5 5 12.2 13.5 15.5 16.2C17.6 17.9 19.6 18.6 21.5 18.9"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <circle cx="9" cy="5" r="2.2" fill="currentColor" />
+              </svg>
+            </div>
+            <span className="pk-brand-title">PK Calculator</span>
           </button>
 
-          <label className="md-btn md-btn-outlined pk-import-json-label">
-            <span>Import JSON</span>
+          {!showLanding && (
+            <span className="pk-brand-subject-pill" title={`Subject: ${profile.subjectId}`}>
+              {profile.subjectId}
+            </span>
+          )}
+        </div>
+
+        {!showLanding ? (
+          <nav className="pk-nav-rail" aria-label="Workbench stages">
+            {WORKBENCH_STAGES.map((stage) => {
+              const isActive = !exportControls.printReportOpen && stage.id === activeStage;
+              return (
+                <button
+                  key={stage.id}
+                  type="button"
+                  className={isActive ? 'md-nav-item md-nav-item-active' : 'md-nav-item'}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => onSelectStage(stage.id)}
+                >
+                  <StageIcon stageId={stage.id} />
+                  <span>{stage.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        ) : (
+          <div aria-hidden="true" />
+        )}
+
+        <div className="pk-topbar-actions">
+          {!showLanding && (
+            <>
+              <span
+                className={
+                  gate.ready
+                    ? 'pk-status-chip pk-status-chip-ready'
+                    : 'pk-status-chip pk-status-chip-blocked'
+                }
+              >
+                <span className="pk-status-dot" aria-hidden="true" />
+                {gate.ready
+                  ? `Ready · ${gate.activeObservationCount}`
+                  : `${gate.activeObservationCount}/3 obs`}
+              </span>
+              <span className="pk-topbar-divider" aria-hidden="true" />
+            </>
+          )}
+
+          {!showLanding && exportControls.hasWorkspaceData && (
+            <button
+              type="button"
+              className="md-btn md-btn-tonal md-btn-sm"
+              aria-label="Export JSON"
+              title="Export workspace snapshot (JSON)"
+              onClick={exportControls.onExportSnapshot}
+            >
+              <Download size={14} strokeWidth={2.1} aria-hidden="true" />
+              <span className="pk-topbar-label-hide-sm">Export</span>
+            </button>
+          )}
+
+          <label
+            className="md-btn md-btn-outlined md-btn-sm pk-import-json-label"
+            title="Import saved workspace snapshot (JSON)"
+          >
+            <Upload size={14} strokeWidth={2.1} aria-hidden="true" />
+            <span className="pk-topbar-label-hide-sm">Import</span>
             <input
               type="file"
               accept=".json,application/json"
@@ -125,32 +210,50 @@ export function WorkbenchShell({
             />
           </label>
 
-          {exportControls.canPrintReport && (
+          {!showLanding && exportControls.canPrintReport && (
             <button
               type="button"
               className={
                 exportControls.printReportOpen
-                  ? 'md-btn md-btn-filled'
-                  : 'md-btn md-btn-tonal'
+                  ? 'md-btn md-btn-filled md-btn-sm'
+                  : 'md-btn md-btn-tonal md-btn-sm'
               }
+              aria-label={exportControls.printReportOpen ? 'Exit Print Report' : 'Print / PDF Report'}
+              title={exportControls.printReportOpen ? 'Exit Print Report' : 'Print / PDF Report'}
               onClick={exportControls.onTogglePrintReport}
             >
-              {exportControls.printReportOpen ? 'Exit Print Report' : 'Print / PDF Report'}
+              <Printer size={14} strokeWidth={2.1} aria-hidden="true" />
+              <span className="pk-topbar-label-hide-sm">
+                {exportControls.printReportOpen ? 'Exit PDF' : 'PDF'}
+              </span>
             </button>
           )}
 
           <button
             type="button"
-            className="md-btn md-btn-outlined"
+            className="md-icon-btn md-icon-btn-surface"
             onClick={toggleTheme}
             aria-label={nextThemeLabel}
+            title={nextThemeLabel}
           >
-            {mode === 'light' ? 'Dark theme' : 'Light theme'}
+            {mode === 'light' ? (
+              <Moon size={15} strokeWidth={2.1} aria-hidden="true" />
+            ) : (
+              <Sun size={15} strokeWidth={2.1} aria-hidden="true" />
+            )}
           </button>
 
-          <button type="button" className="md-btn md-btn-tonal" onClick={onResetProfile}>
-            Reset / New Profile
-          </button>
+          {!showLanding && exportControls.hasWorkspaceData && (
+            <button
+              type="button"
+              className="md-icon-btn md-icon-btn-surface"
+              onClick={onResetProfile}
+              aria-label="Reset / New Profile"
+              title="Reset / New Profile"
+            >
+              <RotateCcw size={15} strokeWidth={2.1} aria-hidden="true" />
+            </button>
+          )}
         </div>
       </header>
 
@@ -167,35 +270,16 @@ export function WorkbenchShell({
           <span>{exportControls.snapshotFeedback.message}</span>
           <button
             type="button"
-            className="md-btn md-btn-text"
+            className="md-btn md-btn-text md-btn-sm"
             onClick={exportControls.onDismissSnapshotFeedback}
           >
+            <X size={14} aria-hidden="true" />
             Dismiss
           </button>
         </div>
       )}
 
       <div className="pk-shell-body">
-        <nav className="pk-nav-rail" aria-label="Workbench stages">
-          {WORKBENCH_STAGES.map((stage) => {
-            const isActive = !exportControls.printReportOpen && stage.id === activeStage;
-            return (
-              <button
-                key={stage.id}
-                type="button"
-                className={isActive ? 'md-nav-item md-nav-item-active' : 'md-nav-item'}
-                aria-current={isActive ? 'page' : undefined}
-                onClick={() => onSelectStage(stage.id)}
-              >
-                <span className="md-nav-step" aria-hidden="true">
-                  {stage.step}
-                </span>
-                <span>{stage.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
         <main className="pk-stage-main">{children}</main>
       </div>
     </div>

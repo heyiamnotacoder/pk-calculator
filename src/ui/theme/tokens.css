@@ -1,135 +1,187 @@
-/* Material Design 3 Tonal Design Tokens — Clinical Teal-Slate Seed (#006874) */
+/* Authentic Material Design 3 Expressive Token System — Single-Seed Violet-Plum (#6750A4) */
+@import 'tailwindcss';
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui,
+    sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, monospace;
+}
 
 :root,
 [data-theme='light'] {
   color-scheme: light;
 
-  /* Primary */
-  --md-sys-color-primary: #006874;
+  /* M3 Expressive Primary */
+  --md-sys-color-primary: #6750a4;
   --md-sys-color-on-primary: #ffffff;
-  --md-sys-color-primary-container: #9eeffd;
-  --md-sys-color-on-primary-container: #001f24;
+  --md-sys-color-primary-container: #eaddff;
+  --md-sys-color-on-primary-container: #21005d;
 
-  /* Secondary */
-  --md-sys-color-secondary: #4a6267;
+  /* M3 Expressive Secondary (Unified Active Tonal Controls) */
+  --md-sys-color-secondary: #625b71;
   --md-sys-color-on-secondary: #ffffff;
-  --md-sys-color-secondary-container: #cde7ec;
-  --md-sys-color-on-secondary-container: #051f23;
+  --md-sys-color-secondary-container: #e8def8;
+  --md-sys-color-on-secondary-container: #1d192b;
 
-  /* Tertiary */
-  --md-sys-color-tertiary: #525e7d;
+  /* M3 Expressive Tertiary */
+  --md-sys-color-tertiary: #7d5260;
   --md-sys-color-on-tertiary: #ffffff;
-  --md-sys-color-tertiary-container: #dae2ff;
-  --md-sys-color-on-tertiary-container: #0e1b37;
+  --md-sys-color-tertiary-container: #ffd8e4;
+  --md-sys-color-on-tertiary-container: #31111d;
 
-  /* Error */
-  --md-sys-color-error: #ba1a1a;
+  /* Semantic Status (Data & Alerts Only — Never Clashing with Interactive Controls) */
+  --pk-kinetic: #0f766e;
+  --pk-on-kinetic: #ffffff;
+  --pk-kinetic-container: #d7f3ef;
+  --pk-on-kinetic-container: #063b36;
+
+  --pk-caution: #9a5b00;
+  --pk-caution-container: #fef0d1;
+  --pk-on-caution-container: #5c3400;
+  --pk-caution-border: rgba(154, 91, 0, 0.24);
+
+  --md-sys-color-error: #b3261e;
   --md-sys-color-on-error: #ffffff;
-  --md-sys-color-error-container: #ffdad6;
-  --md-sys-color-on-error-container: #410002;
+  --md-sys-color-error-container: #f9dedc;
+  --md-sys-color-on-error-container: #410e0b;
 
-  /* Neutral Surface Hierarchy */
-  --md-sys-color-surface: #f5fafb;
-  --md-sys-color-surface-dim: #d5dbdc;
-  --md-sys-color-surface-bright: #f5fafb;
+  /* M3 Expressive Surface Hierarchy (Tonal Elevation — Zero Harsh Wireframes) */
+  --md-sys-color-surface: #fef7ff;
+  --md-sys-color-surface-dim: #ded8e1;
+  --md-sys-color-surface-bright: #fef7ff;
   --md-sys-color-surface-container-lowest: #ffffff;
-  --md-sys-color-surface-container-low: #eff5f6;
-  --md-sys-color-surface-container: #e9eff0;
-  --md-sys-color-surface-container-high: #e3e9ea;
-  --md-sys-color-surface-container-highest: #dee3e5;
+  --md-sys-color-surface-container-low: #f7f2fa;
+  --md-sys-color-surface-container: #f3edf7;
+  --md-sys-color-surface-container-high: #ece6f0;
+  --md-sys-color-surface-container-highest: #e6e0e9;
 
-  --md-sys-color-on-surface: #171d1e;
-  --md-sys-color-on-surface-variant: #3f484a;
-  --md-sys-color-outline: #6f797a;
-  --md-sys-color-outline-variant: #bfc8ca;
+  --pk-surface-glass: rgba(254, 247, 255, 0.88);
+  --pk-surface-well: #f3edf7;
+  --pk-hairline: rgba(29, 27, 32, 0.08);
+  --pk-hairline-strong: rgba(29, 27, 32, 0.16);
 
-  /* Scientific Plot Tokens */
-  --pk-plot-linear: #006874;
-  --pk-plot-semilog: #41518c;
-  --pk-plot-fitted: #0c7c59;
-  --pk-plot-feather-dist: #c2590a;
-  --pk-plot-terminal: #b52b54;
-  --pk-plot-terminal-container: #ffd9e2;
-  --pk-plot-on-terminal-container: #3e0019;
-  --pk-plot-blq: #9a5b13;
-  --pk-plot-excluded: #6f797a;
-  --pk-plot-grid-major: rgba(63, 72, 74, 0.16);
-  --pk-plot-grid-minor: rgba(63, 72, 74, 0.07);
+  --md-sys-color-on-surface: #1d1b20;
+  --md-sys-color-on-surface-variant: #49454f;
+  --md-sys-color-outline: #79747e;
+  --md-sys-color-outline-variant: #cac4d0;
 
-  /* Elevation */
-  --md-sys-elevation-1: 0 1px 2px rgba(0, 31, 36, 0.08), 0 1px 3px 1px rgba(0, 31, 36, 0.05);
-  --md-sys-elevation-2: 0 2px 6px 2px rgba(0, 31, 36, 0.1), 0 1px 2px rgba(0, 31, 36, 0.08);
+  /* Scientific Plot Tokens (Harmonized with M3 Seed) */
+  --pk-plot-linear: #6750a4;
+  --pk-plot-semilog: #4f46e5;
+  --pk-plot-fitted: #0f766e;
+  --pk-plot-feather-dist: #c26a0a;
+  --pk-plot-terminal: #b3265e;
+  --pk-plot-terminal-container: #ffd8e4;
+  --pk-plot-on-terminal-container: #31111d;
+  --pk-plot-blq: #9a5b00;
+  --pk-plot-excluded: #79747e;
+  --pk-plot-grid-major: rgba(29, 27, 32, 0.09);
+  --pk-plot-grid-minor: rgba(29, 27, 32, 0.04);
 
-  /* Shape Scale */
-  --md-sys-shape-corner-small: 8px;
-  --md-sys-shape-corner-medium: 12px;
-  --md-sys-shape-corner-large: 16px;
-  --md-sys-shape-corner-extra-large: 28px;
+  /* Expressive Interactive Demo Surface */
+  --pk-demo-surface: #eaddff;
+  --pk-demo-on-surface: #21005d;
+  --pk-demo-accent: #6750a4;
+  --pk-demo-track: rgba(33, 0, 93, 0.16);
+
+  /* Soft M3 Tonal Elevation */
+  --md-sys-elevation-1: 0 1px 2px rgba(29, 27, 32, 0.05), 0 4px 16px -4px rgba(103, 80, 164, 0.06);
+  --md-sys-elevation-2: 0 10px 28px -6px rgba(29, 27, 32, 0.14), 0 2px 6px rgba(29, 27, 32, 0.06);
+  --pk-dock-shadow: 0 2px 8px -2px rgba(29, 27, 32, 0.06);
+
+  /* M3 Expressive Shape Scale */
+  --md-sys-shape-corner-small: 10px;
+  --md-sys-shape-corner-medium: 16px;
+  --md-sys-shape-corner-large: 28px;
+  --md-sys-shape-corner-extra-large: 32px;
   --md-sys-shape-corner-full: 9999px;
 
   /* Typography */
-  --md-sys-typescale-font-sans: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+  --md-sys-typescale-font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI',
     system-ui, sans-serif;
-  --md-sys-typescale-font-mono: 'JetBrains Mono', 'SF Mono', 'Roboto Mono', ui-monospace, Menlo,
-    monospace;
+  --md-sys-typescale-font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, monospace;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
 
-  /* Primary */
-  --md-sys-color-primary: #82d3e0;
-  --md-sys-color-on-primary: #00363d;
-  --md-sys-color-primary-container: #004f58;
-  --md-sys-color-on-primary-container: #9eeffd;
+  /* M3 Expressive Dark Primary (Fable 5 Plush Violet) */
+  --md-sys-color-primary: #d0bcff;
+  --md-sys-color-on-primary: #381e72;
+  --md-sys-color-primary-container: #4f378b;
+  --md-sys-color-on-primary-container: #eaddff;
 
-  /* Secondary */
-  --md-sys-color-secondary: #b1cbd0;
-  --md-sys-color-on-secondary: #1c3438;
-  --md-sys-color-secondary-container: #334b4f;
-  --md-sys-color-on-secondary-container: #cde7ec;
+  /* M3 Expressive Dark Secondary */
+  --md-sys-color-secondary: #ccc2dc;
+  --md-sys-color-on-secondary: #332d41;
+  --md-sys-color-secondary-container: #4a4458;
+  --md-sys-color-on-secondary-container: #e8def8;
 
-  /* Tertiary */
-  --md-sys-color-tertiary: #bac6ea;
-  --md-sys-color-on-tertiary: #24304d;
-  --md-sys-color-tertiary-container: #3b4664;
-  --md-sys-color-on-tertiary-container: #dae2ff;
+  /* M3 Expressive Dark Tertiary */
+  --md-sys-color-tertiary: #efb8c8;
+  --md-sys-color-on-tertiary: #492532;
+  --md-sys-color-tertiary-container: #633b48;
+  --md-sys-color-on-tertiary-container: #ffd8e4;
 
-  /* Error */
-  --md-sys-color-error: #ffb4ab;
-  --md-sys-color-on-error: #690005;
-  --md-sys-color-error-container: #93000a;
-  --md-sys-color-on-error-container: #ffdad6;
+  /* Semantic Status (Data Curves & Status Dots Only) */
+  --pk-kinetic: #7ee2b8;
+  --pk-on-kinetic: #062b1e;
+  --pk-kinetic-container: #153328;
+  --pk-on-kinetic-container: #b7f5db;
 
-  /* Neutral Surface Hierarchy */
-  --md-sys-color-surface: #0e1415;
-  --md-sys-color-surface-dim: #0e1415;
-  --md-sys-color-surface-bright: #343a3b;
-  --md-sys-color-surface-container-lowest: #090f10;
-  --md-sys-color-surface-container-low: #171d1e;
-  --md-sys-color-surface-container: #1b2122;
-  --md-sys-color-surface-container-high: #252b2c;
-  --md-sys-color-surface-container-highest: #303637;
+  --pk-caution: #fcd34d;
+  --pk-caution-container: #332610;
+  --pk-on-caution-container: #fde68a;
+  --pk-caution-border: rgba(252, 211, 77, 0.24);
 
-  --md-sys-color-on-surface: #dee3e5;
-  --md-sys-color-on-surface-variant: #bfc8ca;
-  --md-sys-color-outline: #899294;
-  --md-sys-color-outline-variant: #3f484a;
+  --md-sys-color-error: #f2b8b5;
+  --md-sys-color-on-error: #601410;
+  --md-sys-color-error-container: #5c1916;
+  --md-sys-color-on-error-container: #f9dedc;
+
+  /* M3 Expressive Dark Surface Hierarchy (#141218) */
+  --md-sys-color-surface: #141218;
+  --md-sys-color-surface-dim: #141218;
+  --md-sys-color-surface-bright: #3b383e;
+  --md-sys-color-surface-container-lowest: #0f0d13;
+  --md-sys-color-surface-container-low: #1d1b20;
+  --md-sys-color-surface-container: #211f26;
+  --md-sys-color-surface-container-high: #2b2930;
+  --md-sys-color-surface-container-highest: #36343b;
+
+  --pk-surface-glass: rgba(20, 18, 24, 0.88);
+  --pk-surface-well: #25232a;
+  --pk-hairline: rgba(230, 224, 233, 0.07);
+  --pk-hairline-strong: rgba(230, 224, 233, 0.14);
+
+  --md-sys-color-on-surface: #e6e0e9;
+  --md-sys-color-on-surface-variant: #cac4d0;
+  --md-sys-color-outline: #938f99;
+  --md-sys-color-outline-variant: #49454f;
 
   /* Scientific Plot Tokens */
-  --pk-plot-linear: #82d3e0;
-  --pk-plot-semilog: #b4c5ff;
-  --pk-plot-fitted: #6ee7b7;
-  --pk-plot-feather-dist: #f5a65b;
-  --pk-plot-terminal: #ff8fab;
-  --pk-plot-terminal-container: #7d1538;
-  --pk-plot-on-terminal-container: #ffd9e2;
-  --pk-plot-blq: #f2b872;
-  --pk-plot-excluded: #899294;
-  --pk-plot-grid-major: rgba(191, 200, 202, 0.16);
-  --pk-plot-grid-minor: rgba(191, 200, 202, 0.06);
+  --pk-plot-linear: #d0bcff;
+  --pk-plot-semilog: #a5b4fc;
+  --pk-plot-fitted: #7ee2b8;
+  --pk-plot-feather-dist: #fcd34d;
+  --pk-plot-terminal: #f48fb1;
+  --pk-plot-terminal-container: #633b48;
+  --pk-plot-on-terminal-container: #ffd8e4;
+  --pk-plot-blq: #fcd34d;
+  --pk-plot-excluded: #938f99;
+  --pk-plot-grid-major: rgba(230, 224, 233, 0.08);
+  --pk-plot-grid-minor: rgba(230, 224, 233, 0.032);
+
+  /* Expressive Interactive Demo Surface (Rich Fable-5 Plum-Violet) */
+  --pk-demo-surface: #463386;
+  --pk-demo-on-surface: #f4eeff;
+  --pk-demo-accent: #eaddff;
+  --pk-demo-track: rgba(234, 221, 255, 0.24);
 
   /* Elevation */
-  --md-sys-elevation-1: 0 1px 3px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
-  --md-sys-elevation-2: 0 4px 12px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --md-sys-elevation-1: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px -8px rgba(0, 0, 0, 0.45);
+  --md-sys-elevation-2: 0 14px 36px -8px rgba(0, 0, 0, 0.65), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  --pk-dock-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.4);
 }

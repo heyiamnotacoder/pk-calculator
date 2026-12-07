@@ -25,6 +25,7 @@ import { ExportProvider } from './export/ExportProvider';
 import { ThemeProvider } from './theme/ThemeProvider';
 import { ClinicalDosingStage } from './workbench/ClinicalDosingStage';
 import { InputDoseStage } from './workbench/InputDoseStage';
+import { LandingStage } from './workbench/LandingStage';
 import {
   ParametersProofStage,
   type ParametersExportActions,
@@ -36,6 +37,7 @@ import { WorkbenchShell, type WorkbenchExportControls } from './workbench/Workbe
 import {
   createInitialWorkbenchState,
   selectActiveProfile,
+  selectHasWorkspaceData,
   workbenchReducer,
   type WorkbenchAction,
 } from './workbench/workbenchReducer';
@@ -43,9 +45,10 @@ import {
 export interface AppProps {
   readonly storage?: StorageAdapter;
   readonly exportAdapter?: ExportAdapter;
+  readonly initialView?: 'landing' | 'workbench';
 }
 
-export function App({ storage, exportAdapter }: AppProps) {
+export function App({ storage, exportAdapter, initialView = 'landing' }: AppProps) {
   const activeStorage = useMemo(() => storage ?? createBrowserStorageAdapter(), [storage]);
   const activeExportAdapter = useMemo(
     () => exportAdapter ?? createBrowserExportAdapter(),
@@ -53,8 +56,9 @@ export function App({ storage, exportAdapter }: AppProps) {
   );
   const [state, rawDispatch] = useReducer(
     workbenchReducer,
-    activeStorage,
-    (adapter) => createInitialWorkbenchState(loadPersistedProfile(adapter)),
+    { adapter: activeStorage, showLanding: initialView === 'landing' },
+    ({ adapter, showLanding }) =>
+      createInitialWorkbenchState(loadPersistedProfile(adapter), { showLanding }),
   );
 
   // Track whether profile has been mutated since mount/reset so initial blank mount or Reset does not write back to storage
@@ -66,6 +70,7 @@ export function App({ storage, exportAdapter }: AppProps) {
         shouldPersistRef.current = false;
         clearPersistedProfile(activeStorage);
       } else if (
+        action.type !== 'OPEN_LANDING' &&
         action.type !== 'SELECT_STAGE' &&
         action.type !== 'DISMISS_IMPORT' &&
         action.type !== 'SET_MODEL_OVERRIDE' &&
@@ -187,8 +192,11 @@ export function App({ storage, exportAdapter }: AppProps) {
     [dispatch],
   );
 
+  const hasWorkspaceData = useMemo(() => selectHasWorkspaceData(state), [state]);
+
   const exportControls: WorkbenchExportControls = useMemo(
     () => ({
+      hasWorkspaceData,
       canPrintReport: Boolean(gate.ready && nca),
       printReportOpen: state.printReportOpen,
       snapshotFeedback: state.snapshotFeedback,
@@ -200,6 +208,7 @@ export function App({ storage, exportAdapter }: AppProps) {
         dispatch({ type: 'SET_SNAPSHOT_FEEDBACK', feedback: null }),
     }),
     [
+      hasWorkspaceData,
       gate.ready,
       nca,
       state.printReportOpen,
@@ -247,7 +256,9 @@ export function App({ storage, exportAdapter }: AppProps) {
     <ExportProvider adapter={activeExportAdapter}>
       <ThemeProvider storage={activeStorage}>
         <WorkbenchShell
+          showLanding={state.showLanding && !showPrintReport}
           activeStage={state.activeStage}
+          onOpenLanding={() => dispatch({ type: 'OPEN_LANDING' })}
           onSelectStage={(stage) => dispatch({ type: 'SELECT_STAGE', stage })}
           profile={profile}
           gate={gate}
@@ -261,6 +272,14 @@ export function App({ storage, exportAdapter }: AppProps) {
               modelingContext={modelingContext}
               clinicalDosing={state.clinicalDosing}
               actions={printableReportActions}
+            />
+          ) : state.showLanding ? (
+            <LandingStage
+              onStartProfileFlow={() => dispatch({ type: 'SELECT_STAGE', stage: 'input-dose' })}
+              onStartDirectDosing={() =>
+                dispatch({ type: 'SELECT_STAGE', stage: 'clinical-dosing' })
+              }
+              onSelectStage={(stage) => dispatch({ type: 'SELECT_STAGE', stage })}
             />
           ) : (
             <>

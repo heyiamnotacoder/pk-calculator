@@ -1,4 +1,5 @@
 import { useId, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react';
+import { ClipboardPaste, FileSpreadsheet, Upload, X } from 'lucide-react';
 import { readBrowserFileAsText } from '../fileReader';
 import {
   type ParsedTabularData,
@@ -106,7 +107,6 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
 
   const handleFileInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     void handleFiles(event.target.files);
-    // Allow re-uploading the same file name cleanly
     event.target.value = '';
   };
 
@@ -149,14 +149,18 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
     <div className="md-surface-card">
       <div className="pk-card-header">
         <div>
-          <h2 className="pk-card-title">CSV Upload &amp; Spreadsheet Paste</h2>
+          <h2 className="pk-card-title flex items-center gap-2">
+            <FileSpreadsheet size={16} strokeWidth={2.2} className="text-[var(--md-sys-color-primary)]" aria-hidden="true" />
+            CSV Upload &amp; Spreadsheet Paste
+          </h2>
           <p className="pk-card-description">
-            Drop a CSV/TSV file or paste cells directly from Excel or Google Sheets. Columns and
-            subject IDs are auto-detected and can be remapped below.
+            Drop a CSV/TSV file or paste cells from Excel or Google Sheets. Columns and subject IDs
+            are auto-detected.
           </p>
         </div>
         {activeImport && (
-          <button type="button" className="md-btn md-btn-text" onClick={onDismissImport}>
+          <button type="button" className="md-btn md-btn-text md-btn-sm" onClick={onDismissImport}>
+            <X size={14} aria-hidden="true" />
             Clear import
           </button>
         )}
@@ -170,10 +174,11 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
         >
+          <Upload size={18} strokeWidth={2} className="text-[var(--md-sys-color-primary)]" aria-hidden="true" />
           <p className="pk-dropzone-title">Drop CSV or TSV file here</p>
-          <p className="pk-dropzone-hint">Supports multi-subject tables, BLQ, &lt;LLOQ, &lt;0.1, 0</p>
+          <p className="pk-dropzone-hint">Multi-subject tables, BLQ, &lt;LLOQ, &lt;0.1, 0</p>
           <span className="pk-file-upload-control">
-            <label htmlFor={fileInputId} className="md-btn md-btn-tonal pk-file-trigger">
+            <label htmlFor={fileInputId} className="md-btn md-btn-tonal md-btn-sm pk-file-trigger">
               Upload CSV file
             </label>
             <input
@@ -188,13 +193,14 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
         </div>
 
         <div className="pk-paste-box">
-          <label htmlFor={pasteInputId} className="md-field-label">
+          <label htmlFor={pasteInputId} className="md-field-label flex items-center gap-1.5">
+            <ClipboardPaste size={13} aria-hidden="true" />
             Paste spreadsheet data (Excel / Google Sheets)
           </label>
           <textarea
             id={pasteInputId}
             className="md-textarea"
-            rows={4}
+            rows={3}
             value={pasteText}
             onChange={(event) => setPasteText(event.target.value)}
             onPaste={handlePaste}
@@ -203,7 +209,7 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
           <div className="pk-paste-actions">
             <button
               type="button"
-              className="md-btn md-btn-outlined"
+              className="md-btn md-btn-outlined md-btn-sm"
               onClick={handleImportPasteClick}
               disabled={pasteText.trim() === ''}
             >
@@ -226,7 +232,7 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
             <span className="pk-meta-pill">
               {DELIMITER_LABELS[activeImport.table.delimiter]}
             </span>
-            <span className="pk-meta-pill">
+            <span className="pk-meta-pill pk-meta-pill-auto">
               {activeImport.importedRowCount} Observation
               {activeImport.importedRowCount === 1 ? '' : 's'} loaded
             </span>

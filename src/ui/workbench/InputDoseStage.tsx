@@ -1,4 +1,5 @@
-import { type Dispatch } from 'react';
+import { useState, type Dispatch } from 'react';
+import { ArrowRight, CheckCircle2, Syringe } from 'lucide-react';
 import {
   CONCENTRATION_UNITS,
   DOSE_UNITS,
@@ -36,6 +37,7 @@ export function InputDoseStage({
   tabularImport,
   dispatch,
 }: InputDoseStageProps) {
+  const [syncedHoverId, setSyncedHoverId] = useState<string | null>(null);
   const requiresWeight = isWeightBasedDoseUnit(profile.units.dose);
   const primaryDose = profile.dosingEvents[0]?.amount ?? null;
 
@@ -46,196 +48,278 @@ export function InputDoseStage({
       ? normalizeDoseToMg(primaryDose, profile.units.dose, profile.bodyWeightKg)
       : null;
 
-  return (
-    <section className="pk-input-grid" aria-label="Input and Dose">
-      <div className="pk-stack">
-        <PresetSelector
-          activePresetId={state.activePresetId}
-          onSelectPreset={(presetId) => dispatch({ type: 'SELECT_PRESET', presetId })}
-        />
-
-        <TabularImportPanel controller={tabularImport} />
-
-        <div className="md-surface-card">
-          <div className="pk-card-header">
-            <div>
-              <h2 className="pk-card-title">Profile &amp; Dose Setup</h2>
-              <p className="pk-card-description">
-                Enter Dose and explicit units. Administration Route, infusion duration, and
-                bioavailability are inferred or refined after plotting.
-              </p>
-            </div>
-          </div>
-
-          <div className="pk-form-grid">
-            <label className="md-field">
-              <span className="md-field-label">Subject ID</span>
-              <input
-                type="text"
-                className="md-input"
-                value={profile.subjectId}
-                onChange={(event) =>
-                  dispatch({ type: 'SET_SUBJECT_ID', subjectId: event.target.value })
-                }
-                placeholder="SUBJ-01"
+  const primaryInputs = (
+    <div className="pk-stack">
+      <div className="md-surface-card">
+        <div className="pk-card-header">
+          <div>
+            <h2 className="pk-card-title flex items-center gap-2">
+              <Syringe
+                size={16}
+                strokeWidth={2.2}
+                className="text-[var(--md-sys-color-primary)]"
+                aria-hidden="true"
               />
-            </label>
+              Profile &amp; Dose Setup
+            </h2>
+            <p className="pk-card-description">
+              Enter Dose and explicit units. Route, infusion duration, and bioavailability are
+              inferred or refined after plotting.
+            </p>
+          </div>
+        </div>
 
+        <div className="pk-dose-ribbon">
+          <label className="md-field">
+            <span className="md-field-label">Subject ID</span>
+            <input
+              type="text"
+              className="md-input"
+              value={profile.subjectId}
+              onChange={(event) =>
+                dispatch({ type: 'SET_SUBJECT_ID', subjectId: event.target.value })
+              }
+              placeholder="SUBJ-01"
+            />
+          </label>
+
+          <label className="md-field">
+            <span className="md-field-label">Dose</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              className="md-input pk-mono-cell"
+              value={state.doseInput}
+              onChange={(event) => dispatch({ type: 'SET_DOSE_INPUT', raw: event.target.value })}
+              placeholder="e.g. 500"
+            />
+          </label>
+
+          <label className="md-field">
+            <span className="md-field-label">Dose unit</span>
+            <select
+              className="md-select"
+              value={profile.units.dose}
+              onChange={(event) =>
+                dispatch({
+                  type: 'UPDATE_UNITS',
+                  patch: { dose: event.target.value as DoseUnit },
+                })
+              }
+            >
+              {DOSE_UNITS.map((unit) => (
+                <option key={unit} value={unit}>
+                  {unit}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="md-field">
+            <span className="md-field-label">Time unit</span>
+            <select
+              className="md-select"
+              value={profile.units.time}
+              onChange={(event) =>
+                dispatch({
+                  type: 'UPDATE_UNITS',
+                  patch: { time: event.target.value as TimeUnit },
+                })
+              }
+            >
+              {TIME_UNITS.map((unit) => (
+                <option key={unit} value={unit}>
+                  {unit}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="md-field">
+            <span className="md-field-label">Concentration unit</span>
+            <select
+              className="md-select"
+              value={profile.units.concentration}
+              onChange={(event) =>
+                dispatch({
+                  type: 'UPDATE_UNITS',
+                  patch: { concentration: event.target.value as ConcentrationUnit },
+                })
+              }
+            >
+              {CONCENTRATION_UNITS.map((unit) => (
+                <option key={unit} value={unit}>
+                  {unit}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {requiresWeight && (
+          <div className="pk-weight-callout">
             <label className="md-field">
-              <span className="md-field-label">Dose</span>
+              <span className="md-field-label">Body Weight (kg)</span>
               <input
                 type="text"
                 inputMode="decimal"
-                className="md-input"
-                value={state.doseInput}
-                onChange={(event) => dispatch({ type: 'SET_DOSE_INPUT', raw: event.target.value })}
-                placeholder="e.g. 500"
+                className="md-input pk-mono-cell"
+                value={state.bodyWeightInput}
+                onChange={(event) =>
+                  dispatch({ type: 'SET_BODY_WEIGHT_INPUT', raw: event.target.value })
+                }
+                placeholder="e.g. 70"
               />
             </label>
-          </div>
-
-          <div className="pk-form-grid-3" style={{ marginTop: 14 }}>
-            <label className="md-field">
-              <span className="md-field-label">Dose unit</span>
-              <select
-                className="md-select"
-                value={profile.units.dose}
-                onChange={(event) =>
-                  dispatch({
-                    type: 'UPDATE_UNITS',
-                    patch: { dose: event.target.value as DoseUnit },
-                  })
-                }
-              >
-                {DOSE_UNITS.map((unit) => (
-                  <option key={unit} value={unit}>
-                    {unit}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="md-field">
-              <span className="md-field-label">Time unit</span>
-              <select
-                className="md-select"
-                value={profile.units.time}
-                onChange={(event) =>
-                  dispatch({
-                    type: 'UPDATE_UNITS',
-                    patch: { time: event.target.value as TimeUnit },
-                  })
-                }
-              >
-                {TIME_UNITS.map((unit) => (
-                  <option key={unit} value={unit}>
-                    {unit}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="md-field">
-              <span className="md-field-label">Concentration unit</span>
-              <select
-                className="md-select"
-                value={profile.units.concentration}
-                onChange={(event) =>
-                  dispatch({
-                    type: 'UPDATE_UNITS',
-                    patch: { concentration: event.target.value as ConcentrationUnit },
-                  })
-                }
-              >
-                {CONCENTRATION_UNITS.map((unit) => (
-                  <option key={unit} value={unit}>
-                    {unit}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          {requiresWeight && (
-            <div className="pk-weight-callout">
-              <label className="md-field">
-                <span className="md-field-label">Body Weight (kg)</span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  className="md-input"
-                  value={state.bodyWeightInput}
-                  onChange={(event) =>
-                    dispatch({ type: 'SET_BODY_WEIGHT_INPUT', raw: event.target.value })
-                  }
-                  placeholder="e.g. 70"
-                />
-              </label>
-              <div className="pk-weight-summary">
-                {computedTotalMassMg !== null
-                  ? `Total dose: ${formatNumericValue(computedTotalMassMg)} mg`
-                  : 'Required for weight-based dose'}
-              </div>
+            <div className="pk-weight-summary">
+              {computedTotalMassMg !== null
+                ? `Total dose: ${formatNumericValue(computedTotalMassMg)} mg`
+                : 'Required for weight-based dose'}
             </div>
-          )}
+          </div>
+        )}
 
-          {!requiresWeight && computedTotalMassMg !== null && (
-            <p className="pk-helper-note">
-              Normalized administered dose:{' '}
-              <strong>{formatNumericValue(computedTotalMassMg)} mg</strong>
-            </p>
-          )}
-        </div>
-
-        <ObservationInputTable
-          profile={profile}
-          drafts={state.drafts}
-          nca={nca}
-          dispatch={dispatch}
-        />
+        {!requiresWeight && computedTotalMassMg !== null && (
+          <p className="pk-helper-note">
+            Normalized administered dose:{' '}
+            <strong className="pk-mono-cell">{formatNumericValue(computedTotalMassMg)} mg</strong>
+          </p>
+        )}
       </div>
 
-      <div className="pk-stack">
-        <div
-          data-testid="gate-status-banner"
-          className={
-            gate.ready
-              ? 'pk-gate-banner pk-gate-banner-ready'
-              : 'pk-gate-banner pk-gate-banner-blocked'
-          }
-        >
-          <div>
-            <h2 className="pk-gate-title">
-              {gate.ready
-                ? 'Concentration–Time Profile Ready'
-                : 'Complete Required Inputs to Unlock Plots'}
-            </h2>
-            {gate.ready ? (
-              <p className="pk-card-description" style={{ color: 'inherit' }}>
-                {gate.activeObservationCount} positive Observations ready for Linear and Semi-Log
-                inspection.
-              </p>
-            ) : (
-              <ul className="pk-gate-list">
-                {gate.issues.map((issue) => (
-                  <li key={issue.code}>{issue.message}</li>
-                ))}
-              </ul>
-            )}
-          </div>
+      <ObservationInputTable
+        profile={profile}
+        drafts={state.drafts}
+        nca={nca}
+        dispatch={dispatch}
+      />
 
-          {gate.ready && (
+      <TabularImportPanel controller={tabularImport} />
+
+      <PresetSelector
+        activePresetId={state.activePresetId}
+        onSelectPreset={(presetId) => dispatch({ type: 'SELECT_PRESET', presetId })}
+      />
+    </div>
+  );
+
+  return (
+    <section
+      className={gate.ready ? 'pk-input-live-split' : 'pk-input-centered'}
+      aria-label="Input and Dose"
+    >
+      <div className="pk-stack">
+        {!gate.ready && (
+          <div data-testid="gate-status-banner" className="pk-gate-banner pk-gate-banner-blocked">
+            <h2 className="pk-gate-title">
+              Step 1: Enter Dose &amp; Concentration–Time Observations
+            </h2>
+            <ul className="pk-gate-list">
+              {gate.issues.map((issue) => (
+                <li key={issue.code}>{issue.message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {primaryInputs}
+      </div>
+
+      {gate.ready && (
+        <div className="pk-stack pk-sticky-pane">
+          <div data-testid="gate-status-banner" className="pk-gate-banner pk-gate-banner-ready">
+            <div className="flex items-start gap-3">
+              <CheckCircle2
+                size={20}
+                strokeWidth={2.2}
+                className="mt-0.5 shrink-0 text-[var(--pk-kinetic)]"
+                aria-hidden="true"
+              />
+              <div>
+                <h2 className="pk-gate-title">Concentration–Time Profile Ready</h2>
+                <p className="pk-card-description">
+                  {gate.activeObservationCount} positive Observations ready for Linear and Semi-Log
+                  inspection.
+                </p>
+              </div>
+            </div>
+
             <button
               type="button"
               className="md-btn md-btn-filled"
               onClick={() => dispatch({ type: 'SELECT_STAGE', stage: 'plot-model-id' })}
             >
               Open Plot &amp; Model ID
+              <ArrowRight size={15} strokeWidth={2.3} aria-hidden="true" />
             </button>
-          )}
-        </div>
+          </div>
 
-        {gate.ready && (
+          {nca && (
+            <div className="md-surface-card">
+              <div className="pk-open-metrics-grid">
+                <div className="pk-open-metric">
+                  <span className="pk-open-metric-label-row">
+                    <span className="pk-metric-dot pk-metric-dot-primary" aria-hidden="true" />
+                    Cmax
+                  </span>
+                  <div className="pk-open-metric-value-row">
+                    <span className="pk-open-metric-value">
+                      {nca.metrics.cMax.display !== null
+                        ? formatNumericValue(nca.metrics.cMax.display)
+                        : '—'}
+                    </span>
+                    <span className="pk-open-metric-unit">{nca.metrics.cMax.unit}</span>
+                  </div>
+                </div>
+
+                <div className="pk-open-metric">
+                  <span className="pk-open-metric-label-row">
+                    <span className="pk-metric-dot pk-metric-dot-secondary" aria-hidden="true" />
+                    Tmax
+                  </span>
+                  <div className="pk-open-metric-value-row">
+                    <span className="pk-open-metric-value">
+                      {nca.metrics.tMax.display !== null
+                        ? formatNumericValue(nca.metrics.tMax.display)
+                        : '—'}
+                    </span>
+                    <span className="pk-open-metric-unit">{nca.metrics.tMax.unit}</span>
+                  </div>
+                </div>
+
+                <div className="pk-open-metric">
+                  <span className="pk-open-metric-label-row">
+                    <span className="pk-metric-dot pk-metric-dot-terminal" aria-hidden="true" />
+                    t½
+                  </span>
+                  <div className="pk-open-metric-value-row">
+                    <span className="pk-open-metric-value">
+                      {nca.metrics.halfLife.display !== null
+                        ? formatNumericValue(nca.metrics.halfLife.display)
+                        : '—'}
+                    </span>
+                    <span className="pk-open-metric-unit">{nca.metrics.halfLife.unit}</span>
+                  </div>
+                </div>
+
+                <div className="pk-open-metric">
+                  <span className="pk-open-metric-label-row">
+                    <span className="pk-metric-dot" aria-hidden="true" />
+                    AUC₀→∞
+                  </span>
+                  <div className="pk-open-metric-value-row">
+                    <span className="pk-open-metric-value">
+                      {nca.metrics.aucInf.display !== null
+                        ? formatNumericValue(nca.metrics.aucInf.display)
+                        : '—'}
+                    </span>
+                    <span className="pk-open-metric-unit">{nca.metrics.aucInf.unit}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="pk-plots-pair">
             <ConcentrationTimePlot
               profile={profile}
@@ -243,6 +327,8 @@ export function InputDoseStage({
               compact
               terminalPhase={nca?.terminalPhase}
               interactionMode="outlier"
+              syncedHoverId={syncedHoverId}
+              onHoverObservation={setSyncedHoverId}
               onClickObservation={(id) => dispatch({ type: 'TOGGLE_OBSERVATION_EXCLUSION', id })}
             />
             <ConcentrationTimePlot
@@ -251,11 +337,13 @@ export function InputDoseStage({
               compact
               terminalPhase={nca?.terminalPhase}
               interactionMode="outlier"
+              syncedHoverId={syncedHoverId}
+              onHoverObservation={setSyncedHoverId}
               onClickObservation={(id) => dispatch({ type: 'TOGGLE_OBSERVATION_EXCLUSION', id })}
             />
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }
