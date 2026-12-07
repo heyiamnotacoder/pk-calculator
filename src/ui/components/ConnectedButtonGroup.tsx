@@ -14,7 +14,6 @@ export interface ConnectedButtonGroupProps<T> {
   readonly onChange: (value: T) => void;
   /** Span the container with equal-width segments instead of hugging the labels. */
   readonly fill?: boolean;
-  readonly className?: string;
 }
 
 /**
@@ -27,13 +26,13 @@ export function ConnectedButtonGroup<T>({
   value,
   onChange,
   fill = false,
-  className,
 }: ConnectedButtonGroupProps<T>) {
   return (
     <div
       role="group"
       aria-label={label}
-      className={clsx('md-connected-group', fill && 'md-connected-group--fill', className)}
+      className={clsx('md-connected-group', fill && 'md-connected-group--fill')}
+      data-count={options.length}
     >
       {options.map((option, index) => {
         const selected = Object.is(option.value, value);

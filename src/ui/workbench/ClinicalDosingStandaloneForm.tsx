@@ -13,7 +13,7 @@ import {
 } from '../../pk';
 import { ConnectedButtonGroup, type ConnectedButtonGroupOption } from '../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../format';
-import { ADMINISTRATION_ROUTE_CHOICES } from './dosingLabels';
+import { ADMINISTRATION_ROUTE_OPTIONS } from './modelingLabels';
 import {
   getStandaloneDisplayUnits,
   type ClinicalDosingAction,
@@ -142,7 +142,7 @@ export function ClinicalDosingStandaloneForm({
         <span className="md-field-label">Administration Route</span>
         <ConnectedButtonGroup
           label="Standalone Administration Route"
-          options={ADMINISTRATION_ROUTE_CHOICES}
+          options={ADMINISTRATION_ROUTE_OPTIONS}
           value={state.standaloneRoute}
           onChange={(route) => onAction({ type: 'SET_STANDALONE_ROUTE', route })}
           fill

@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { type DerivedDisplayUnits, type DosingRegimenStyle } from '../../pk';
-import { ConnectedButtonGroup, type ConnectedButtonGroupOption } from '../components/ConnectedButtonGroup';
+import { ConnectedButtonGroup } from '../components/ConnectedButtonGroup';
+import { CURRENT_REGIMEN_STYLE_OPTIONS } from './dosingLabels';
 import {
   type ClinicalDosingAction,
   type ClinicalDosingState,
@@ -15,11 +16,6 @@ export interface ClinicalDosingAdjustmentFieldsProps {
   readonly hasPkParams: boolean;
   readonly onAction: (action: ClinicalDosingAction) => void;
 }
-
-const ADJUSTMENT_STYLE_OPTIONS: readonly ConnectedButtonGroupOption<DosingRegimenStyle>[] = [
-  { value: 'intermittent', label: 'Intermittent Dose' },
-  { value: 'continuous-infusion', label: 'Continuous IV Rate' },
-];
 
 export function ClinicalDosingAdjustmentFields({
   state,
@@ -45,7 +41,7 @@ export function ClinicalDosingAdjustmentFields({
           <span className="md-field-label">Current Regimen Type</span>
           <ConnectedButtonGroup
             label="Dose adjustment regimen type"
-            options={ADJUSTMENT_STYLE_OPTIONS}
+            options={CURRENT_REGIMEN_STYLE_OPTIONS}
             value={effectiveStyle}
             onChange={(style) => onAction({ type: 'SET_ADJUSTMENT_REGIMEN_STYLE', style })}
             fill

@@ -11,6 +11,8 @@
   align-self: flex-start;
   width: fit-content;
   max-width: 100%;
+  /* Too narrow for every label on one row: wrap rather than overflow a button. */
+  flex-wrap: wrap;
   gap: 2px;
 }
 
@@ -18,12 +20,15 @@
   display: flex;
   align-self: stretch;
   width: 100%;
+  /* Only fill groups: size containment would collapse a hugging group to zero width. */
+  container-type: inline-size;
 }
 
 .md-connected-group__button {
   position: relative;
   flex: 0 1 auto;
-  min-width: 48px;
+  /* 48px target minimum, and never narrower than the longest word of the label. */
+  min-width: max(48px, min-content);
   min-height: 40px;
   padding: 8px 16px;
   border: 0;
@@ -34,7 +39,7 @@
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.25rem;
-  letter-spacing: 0.00625em;
+  letter-spacing: 0.1px;
   text-align: center;
   cursor: pointer;
   isolation: isolate;
@@ -65,6 +70,37 @@
   cursor: default;
 }
 
+/*
+ * A four-option fill group in a narrow column (the 356px Plot dock) folds into an even 2x2
+ * block instead of wrapping 3 + 1. Outer corners stay round, inner corners 8px.
+ */
+@container (width < 22.5rem) {
+  .md-connected-group--fill[data-count='4'] > .md-connected-group__button {
+    flex-basis: calc(50% - 1px);
+    border-radius: 8px;
+  }
+
+  .md-connected-group--fill[data-count='4'] > .md-connected-group__button:nth-child(1) {
+    border-start-start-radius: var(--md-sys-shape-corner-full);
+  }
+
+  .md-connected-group--fill[data-count='4'] > .md-connected-group__button:nth-child(2) {
+    border-start-end-radius: var(--md-sys-shape-corner-full);
+  }
+
+  .md-connected-group--fill[data-count='4'] > .md-connected-group__button:nth-child(3) {
+    border-end-start-radius: var(--md-sys-shape-corner-full);
+  }
+
+  .md-connected-group--fill[data-count='4'] > .md-connected-group__button:nth-child(4) {
+    border-end-end-radius: var(--md-sys-shape-corner-full);
+  }
+
+  .md-connected-group--fill[data-count='4'] > .md-connected-group__button[aria-pressed='true'] {
+    border-radius: var(--md-sys-shape-corner-full);
+  }
+}
+
 /* State layer: hover 8%, pressed 10% of the content colour. */
 .md-connected-group__button::before {
   content: '';
@@ -89,8 +125,16 @@
   opacity: 0;
 }
 
+/* Same focus ring as every other control (workbench.css "Focus Visibility"). */
 .md-connected-group__button:focus-visible {
-  outline: 3px solid var(--md-sys-color-secondary);
+  outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;
   z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-connected-group__button,
+  .md-connected-group__button::before {
+    transition: none;
+  }
 }

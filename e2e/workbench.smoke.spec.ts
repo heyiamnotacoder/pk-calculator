@@ -1,5 +1,25 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * Layout contract of every ConnectedButtonGroup on the page (ADR 0004): each label fits inside
+ * its button, and the group ends at its right-most button (no empty track tail).
+ */
+async function connectedGroupLayoutProblems(page: Page): Promise<string[]> {
+  return page.locator('.md-connected-group').evaluateAll((groups) =>
+    groups.flatMap((group) => {
+      const name = group.getAttribute('aria-label') ?? '?';
+      const buttons = [...group.querySelectorAll('button')];
+      const problems = buttons
+        .filter((b) => b.scrollWidth > b.clientWidth + 1)
+        .map((b) => `${name}: "${b.textContent}" overflows its button`);
+      const groupRight = group.getBoundingClientRect().right;
+      const buttonsRight = Math.max(...buttons.map((b) => b.getBoundingClientRect().right));
+      if (groupRight - buttonsRight > 1) problems.push(`${name}: empty track tail`);
+      return problems;
+    }),
+  );
+}
 
 test.describe('PK Calculator Browser Smoke Suite', () => {
   test('renders Material Design 3 surfaces, D3/SVG log-scale charts, KaTeX Derivation Trace, and reproducible SVG/PNG/CSV/JSON exports', async ({
@@ -43,6 +63,7 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     expect(svgBox!.height).toBeGreaterThan(150);
     expect(await semiLogFigure.locator('.pk-plot-grid-minor').count()).toBeGreaterThan(5);
     await expect(semiLogFigure.getByTestId('fitted-curve-line')).toBeVisible();
+    expect(await connectedGroupLayoutProblems(page)).toEqual([]);
     await expect(page.getByTestId('residual-diagnostics-panel')).toBeVisible();
 
     // 3. Verify real browser SVG and high-DPI PNG plot downloads
@@ -121,12 +142,7 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     await page.getByRole('button', { name: /direct clinical dosing/i }).click();
     await expect(page.getByTestId('clinical-dosing-standalone-form')).toBeVisible();
 
-    // Connected button groups end at their last button: no empty track tail (ADR 0004)
-    const sourceGroup = page.getByRole('group', { name: 'Parameter source mode' });
-    const groupBox = await sourceGroup.boundingBox();
-    const lastButtonBox = await sourceGroup.getByRole('button').last().boundingBox();
-    expect(groupBox && lastButtonBox).toBeTruthy();
-    expect(Math.abs(groupBox!.x + groupBox!.width - (lastButtonBox!.x + lastButtonBox!.width))).toBeLessThan(1);
+    expect(await connectedGroupLayoutProblems(page)).toEqual([]);
 
     await page.getByRole('navigation', { name: /workbench stages/i })
       .getByRole('button', { name: /input & dose/i })

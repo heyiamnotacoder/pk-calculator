@@ -1,8 +1,9 @@
 import { useId } from 'react';
-import { ADMINISTRATION_ROUTE_LABELS, type DosingSourceKind } from '../../pk';
-import { ConnectedButtonGroup, type ConnectedButtonGroupOption } from '../components/ConnectedButtonGroup';
+import { ADMINISTRATION_ROUTE_LABELS } from '../../pk';
+import { ConnectedButtonGroup } from '../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../format';
 import { MmClinicalDosingStandaloneForm } from './MmClinicalDosingStandaloneForm';
+import { MM_SOURCE_OPTIONS } from './dosingLabels';
 import {
   type ClinicalDosingAction,
   type ClinicalDosingState,
@@ -15,11 +16,6 @@ export interface MmClinicalDosingSourceCardProps {
   readonly onAction: (action: ClinicalDosingAction) => void;
   readonly onGoToInputStage: () => void;
 }
-
-const MM_SOURCE_OPTIONS: readonly ConnectedButtonGroupOption<DosingSourceKind>[] = [
-  { value: 'linked', label: 'Linked to Fitted Profile' },
-  { value: 'standalone', label: 'Standalone (2-Point / Manual)' },
-];
 
 export function MmClinicalDosingSourceCard({
   state,

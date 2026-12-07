@@ -17,6 +17,6 @@ PR #25 shipped one segmented-control markup pattern copy-pasted into 16 call sit
 
 ## Consequences
 
-- Each primitive has a Seam 1 test file covering its accessibility contract (roles, `aria-pressed`, labels) and its layout contract, and keeps the role/name contract existing workbench tests query.
+- Each primitive has a Seam 1 test file covering its accessibility and behaviour contract (roles, `aria-pressed`, labels, change events), keeping the role/name contract existing workbench tests query. Its layout contract (labels fit their buttons, no empty track) is checked in the browser smoke suite instead, because jsdom cannot measure layout.
 - Primitive styles live next to the primitive (`ConnectedButtonGroup.css`) and read only `--md-sys-*` tokens from `src/ui/theme/tokens.css`.
 - Planned follow-ups, each its own PR: Button, Text Field (errors shown only after a field is touched), Card emphasis levels, Tabs / Navigation Rail, generated tonal palettes from `@material/material-color-utilities`, the M3 type scale with Roboto Flex, and removing the barely-used Tailwind dependency.

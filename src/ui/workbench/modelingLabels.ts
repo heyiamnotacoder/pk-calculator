@@ -1,9 +1,11 @@
 import {
+  ADMINISTRATION_ROUTES,
   ADMINISTRATION_ROUTE_LABELS,
   type AdministrationRoute,
   type StructuralModelId,
   type WeightingScheme,
 } from '../../pk';
+import { type ConnectedButtonGroupOption } from '../components/ConnectedButtonGroup';
 
 export { ADMINISTRATION_ROUTE_LABELS };
 
@@ -13,23 +15,20 @@ export const WEIGHTING_SCHEME_LABELS: Readonly<Record<WeightingScheme, string>> 
   '1': 'Uniform (1)',
 };
 
-export const WEIGHTING_SCHEME_OPTIONS: readonly {
-  readonly value: WeightingScheme;
-  readonly label: string;
-}[] = [
+export const WEIGHTING_SCHEME_OPTIONS: readonly ConnectedButtonGroupOption<WeightingScheme>[] = [
   { value: '1/c2', label: '1/C²' },
   { value: '1/c', label: '1/C' },
   { value: '1', label: '1 (Uniform)' },
 ];
 
-export const ADMINISTRATION_ROUTE_OPTIONS: readonly {
-  readonly value: AdministrationRoute | null;
-  readonly label: string;
-}[] = [
+/** Every administration route, for standalone route pickers. */
+export const ADMINISTRATION_ROUTE_OPTIONS: readonly ConnectedButtonGroupOption<AdministrationRoute>[] =
+  ADMINISTRATION_ROUTES.map((route) => ({ value: route, label: ADMINISTRATION_ROUTE_LABELS[route] }));
+
+/** The routes plus "Auto" (null): let route inference decide, used after plotting. */
+export const ROUTE_OVERRIDE_OPTIONS: readonly ConnectedButtonGroupOption<AdministrationRoute | null>[] = [
   { value: null, label: 'Auto' },
-  { value: 'iv-bolus', label: ADMINISTRATION_ROUTE_LABELS['iv-bolus'] },
-  { value: 'iv-infusion', label: ADMINISTRATION_ROUTE_LABELS['iv-infusion'] },
-  { value: 'extravascular', label: ADMINISTRATION_ROUTE_LABELS.extravascular },
+  ...ADMINISTRATION_ROUTE_OPTIONS,
 ];
 
 export const STRUCTURAL_MODEL_EQUATIONS: Readonly<Record<StructuralModelId, string>> = {

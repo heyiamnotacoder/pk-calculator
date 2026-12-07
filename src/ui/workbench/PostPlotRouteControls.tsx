@@ -10,7 +10,7 @@ import {
 } from '../../pk';
 import { ConnectedButtonGroup } from '../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../format';
-import { ADMINISTRATION_ROUTE_LABELS, ADMINISTRATION_ROUTE_OPTIONS } from './modelingLabels';
+import { ADMINISTRATION_ROUTE_LABELS, ROUTE_OVERRIDE_OPTIONS } from './modelingLabels';
 import { type WorkbenchAction } from './workbenchReducer';
 import {
   parseOptionalBioavailability,
@@ -103,7 +103,7 @@ export function PostPlotRouteControls({
         <span className="pk-post-plot-label">Administration Route</span>
         <ConnectedButtonGroup
           label="Administration Route"
-          options={ADMINISTRATION_ROUTE_OPTIONS}
+          options={ROUTE_OVERRIDE_OPTIONS}
           value={inputs.manualRoute}
           onChange={(route) => dispatch({ type: 'SET_ROUTE_OVERRIDE', route })}
           fill

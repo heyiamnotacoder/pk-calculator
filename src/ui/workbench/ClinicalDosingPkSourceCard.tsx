@@ -1,7 +1,8 @@
-import { ADMINISTRATION_ROUTE_LABELS, type DosingSourceKind } from '../../pk';
-import { ConnectedButtonGroup, type ConnectedButtonGroupOption } from '../components/ConnectedButtonGroup';
+import { ADMINISTRATION_ROUTE_LABELS } from '../../pk';
+import { ConnectedButtonGroup } from '../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../format';
 import { ClinicalDosingStandaloneForm } from './ClinicalDosingStandaloneForm';
+import { LINEAR_SOURCE_OPTIONS } from './dosingLabels';
 import {
   type ClinicalDosingAction,
   type ClinicalDosingState,
@@ -14,11 +15,6 @@ export interface ClinicalDosingPkSourceCardProps {
   readonly onAction: (action: ClinicalDosingAction) => void;
   readonly onGoToInputStage: () => void;
 }
-
-const SOURCE_OPTIONS: readonly ConnectedButtonGroupOption<DosingSourceKind>[] = [
-  { value: 'linked', label: 'Linked to Fitted Profile' },
-  { value: 'standalone', label: 'Standalone (Manual PK)' },
-];
 
 export function ClinicalDosingPkSourceCard({
   state,
@@ -45,7 +41,7 @@ export function ClinicalDosingPkSourceCard({
 
       <ConnectedButtonGroup
         label="Parameter source mode"
-        options={SOURCE_OPTIONS}
+        options={LINEAR_SOURCE_OPTIONS}
         value={effectiveSource}
         onChange={(source) => onAction({ type: 'SET_SOURCE_PREFERENCE', source })}
         fill
