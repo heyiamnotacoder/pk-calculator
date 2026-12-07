@@ -2,6 +2,7 @@
 - Never accidentally delete any infrastructure, before deleting always think can this deletion recoverable? If NO ask user for advide.
 - Always build code cleanly, modularly, and with proper architecture and separation of concerns. Never simply bolt on a feature because I asked for it. If you can’t find an easy way to build it naturally, and you'd recommend a refactor to make the whole thing cleanly, stop your work ahead of time and say so.
 - Before implementing any future milestone in `docs/roadmap.md` (V2 multi-dose/2-comp oral, V3 PopPK & Virtual Trial Simulation, V4 Bayesian Precision Dosing, V5 PBPK), always run `/grill-with-docs` first to lock down requirements, glossary terms, and ADRs.
+- Branching & release model: target all day-to-day feature/fix PRs at `main` (never directly at `production`). `production` is the live Vercel branch and is updated only via versioned promotion PRs from `main` (or `hotfix/*`) using merge commits. See `docs/release-process.md`.
 
 ## Code Structure Rules
 - UI state changes go in a pure, unit-tested reducer module; components only dispatch actions. Never add handlers that do `setState({ ...state, ... })` from a captured `state`.
