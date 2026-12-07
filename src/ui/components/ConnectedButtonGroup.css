@@ -43,8 +43,8 @@
   text-align: center;
   cursor: pointer;
   isolation: isolate;
-  transition:
-    border-radius var(--md-sys-motion-expressive-fast-spatial),
+  /* The selected button morphs fully round on a spatial spring (reduced motion: theme/motion.css) */
+  transition: border-radius var(--md-sys-motion-expressive-fast-spatial),
     background-color var(--md-sys-motion-expressive-fast-effects),
     color var(--md-sys-motion-expressive-fast-effects);
 }
@@ -130,11 +130,4 @@
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;
   z-index: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .md-connected-group__button,
-  .md-connected-group__button::before {
-    transition: none;
-  }
 }

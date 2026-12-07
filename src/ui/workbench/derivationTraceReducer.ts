@@ -8,16 +8,11 @@ export type DerivationTraceAccordionAction =
   | { readonly type: 'EXPAND_ALL' }
   | { readonly type: 'COLLAPSE_ALL' };
 
+/** Collapsed unless asked otherwise: the trace opens compact (only the printable report expands it). */
 export function createInitialAccordionState(options?: {
   readonly defaultExpanded?: boolean;
-  readonly initialExpandedIds?: readonly string[];
 }): DerivationTraceAccordionState {
-  const defaultExpanded = options?.defaultExpanded ?? false;
-  const initialExpandedIds = options?.initialExpandedIds ?? [];
-  return {
-    defaultExpanded,
-    toggledIds: defaultExpanded ? [] : Array.from(new Set(initialExpandedIds)),
-  };
+  return { defaultExpanded: options?.defaultExpanded ?? false, toggledIds: [] };
 }
 
 export function isSectionExpanded(

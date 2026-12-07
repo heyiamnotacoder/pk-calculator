@@ -15,6 +15,13 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     expect(screen.getByTestId('landing-page')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^export json$/i })).not.toBeInTheDocument();
 
+    // Each route is offered exactly once; the 4 guided steps explain the flow, they are not buttons
+    expect(screen.getAllByRole('button', { name: /clinical dosing/i })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /pk analysis|input & dose/i })).toHaveLength(1);
+    const steps = within(screen.getByTestId('landing-page')).getByRole('list');
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(steps).queryByRole('button')).not.toBeInTheDocument();
+
     // Direct Clinical Dosing route jumps straight to Stage 4 standalone dosing
     await user.click(screen.getByRole('button', { name: /direct clinical dosing/i }));
     expect(screen.queryByTestId('landing-page')).not.toBeInTheDocument();
@@ -317,6 +324,28 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
         name: /omit all blq/i,
       }),
     ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('gathers every way to fill Observations into one pane and counts included over total in the status chip', async () => {
+    const user = userEvent.setup();
+    render(<App storage={createMemoryStorageAdapter()} initialView="workbench" />);
+
+    const pane = screen.getByRole('region', { name: /concentration–time observations/i });
+    expect(within(pane).getByRole('group', { name: /textbook verification presets/i })).toBeInTheDocument();
+    expect(within(pane).getByTestId('csv-dropzone')).toBeInTheDocument();
+    expect(within(pane).getByLabelText(/paste spreadsheet data/i)).toBeInTheDocument();
+    expect(within(pane).getByRole('group', { name: /blq policy/i })).toBeInTheDocument();
+    expect(within(pane).getByRole('table')).toBeInTheDocument();
+
+    await user.click(
+      within(pane).getByRole('button', { name: /1-comp iv bolus/i }),
+    );
+    const chip = screen.getByTitle('10/10 observations included');
+    expect(chip).toHaveTextContent('10/10 observations');
+
+    await user.click(within(pane).getByRole('button', { name: /exclude observation 1 \(/i }));
+    expect(chip).toHaveTextContent('9/10 observations');
+    expect(chip).toHaveAttribute('title', '9/10 observations included');
   });
 
   it('loads all five built-in textbook verification presets in one click with accurate units and doses', async () => {

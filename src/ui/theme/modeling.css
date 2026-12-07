@@ -10,7 +10,7 @@
 
 @media (max-width: 1180px) {
   .pk-stage2-instrument-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -128,7 +128,7 @@
 
 @media (max-width: 900px) {
   .pk-residuals-pair {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

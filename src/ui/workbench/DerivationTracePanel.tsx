@@ -12,8 +12,8 @@ export interface DerivationTracePanelProps {
   readonly title: string;
   readonly description?: string;
   readonly sections: readonly DerivationTraceSection[];
+  /** Only the printable report expands every section; on screen the trace opens compact. */
   readonly defaultExpandAll?: boolean;
-  readonly initialExpandedIds?: readonly string[];
   readonly testId?: string;
 }
 
@@ -97,13 +97,12 @@ export function DerivationTracePanel({
   description,
   sections,
   defaultExpandAll = false,
-  initialExpandedIds,
   testId,
 }: DerivationTracePanelProps) {
   const idPrefix = useId();
   const [accordionState, dispatch] = useReducer(
     derivationTraceAccordionReducer,
-    { defaultExpanded: defaultExpandAll, initialExpandedIds },
+    { defaultExpanded: defaultExpandAll },
     createInitialAccordionState,
   );
 

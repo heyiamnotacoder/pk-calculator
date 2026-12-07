@@ -21,6 +21,25 @@ async function connectedGroupLayoutProblems(page: Page): Promise<string[]> {
   );
 }
 
+/**
+ * Every metric grid with a known item count shows only full rows (design rules §5): each grid
+ * whose visual rows hold different numbers of metrics is reported as "testid-or-index: 5/5/2".
+ */
+async function partialMetricRows(page: Page): Promise<string[]> {
+  return page.locator('.pk-open-metrics-grid[data-count]').evaluateAll((grids) =>
+    grids.flatMap((grid, index) => {
+      const rows = new Map<number, number>();
+      for (const metric of grid.children) {
+        const top = Math.round(metric.getBoundingClientRect().top);
+        rows.set(top, (rows.get(top) ?? 0) + 1);
+      }
+      const counts = [...rows.values()];
+      const name = grid.closest('[data-testid]')?.getAttribute('data-testid') ?? `grid ${index}`;
+      return counts.every((count) => count === counts[0]) ? [] : [`${name}: ${counts.join('/')}`];
+    }),
+  );
+}
+
 test.describe('PK Calculator Browser Smoke Suite', () => {
   test('renders Material Design 3 surfaces, D3/SVG log-scale charts, KaTeX Derivation Trace, and reproducible SVG/PNG/CSV/JSON exports', async ({
     page,
@@ -49,6 +68,7 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
 
     // 2. Load 2-Comp IV Bolus preset and open Plot & Model ID
     await page.getByRole('button', { name: /2-comp iv bolus/i }).click();
+    expect(await partialMetricRows(page)).toEqual([]);
     await page.getByRole('navigation', { name: /workbench stages/i })
       .getByRole('button', { name: /plot & model id/i })
       .click();
@@ -65,6 +85,7 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     await expect(semiLogFigure.getByTestId('fitted-curve-line')).toBeVisible();
     expect(await connectedGroupLayoutProblems(page)).toEqual([]);
     await expect(page.getByTestId('residual-diagnostics-panel')).toBeVisible();
+    expect(await partialMetricRows(page)).toEqual([]);
 
     // 3. Verify real browser SVG and high-DPI PNG plot downloads
     const [svgDownload] = await Promise.all([
@@ -185,5 +206,46 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     expect(printPlotBox).not.toBeNull();
     expect(printPlotBox!.width).toBeGreaterThan(200);
     expect(printPlotBox!.height).toBeGreaterThan(100);
+  });
+
+  test('fits every stage inside the viewport with no horizontal page scroll and an unclipped stage rail, from phone to desktop', async ({
+    page,
+  }) => {
+    const stages = [/input & dose/i, /plot & model id/i, /parameters & proof/i, /clinical dosing/i];
+    const overflowing: string[] = [];
+    const record = async (where: string) => {
+      const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      if (scrollWidth > innerWidth) overflowing.push(`${where}: ${scrollWidth} > ${innerWidth}`);
+    };
+
+    for (const width of [375, 768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      await page.evaluate(() => window.localStorage.clear());
+      await page.reload();
+      await record(`${width}px landing`);
+      await page.getByRole('button', { name: /start pk analysis/i }).click();
+      await page.getByRole('button', { name: /2-comp iv bolus/i }).click();
+      const nav = page.getByRole('navigation', { name: /workbench stages/i });
+      for (const stage of stages) {
+        await nav.getByRole('button', { name: stage }).click();
+        await record(`${width}px ${stage.source}`);
+      }
+      // Clinical Dosing is open: every mode, including the typed-in Michaelis–Menten form
+      for (const tab of await page.getByRole('tab').all()) {
+        await tab.click();
+        await record(`${width}px dosing ${await tab.textContent()}`);
+      }
+      // From tablet up, every stage button is visible without scrolling the rail
+      if (width >= 768) {
+        const railClipped = await nav.evaluate((rail) => rail.scrollWidth > rail.clientWidth + 1);
+        if (railClipped) overflowing.push(`${width}px stage rail clipped`);
+      }
+    }
+
+    expect(overflowing).toEqual([]);
   });
 });

@@ -335,7 +335,6 @@ export function ClinicalDosingResultsPanel({ state, view }: ClinicalDosingResult
           title="Clinical Dosing Derivation Trace (Show Your Work)"
           description="Step-by-step symbolic and numerically substituted equations behind the active linear Target-to-Dose recommendation."
           sections={activeSolution.derivationTrace.sections}
-          defaultExpandAll
           testId="clinical-dosing-derivation-trace"
         />
       )}

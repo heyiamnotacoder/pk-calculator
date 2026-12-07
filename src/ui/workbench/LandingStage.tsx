@@ -1,40 +1,29 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, Pill, SlidersHorizontal } from 'lucide-react';
-import { type WorkbenchStageId } from './WorkbenchShell';
 
 export interface LandingStageProps {
   readonly onStartProfileFlow: () => void;
   readonly onStartDirectDosing: () => void;
-  readonly onSelectStage: (stage: WorkbenchStageId) => void;
 }
 
+/** The guided flow, explained once. The hero buttons are the only way in. */
 const WORKFLOW_STEPS: readonly {
-  readonly step: string;
-  readonly stage: WorkbenchStageId;
   readonly title: string;
   readonly desc: string;
 }[] = [
   {
-    step: '01',
-    stage: 'input-dose',
     title: 'Input & Dose',
     desc: 'Enter dose, units, and plasma observations or paste CSV data.',
   },
   {
-    step: '02',
-    stage: 'plot-model-id',
     title: 'Plot & Model ID',
     desc: 'Inspect Linear & Semi-Log curves, AICc ranking, and residuals.',
   },
   {
-    step: '03',
-    stage: 'parameters-proof',
     title: 'Parameters & Proof',
     desc: 'Review NCA & compartmental estimates with KaTeX derivations.',
   },
   {
-    step: '04',
-    stage: 'clinical-dosing',
     title: 'Clinical Dosing',
     desc: 'Design Target Css, Peak/Trough, or Michaelis–Menten regimens.',
   },
@@ -91,7 +80,6 @@ function buildInteractiveCurvePath(
 export function LandingStage({
   onStartProfileFlow,
   onStartDirectDosing,
-  onSelectStage,
 }: LandingStageProps) {
   const [demoHalfLife, setDemoHalfLife] = useState(6.0);
   const [demoRoute, setDemoRoute] = useState<'iv' | 'oral'>('iv');
@@ -194,8 +182,9 @@ export function LandingStage({
             fill="none"
             aria-label="Interactive pharmacokinetic decay preview"
           >
-            <path d={areaPath} fill="currentColor" fillOpacity="0.16" />
+            <path className="pk-demo-curve" d={areaPath} fill="currentColor" fillOpacity="0.16" />
             <path
+              className="pk-demo-curve"
               d={linePath}
               stroke="currentColor"
               strokeWidth="3.2"
@@ -224,53 +213,20 @@ export function LandingStage({
         </div>
       </div>
 
-      <div className="pk-landing-pathways">
-        <div className="pk-pathway-card">
-          <div>
-            <h2 className="pk-pathway-heading">Guided 4-Step PK Analysis Flow</h2>
-            <p className="pk-pathway-sub">
-              Start with plasma concentration–time samples and step through automatic model
-              identification, mathematical proof, and individualized dosing.
-            </p>
-          </div>
-
-          <div className="pk-step-flow-grid">
-            {WORKFLOW_STEPS.map((item) => (
-              <button
-                key={item.stage}
-                type="button"
-                className="pk-step-flow-item"
-                onClick={() => onSelectStage(item.stage)}
-              >
-                <span className="pk-step-flow-num">{item.step}</span>
-                <span className="pk-step-flow-title">{item.title}</span>
-                <span className="pk-step-flow-desc">{item.desc}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="pk-pathway-card pk-pathway-card-direct">
-          <div>
-            <h2 className="pk-pathway-heading">Direct Clinical Dosing</h2>
-            <p className="pk-pathway-sub">
-              Already know CL, Vd, or Michaelis–Menten Vmax &amp; Km? Skip sampling curves and
-              compute Target Css, Peak/Trough windows, linear dose adjustments, or Phenytoin
-              regimens directly.
-            </p>
-          </div>
-
-          <div>
-            <button
-              type="button"
-              className="md-btn md-btn-filled"
-              onClick={onStartDirectDosing}
-            >
-              Open Clinical Dosing
-              <ArrowRight size={15} strokeWidth={2.2} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
+      <div className="pk-pathway-card">
+        <h2 className="pk-pathway-heading">How the PK analysis works</h2>
+        <p className="pk-pathway-sub">
+          Start with plasma concentration–time samples and step through model identification,
+          proof, and dosing. Already know CL, Vd or Vmax &amp; Km? Use Direct Clinical Dosing above.
+        </p>
+        <ol className="pk-step-flow-grid">
+          {WORKFLOW_STEPS.map((item) => (
+            <li key={item.title} className="pk-step-flow-item">
+              <span className="pk-step-flow-title">{item.title}</span>
+              <span className="pk-step-flow-desc">{item.desc}</span>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );

@@ -15,9 +15,8 @@ import {
 } from '../../pk';
 import { ConcentrationTimePlot } from '../charts/ConcentrationTimePlot';
 import { formatNumericValue } from '../format';
-import { ObservationInputTable } from './ObservationInputTable';
-import { PresetSelector } from './PresetSelector';
-import { TabularImportPanel, type TabularImportController } from './TabularImportPanel';
+import { ObservationsPane } from './ObservationsPane';
+import { type TabularImportController } from './TabularImportPanel';
 import { type WorkbenchAction, type WorkbenchState } from './workbenchReducer';
 
 export interface InputDoseStageProps {
@@ -187,18 +186,13 @@ export function InputDoseStage({
         )}
       </div>
 
-      <ObservationInputTable
+      <ObservationsPane
         profile={profile}
         drafts={state.drafts}
         nca={nca}
-        dispatch={dispatch}
-      />
-
-      <TabularImportPanel controller={tabularImport} />
-
-      <PresetSelector
         activePresetId={state.activePresetId}
-        onSelectPreset={(presetId) => dispatch({ type: 'SELECT_PRESET', presetId })}
+        tabularImport={tabularImport}
+        dispatch={dispatch}
       />
     </div>
   );
@@ -255,8 +249,8 @@ export function InputDoseStage({
           </div>
 
           {nca && (
-            <div className="md-surface-card">
-              <div className="pk-open-metrics-grid">
+            <div className="md-surface-card pk-metrics-host">
+              <div className="pk-open-metrics-grid" data-count={4}>
                 <div className="pk-open-metric">
                   <span className="pk-open-metric-label-row">
                     <span className="pk-metric-dot pk-metric-dot-primary" aria-hidden="true" />

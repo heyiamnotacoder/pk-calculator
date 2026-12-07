@@ -152,4 +152,20 @@ describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€
       /recommended/i,
     );
   });
+
+  it('keeps the plot click mode with the stage header and the Linear / Semi-Log switch with the plots it changes', async () => {
+    const user = userEvent.setup();
+    render(<App storage={createMemoryStorageAdapter()} initialView="workbench" />);
+    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
+    await user.click(within(presetGroup).getByRole('button', { name: /1-comp iv bolus/i }));
+    await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
+
+    const plots = screen.getByRole('region', { name: /concentrationâ€“time plots/i });
+    const layout = within(plots).getByRole('group', { name: /plot scale layout/i });
+    expect(within(plots).queryByRole('group', { name: /plot click mode/i })).not.toBeInTheDocument();
+
+    await user.click(within(layout).getByRole('button', { name: /^semi-log$/i }));
+    expect(within(plots).getAllByRole('figure')).toHaveLength(1);
+    expect(within(plots).getByRole('figure', { name: /semi-log/i })).toBeInTheDocument();
+  });
 });

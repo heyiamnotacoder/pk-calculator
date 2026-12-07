@@ -1,5 +1,7 @@
 # 0004: Own Material 3 Expressive Primitives Layer
 
+> Motion: see [0005](0005-m3-expressive-motion.md).
+
 Interactive controls are built from a small in-house primitives layer in `src/ui/components/`, one component per Material 3 Expressive component the workbench needs. Feature components compose these primitives; they never hand-write control markup or control CSS classes. This partly supersedes 0003: D3/SVG plotting and the token file stay, but the "Tailwind utilities + hand-written per-stage CSS" approach for controls is replaced.
 
 The first primitive is the **Connected Button Group** (`ConnectedButtonGroup`), the M3 Expressive replacement for the deprecated M3 segmented button. It is used for every single-select choice of 2–5 short options (BLQ policy, weighting scheme, administration route, regimen type, and so on).

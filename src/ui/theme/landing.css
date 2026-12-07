@@ -19,7 +19,7 @@
 
 @media (max-width: 960px) {
   .pk-landing-hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -124,7 +124,6 @@
   border-radius: 999px;
   cursor: pointer;
   opacity: 0.78;
-  transition: background-color 140ms ease, opacity 140ms ease, color 140ms ease;
 }
 
 .pk-demo-route-btn-active {
@@ -218,44 +217,19 @@
 }
 
 /* Dual-Pathway Workflow Strip Below Landing Hero */
-.pk-landing-pathways {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.75fr);
-  gap: 18px;
-  align-items: stretch;
-}
-
-@media (max-width: 960px) {
-  .pk-landing-pathways {
-    grid-template-columns: 1fr;
-  }
-}
-
 .pk-pathway-card {
   background-color: var(--md-sys-color-surface-container-low);
   border-radius: var(--md-sys-shape-corner-large);
   padding: 24px 26px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
 }
 
 [data-theme='light'] .pk-pathway-card {
   background-color: var(--md-sys-color-surface-container-lowest);
   border: 1px solid var(--pk-hairline);
   box-shadow: var(--md-sys-elevation-1);
-}
-
-.pk-pathway-card-direct {
-  background-color: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-}
-
-[data-theme='light'] .pk-pathway-card-direct {
-  background-color: var(--md-sys-color-secondary-container);
-  border-color: transparent;
-  box-shadow: none;
 }
 
 .pk-pathway-heading {
@@ -266,16 +240,22 @@
 }
 
 .pk-pathway-sub {
-  margin: 4px 0 0;
+  margin: 0;
+  max-width: 72ch;
   font-size: 0.82rem;
   line-height: 1.48;
   opacity: 0.84;
 }
 
+/* The steps are a real sequence, so the numbers come from the ordered list */
 .pk-step-flow-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: pk-step;
 }
 
 @media (max-width: 720px) {
@@ -285,26 +265,18 @@
 }
 
 .pk-step-flow-item {
+  counter-increment: pk-step;
   padding: 13px 14px;
   border-radius: 18px;
   background-color: var(--md-sys-color-surface-container);
   display: flex;
   flex-direction: column;
   gap: 5px;
-  border: none;
-  text-align: left;
   color: var(--md-sys-color-on-surface);
-  font-family: inherit;
-  cursor: pointer;
-  transition: background-color 140ms ease, transform 120ms ease;
 }
 
-.pk-step-flow-item:hover {
-  background-color: var(--md-sys-color-surface-container-high);
-  transform: translateY(-1px);
-}
-
-.pk-step-flow-num {
+.pk-step-flow-item::before {
+  content: counter(pk-step);
   font-family: var(--md-sys-typescale-font-mono);
   font-size: 0.72rem;
   font-weight: 700;
@@ -341,7 +313,7 @@
 
 @media (max-width: 1120px) {
   .pk-input-live-split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -356,24 +328,6 @@
   .pk-dose-ribbon {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-
-/* Subtle Demoted Sample Presets Utility Strip */
-.pk-presets-footer-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 14px 20px;
-  border-radius: var(--md-sys-shape-corner-large);
-  background-color: var(--md-sys-color-surface-container);
-}
-
-.pk-presets-footer-label {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--md-sys-color-on-surface-variant);
 }
 
 /* Clickable Brand Return-to-Home Button */

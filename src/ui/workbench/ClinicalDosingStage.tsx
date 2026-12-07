@@ -13,10 +13,7 @@ import { ClinicalDosingResultsPanel } from './ClinicalDosingResultsPanel';
 import { MmClinicalDosingQueryCard } from './MmClinicalDosingQueryCard';
 import { MmClinicalDosingResultsPanel } from './MmClinicalDosingResultsPanel';
 import { MmClinicalDosingSourceCard } from './MmClinicalDosingSourceCard';
-import {
-  type ClinicalDosingAction,
-  type ClinicalDosingState,
-} from './clinicalDosingReducer';
+import { type ClinicalDosingAction, type ClinicalDosingState } from './clinicalDosingReducer';
 import { selectActiveClinicalDosingView } from './clinicalDosingViewSelector';
 import { selectActiveMmClinicalDosingView } from './mmClinicalDosingViewSelector';
 import { type WorkbenchAction } from './workbenchReducer';
@@ -82,6 +79,45 @@ export function ClinicalDosingStage({
   const activeTabId = `${idPrefix}-tab-${clinicalDosing.mode}`;
   const isMmMode = clinicalDosing.mode === 'michaelis-menten';
 
+  const goToInputStage = () => dispatch({ type: 'SELECT_STAGE', stage: 'input-dose' });
+  const queryCard = isMmMode ? (
+    <MmClinicalDosingQueryCard
+     
+      state={clinicalDosing}
+      view={mmView}
+      onAction={onDosingAction}
+    />
+  ) : (
+    <ClinicalDosingQueryCard
+     
+      state={clinicalDosing}
+      view={linearView}
+      onAction={onDosingAction}
+    />
+  );
+  const sourceCard = isMmMode ? (
+    <MmClinicalDosingSourceCard
+     
+      state={clinicalDosing}
+      view={mmView}
+      onAction={onDosingAction}
+      onGoToInputStage={goToInputStage}
+    />
+  ) : (
+    <ClinicalDosingPkSourceCard
+     
+      state={clinicalDosing}
+      view={linearView}
+      onAction={onDosingAction}
+      onGoToInputStage={goToInputStage}
+    />
+  );
+  const resultsPanel = isMmMode ? (
+    <MmClinicalDosingResultsPanel view={mmView} />
+  ) : (
+    <ClinicalDosingResultsPanel state={clinicalDosing} view={linearView} />
+  );
+
   return (
     <section className="pk-stack" aria-label="Clinical Dosing Target-to-Dose Queries">
       <div className="md-surface-card pk-dosing-header-card">
@@ -137,49 +173,19 @@ export function ClinicalDosingStage({
         </div>
       </div>
 
+      {/* Keyed by mode: each switch remounts the panel, so its content arrives with a rise */}
       <div
+        key={clinicalDosing.mode}
         id={panelId}
         role="tabpanel"
         aria-labelledby={activeTabId}
         className="pk-dosing-layout"
       >
-        {isMmMode ? (
-          <>
-            <div className="pk-stack pk-sticky-pane">
-              <MmClinicalDosingSourceCard
-                state={clinicalDosing}
-                view={mmView}
-                onAction={onDosingAction}
-                onGoToInputStage={() => dispatch({ type: 'SELECT_STAGE', stage: 'input-dose' })}
-              />
-              <MmClinicalDosingQueryCard
-                state={clinicalDosing}
-                view={mmView}
-                onAction={onDosingAction}
-              />
-            </div>
-
-            <MmClinicalDosingResultsPanel view={mmView} />
-          </>
-        ) : (
-          <>
-            <div className="pk-stack pk-sticky-pane">
-              <ClinicalDosingPkSourceCard
-                state={clinicalDosing}
-                view={linearView}
-                onAction={onDosingAction}
-                onGoToInputStage={() => dispatch({ type: 'SELECT_STAGE', stage: 'input-dose' })}
-              />
-              <ClinicalDosingQueryCard
-                state={clinicalDosing}
-                view={linearView}
-                onAction={onDosingAction}
-              />
-            </div>
-
-            <ClinicalDosingResultsPanel state={clinicalDosing} view={linearView} />
-          </>
-        )}
+        <div className="pk-stack">
+          {queryCard}
+          {sourceCard}
+        </div>
+        {resultsPanel}
       </div>
     </section>
   );

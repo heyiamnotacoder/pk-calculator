@@ -143,7 +143,7 @@ export function PlotInstrumentDock({
   const dockMetrics = buildDockMetrics(nca, activeCandidate);
 
   return (
-    <div className="md-surface-card pk-instrument-dock pk-sticky-pane">
+    <div className="md-surface-card pk-instrument-dock pk-sticky-pane pk-metrics-host">
       <div className="pk-dock-header">
         <span className="pk-dock-kicker">
           <span className="pk-metric-dot" aria-hidden="true" />
@@ -165,7 +165,7 @@ export function PlotInstrumentDock({
         </div>
       )}
 
-      <div className="pk-open-metrics-grid">
+      <div className="pk-open-metrics-grid" data-count={dockMetrics.length}>
         {dockMetrics.map((metric) => (
           <div key={metric.label} className="pk-open-metric">
             <div className="pk-open-metric-label-row">

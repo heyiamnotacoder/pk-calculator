@@ -15,6 +15,7 @@ import {
 import { type ConcentrationTimeProfile, type ProfileGateResult } from '../../pk';
 import { useExportAdapter } from '../export/ExportProvider';
 import { useTheme } from '../theme/ThemeProvider';
+import { describeObservationStatus } from './observationStatus';
 import { type SnapshotFeedback } from './workbenchState';
 
 export const WORKBENCH_STAGE_IDS = [
@@ -90,6 +91,7 @@ export function WorkbenchShell({
   const { mode, toggleTheme } = useTheme();
   const exportAdapter = useExportAdapter();
   const nextThemeLabel = mode === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
+  const observationStatus = describeObservationStatus(profile.observations, gate.issues);
 
   const handleSnapshotFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -172,11 +174,11 @@ export function WorkbenchShell({
                     ? 'pk-status-chip pk-status-chip-ready'
                     : 'pk-status-chip pk-status-chip-blocked'
                 }
+                title={observationStatus.detail}
               >
                 <span className="pk-status-dot" aria-hidden="true" />
-                {gate.ready
-                  ? `Ready · ${gate.activeObservationCount}`
-                  : `${gate.activeObservationCount}/3 obs`}
+                <span aria-hidden="true">{observationStatus.label}</span>
+                <span className="pk-sr-only">{observationStatus.detail}</span>
               </span>
               <span className="pk-topbar-divider" aria-hidden="true" />
             </>
