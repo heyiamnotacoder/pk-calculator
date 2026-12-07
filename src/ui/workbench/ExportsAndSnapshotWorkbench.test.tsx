@@ -12,7 +12,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
     const storage = createMemoryStorageAdapter();
     const exportAdapter = createMemoryExportAdapter();
 
-    render(<App storage={storage} exportAdapter={exportAdapter} />);
+    render(<App storage={storage} exportAdapter={exportAdapter} initialView="workbench" />);
 
     // Load 2-Comp IV Bolus preset and open Plot & Model ID
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
@@ -75,7 +75,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
     const storage = createMemoryStorageAdapter();
     const exportAdapter = createMemoryExportAdapter();
 
-    render(<App storage={storage} exportAdapter={exportAdapter} />);
+    render(<App storage={storage} exportAdapter={exportAdapter} initialView="workbench" />);
 
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
@@ -105,7 +105,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
     const storage = createMemoryStorageAdapter();
     const exportAdapter = createMemoryExportAdapter();
 
-    render(<App storage={storage} exportAdapter={exportAdapter} />);
+    render(<App storage={storage} exportAdapter={exportAdapter} initialView="workbench" />);
 
     // Configure Oral preset with custom BLQ Policy, Weighting Scheme, exclusion, and bioavailability F
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
@@ -175,7 +175,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
     const storage = createMemoryStorageAdapter();
     const exportAdapter = createMemoryExportAdapter();
 
-    render(<App storage={storage} exportAdapter={exportAdapter} />);
+    render(<App storage={storage} exportAdapter={exportAdapter} initialView="workbench" />);
 
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /1-comp iv bolus/i }));

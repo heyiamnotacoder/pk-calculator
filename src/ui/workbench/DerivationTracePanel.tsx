@@ -1,4 +1,5 @@
 import { useId, useReducer } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { type DerivationStep, type DerivationTraceSection } from '../../pk';
 import { KatexFormula } from '../math/KatexFormula';
 import {
@@ -181,7 +182,7 @@ export function DerivationTracePanel({
                       </div>
                     )}
                     <span className="pk-trace-chevron" aria-hidden="true">
-                      {expanded ? '▾' : '▸'}
+                      <ChevronDown size={15} strokeWidth={2.3} />
                     </span>
                   </div>
                 </button>

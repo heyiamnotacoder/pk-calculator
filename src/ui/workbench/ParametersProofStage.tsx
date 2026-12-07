@@ -1,4 +1,5 @@
 import { type Dispatch } from 'react';
+import { ArrowRight, Download, FileSpreadsheet, Printer } from 'lucide-react';
 import {
   isManualModelOverride,
   selectActiveFeathering,
@@ -98,6 +99,7 @@ export function ParametersProofStage({
             className="md-btn md-btn-filled"
             onClick={exportActions.onExportCsv}
           >
+            <FileSpreadsheet size={15} aria-hidden="true" />
             Export Parameters CSV
           </button>
           <button
@@ -105,6 +107,7 @@ export function ParametersProofStage({
             className="md-btn md-btn-tonal"
             onClick={exportActions.onExportSnapshot}
           >
+            <Download size={15} aria-hidden="true" />
             Export Snapshot (JSON)
           </button>
           <button
@@ -112,7 +115,16 @@ export function ParametersProofStage({
             className="md-btn md-btn-outlined"
             onClick={exportActions.onOpenPrintReport}
           >
+            <Printer size={15} aria-hidden="true" />
             Print / Save as PDF
+          </button>
+          <button
+            type="button"
+            className="md-btn md-btn-filled"
+            onClick={() => dispatch({ type: 'SELECT_STAGE', stage: 'clinical-dosing' })}
+          >
+            Continue to Clinical Dosing
+            <ArrowRight size={15} aria-hidden="true" />
           </button>
         </div>
       </div>

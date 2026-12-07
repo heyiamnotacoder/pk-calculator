@@ -20,6 +20,7 @@ import {
   parseOptionalPositiveNumber,
   profileToMeta,
   selectActiveProfile,
+  selectHasWorkspaceData,
   type ProfileMetaState,
   type WorkbenchAction,
   type WorkbenchState,
@@ -28,6 +29,7 @@ import {
 export {
   createInitialWorkbenchState,
   selectActiveProfile,
+  selectHasWorkspaceData,
   type ProfileMetaState,
   type WorkbenchAction,
   type WorkbenchState,
@@ -80,14 +82,18 @@ function applyWorkbenchTransition(
   action: WorkbenchAction,
 ): WorkbenchState {
   switch (action.type) {
+    case 'OPEN_LANDING':
+      return { ...state, showLanding: true, printReportOpen: false };
+
     case 'SELECT_STAGE':
-      return { ...state, activeStage: action.stage, printReportOpen: false };
+      return { ...state, showLanding: false, activeStage: action.stage, printReportOpen: false };
 
     case 'IMPORT_RAW_TEXT': {
       const parsed = parseDelimitedTable(action.rawText, action.sourceName);
       return applyTabularBuild(
         {
           ...state,
+          showLanding: false,
           clinicalDosing: {
             ...state.clinicalDosing,
             sourcePreference: null,
@@ -133,6 +139,7 @@ function applyWorkbenchTransition(
       const primaryAmount = presetProfile.dosingEvents[0]?.amount ?? null;
       return {
         ...state,
+        showLanding: false,
         meta: {
           ...profileToMeta(presetProfile),
           trapezoidalRule: state.meta.trapezoidalRule,
@@ -382,7 +389,7 @@ function applyWorkbenchTransition(
       };
 
     case 'RESET_PROFILE':
-      return createInitialWorkbenchState(null);
+      return createInitialWorkbenchState(null, { showLanding: false });
   }
 }
 

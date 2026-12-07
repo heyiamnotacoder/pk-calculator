@@ -1,0 +1,28 @@
+---
+trigger: glob
+globs:
+  - src/ui/**
+---
+
+# PK Calculator Frontend Design System (Material 3 Expressive)
+
+Follow this visual and product-flow specification for all UI work (including V2–V5 milestones):
+
+## 1. Product Flow & Entry Architecture
+- **Landing Page First (`LandingStage`)**: First-time visits open on a crisp, uncluttered Material 3 Expressive Landing Page presenting both primary pathways:
+  1. **Guided 4-Step PK Analysis**: `Input & Dose` → `Plot & Model ID` → `Parameters & Proof` → `Clinical Dosing`
+  2. **Direct Clinical Dosing**: One-click standalone Target-to-Dose / Michaelis–Menten dosing without concentration–time sampling.
+- **Contextual Actions**: Never display `Export JSON` or `Reset / New Profile` on an empty blank workspace (`selectHasWorkspaceData(state)`). Keep sample/textbook presets as a quiet secondary footer utility — never above the user's primary inputs.
+- **Stage 1 Primary Focus**: When entering data, center the Profile, Dose, and Observations workspace at full comfortable width (never sideline it to a narrow column, and never render decorative placeholder charts). Expand to a 2-pane live preview once the profile gate passes.
+
+## 2. Authentic Material 3 Expressive Tonal Harmony
+- **Single-Seed Palette (`#6750A4` Violet-Plum)**:
+  - Light surface `#FEF7FF`, containers `#FFFFFF` / `#F7F2FA` / `#F3EDF7` / `#ECE6F0`.
+  - Dark surface `#141218`, containers `#0F0D13` / `#1D1B20` / `#211F26` / `#2B2930` / `#36343B`.
+- **Unified Interactive Controls**: ALL active nav pills, active segmented controls, chips, and primary buttons must stay within the `primary` / `primary-container` / `secondary-container` tonal family. Never mix clashing green segmented toggles alongside violet nav pills.
+- **Data & Alert Colors Only**: Reserve botanical teal-mint (`--pk-kinetic`) for fitted curves and ready status dots, rose (`--pk-plot-terminal`) for terminal slopes, warm amber (`--pk-caution-*`) for clinical cautions, and M3 error crimson strictly for validation/math errors.
+
+## 3. Typography, Shape & Charts
+- **Fonts**: `Plus Jakarta Sans` (tight `-0.035em` expressive display headings) and `JetBrains Mono` (`tabular-nums`) for numeric values, units, tables, and axis ticks.
+- **Shape & Elevation**: Large expressive `28px–32px` container corners with tonal surface separation (zero harsh wireframe borders in dark mode).
+- **Charts**: Keep all scientific plotting in `src/ui/charts/` using D3 scales + React SVG, keep `src/export/plotExport.ts` synchronized with `src/ui/theme/tokens.css`, and preserve `@media print` rules.

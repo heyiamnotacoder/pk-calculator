@@ -7,9 +7,11 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
   }) => {
     await page.goto('/');
 
-    // 1. Verify Material Design 3 shell & live CSS token theme toggle
+    // 1. Verify Landing Page, dual routes, empty Export hidden, and live theme toggle
     const root = page.getByTestId('workbench-root');
     await expect(root).toBeVisible();
+    await expect(page.getByTestId('landing-page')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^export json$/i })).toHaveCount(0);
     await expect(root).toHaveAttribute('data-theme', 'light');
     const lightBg = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
 
@@ -20,6 +22,10 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
 
     await page.getByRole('button', { name: /switch to light theme/i }).click();
     await expect(root).toHaveAttribute('data-theme', 'light');
+
+    // Enter Stage 1 via primary Landing Page CTA
+    await page.getByRole('button', { name: /start pk analysis/i }).click();
+    await expect(page.getByRole('button', { name: /^export json$/i })).toHaveCount(0);
 
     // 2. Load 2-Comp IV Bolus preset and open Plot & Model ID
     await page.getByRole('button', { name: /2-comp iv bolus/i }).click();
@@ -110,6 +116,13 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     page,
   }) => {
     await page.goto('/');
+
+    // Verify Direct Clinical Dosing route from Landing Page works in one click
+    await page.getByRole('button', { name: /direct clinical dosing/i }).click();
+    await expect(page.getByTestId('clinical-dosing-standalone-form')).toBeVisible();
+    await page.getByRole('navigation', { name: /workbench stages/i })
+      .getByRole('button', { name: /input & dose/i })
+      .click();
 
     // Load 1-Comp Oral preset, configure Target-to-Dose query, and verify Regimen Preview SVG
     await page.getByRole('button', { name: /1-comp oral/i }).click();

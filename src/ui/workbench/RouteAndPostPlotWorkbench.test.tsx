@@ -9,7 +9,7 @@ describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     // Stage 1 never exposes upfront Route, T_inf, or F controls
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
@@ -53,7 +53,7 @@ describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /1-comp oral/i }));
@@ -100,7 +100,7 @@ describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /1-comp oral/i }));
@@ -123,7 +123,7 @@ describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /1-comp oral/i }));

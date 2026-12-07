@@ -5,11 +5,27 @@ import { PROFILE_STORAGE_KEY, createMemoryStorageAdapter } from '../storage/prof
 import { App } from './App';
 
 describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
-  it('renders the 4-stage Material Design 3 workbench shell, toggles light/dark theme, and omits upfront Route/T_inf/F inputs', async () => {
+  it('opens on the M3 Expressive Landing Page with dual entry routes, hides Export when empty, toggles theme, and omits upfront Route/T_inf/F inputs', async () => {
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
     render(<App storage={storage} />);
+
+    // Default entry is the Landing Page with dual routes and no premature Export button
+    expect(screen.getByTestId('landing-page')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^export json$/i })).not.toBeInTheDocument();
+
+    // Direct Clinical Dosing route jumps straight to Stage 4 standalone dosing
+    await user.click(screen.getByRole('button', { name: /direct clinical dosing/i }));
+    expect(screen.queryByTestId('landing-page')).not.toBeInTheDocument();
+    expect(screen.getByTestId('clinical-dosing-standalone-form')).toBeInTheDocument();
+
+    // Clicking the brand logo returns to the Landing Page
+    await user.click(screen.getByRole('button', { name: /pk calculator/i }));
+    expect(screen.getByTestId('landing-page')).toBeInTheDocument();
+
+    // Primary route launches Stage 1 (Input & Dose) with the 4-stage workbench nav
+    await user.click(screen.getByRole('button', { name: /start pk analysis/i }));
 
     // 4-stage navigation shell
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
@@ -17,6 +33,9 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     expect(within(nav).getByRole('button', { name: /plot & model id/i })).toBeInTheDocument();
     expect(within(nav).getByRole('button', { name: /parameters & proof/i })).toBeInTheDocument();
     expect(within(nav).getByRole('button', { name: /clinical dosing/i })).toBeInTheDocument();
+
+    // Export JSON remains hidden on a blank empty profile
+    expect(screen.queryByRole('button', { name: /^export json$/i })).not.toBeInTheDocument();
 
     // Upfront screen must not ask for Administration Route, T_inf, or bioavailability F
     expect(screen.queryByLabelText(/administration route/i)).not.toBeInTheDocument();
@@ -36,7 +55,7 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     // Initially blocked
     expect(screen.getByTestId('gate-status-banner')).toHaveTextContent(/enter a positive administered dose/i);
@@ -116,7 +135,7 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    const { unmount } = render(<App storage={storage} />);
+    const { unmount } = render(<App storage={storage} initialView="workbench" />);
 
     await user.type(screen.getByLabelText(/^dose$/i), '500');
     const timeInputs = screen.getAllByLabelText(/observation time/i);
@@ -149,7 +168,7 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    const { unmount } = render(<App storage={storage} />);
+    const { unmount } = render(<App storage={storage} initialView="workbench" />);
 
     await user.clear(screen.getByLabelText(/subject id/i));
     await user.type(screen.getByLabelText(/subject id/i), 'PT-204');
@@ -187,7 +206,7 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     const multiSubjectCsv = [
       'ID,TIME (h),CONC_PRIMARY (mg/L),CONC_ALT (mg/L),DOSE (mg)',
@@ -243,7 +262,7 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    const { unmount } = render(<App storage={storage} />);
+    const { unmount } = render(<App storage={storage} initialView="workbench" />);
 
     const tsvPaste = [
       'Time\tConc',
@@ -304,7 +323,7 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     const expectedPresets = [
       { button: /1-comp iv bolus/i, subjectId: 'PRESET-IV1', dose: '500', concUnit: 'mg/L' },

@@ -1,0 +1,396 @@
+/* Material 3 Expressive Landing Page & Stage 1 Centered Focus Layout */
+
+.pk-landing-shell {
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 20px 0 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Expressive Asymmetric 2-Card Hero (Fable 5 / M3 Expressive) */
+.pk-landing-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(340px, 0.88fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+@media (max-width: 960px) {
+  .pk-landing-hero {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pk-landing-hero-copy {
+  background-color: var(--md-sys-color-surface-container-low);
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  padding: 40px 38px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+}
+
+[data-theme='light'] .pk-landing-hero-copy {
+  background-color: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--pk-hairline);
+  box-shadow: var(--md-sys-elevation-1);
+}
+
+.pk-landing-headline {
+  margin: 0;
+  font-size: clamp(2.25rem, 3.8vw, 3.35rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  color: var(--md-sys-color-on-surface);
+}
+
+.pk-landing-headline-accent {
+  display: block;
+  color: var(--md-sys-color-primary);
+}
+
+.pk-landing-lead {
+  margin: 18px 0 0;
+  font-size: 0.98rem;
+  line-height: 1.58;
+  color: var(--md-sys-color-on-surface-variant);
+  max-width: 44ch;
+}
+
+.pk-landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.pk-landing-cta-primary,
+.pk-landing-cta-secondary {
+  min-height: 50px;
+  padding: 0 24px;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+/* Interactive M3 Expressive Demo Card (Right Hero) */
+.pk-landing-demo-card {
+  background-color: var(--pk-demo-surface);
+  color: var(--pk-demo-on-surface);
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  padding: 32px 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  position: relative;
+  overflow: hidden;
+}
+
+.pk-demo-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pk-demo-caption {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  opacity: 0.92;
+}
+
+.pk-demo-route-switch {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background-color: var(--pk-demo-track);
+  gap: 2px;
+}
+
+.pk-demo-route-btn {
+  border: none;
+  background: transparent;
+  color: var(--pk-demo-on-surface);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0.78;
+  transition: background-color 140ms ease, opacity 140ms ease, color 140ms ease;
+}
+
+.pk-demo-route-btn-active {
+  background-color: var(--pk-demo-accent);
+  color: var(--md-sys-color-on-primary);
+  opacity: 1;
+}
+
+[data-theme='light'] .pk-demo-route-btn-active {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.pk-demo-readout-row {
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.pk-demo-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pk-demo-stat-label {
+  font-size: 0.73rem;
+  font-weight: 600;
+  opacity: 0.76;
+}
+
+.pk-demo-stat-value {
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tactile M3 Expressive Range Slider */
+.pk-demo-slider-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pk-demo-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--pk-demo-track);
+  outline: none;
+  cursor: pointer;
+}
+
+.pk-demo-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 6px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--pk-demo-on-surface);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  cursor: ew-resize;
+}
+
+.pk-demo-slider::-moz-range-thumb {
+  width: 6px;
+  height: 28px;
+  border: none;
+  border-radius: 999px;
+  background: var(--pk-demo-on-surface);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  cursor: ew-resize;
+}
+
+.pk-demo-slider:focus-visible {
+  outline: 2px solid var(--pk-demo-on-surface);
+  outline-offset: 4px;
+}
+
+.pk-demo-slider-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.73rem;
+  font-family: var(--md-sys-typescale-font-mono);
+  opacity: 0.72;
+}
+
+/* Dual-Pathway Workflow Strip Below Landing Hero */
+.pk-landing-pathways {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.75fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+@media (max-width: 960px) {
+  .pk-landing-pathways {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pk-pathway-card {
+  background-color: var(--md-sys-color-surface-container-low);
+  border-radius: var(--md-sys-shape-corner-large);
+  padding: 24px 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+[data-theme='light'] .pk-pathway-card {
+  background-color: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--pk-hairline);
+  box-shadow: var(--md-sys-elevation-1);
+}
+
+.pk-pathway-card-direct {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+[data-theme='light'] .pk-pathway-card-direct {
+  background-color: var(--md-sys-color-secondary-container);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.pk-pathway-heading {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.pk-pathway-sub {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.48;
+  opacity: 0.84;
+}
+
+.pk-step-flow-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .pk-step-flow-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.pk-step-flow-item {
+  padding: 13px 14px;
+  border-radius: 18px;
+  background-color: var(--md-sys-color-surface-container);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border: none;
+  text-align: left;
+  color: var(--md-sys-color-on-surface);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+
+.pk-step-flow-item:hover {
+  background-color: var(--md-sys-color-surface-container-high);
+  transform: translateY(-1px);
+}
+
+.pk-step-flow-num {
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--md-sys-color-primary);
+}
+
+.pk-step-flow-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.pk-step-flow-desc {
+  font-size: 0.74rem;
+  line-height: 1.38;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* Stage 1 Centered Primary Focus Layout (when entering data — NEVER sidelined!) */
+.pk-input-centered {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pk-input-live-split {
+  display: grid;
+  grid-template-columns: minmax(470px, 1.05fr) minmax(420px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 1120px) {
+  .pk-input-live-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pk-dose-ribbon {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 0.85fr 0.75fr 0.95fr;
+  gap: 12px;
+  align-items: end;
+}
+
+@media (max-width: 820px) {
+  .pk-dose-ribbon {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Subtle Demoted Sample Presets Utility Strip */
+.pk-presets-footer-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px;
+  border-radius: var(--md-sys-shape-corner-large);
+  background-color: var(--md-sys-color-surface-container);
+}
+
+.pk-presets-footer-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* Clickable Brand Return-to-Home Button */
+.pk-brand-home-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+  border-radius: 14px;
+}
+
+.pk-brand-home-btn:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 4px;
+}

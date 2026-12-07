@@ -8,7 +8,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
   it('renders KaTeX equations inside expandable M3 sections in Parameters & Proof and updates live on Trapezoidal Rule, Observation exclusion, and Terminal Phase override', async () => {
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     // Load 2-Comp IV Bolus preset
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
@@ -68,7 +68,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
   it('reactively reflects BLQ Policy, bioavailability F, Weighting Scheme, and IV Infusion T_inf in Parameters & Proof Derivation Trace', async () => {
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     // Load 1-Comp Oral preset and switch BLQ Policy to Omit All
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
@@ -106,7 +106,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
   it('reactively reflects IV Infusion T_inf edits in Parameters & Proof Derivation Trace', async () => {
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
     await user.click(
@@ -128,7 +128,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
   it('renders live KaTeX Derivation Traces in Clinical Dosing for Linear Target-to-Dose and Michaelis–Menten 2-Point modes', async () => {
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     // Load 1-Comp IV Bolus preset and go to Clinical Dosing
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });

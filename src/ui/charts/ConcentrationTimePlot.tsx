@@ -1,4 +1,5 @@
 import { useId, useMemo, useRef, useState } from 'react';
+import { area } from 'd3-shape';
 import { sanitizeFilenamePart } from '../../export';
 import {
   isCandidateFlipFlop,
@@ -25,6 +26,8 @@ export interface ConcentrationTimePlotProps {
   readonly terminalPhase?: TerminalPhaseResult | null;
   readonly modelOverlay?: PlotModelOverlay | null;
   readonly interactionMode?: PlotInteractionMode;
+  readonly syncedHoverId?: string | null;
+  readonly onHoverObservation?: (observationId: string | null) => void;
   readonly onClickObservation?: (observationId: string) => void;
 }
 
@@ -35,12 +38,15 @@ export function ConcentrationTimePlot({
   terminalPhase = null,
   modelOverlay = null,
   interactionMode = 'outlier',
+  syncedHoverId = null,
+  onHoverObservation,
   onClickObservation,
 }: ConcentrationTimePlotProps) {
-  const [hovered, setHovered] = useState<PlottedObservation | null>(null);
+  const [localHovered, setLocalHovered] = useState<PlottedObservation | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const tooltipId = useId();
   const clipId = useId();
+  const areaGradId = useId();
 
   const width = compact ? 520 : 580;
   const height = compact ? 290 : 340;
@@ -82,10 +88,47 @@ export function ConcentrationTimePlot({
     : `Concentration (${profile.units.concentration})`;
   const xAxisLabel = `Time (${profile.units.time})`;
 
-  const tooltipPosition = hovered
+  const activeHovered = useMemo(() => {
+    if (localHovered) {
+      return localHovered;
+    }
+    if (syncedHoverId) {
+      return points.find((pt) => pt.observation.id === syncedHoverId) ?? null;
+    }
+    return null;
+  }, [localHovered, syncedHoverId, points]);
+
+  const handleHover = (point: PlottedObservation | null) => {
+    setLocalHovered(point);
+    onHoverObservation?.(point?.observation.id ?? null);
+  };
+
+  // Subtle AUC gradient area fill under linear trajectory (visualizes AUC directly)
+  const linearAreaPath = useMemo(() => {
+    if (isSemiLog) {
+      return null;
+    }
+    const connected = points.filter(
+      (pt) =>
+        pt.kind === 'active' ||
+        (pt.kind === 'blq' && pt.blqDisposition === 'blq-zero-for-auc'),
+    );
+    if (connected.length < 2) {
+      return null;
+    }
+    return (
+      area<PlottedObservation>()
+        .x((pt) => pt.cx)
+        .y0(innerHeight)
+        .y1((pt) => pt.cy)(connected) ?? null
+    );
+  }, [isSemiLog, points, innerHeight]);
+  const hasFittedCurve = Boolean(modelOverlayGeometry.fittedCurvePath);
+
+  const tooltipPosition = localHovered
     ? {
-        leftPct: Math.min(82, Math.max(18, ((margin.left + hovered.cx) / width) * 100)),
-        topPct: Math.min(76, Math.max(12, ((margin.top + hovered.cy) / height) * 100)),
+        leftPct: Math.min(82, Math.max(18, ((margin.left + localHovered.cx) / width) * 100)),
+        topPct: Math.min(76, Math.max(12, ((margin.top + localHovered.cy) / height) * 100)),
       }
     : null;
 
@@ -93,6 +136,14 @@ export function ConcentrationTimePlot({
     <figure className="pk-plot-card" aria-label={plotTitle}>
       <figcaption className="pk-plot-header">
         <span className="pk-plot-title">
+          <span
+            className={
+              isSemiLog
+                ? 'pk-metric-dot pk-metric-dot-secondary'
+                : 'pk-metric-dot pk-metric-dot-primary'
+            }
+            aria-hidden="true"
+          />
           {isSemiLog ? 'Semi-Log (log₁₀ C vs. t)' : 'Linear (C vs. t)'}
         </span>
         <div className="pk-plot-header-meta">
@@ -120,6 +171,27 @@ export function ConcentrationTimePlot({
             <clipPath id={clipId}>
               <rect x={0} y={0} width={innerWidth} height={innerHeight} />
             </clipPath>
+            <linearGradient
+              id={areaGradId}
+              className="pk-plot-area-gradient"
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="1"
+            >
+              <stop
+                offset="0%"
+                className={
+                  hasFittedCurve ? 'pk-area-stop-fitted-start' : 'pk-area-stop-linear-start'
+                }
+              />
+              <stop
+                offset="100%"
+                className={
+                  hasFittedCurve ? 'pk-area-stop-fitted-end' : 'pk-area-stop-linear-end'
+                }
+              />
+            </linearGradient>
           </defs>
           <g transform={`translate(${margin.left}, ${margin.top})`}>
             <rect
@@ -128,7 +200,7 @@ export function ConcentrationTimePlot({
               y={0}
               width={innerWidth}
               height={innerHeight}
-              rx={4}
+              rx={10}
             />
 
             {isSemiLog &&
@@ -174,10 +246,10 @@ export function ConcentrationTimePlot({
               );
             })}
 
-            {hovered && (
+            {activeHovered && (
               <g className="pk-plot-crosshair" pointerEvents="none">
-                <line x1={hovered.cx} x2={hovered.cx} y1={0} y2={innerHeight} />
-                <line x1={0} x2={innerWidth} y1={hovered.cy} y2={hovered.cy} />
+                <line x1={activeHovered.cx} x2={activeHovered.cx} y1={0} y2={innerHeight} />
+                <line x1={0} x2={innerWidth} y1={activeHovered.cy} y2={activeHovered.cy} />
               </g>
             )}
 
@@ -239,6 +311,15 @@ export function ConcentrationTimePlot({
               >
                 BLQ markers shown on baseline (excluded from log₁₀ scale)
               </text>
+            )}
+
+            {linearAreaPath && (
+              <path
+                className="pk-plot-area-fill"
+                d={linearAreaPath}
+                fill={`url(#${areaGradId})`}
+                pointerEvents="none"
+              />
             )}
 
             {activeLinePath && (
@@ -327,25 +408,25 @@ export function ConcentrationTimePlot({
               points={points}
               profile={profile}
               isSemiLog={isSemiLog}
-              hoveredId={hovered?.observation.id ?? null}
+              hoveredId={activeHovered?.observation.id ?? null}
               tooltipId={tooltipId}
               interactionMode={interactionMode}
-              onHover={setHovered}
+              onHover={handleHover}
               onClickObservation={onClickObservation}
             />
           </g>
         </svg>
 
-        {hovered && tooltipPosition && (
+        {localHovered && tooltipPosition && (
           <PlotTooltip
             id={tooltipId}
-            hovered={hovered}
+            hovered={localHovered}
             position={tooltipPosition}
             profile={profile}
             isSemiLog={isSemiLog}
             terminalPhase={terminalPhase}
             clickActionHint={getObservationClickHint(
-              hovered,
+              localHovered,
               interactionMode,
               Boolean(onClickObservation),
             )}

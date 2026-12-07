@@ -9,7 +9,7 @@ describe('V1.3 Regulatory NCA & Interactive Observation Controls (Seam 2 — Rea
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
@@ -41,7 +41,7 @@ describe('V1.3 Regulatory NCA & Interactive Observation Controls (Seam 2 — Rea
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    const { unmount } = render(<App storage={storage} />);
+    const { unmount } = render(<App storage={storage} initialView="workbench" />);
 
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /1-comp iv bolus/i }));
@@ -53,7 +53,7 @@ describe('V1.3 Regulatory NCA & Interactive Observation Controls (Seam 2 — Rea
     );
 
     unmount();
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
     expect(
       within(screen.getByRole('group', { name: /trapezoidal rule/i })).getByRole('button', {
@@ -66,7 +66,7 @@ describe('V1.3 Regulatory NCA & Interactive Observation Controls (Seam 2 — Rea
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
@@ -94,7 +94,7 @@ describe('V1.3 Regulatory NCA & Interactive Observation Controls (Seam 2 — Rea
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
@@ -131,7 +131,7 @@ describe('V1.3 Regulatory NCA & Interactive Observation Controls (Seam 2 — Rea
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
     await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
@@ -174,7 +174,7 @@ describe('V1.3 Regulatory NCA & Interactive Observation Controls (Seam 2 — Rea
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     await user.type(screen.getByLabelText(/^dose$/i), '500');
     const times = screen.getAllByLabelText(/observation time/i);
@@ -194,7 +194,7 @@ describe('V1.3 Regulatory NCA & Interactive Observation Controls (Seam 2 — Rea
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
-    render(<App storage={storage} />);
+    render(<App storage={storage} initialView="workbench" />);
 
     await user.type(screen.getByLabelText(/^dose$/i), '500');
     await user.click(screen.getByRole('button', { name: /add observation/i }));

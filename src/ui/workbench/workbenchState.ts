@@ -51,6 +51,7 @@ export interface SnapshotFeedback {
 }
 
 export interface WorkbenchState {
+  readonly showLanding: boolean;
   readonly activeStage: WorkbenchStageId;
   readonly meta: ProfileMetaState;
   readonly doseInput: string;
@@ -69,6 +70,7 @@ export interface WorkbenchState {
 }
 
 export type WorkbenchAction =
+  | { readonly type: 'OPEN_LANDING' }
   | { readonly type: 'SELECT_STAGE'; readonly stage: WorkbenchStageId }
   | { readonly type: 'IMPORT_RAW_TEXT'; readonly rawText: string; readonly sourceName?: string }
   | { readonly type: 'UPDATE_IMPORT_MAPPING'; readonly patch: Partial<TabularColumnMapping> }
@@ -118,6 +120,7 @@ export type WorkbenchAction =
  * tabular data clears activePresetId; navigation and analysis-policy toggles preserve it.
  */
 export const CLEARS_ACTIVE_PRESET: Readonly<Record<WorkbenchAction['type'], boolean>> = {
+  OPEN_LANDING: false,
   SELECT_STAGE: false,
   IMPORT_RAW_TEXT: true,
   UPDATE_IMPORT_MAPPING: true,
@@ -208,9 +211,11 @@ function hydrateInputsFromProfile(profile: ConcentrationTimeProfile) {
 
 export function createInitialWorkbenchState(
   persisted: ConcentrationTimeProfile | null,
+  options?: { readonly showLanding?: boolean },
 ): WorkbenchState {
   if (persisted) {
     return {
+      showLanding: false,
       activeStage: 'input-dose',
       ...hydrateInputsFromProfile(persisted),
       flipFlopMode: false,
@@ -225,6 +230,7 @@ export function createInitialWorkbenchState(
   }
 
   return {
+    showLanding: options?.showLanding ?? true,
     activeStage: 'input-dose',
     meta: profileToMeta(createBlankProfile()),
     doseInput: '',
@@ -246,6 +252,7 @@ export function createInitialWorkbenchState(
 export function createWorkbenchStateFromSnapshot(snapshot: WorkspaceSnapshot): WorkbenchState {
   const { profile, overrides, clinicalDosing } = snapshot;
   return {
+    showLanding: false,
     activeStage: overrides.activeStage,
     ...hydrateInputsFromProfile(profile),
     flipFlopMode: overrides.flipFlopMode,
@@ -260,6 +267,25 @@ export function createWorkbenchStateFromSnapshot(snapshot: WorkspaceSnapshot): W
       message: `Restored deterministic snapshot for ${profile.subjectId} (${profile.observations.length} Observations).`,
     },
   };
+}
+
+/**
+ * Pure selector reporting whether the user has entered or loaded any profile or dosing data.
+ * Prevents offering "Export JSON" on a completely empty blank workspace.
+ */
+export function selectHasWorkspaceData(state: WorkbenchState): boolean {
+  if (
+    state.activePresetId !== null ||
+    state.activeImport !== null ||
+    state.doseInput.trim() !== '' ||
+    state.bodyWeightInput.trim() !== '' ||
+    state.meta.subjectId.trim() !== 'SUBJ-01'
+  ) {
+    return true;
+  }
+  return state.drafts.some(
+    (draft) => draft.timeInput.trim() !== '' || draft.concentrationInput.trim() !== '',
+  );
 }
 
 /**

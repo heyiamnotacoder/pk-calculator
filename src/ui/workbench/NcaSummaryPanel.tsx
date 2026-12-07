@@ -1,3 +1,4 @@
+import { AlertTriangle, RotateCcw } from 'lucide-react';
 import {
   type NcaMetricValue,
   type NcaResult,
@@ -16,6 +17,7 @@ interface MetricCardSpec {
   readonly symbol: string;
   readonly name: string;
   readonly metric: NcaMetricValue;
+  readonly dotClass?: string;
   readonly highlightWarning?: boolean;
 }
 
@@ -43,37 +45,83 @@ export function NcaSummaryPanel({
   const highExtrap = warnings.some((warning) => warning.code === 'HIGH_AUC_EXTRAPOLATION');
 
   const cards: readonly MetricCardSpec[] = [
-    { key: 'cMax', symbol: 'Cmax', name: 'Peak concentration', metric: metrics.cMax },
-    { key: 'tMax', symbol: 'Tmax', name: 'Time of peak', metric: metrics.tMax },
-    { key: 'aucLast', symbol: 'AUC₀→t', name: 'Area to Tlast', metric: metrics.aucLast },
-    { key: 'aucInf', symbol: 'AUC₀→∞', name: 'Total extrapolated AUC', metric: metrics.aucInf },
+    {
+      key: 'cMax',
+      symbol: 'Cmax',
+      name: 'Peak concentration',
+      metric: metrics.cMax,
+      dotClass: 'pk-metric-dot pk-metric-dot-primary',
+    },
+    {
+      key: 'tMax',
+      symbol: 'Tmax',
+      name: 'Time of peak',
+      metric: metrics.tMax,
+      dotClass: 'pk-metric-dot pk-metric-dot-secondary',
+    },
+    {
+      key: 'aucLast',
+      symbol: 'AUC₀→t',
+      name: 'Area to Tlast',
+      metric: metrics.aucLast,
+      dotClass: 'pk-metric-dot',
+    },
+    {
+      key: 'aucInf',
+      symbol: 'AUC₀→∞',
+      name: 'Total extrapolated AUC',
+      metric: metrics.aucInf,
+      dotClass: 'pk-metric-dot',
+    },
     {
       key: 'percentAucExtrap',
       symbol: '%AUC_extrap',
       name: 'Extrapolated fraction',
       metric: metrics.percentAucExtrap,
+      dotClass: highExtrap ? 'pk-metric-dot pk-metric-dot-caution' : 'pk-metric-dot pk-metric-dot-secondary',
       highlightWarning: highExtrap,
     },
-    { key: 'aumcInf', symbol: 'AUMC₀→∞', name: 'First moment area', metric: metrics.aumcInf },
+    {
+      key: 'aumcInf',
+      symbol: 'AUMC₀→∞',
+      name: 'First moment area',
+      metric: metrics.aumcInf,
+      dotClass: 'pk-metric-dot pk-metric-dot-secondary',
+    },
     {
       key: 'mrt',
       symbol: 'MRT',
       name: infusionMrtAdjusted ? 'Mean residence time (Tinf/2 adj.)' : 'Mean residence time',
       metric: metrics.mrt,
+      dotClass: 'pk-metric-dot pk-metric-dot-primary',
     },
-    { key: 'lambdaZ', symbol: 'λz', name: 'Terminal rate constant', metric: metrics.lambdaZ },
-    { key: 'halfLife', symbol: 't½', name: 'Terminal half-life', metric: metrics.halfLife },
+    {
+      key: 'lambdaZ',
+      symbol: 'λz',
+      name: 'Terminal rate constant',
+      metric: metrics.lambdaZ,
+      dotClass: 'pk-metric-dot pk-metric-dot-terminal',
+    },
+    {
+      key: 'halfLife',
+      symbol: 't½',
+      name: 'Terminal half-life',
+      metric: metrics.halfLife,
+      dotClass: 'pk-metric-dot pk-metric-dot-terminal',
+    },
     {
       key: 'cl',
       symbol: apparentParameters ? 'CL/F' : 'CL',
       name: apparentParameters ? 'Apparent clearance' : 'Total clearance',
       metric: metrics.cl,
+      dotClass: 'pk-metric-dot',
     },
     {
       key: 'vz',
       symbol: apparentParameters ? 'Vz/F' : 'Vz',
       name: apparentParameters ? 'Apparent terminal volume' : 'Terminal volume',
       metric: metrics.vz,
+      dotClass: 'pk-metric-dot pk-metric-dot-primary',
     },
     {
       key: 'vss',
@@ -82,6 +130,7 @@ export function NcaSummaryPanel({
         ? 'N/A for extravascular (MAT unknown)'
         : 'Steady-state volume',
       metric: metrics.vss,
+      dotClass: 'pk-metric-dot pk-metric-dot-primary',
     },
   ];
 
@@ -148,7 +197,7 @@ export function NcaSummaryPanel({
 
           {terminalPhase.status === 'valid' && terminalPhase.timeRangeDisplay && (
             <span className="pk-terminal-stats">
-              {terminalPhase.pointCount} points (
+              {terminalPhase.pointCount} pts (
               {formatNumericValue(terminalPhase.timeRangeDisplay[0])}–
               {formatNumericValue(terminalPhase.timeRangeDisplay[1])} {metrics.tMax.unit}) · R² ={' '}
               {terminalPhase.rSquared !== null ? terminalPhase.rSquared.toFixed(4) : '—'} · Adj R² ={' '}
@@ -162,10 +211,11 @@ export function NcaSummaryPanel({
         {terminalPhase.mode === 'manual' && onResetTerminalPhase && (
           <button
             type="button"
-            className="md-btn md-btn-outlined pk-no-print"
+            className="md-btn md-btn-outlined md-btn-sm pk-no-print"
             aria-label="Reset Terminal Phase to Auto"
             onClick={onResetTerminalPhase}
           >
+            <RotateCcw size={13} aria-hidden="true" />
             Reset Terminal Phase (Auto)
           </button>
         )}
@@ -174,30 +224,36 @@ export function NcaSummaryPanel({
       {warnings.length > 0 && (
         <div className="pk-nca-warnings" role="status" data-testid="nca-warnings">
           {warnings.map((warning) => (
-            <p key={warning.code} className="pk-nca-warning-item">
-              <strong>Warning:</strong> {warning.message}
+            <p key={warning.code} className="pk-nca-warning-item flex items-start gap-2">
+              <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>
+                <strong>Warning:</strong> {warning.message}
+              </span>
             </p>
           ))}
         </div>
       )}
 
-      <div className="pk-nca-grid">
+      <div className="pk-open-metrics-grid">
         {cards.map((card) => (
           <div
             key={card.key}
             data-testid={`nca-metric-${card.key}`}
             className={
-              card.highlightWarning
-                ? 'pk-nca-metric-tile pk-nca-metric-tile-warning'
-                : 'pk-nca-metric-tile'
+              card.highlightWarning ? 'pk-open-metric pk-open-metric-warning' : 'pk-open-metric'
             }
           >
-            <div className="pk-nca-metric-top">
-              <span className="pk-nca-metric-symbol">{card.symbol}</span>
-              <span className="pk-nca-metric-unit">{card.metric.unit}</span>
+            <div className="pk-open-metric-label-row">
+              <span className={card.dotClass ?? 'pk-metric-dot'} aria-hidden="true" />
+              <span>{card.symbol}</span>
             </div>
-            <div className="pk-nca-metric-value">{formatMetricDisplay(card.metric)}</div>
-            <div className="pk-nca-metric-name">{card.name}</div>
+            <div className="pk-open-metric-value-row">
+              <span className="pk-open-metric-value">{formatMetricDisplay(card.metric)}</span>
+              {card.metric.unit && (
+                <span className="pk-open-metric-unit">{card.metric.unit}</span>
+              )}
+            </div>
+            <div className="pk-open-metric-name">{card.name}</div>
           </div>
         ))}
       </div>

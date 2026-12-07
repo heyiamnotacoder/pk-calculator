@@ -1,4 +1,4 @@
-/* Material Design 3 KaTeX Derivation Trace ("Show Your Work") Styles */
+/* Interactive Mathematical Notebook Styling for KaTeX Derivation Trace */
 
 .pk-trace-panel {
   display: flex;
@@ -19,8 +19,8 @@
 }
 
 .pk-trace-toolbar-btn {
-  padding: 6px 14px;
-  font-size: 0.8125rem;
+  padding: 6px 13px;
+  font-size: 0.79rem;
 }
 
 .pk-trace-accordion-list {
@@ -30,15 +30,15 @@
 }
 
 .pk-trace-accordion {
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--md-sys-shape-corner-medium);
-  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--pk-hairline);
+  border-radius: 18px;
+  background: var(--pk-surface-well);
   overflow: hidden;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color 160ms ease, background-color 160ms ease;
 }
 
 .pk-trace-accordion-open {
-  border-color: var(--md-sys-color-primary);
+  border-color: color-mix(in srgb, var(--md-sys-color-primary) 42%, var(--pk-hairline));
   background: var(--md-sys-color-surface-container-lowest);
 }
 
@@ -54,17 +54,18 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 16px;
+  padding: 14px 18px;
   background: transparent;
   border: none;
   text-align: left;
   cursor: pointer;
   color: var(--md-sys-color-on-surface);
   font-family: var(--md-sys-typescale-font-sans);
+  transition: background-color 140ms ease;
 }
 
 .pk-trace-accordion-trigger:hover {
-  background: var(--md-sys-color-surface-container);
+  background: color-mix(in srgb, var(--md-sys-color-surface-container-high) 65%, transparent);
 }
 
 .pk-trace-accordion-trigger:focus-visible {
@@ -80,13 +81,14 @@
 }
 
 .pk-trace-accordion-title {
-  font-size: 0.9375rem;
-  font-weight: 600;
+  font-size: 0.94rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   color: var(--md-sys-color-on-surface);
 }
 
 .pk-trace-accordion-subtitle {
-  font-size: 0.8125rem;
+  font-size: 0.79rem;
   color: var(--md-sys-color-on-surface-variant);
 }
 
@@ -105,32 +107,46 @@
 }
 
 .pk-trace-badge {
-  font-size: 0.72rem;
+  font-size: 0.71rem;
 }
 
 .pk-trace-chevron {
-  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--md-sys-color-primary);
-  width: 20px;
-  text-align: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background-color: var(--md-sys-color-primary-container);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pk-trace-accordion-open .pk-trace-chevron {
+  transform: rotate(180deg);
 }
 
 .pk-trace-accordion-body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 4px 16px 16px;
-  border-top: 1px solid var(--md-sys-color-outline-variant);
+  gap: 16px;
+  padding: 16px 20px 20px;
+  border-top: 1px solid var(--pk-hairline);
 }
 
+/* Notebook-style Steps (clean left accent rail instead of nested boxes) */
 .pk-trace-step {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px;
-  border-radius: var(--md-sys-shape-corner-small);
-  background: var(--md-sys-color-surface-container-low);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  padding: 4px 0 14px 16px;
+  border-left: 2px solid var(--pk-hairline-strong);
+  border-bottom: 1px solid var(--pk-hairline);
+}
+
+.pk-trace-step:last-child {
+  border-bottom: none;
+  padding-bottom: 4px;
 }
 
 .pk-trace-step-header {
@@ -144,7 +160,7 @@
 .pk-trace-step-title-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
 }
 
 .pk-trace-step-index {
@@ -156,56 +172,54 @@
   border-radius: var(--md-sys-shape-corner-full);
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
-  font-size: 0.75rem;
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 0.73rem;
   font-weight: 700;
   flex-shrink: 0;
 }
 
 .pk-trace-step-title {
   margin: 0;
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: 0.88rem;
+  font-weight: 700;
   color: var(--md-sys-color-on-surface);
 }
 
 .pk-trace-result-chip {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
+  padding: 4px 11px;
   border-radius: var(--md-sys-shape-corner-full);
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
+  background: var(--pk-kinetic-container);
+  color: var(--pk-on-kinetic-container);
   font-family: var(--md-sys-typescale-font-mono);
-  font-size: 0.8125rem;
+  font-size: 0.8rem;
   font-weight: 600;
 }
 
 .pk-trace-equations {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
 }
 
 .pk-trace-eq-block {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 10px 12px;
-  border-radius: var(--md-sys-shape-corner-small);
-  background: var(--md-sys-color-surface-container-lowest);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--pk-surface-well);
 }
 
 .pk-trace-eq-substituted {
-  border-left: 3px solid var(--md-sys-color-primary);
+  border-left: 3px solid var(--pk-kinetic);
 }
 
 .pk-trace-eq-label,
 .pk-trace-sublabel {
-  font-size: 0.7rem;
+  font-size: 0.71rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--md-sys-color-on-surface-variant);
 }
 
@@ -218,7 +232,7 @@
 }
 
 .pk-katex-display .katex-display {
-  margin: 0.25em 0;
+  margin: 0.2em 0;
   text-align: left;
 }
 
@@ -235,8 +249,8 @@
 
 .pk-trace-kv-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px 14px;
   margin: 0;
 }
 
@@ -244,16 +258,13 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 6px 10px;
-  border-radius: var(--md-sys-shape-corner-small);
-  background: var(--md-sys-color-surface-container);
 }
 
 .pk-trace-kv-label {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.75rem;
+  gap: 5px;
+  font-size: 0.73rem;
   color: var(--md-sys-color-on-surface-variant);
 }
 
@@ -265,7 +276,7 @@
 .pk-trace-kv-value {
   margin: 0;
   font-family: var(--md-sys-typescale-font-mono);
-  font-size: 0.8125rem;
+  font-size: 0.84rem;
   font-weight: 600;
   color: var(--md-sys-color-on-surface);
 }
@@ -276,6 +287,6 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.8125rem;
+  font-size: 0.79rem;
   color: var(--md-sys-color-on-surface-variant);
 }
