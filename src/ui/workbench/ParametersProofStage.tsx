@@ -1,12 +1,15 @@
 import { type Dispatch } from 'react';
 import {
   isManualModelOverride,
+  selectActiveFeathering,
   type ConcentrationTimeProfile,
+  type DerivationTraceSection,
   type NcaResult,
   type ProfileGateResult,
 } from '../../pk';
 import { formatNumericValue } from '../format';
 import { CompartmentalParametersPanel } from './CompartmentalParametersPanel';
+import { DerivationTracePanel } from './DerivationTracePanel';
 import { NcaSummaryPanel } from './NcaSummaryPanel';
 import { type ModelingViewContext } from './PlotModelIdStage';
 import { type WorkbenchAction } from './workbenchReducer';
@@ -54,6 +57,14 @@ export function ParametersProofStage({
 
   const { modeling, activeCandidate, modelOverride } = modelingContext;
   const isManualOverride = isManualModelOverride(modeling, activeCandidate, modelOverride);
+  const activeFeathering = selectActiveFeathering(modeling, activeCandidate);
+
+  const traceSections: DerivationTraceSection[] = [
+    ...nca.derivationTrace.sections,
+    ...(activeFeathering ? activeFeathering.derivationTrace.sections : []),
+    ...(modeling ? modeling.derivationTrace.sections : []),
+    ...(activeCandidate ? activeCandidate.derivationTrace.sections : []),
+  ];
 
   return (
     <section className="pk-stack" aria-label="Parameters and Proof">
@@ -73,14 +84,20 @@ export function ParametersProofStage({
         onResetTerminalPhase={() => dispatch({ type: 'RESET_TERMINAL_PHASE' })}
       />
 
+      <DerivationTracePanel
+        title="Derivation Trace (Show Your Work)"
+        description="Deterministic, hand-verifiable mathematical proof emitted directly by the PK engine across NCA, Feathering, Model Identification, and Structural Model parameter conversions."
+        sections={traceSections}
+        initialExpandedIds={['nca-terminal-phase']}
+        testId="parameters-derivation-trace"
+      />
+
       <div className="md-surface-card">
         <div className="pk-card-header">
           <div>
             <h3 className="pk-card-title">Trapezoidal Integration Audit ({nca.segments.length} Segments)</h3>
             <p className="pk-card-description">
-              Segment-by-segment AUC and AUMC breakdown under the active Trapezoidal Rule. Full
-              compartmental parameter tables and KaTeX Derivation Trace proofs will attach here in
-              upcoming V1 slices.
+              Segment-by-segment AUC and AUMC breakdown under the active Trapezoidal Rule.
             </p>
           </div>
         </div>

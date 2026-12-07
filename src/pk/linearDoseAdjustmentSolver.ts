@@ -6,6 +6,8 @@ import {
   type LinearDosingWarning,
   type ResolvedLinearPkParameters,
 } from './clinicalDosingTypes';
+import { EMPTY_DERIVATION_TRACE } from './derivationTraceTypes';
+import { buildDoseAdjustmentDerivationTrace } from './linearDosingDerivationTrace';
 import {
   fromDisplayDoseRate,
   isPositiveFinite,
@@ -66,6 +68,7 @@ export function solveLinearDoseAdjustment(
     washoutHoldTime: null,
     timeToSteadyStateMin: null,
     timeToSteadyStateMax: null,
+    derivationTrace: EMPTY_DERIVATION_TRACE,
   });
 
   if (isWeightBasedDoseUnit(units.dose) && !isPositiveFinite(bodyWeightKg)) {
@@ -231,7 +234,7 @@ export function solveLinearDoseAdjustment(
     });
   }
 
-  return {
+  const baseSolution: Omit<DoseAdjustmentSolution, 'derivationTrace'> = {
     status: 'ok',
     errors: [],
     warnings,
@@ -257,5 +260,9 @@ export function solveLinearDoseAdjustment(
     washoutHoldTime,
     timeToSteadyStateMin,
     timeToSteadyStateMax,
+  };
+  return {
+    ...baseSolution,
+    derivationTrace: buildDoseAdjustmentDerivationTrace(params, baseSolution),
   };
 }

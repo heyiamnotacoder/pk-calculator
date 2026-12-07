@@ -1,0 +1,130 @@
+import { type ModelCurveParameters } from './compartmentalTypes';
+import {
+  formatLatexNumber,
+  formatLatexQuantity,
+  makeNumericIntermediate,
+  type DerivationIntermediateValue,
+  type DerivationStep,
+} from './derivationTraceTypes';
+import { formatDisplayNumber } from './numericFormat';
+import {
+  type CompartmentalParameterKey,
+  type ParameterEstimate,
+} from './parameterUncertainty';
+import { type DerivedDisplayUnits } from './types';
+
+export function buildMmCompartmentalSteps(args: {
+  readonly curveDisplay: Extract<
+    ModelCurveParameters,
+    { readonly kind: 'mm-iv-bolus' | 'mm-iv-infusion' | 'mm-extravascular' }
+  >;
+  readonly parameters: Readonly<Record<CompartmentalParameterKey, ParameterEstimate>>;
+  readonly apparentParameters: boolean;
+  readonly bioavailability?: number | null;
+  readonly numeratorLatex: string;
+  readonly scaleTerm: string;
+  readonly displayUnits: DerivedDisplayUnits;
+}): { readonly steps: readonly DerivationStep[]; readonly badges: readonly string[] } {
+  const {
+    curveDisplay,
+    parameters: p,
+    apparentParameters,
+    bioavailability,
+    numeratorLatex,
+    scaleTerm,
+    displayUnits,
+  } = args;
+
+  const tUnit = displayUnits.time.label;
+  const cUnit = displayUnits.concentration.label;
+  const rUnit = displayUnits.rateConstant.label;
+  const vUnit = displayUnits.volume.label;
+  const vmUnit = displayUnits.vmax.label;
+
+  const vmax = p.vmax.display!;
+  const km = p.km.display!;
+  const vd = p.vd.display!;
+  const vmDisp = curveDisplay.vm;
+  const scaleDisp =
+    curveDisplay.kind === 'mm-iv-bolus' ? curveDisplay.c0 : curveDisplay.doseOverVd;
+  const vdSym = apparentParameters ? 'V_d/F' : 'V_d';
+  const vmaxSym = apparentParameters ? 'V_{\\max}/F' : 'V_{\\max}';
+
+  const badges: string[] = [];
+  if (curveDisplay.kind === 'mm-iv-infusion') {
+    badges.push(`T_inf = ${formatDisplayNumber(curveDisplay.infusionDuration)} ${tUnit}`);
+  } else if (curveDisplay.kind === 'mm-extravascular') {
+    badges.push(
+      apparentParameters
+        ? 'Apparent (F unknown)'
+        : `F = ${formatDisplayNumber(bioavailability ?? 1)}`,
+    );
+  }
+
+  const eqSymbolic =
+    curveDisplay.kind === 'mm-iv-bolus'
+      ? '\\frac{dC}{dt} = -\\frac{v_m\\,C}{K_m + C}, \\quad C(0) = C_0, \\quad v_m = \\frac{V_{\\max}}{V_d}'
+      : curveDisplay.kind === 'mm-iv-infusion'
+        ? '\\frac{dC}{dt} = \\frac{k_0(t)}{V_d} - \\frac{v_m\\,C}{K_m + C}, \\quad k_0(t) = \\frac{D}{T_{\\text{inf}}}\\;\\mathbf{1}_{t \\le T_{\\text{inf}}}'
+        : '\\frac{dA_g}{dt} = -k_a A_g, \\quad \\frac{dC}{dt} = \\frac{k_a A_g}{V_d} - \\frac{v_m\\,C}{K_m + C}';
+
+  const eqSub =
+    curveDisplay.kind === 'mm-iv-bolus'
+      ? `\\frac{dC}{dt} = -\\frac{${formatLatexNumber(vmDisp)}\\,C}{${formatLatexNumber(km)} + C}, \\quad C(0) = ${formatLatexQuantity(scaleDisp, cUnit)}`
+      : curveDisplay.kind === 'mm-iv-infusion'
+        ? `\\frac{dC}{dt} = \\frac{${formatLatexNumber(scaleDisp)}}{${formatLatexNumber(curveDisplay.infusionDuration)}}\\,\\mathbf{1}_{t \\le ${formatLatexNumber(curveDisplay.infusionDuration)}} - \\frac{${formatLatexNumber(vmDisp)}\\,C}{${formatLatexNumber(km)} + C}`
+        : `\\frac{dC}{dt} = ${formatLatexNumber(curveDisplay.ka)}\\cdot ${formatLatexNumber(scaleDisp)}\\,e^{-${formatLatexNumber(curveDisplay.ka)}\\,t} - \\frac{${formatLatexNumber(vmDisp)}\\,C}{${formatLatexNumber(km)} + C}`;
+
+  const mmIntermediates: DerivationIntermediateValue[] = [
+    makeNumericIntermediate(apparentParameters ? 'Vd/F' : 'Vd', vd, { unit: vUnit }),
+    makeNumericIntermediate(apparentParameters ? 'Vmax/F' : 'Vmax', vmax, { unit: vmUnit }),
+    makeNumericIntermediate('Km', km, { symbolLatex: 'K_m', unit: cUnit }),
+  ];
+  if (curveDisplay.kind === 'mm-extravascular' && p.ka.display !== null) {
+    mmIntermediates.push(
+      makeNumericIntermediate('ka', p.ka.display, { symbolLatex: 'k_a', unit: rUnit }),
+    );
+  }
+
+  return {
+    badges,
+    steps: [
+      {
+        id: 'comp-model-equation',
+        title: 'Capacity-Limited Michaelis–Menten Differential Equation (RK4)',
+        symbolicLatex: eqSymbolic,
+        substitutedLatex: eqSub,
+        resultValue: vmDisp,
+        resultFormatted: formatDisplayNumber(vmDisp),
+        intermediates: [
+          makeNumericIntermediate('Concentration-Scaled Vmax/Vd (vm)', vmDisp, {
+            symbolLatex: 'v_m',
+            unit: `${cUnit}/${tUnit}`,
+          }),
+          makeNumericIntermediate('Michaelis Constant (Km)', km, {
+            symbolLatex: 'K_m',
+            unit: cUnit,
+          }),
+        ],
+        notes: [
+          'Integrated deterministically via fixed-step 4th-order Runge–Kutta (RK4) with coupled forward sensitivity equations.',
+        ],
+      },
+      {
+        id: 'comp-mm-params',
+        title: apparentParameters
+          ? 'Apparent Michaelis–Menten Conversions (Vd/F, Vmax/F, Km)'
+          : 'Michaelis–Menten Parameter Conversions (Vd, Vmax, Km)',
+        symbolicLatex: `${vdSym} = \\frac{${apparentParameters ? 'D' : 'F\\cdot D'}}{S_0}, \\quad ${vmaxSym} = v_m \\cdot ${vdSym}, \\quad CL(C) = \\frac{${vmaxSym}}{K_m + C}`,
+        substitutedLatex: `${vdSym} = \\frac{${numeratorLatex}}{${formatLatexNumber(scaleDisp)}${scaleTerm}} = ${formatLatexQuantity(vd, vUnit)}, \\quad ${vmaxSym} = ${formatLatexQuantity(vmax, vmUnit)}, \\quad K_m = ${formatLatexQuantity(km, cUnit)}`,
+        resultValue: vmax,
+        resultFormatted: formatDisplayNumber(vmax),
+        resultUnit: vmUnit,
+        intermediates: mmIntermediates,
+        notes: [
+          'Clearance CL(C) = Vmax / (Km + C) and half-life are concentration-dependent under Non-Linear Elimination and are not reported as constants.',
+        ],
+      },
+    ],
+  };
+}

@@ -1,3 +1,4 @@
+import { buildCompartmentalDerivationTrace } from './compartmentalDerivationTrace';
 import {
   buildTwoCompIvParameterList,
   detectTwoCompCollapsedPhase,
@@ -263,6 +264,21 @@ export function fitIvInfusionTwoCompartment(args: {
     runsTest,
   );
 
+  const parameters = toParameterMap(parameterList);
+  const derivationTrace = buildCompartmentalDerivationTrace({
+    modelId: '2comp-iv-infusion',
+    label,
+    apparentParameters: false,
+    rawDoseMg: effectiveDoseMg,
+    effectiveDoseMg,
+    tInfAutoEstimated,
+    weightingScheme,
+    curveDisplay,
+    parameters,
+    metrics,
+    displayUnits,
+  });
+
   return {
     modelId: '2comp-iv-infusion',
     route: 'iv-infusion',
@@ -276,10 +292,11 @@ export function fitIvInfusionTwoCompartment(args: {
     apparentParameters: false,
     curveBase,
     curveDisplay,
-    parameters: toParameterMap(parameterList),
+    parameters,
     metrics,
     residuals,
     runsTest,
     warnings,
+    derivationTrace,
   };
 }

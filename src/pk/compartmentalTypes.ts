@@ -5,6 +5,10 @@ import {
   type ModelCurveParameters,
 } from './curveEvaluation';
 import {
+  EMPTY_DERIVATION_TRACE,
+  type DerivationTrace,
+} from './derivationTraceTypes';
+import {
   type ModelFitMetrics,
   type ResidualPoint,
   type RunsTestResult,
@@ -78,6 +82,7 @@ export interface ModelCandidateResult {
   readonly residuals: readonly ResidualPoint[];
   readonly runsTest: RunsTestResult | null;
   readonly warnings: readonly ModelWarning[];
+  readonly derivationTrace: DerivationTrace;
 }
 
 /** Pure selector returning whether a Structural Model ID represents Non-Linear Elimination (MM). */
@@ -298,5 +303,6 @@ export function buildSkippedCandidate(args: {
         message: args.skipReason,
       },
     ],
+    derivationTrace: EMPTY_DERIVATION_TRACE,
   };
 }

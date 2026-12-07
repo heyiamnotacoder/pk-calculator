@@ -5,6 +5,7 @@ import {
   type TargetPeakTroughQuery,
   type TargetPeakTroughSolution,
 } from './clinicalDosingTypes';
+import { buildPeakTroughDerivationTrace } from './linearDosingDerivationTrace';
 import { isPositiveFinite, makeQuantity } from './linearClinicalParams';
 import {
   buildBaseLinearAssumptions,
@@ -37,32 +38,38 @@ export function solveTargetPeakTrough(
 
   const makeIncomplete = (
     status: 'invalid' | 'infeasible',
-    overrides: Partial<TargetPeakTroughSolution> = {},
-  ): TargetPeakTroughSolution => ({
-    status,
-    errors,
-    warnings,
-    assumptions,
-    disclaimer: CLINICAL_DOSING_DISCLAIMER,
-    targetPeak: null,
-    targetTrough: null,
-    tauMax: null,
-    suggestedInterval: null,
-    selectedInterval: null,
-    usingSuggestedInterval: query.intervalDisplay === undefined || query.intervalDisplay === null,
-    infusionDuration: null,
-    maintenanceDose: null,
-    maintenanceDoseMin: null,
-    maintenanceDoseMax: null,
-    loadingDose: null,
-    includeLoadingDose: query.includeLoadingDose,
-    predictedSteadyStatePeak: null,
-    predictedSteadyStateTrough: null,
-    predictedSteadyStateAvg: null,
-    timeToSteadyStateMin: makeQuantity(tSsMinBase, du.time.fromBase(tSsMinBase), du.time.label),
-    timeToSteadyStateMax: makeQuantity(tSsMaxBase, du.time.fromBase(tSsMaxBase), du.time.label),
-    ...overrides,
-  });
+    overrides: Partial<Omit<TargetPeakTroughSolution, 'derivationTrace'>> = {},
+  ): TargetPeakTroughSolution => {
+    const base: Omit<TargetPeakTroughSolution, 'derivationTrace'> = {
+      status,
+      errors,
+      warnings,
+      assumptions,
+      disclaimer: CLINICAL_DOSING_DISCLAIMER,
+      targetPeak: null,
+      targetTrough: null,
+      tauMax: null,
+      suggestedInterval: null,
+      selectedInterval: null,
+      usingSuggestedInterval: query.intervalDisplay === undefined || query.intervalDisplay === null,
+      infusionDuration: null,
+      maintenanceDose: null,
+      maintenanceDoseMin: null,
+      maintenanceDoseMax: null,
+      loadingDose: null,
+      includeLoadingDose: query.includeLoadingDose,
+      predictedSteadyStatePeak: null,
+      predictedSteadyStateTrough: null,
+      predictedSteadyStateAvg: null,
+      timeToSteadyStateMin: makeQuantity(tSsMinBase, du.time.fromBase(tSsMinBase), du.time.label),
+      timeToSteadyStateMax: makeQuantity(tSsMaxBase, du.time.fromBase(tSsMaxBase), du.time.label),
+      ...overrides,
+    };
+    return {
+      ...base,
+      derivationTrace: buildPeakTroughDerivationTrace(params, base),
+    };
+  };
 
   if (!isPositiveFinite(query.targetPeakDisplay)) {
     errors.push(`Enter a positive target peak concentration C_peak (${du.concentration.label}).`);
@@ -212,7 +219,7 @@ export function solveTargetPeakTrough(
     tInfHours > 0 ? tInfHours : null,
   );
 
-  return {
+  const baseSolution: Omit<TargetPeakTroughSolution, 'derivationTrace'> = {
     status: 'ok',
     errors: [],
     warnings,
@@ -247,5 +254,9 @@ export function solveTargetPeakTrough(
     ),
     timeToSteadyStateMin: makeQuantity(tSsMinBase, du.time.fromBase(tSsMinBase), du.time.label),
     timeToSteadyStateMax: makeQuantity(tSsMaxBase, du.time.fromBase(tSsMaxBase), du.time.label),
+  };
+  return {
+    ...baseSolution,
+    derivationTrace: buildPeakTroughDerivationTrace(params, baseSolution),
   };
 }

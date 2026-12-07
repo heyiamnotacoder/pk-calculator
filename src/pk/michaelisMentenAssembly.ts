@@ -1,3 +1,4 @@
+import { buildCompartmentalDerivationTrace } from './compartmentalDerivationTrace';
 import {
   buildMichaelisMentenParameterList,
   detectUnsaturatedMmCollapse,
@@ -91,6 +92,8 @@ export interface MmCandidateFitContext {
   readonly sqrtWeights: readonly number[];
   readonly weightingScheme: WeightingScheme;
   readonly displayUnits: DerivedDisplayUnits;
+  readonly rawDoseMg?: number;
+  readonly bioavailability?: number | null;
   readonly effectiveDoseMg: number;
   readonly cMax: number;
 }
@@ -171,6 +174,21 @@ export function assembleMmCandidateResult(
     'UNSATURATED_MM_COLLAPSE',
   );
 
+  const parameters = toParameterMap(parameterList);
+  const derivationTrace = buildCompartmentalDerivationTrace({
+    modelId,
+    label,
+    apparentParameters,
+    rawDoseMg: context.rawDoseMg ?? effectiveDoseMg,
+    effectiveDoseMg,
+    bioavailability: context.bioavailability,
+    weightingScheme,
+    curveDisplay,
+    parameters,
+    metrics,
+    displayUnits,
+  });
+
   return {
     modelId,
     route,
@@ -184,10 +202,11 @@ export function assembleMmCandidateResult(
     apparentParameters,
     curveBase,
     curveDisplay,
-    parameters: toParameterMap(parameterList),
+    parameters,
     metrics,
     residuals,
     runsTest,
     warnings,
+    derivationTrace,
   };
 }

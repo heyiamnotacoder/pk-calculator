@@ -3,7 +3,9 @@ import {
   analyzeSemiLogCurvature,
   type SemiLogCurvatureDiagnostic,
 } from './curvatureDiagnostic';
+import { type DerivationTrace } from './derivationTraceTypes';
 import { fitExtravascularOneCompartment } from './extravascularOneComp';
+import { buildModelIdentificationDerivationTrace } from './modelIdDerivationTrace';
 import {
   computeExtravascularFeathering,
   computeIvBolusFeathering,
@@ -89,6 +91,7 @@ export interface ModelIdentificationResult {
   readonly featheringByRoute: Readonly<Partial<Record<AdministrationRoute, FeatheringResult>>>;
   readonly candidates: readonly ModelCandidateResult[];
   readonly recommendedModelId: StructuralModelId | null;
+  readonly derivationTrace: DerivationTrace;
 }
 
 /**
@@ -286,46 +289,59 @@ export function identifyModels(
     Object.values(featheringByRoute)[0] ??
     computeIvBolusFeathering(activePoints, terminalPhase, displayUnits);
 
+  const routeInference: RouteInferenceSummary = {
+    mode: routeMode,
+    trajectoryShape: peak.trajectoryShape,
+    tFirstBase: peak.tFirstBase,
+    tFirstDisplay,
+    tMaxBase: peak.tMaxBase,
+    tMaxDisplay,
+    candidateRoutes,
+    resolvedRoute,
+    rationale: buildRouteRationale({
+      mode: routeMode,
+      trajectoryShape: peak.trajectoryShape,
+      resolvedRoute,
+      tFirstDisplay,
+      tMaxDisplay,
+      timeUnit: displayUnits.time.label,
+    }),
+    autoInfusionDurationBase,
+    autoInfusionDurationDisplay:
+      autoInfusionDurationBase !== null
+        ? displayUnits.time.fromBase(autoInfusionDurationBase)
+        : null,
+    effectiveInfusionDurationBase,
+    effectiveInfusionDurationDisplay:
+      effectiveInfusionDurationBase !== null
+        ? displayUnits.time.fromBase(effectiveInfusionDurationBase)
+        : null,
+    infusionDurationMode,
+    bioavailability,
+    flipFlopMode,
+  };
+
+  const derivationTrace = buildModelIdentificationDerivationTrace({
+    weightingScheme,
+    observationCount: activePoints.length,
+    routeInference,
+    curvature,
+    candidates: rankedCandidates,
+    recommendedModelId,
+    displayUnits,
+  });
+
   return {
     weightingScheme,
     observationCount: activePoints.length,
-    routeInference: {
-      mode: routeMode,
-      trajectoryShape: peak.trajectoryShape,
-      tFirstBase: peak.tFirstBase,
-      tFirstDisplay,
-      tMaxBase: peak.tMaxBase,
-      tMaxDisplay,
-      candidateRoutes,
-      resolvedRoute,
-      rationale: buildRouteRationale({
-        mode: routeMode,
-        trajectoryShape: peak.trajectoryShape,
-        resolvedRoute,
-        tFirstDisplay,
-        tMaxDisplay,
-        timeUnit: displayUnits.time.label,
-      }),
-      autoInfusionDurationBase,
-      autoInfusionDurationDisplay:
-        autoInfusionDurationBase !== null
-          ? displayUnits.time.fromBase(autoInfusionDurationBase)
-          : null,
-      effectiveInfusionDurationBase,
-      effectiveInfusionDurationDisplay:
-        effectiveInfusionDurationBase !== null
-          ? displayUnits.time.fromBase(effectiveInfusionDurationBase)
-          : null,
-      infusionDurationMode,
-      bioavailability,
-      flipFlopMode,
-    },
+    routeInference,
     curvature,
     terminalPhase,
     feathering: defaultFeathering,
     featheringByRoute,
     candidates: rankedCandidates,
     recommendedModelId,
+    derivationTrace,
   };
 }
 

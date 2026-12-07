@@ -1,4 +1,5 @@
 import { CLINICAL_DOSING_DISCLAIMER } from './clinicalDosingTypes';
+import { EMPTY_DERIVATION_TRACE } from './derivationTraceTypes';
 import {
   isPositiveFinite,
   makeQuantity,
@@ -24,6 +25,7 @@ import {
   MM_DEFAULT_TARGET_BAND_FRACTION,
   roundPracticalDailyDose,
 } from './michaelisMentenSensitivity';
+import { buildMmTargetDoseDerivationTrace } from './mmDosingDerivationTrace';
 
 function makeInvalidMmSolution(
   params: ResolvedMmPkParameters,
@@ -68,6 +70,7 @@ function makeInvalidMmSolution(
     targetBandLowDisplay: null,
     targetBandHighDisplay: null,
     targetBandIsDefault: true,
+    derivationTrace: EMPTY_DERIVATION_TRACE,
   };
 }
 
@@ -303,7 +306,7 @@ export function solveMichaelisMentenTargetDose(
     ? targetCssDisplay * (1 + MM_DEFAULT_TARGET_BAND_FRACTION)
     : customBandHigh!;
 
-  return {
+  const baseSolution: Omit<MmTargetDoseSolution, 'derivationTrace'> = {
     status: 'ok',
     errors: [],
     warnings,
@@ -353,5 +356,10 @@ export function solveMichaelisMentenTargetDose(
     targetBandLowDisplay,
     targetBandHighDisplay,
     targetBandIsDefault,
+  };
+
+  return {
+    ...baseSolution,
+    derivationTrace: buildMmTargetDoseDerivationTrace(params, baseSolution),
   };
 }

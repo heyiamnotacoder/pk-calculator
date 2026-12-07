@@ -1,0 +1,338 @@
+import { type ModelCurveParameters } from './compartmentalTypes';
+import {
+  formatLatexNumber,
+  formatLatexQuantity,
+  formatWeightingLatex,
+  makeNumericIntermediate,
+  type DerivationIntermediateValue,
+  type DerivationStep,
+  type DerivationTrace,
+} from './derivationTraceTypes';
+import { buildIvInfusionCompartmentalSteps } from './ivInfusionCompartmentalTrace';
+import { buildMmCompartmentalSteps } from './mmCompartmentalTrace';
+import { type ModelFitMetrics } from './modelDiagnostics';
+import { formatDisplayNumber } from './numericFormat';
+import {
+  type CompartmentalParameterKey,
+  type ParameterEstimate,
+} from './parameterUncertainty';
+import {
+  type DerivedDisplayUnits,
+  type StructuralModelId,
+  type WeightingScheme,
+} from './types';
+
+export interface BuildCompartmentalTraceInput {
+  readonly modelId: StructuralModelId;
+  readonly label: string;
+  readonly apparentParameters: boolean;
+  readonly rawDoseMg: number;
+  readonly effectiveDoseMg: number;
+  readonly bioavailability?: number | null;
+  readonly tInfAutoEstimated?: boolean;
+  readonly weightingScheme: WeightingScheme;
+  readonly curveDisplay: ModelCurveParameters;
+  readonly parameters: Readonly<Record<CompartmentalParameterKey, ParameterEstimate>>;
+  readonly metrics: ModelFitMetrics;
+  readonly displayUnits: DerivedDisplayUnits;
+}
+
+function buildDoseDenominatorScale(
+  displayUnits: DerivedDisplayUnits,
+  rawDoseMg: number,
+  effectiveDoseMg: number,
+  bioavailability: number | null | undefined,
+  apparentParameters: boolean,
+): {
+  readonly numeratorLatex: string;
+  readonly concScale: number;
+  readonly hasConcScale: boolean;
+} {
+  const concScale = 1 / displayUnits.concentration.fromBase(1);
+  const hasConcScale = Math.abs(concScale - 1) > 1e-12;
+  const numeratorLatex =
+    !apparentParameters && bioavailability !== undefined && bioavailability !== null
+      ? `${formatLatexNumber(bioavailability)} \\times ${formatLatexNumber(rawDoseMg)}\\,\\text{mg}`
+      : `${formatLatexNumber(effectiveDoseMg)}\\,\\text{mg}`;
+  return { numeratorLatex, concScale, hasConcScale };
+}
+
+function buildPrecisionStep(
+  weightingScheme: WeightingScheme,
+  metrics: ModelFitMetrics,
+  parameters: Readonly<Record<CompartmentalParameterKey, ParameterEstimate>>,
+): DerivationStep {
+  const df = metrics.degreesOfFreedom;
+  const weightingInfo = formatWeightingLatex(weightingScheme);
+  const fittedParams = Object.values(parameters).filter((p) => p.display !== null);
+  const intermediates: DerivationIntermediateValue[] = fittedParams.slice(0, 8).map((p) =>
+    makeNumericIntermediate(
+      `${p.symbol} (${p.cvPercent !== null ? `CV ${p.cvPercent.toFixed(1)}%` : 'CV N/A'})`,
+      p.display!,
+      { unit: p.unit },
+    ),
+  );
+
+  return {
+    id: 'comp-precision',
+    title: 'Parameter Uncertainty (Jacobian Covariance, %CV & Student-t 95% CI)',
+    symbolicLatex:
+      '\\widehat{\\text{Cov}}(\\hat{\\theta}) = \\hat{\\sigma}^2 (J^T W J)^{-1}, \\quad \\hat{\\sigma}^2 = \\frac{WRSS}{n - p}, \\quad \\%CV = \\frac{\\text{SE}(\\hat{\\theta})}{|\\hat{\\theta}|}\\times 100\\%, \\quad \\text{CI}_{95\\%} = \\hat{\\theta} \\pm t_{0.975,\\,df}\\cdot \\text{SE}',
+    substitutedLatex: `n = ${metrics.observationCount}, \\quad df = ${df}, \\quad WRSS = ${formatLatexNumber(metrics.weightedSse)}, \\quad \\text{RMSE} = ${metrics.rmse !== null ? formatLatexNumber(metrics.rmse) : '\\text{N/A}'}`,
+    resultValue: metrics.rmse,
+    resultFormatted: metrics.rmse !== null ? formatDisplayNumber(metrics.rmse) : null,
+    intermediates,
+    notes: [
+      `Stage 2 weighted Levenberg–Marquardt (${weightingInfo.label}) ${metrics.converged ? 'converged' : 'reached iteration cap'} in ${metrics.iterations} iterations.`,
+      'Derived physiological and micro-rate parameter SEs are propagated via the multivariate Delta Method.',
+    ],
+  };
+}
+
+export function buildCompartmentalDerivationTrace(
+  input: BuildCompartmentalTraceInput,
+): DerivationTrace {
+  const {
+    modelId,
+    label,
+    apparentParameters,
+    rawDoseMg,
+    effectiveDoseMg,
+    bioavailability,
+    tInfAutoEstimated,
+    weightingScheme,
+    curveDisplay,
+    parameters: p,
+    metrics,
+    displayUnits,
+  } = input;
+
+  const cUnit = displayUnits.concentration.label;
+  const rUnit = displayUnits.rateConstant.label;
+  const clUnit = displayUnits.clearance.label;
+  const vUnit = displayUnits.volume.label;
+  const hlUnit = displayUnits.halfLife.label;
+  const { numeratorLatex, concScale, hasConcScale } = buildDoseDenominatorScale(
+    displayUnits,
+    rawDoseMg,
+    effectiveDoseMg,
+    bioavailability,
+    apparentParameters,
+  );
+  const scaleTerm = hasConcScale ? ` \\times ${formatLatexNumber(concScale)}` : '';
+
+  const steps: DerivationStep[] = [];
+  const badges: string[] = [label, `Weighting: ${weightingScheme}`];
+
+  if (modelId === '1comp-iv-bolus' && curveDisplay.kind === 'iv-bolus') {
+    const A = p.A.display!;
+    const k10 = p.k10.display!;
+    const cl = p.cl.display!;
+    const vd = p.vd.display!;
+    const tHalf = p.tHalfBeta.display!;
+
+    steps.push({
+      id: 'comp-model-equation',
+      title: '1-Compartment IV Bolus Concentration–Time Equation',
+      symbolicLatex: 'C(t) = A\\,e^{-k_{10} t} = \\frac{D}{V_d}\\,e^{-k_{10} t}',
+      substitutedLatex: `C(t) = ${formatLatexNumber(A)}\\,e^{-${formatLatexNumber(k10)}\\,t}`,
+      resultValue: A,
+      resultFormatted: formatDisplayNumber(A),
+      resultUnit: cUnit,
+      intermediates: [
+        makeNumericIntermediate('Initial Intercept (A = C₀)', A, { symbolLatex: 'A', unit: cUnit }),
+        makeNumericIntermediate('Elimination Rate (k₁₀)', k10, { symbolLatex: 'k_{10}', unit: rUnit }),
+      ],
+      notes: ['Monoexponential single-compartment elimination following instantaneous IV bolus input.'],
+    });
+
+    steps.push({
+      id: 'comp-physiological-params',
+      title: 'Physiological Parameter Conversions (Vd, CL, t½)',
+      symbolicLatex:
+        'V_c = V_d = V_{ss} = \\frac{D}{A}, \\quad CL = V_d \\cdot k_{10}, \\quad t_{1/2} = \\frac{\\ln 2}{k_{10}}',
+      substitutedLatex: `V_d = \\frac{${numeratorLatex}}{${formatLatexNumber(A)}${scaleTerm}} = ${formatLatexQuantity(vd, vUnit)}, \\quad CL = ${formatLatexNumber(vd)} \\times ${formatLatexNumber(k10)} = ${formatLatexQuantity(cl, clUnit)}, \\quad t_{1/2} = \\frac{0.69315}{${formatLatexNumber(k10)}} = ${formatLatexQuantity(tHalf, hlUnit)}`,
+      resultValue: cl,
+      resultFormatted: formatDisplayNumber(cl),
+      resultUnit: clUnit,
+      intermediates: [
+        makeNumericIntermediate('Vd (= Vc = Vss)', vd, { symbolLatex: 'V_d', unit: vUnit }),
+        makeNumericIntermediate('CL', cl, { symbolLatex: 'CL', unit: clUnit }),
+        makeNumericIntermediate('t½', tHalf, { symbolLatex: 't_{1/2}', unit: hlUnit }),
+      ],
+      notes: ['In a 1-compartment model, Vc, Vd, and Vss are algebraically identical.'],
+    });
+  } else if (modelId === '2comp-iv-bolus' && curveDisplay.kind === 'iv-bolus') {
+    const A = p.A.display!;
+    const alpha = p.alpha.display!;
+    const B = p.B.display!;
+    const beta = p.beta.display!;
+    const k21 = p.k21.display!;
+    const k10 = p.k10.display!;
+    const k12 = p.k12.display!;
+    const vc = p.vc.display!;
+    const cl = p.cl.display!;
+    const vd = p.vd.display!;
+    const vss = p.vss.display!;
+    const tHalfAlpha = p.tHalfAlpha.display!;
+    const tHalfBeta = p.tHalfBeta.display!;
+
+    steps.push({
+      id: 'comp-model-equation',
+      title: '2-Compartment IV Bolus Biexponential Equation',
+      symbolicLatex: 'C(t) = A\\,e^{-\\alpha t} + B\\,e^{-\\beta t} \\quad (\\alpha > \\beta)',
+      substitutedLatex: `C(t) = ${formatLatexNumber(A)}\\,e^{-${formatLatexNumber(alpha)}\\,t} + ${formatLatexNumber(B)}\\,e^{-${formatLatexNumber(beta)}\\,t}`,
+      resultValue: A + B,
+      resultFormatted: formatDisplayNumber(A + B),
+      resultUnit: cUnit,
+      intermediates: [
+        makeNumericIntermediate('Distribution Intercept (A)', A, { symbolLatex: 'A', unit: cUnit }),
+        makeNumericIntermediate('Distribution Rate (α)', alpha, { symbolLatex: '\\alpha', unit: rUnit }),
+        makeNumericIntermediate('Terminal Intercept (B)', B, { symbolLatex: 'B', unit: cUnit }),
+        makeNumericIntermediate('Terminal Rate (β)', beta, { symbolLatex: '\\beta', unit: rUnit }),
+      ],
+      notes: ['Fitted by two-stage Feathering → weighted Levenberg–Marquardt with α > β ordering.'],
+    });
+
+    steps.push({
+      id: 'comp-micro-rates',
+      title: 'Macro-to-Micro Rate Constant Conversions (k₂₁, k₁₀, k₁₂)',
+      symbolicLatex:
+        'k_{21} = \\frac{A\\beta + B\\alpha}{A + B}, \\quad k_{10} = \\frac{\\alpha\\beta}{k_{21}}, \\quad k_{12} = \\alpha + \\beta - k_{21} - k_{10}',
+      substitutedLatex: `k_{21} = \\frac{${formatLatexNumber(A)}\\cdot ${formatLatexNumber(beta)} + ${formatLatexNumber(B)}\\cdot ${formatLatexNumber(alpha)}}{${formatLatexNumber(A)} + ${formatLatexNumber(B)}} = ${formatLatexQuantity(k21, rUnit)}, \\quad k_{10} = ${formatLatexQuantity(k10, rUnit)}, \\quad k_{12} = ${formatLatexQuantity(k12, rUnit)}`,
+      resultValue: k10,
+      resultFormatted: formatDisplayNumber(k10),
+      resultUnit: rUnit,
+      intermediates: [
+        makeNumericIntermediate('k₂₁', k21, { symbolLatex: 'k_{21}', unit: rUnit }),
+        makeNumericIntermediate('k₁₀', k10, { symbolLatex: 'k_{10}', unit: rUnit }),
+        makeNumericIntermediate('k₁₂', k12, { symbolLatex: 'k_{12}', unit: rUnit }),
+      ],
+      notes: ['Exact mammillary 2-compartment algebraic inversion from hybrid macro constants (A, α, B, β).'],
+    });
+
+    steps.push({
+      id: 'comp-physiological-params',
+      title: 'Physiological Volumes, Clearance & Phase Half-Lives',
+      symbolicLatex:
+        'V_c = \\frac{D}{A + B}, \\quad CL = \\frac{D}{A/\\alpha + B/\\beta}, \\quad V_{d,\\beta} = \\frac{CL}{\\beta}, \\quad V_{ss} = V_c\\!\\left(1 + \\frac{k_{12}}{k_{21}}\\right)',
+      substitutedLatex: `V_c = ${formatLatexQuantity(vc, vUnit)}, \\quad CL = ${formatLatexQuantity(cl, clUnit)}, \\quad V_{d,\\beta} = ${formatLatexQuantity(vd, vUnit)}, \\quad V_{ss} = ${formatLatexQuantity(vss, vUnit)}, \\quad t_{1/2,\\alpha} = ${formatLatexQuantity(tHalfAlpha, hlUnit)}, \\quad t_{1/2,\\beta} = ${formatLatexQuantity(tHalfBeta, hlUnit)}`,
+      resultValue: cl,
+      resultFormatted: formatDisplayNumber(cl),
+      resultUnit: clUnit,
+      intermediates: [
+        makeNumericIntermediate('Vc', vc, { symbolLatex: 'V_c', unit: vUnit }),
+        makeNumericIntermediate('CL', cl, { symbolLatex: 'CL', unit: clUnit }),
+        makeNumericIntermediate('Vd,β', vd, { symbolLatex: 'V_{d,\\beta}', unit: vUnit }),
+        makeNumericIntermediate('Vss', vss, { symbolLatex: 'V_{ss}', unit: vUnit }),
+        makeNumericIntermediate('t½,α', tHalfAlpha, { symbolLatex: 't_{1/2,\\alpha}', unit: hlUnit }),
+        makeNumericIntermediate('t½,β', tHalfBeta, { symbolLatex: 't_{1/2,\\beta}', unit: hlUnit }),
+      ],
+      notes: ['Total analytical area equals A/α + B/β, giving model-based systemic CL = D / (A/α + B/β).'],
+    });
+  } else if (
+    (modelId === '1comp-iv-infusion' || modelId === '2comp-iv-infusion') &&
+    curveDisplay.kind === 'iv-infusion'
+  ) {
+    const infTrace = buildIvInfusionCompartmentalSteps({
+      modelId,
+      curveDisplay,
+      parameters: p,
+      tInfAutoEstimated,
+      numeratorLatex,
+      scaleTerm,
+      displayUnits,
+    });
+    badges.push(...infTrace.badges);
+    steps.push(...infTrace.steps);
+  } else if (modelId === '1comp-extravascular' && curveDisplay.kind === 'extravascular-1comp') {
+    const scale = curveDisplay.doseOverVd;
+    const ka = p.ka.display!;
+    const ke = p.k10.display!;
+    const cl = p.cl.display!;
+    const vd = p.vd.display!;
+    const tHalfKa = p.tHalfKa.display!;
+    const tHalfKe = p.tHalfBeta.display!;
+    const flipFlop = ka < ke;
+    badges.push(apparentParameters ? 'Apparent (F unknown)' : `F = ${formatDisplayNumber(bioavailability ?? 1)}`);
+
+    steps.push({
+      id: 'comp-model-equation',
+      title: '1-Compartment Extravascular Bateman Equation',
+      symbolicLatex:
+        'C(t) = \\frac{F \\cdot D}{V_d}\\cdot \\frac{k_a}{k_a - k_e}\\left(e^{-k_e t} - e^{-k_a t}\\right)',
+      substitutedLatex: `C(t) = ${formatLatexNumber(scale)} \\cdot \\frac{${formatLatexNumber(ka)}}{${formatLatexNumber(ka)} - ${formatLatexNumber(ke)}}\\left(e^{-${formatLatexNumber(ke)}\\,t} - e^{-${formatLatexNumber(ka)}\\,t}\\right)`,
+      resultValue: scale,
+      resultFormatted: formatDisplayNumber(scale),
+      resultUnit: cUnit,
+      intermediates: [
+        makeNumericIntermediate('Scale (F·D / Vd)', scale, { symbolLatex: 'S_0', unit: cUnit }),
+        makeNumericIntermediate('Absorption Rate (ka)', ka, { symbolLatex: 'k_a', unit: rUnit }),
+        makeNumericIntermediate('Elimination Rate (ke)', ke, { symbolLatex: 'k_e', unit: rUnit }),
+      ],
+      notes: [
+        flipFlop
+          ? 'Flip-flop kinetics active (ka < ke): the slower terminal phase is governed by absorption rate ka rather than systemic elimination ke.'
+          : 'Standard absorption-faster-than-elimination branch (ka > ke).',
+      ],
+    });
+
+    const vdSym = apparentParameters ? 'V_d/F' : 'V_d';
+    const clSym = apparentParameters ? 'CL/F' : 'CL';
+    steps.push({
+      id: 'comp-physiological-params',
+      title: apparentParameters
+        ? 'Apparent Extravascular Parameters (Vd/F, CL/F, Half-Lives)'
+        : 'Bioavailability-Adjusted Parameters (Vd, CL, Half-Lives)',
+      symbolicLatex: apparentParameters
+        ? 'V_d/F = \\frac{D}{S_0}, \\quad CL/F = (V_d/F)\\cdot k_e, \\quad t_{1/2,a} = \\frac{\\ln 2}{k_a}, \\quad t_{1/2} = \\frac{\\ln 2}{k_e}'
+        : 'V_d = \\frac{F \\cdot D}{S_0}, \\quad CL = V_d \\cdot k_e, \\quad t_{1/2,a} = \\frac{\\ln 2}{k_a}, \\quad t_{1/2} = \\frac{\\ln 2}{k_e}',
+      substitutedLatex: `${vdSym} = \\frac{${numeratorLatex}}{${formatLatexNumber(scale)}${scaleTerm}} = ${formatLatexQuantity(vd, vUnit)}, \\quad ${clSym} = ${formatLatexQuantity(cl, clUnit)}, \\quad t_{1/2,a} = ${formatLatexQuantity(tHalfKa, hlUnit)}, \\quad t_{1/2} = ${formatLatexQuantity(tHalfKe, hlUnit)}`,
+      resultValue: cl,
+      resultFormatted: formatDisplayNumber(cl),
+      resultUnit: clUnit,
+      intermediates: [
+        makeNumericIntermediate(apparentParameters ? 'Vd/F' : 'Vd', vd, { unit: vUnit }),
+        makeNumericIntermediate(apparentParameters ? 'CL/F' : 'CL', cl, { unit: clUnit }),
+        makeNumericIntermediate('t½,a', tHalfKa, { symbolLatex: 't_{1/2,a}', unit: hlUnit }),
+        makeNumericIntermediate('t½', tHalfKe, { symbolLatex: 't_{1/2}', unit: hlUnit }),
+      ],
+      notes: [
+        apparentParameters
+          ? 'Bioavailability F was not entered; parameters are reported explicitly as Apparent Parameters (CL/F, Vd/F).'
+          : `True systemic clearance and volume computed using user-supplied bioavailability F = ${formatDisplayNumber(bioavailability ?? 1)}.`,
+      ],
+    });
+  } else if (
+    curveDisplay.kind === 'mm-iv-bolus' ||
+    curveDisplay.kind === 'mm-iv-infusion' ||
+    curveDisplay.kind === 'mm-extravascular'
+  ) {
+    const mmTrace = buildMmCompartmentalSteps({
+      curveDisplay,
+      parameters: p,
+      apparentParameters,
+      bioavailability,
+      numeratorLatex,
+      scaleTerm,
+      displayUnits,
+    });
+    badges.push(...mmTrace.badges);
+    steps.push(...mmTrace.steps);
+  }
+
+  steps.push(buildPrecisionStep(weightingScheme, metrics, p));
+
+  return {
+    sections: [
+      {
+        id: `compartmental-${modelId}`,
+        stage: 'compartmental-parameters',
+        title: `Structural Model Proof — ${label}`,
+        subtitle: `Model equation, parameter conversions & Jacobian uncertainty (df = ${metrics.degreesOfFreedom})`,
+        badges,
+        steps,
+      },
+    ],
+  };
+}

@@ -4,6 +4,7 @@ import {
 } from '../../pk';
 import { RegimenPreviewPlot } from '../charts/RegimenPreviewPlot';
 import { formatNumericValue } from '../format';
+import { DerivationTracePanel } from './DerivationTracePanel';
 import { type ClinicalDosingState } from './clinicalDosingReducer';
 import { type ActiveClinicalDosingView } from './clinicalDosingViewSelector';
 
@@ -327,6 +328,16 @@ export function ClinicalDosingResultsPanel({ state, view }: ClinicalDosingResult
             multi-dose concentration–time curve against your target line or therapeutic window.
           </p>
         </section>
+      )}
+
+      {activeSolution && activeSolution.derivationTrace.sections.length > 0 && (
+        <DerivationTracePanel
+          title="Clinical Dosing Derivation Trace (Show Your Work)"
+          description="Step-by-step symbolic and numerically substituted equations behind the active linear Target-to-Dose recommendation."
+          sections={activeSolution.derivationTrace.sections}
+          defaultExpandAll
+          testId="clinical-dosing-derivation-trace"
+        />
       )}
 
       <section

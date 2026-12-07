@@ -4,6 +4,7 @@ import {
   type LinearDosingQuantity,
   type RegimenTargetOverlay,
 } from './clinicalDosingTypes';
+import { type DerivationTrace } from './derivationTraceTypes';
 import {
   type AdministrationRoute,
   type DerivedDisplayUnits,
@@ -199,6 +200,7 @@ export interface MmTargetDoseSolution {
   readonly targetBandLowDisplay: number | null;
   readonly targetBandHighDisplay: number | null;
   readonly targetBandIsDefault: boolean;
+  readonly derivationTrace: DerivationTrace;
 }
 
 export interface MmRegimenSimulationInput {

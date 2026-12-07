@@ -1,3 +1,4 @@
+import { buildCompartmentalDerivationTrace } from './compartmentalDerivationTrace';
 import { buildOneCompIvParameterList } from './compartmentalParams';
 import {
   buildDiagnosticWarnings,
@@ -177,6 +178,21 @@ export function fitIvInfusionOneCompartment(args: {
     runsTest,
   );
 
+  const parameters = toParameterMap(parameterList);
+  const derivationTrace = buildCompartmentalDerivationTrace({
+    modelId: '1comp-iv-infusion',
+    label,
+    apparentParameters: false,
+    rawDoseMg: effectiveDoseMg,
+    effectiveDoseMg,
+    tInfAutoEstimated,
+    weightingScheme,
+    curveDisplay,
+    parameters,
+    metrics,
+    displayUnits,
+  });
+
   return {
     modelId: '1comp-iv-infusion',
     route: 'iv-infusion',
@@ -190,10 +206,11 @@ export function fitIvInfusionOneCompartment(args: {
     apparentParameters: false,
     curveBase,
     curveDisplay,
-    parameters: toParameterMap(parameterList),
+    parameters,
     metrics,
     residuals,
     runsTest,
     warnings,
+    derivationTrace,
   };
 }
