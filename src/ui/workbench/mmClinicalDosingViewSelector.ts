@@ -36,6 +36,15 @@ export interface ActiveMmClinicalDosingView {
   readonly effectiveRegimenStyle: DosingRegimenStyle;
   readonly solution: MmTargetDoseSolution | null;
   readonly simulation: RegimenSimulationResult | null;
+  readonly hasResults: boolean;
+}
+
+export function selectHasMmDosingResults(
+  state: ClinicalDosingState,
+  solution: MmTargetDoseSolution | null,
+): boolean {
+  if (!solution) return false;
+  return solution.status === 'ok' || (state.mmTargetCssInput.trim() !== '' && solution.errors.length > 0);
 }
 
 export function selectActiveMmClinicalDosingView(
@@ -150,5 +159,6 @@ export function selectActiveMmClinicalDosingView(
     effectiveRegimenStyle,
     solution,
     simulation,
+    hasResults: selectHasMmDosingResults(state, solution),
   };
 }

@@ -26,9 +26,16 @@ describe('V1.8 Clinical Dosing (Michaelis–Menten Target-to-Dose) Workbench (Se
     expect(linkedSummary).toHaveTextContent(/4\s*mg\/L/i);
     expect(linkedSummary).toHaveTextContent(/40\s*L/i);
 
+    // Centered and results hidden before entering Target Css
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('data-layout', 'centered');
+    expect(screen.queryByTestId('mm-clinical-dosing-results')).not.toBeInTheDocument();
+
     // Enter Target Css = 12 mg/L (75% of Vmax -> 1440 mg/day, approaching saturation warning)
     const targetInput = screen.getByLabelText(/target steady-state css/i);
     await user.type(targetInput, '12');
+
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('data-layout', 'split');
+    expect(screen.getByTestId('mm-clinical-dosing-results')).toBeInTheDocument();
 
     const output = screen.getByTestId('mm-target-dose-output');
     expect(output).toHaveTextContent(/1440\s*mg\/day/i);

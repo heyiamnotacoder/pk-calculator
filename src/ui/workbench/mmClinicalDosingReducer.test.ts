@@ -124,4 +124,25 @@ describe('MM clinicalDosingReducer & mmClinicalDosingViewSelector', () => {
     wb = workbenchReducer(wb, { type: 'SELECT_PRESET', presetId: '1comp-michaelis-menten' });
     expect(wb.clinicalDosing.mmSourcePreference).toBeNull();
   });
+
+  it('reports hasResults as false when target Css is blank even with linked Michaelis–Menten parameters', () => {
+    const state = clinicalDosingReducer(createInitialClinicalDosingState(), {
+      type: 'SET_MODE',
+      mode: 'michaelis-menten',
+    });
+    const profile = loadPresetProfile('1comp-michaelis-menten');
+    const candidate = selectActiveModelCandidate(identifyModels(profile), null);
+    const linked = extractLinkedMichaelisMentenParameters(profile, candidate);
+
+    const view = selectActiveMmClinicalDosingView(state, linked);
+    expect(view.hasResults).toBe(false);
+  });
+
+  it('reports hasResults as true once Michaelis–Menten parameters and target Css yield a solution', () => {
+    const view = selectActiveMmClinicalDosingView(
+      buildTwoPointPhenytoinState(),
+      extractLinkedMichaelisMentenParameters(null, null),
+    );
+    expect(view.hasResults).toBe(true);
+  });
 });

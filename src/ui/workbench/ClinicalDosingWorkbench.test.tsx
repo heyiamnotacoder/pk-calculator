@@ -195,4 +195,35 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
       ),
     ).toBe(true);
   });
+
+  it('centers the input panel and hides results until target values produce output, then splits sideways and returns to center on reset', async () => {
+    const user = userEvent.setup();
+    render(<App storage={createMemoryStorageAdapter()} initialView="workbench" />);
+
+    await selectPreset(user, /2-comp iv bolus/i);
+    await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
+
+    // Initially centered with no results panel mounted
+    const panel = screen.getByRole('tabpanel');
+    expect(panel).toHaveAttribute('data-layout', 'centered');
+    expect(screen.queryByTestId('clinical-dosing-results')).not.toBeInTheDocument();
+
+    // Entering Target Css,avg transitions to split layout and mounts the results panel
+    await user.type(screen.getByRole('textbox', { name: /target css,avg/i }), '12');
+    expect(panel).toHaveAttribute('data-layout', 'split');
+    expect(screen.getByTestId('clinical-dosing-results')).toBeInTheDocument();
+    expect(screen.getByTestId('target-css-output')).toBeInTheDocument();
+
+    // Switching to an unpopulated mode starts centered again
+    await user.click(screen.getByRole('tab', { name: /peak & trough window/i }));
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('data-layout', 'centered');
+    expect(screen.queryByTestId('clinical-dosing-results')).not.toBeInTheDocument();
+
+    // Return to Target Css,avg and reset dosing inputs -> unmounts results and re-centers
+    await user.click(screen.getByRole('tab', { name: /target css,avg/i }));
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('data-layout', 'split');
+    await user.click(screen.getByRole('button', { name: /reset dosing inputs/i }));
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('data-layout', 'centered');
+    expect(screen.queryByTestId('clinical-dosing-results')).not.toBeInTheDocument();
+  });
 });

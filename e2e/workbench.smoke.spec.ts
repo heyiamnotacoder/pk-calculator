@@ -196,7 +196,7 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
       .getByRole('button', { name: /input & dose/i })
       .click();
 
-    // Load 1-Comp Oral preset, configure Target-to-Dose query, and verify Regimen Preview SVG
+    // Load 1-Comp Oral preset, configure Target-to-Dose query, and verify centered-to-sideways flow & Regimen Preview SVG
     await page
       .getByRole('group', { name: /observation input method/i })
       .getByRole('button', { name: /presets/i })
@@ -205,7 +205,31 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     await page.getByRole('navigation', { name: /workbench stages/i })
       .getByRole('button', { name: /clinical dosing/i })
       .click();
+
+    // Before entering Target Css: input column is centered and results panel is not mounted
+    const dosingPanel = page.getByRole('tabpanel');
+    const dosingInputCol = page.getByTestId('clinical-dosing-input-col');
+    await expect(dosingPanel).toHaveAttribute('data-layout', 'centered');
+    await expect(page.getByTestId('clinical-dosing-results')).toHaveCount(0);
+    const panelBox = await dosingPanel.boundingBox();
+    const centeredBox = await dosingInputCol.boundingBox();
+    expect(panelBox).not.toBeNull();
+    expect(centeredBox).not.toBeNull();
+    const panelCenterX = panelBox!.x + panelBox!.width / 2;
+    const inputCenterX = centeredBox!.x + centeredBox!.width / 2;
+    expect(Math.abs(panelCenterX - inputCenterX)).toBeLessThan(8);
+
     await page.getByRole('textbox', { name: /target css,avg/i }).fill('12');
+
+    // After entering Target Css: layout switches to split, input column moves to left edge, results appear
+    await expect(dosingPanel).toHaveAttribute('data-layout', 'split');
+    await expect(page.getByTestId('clinical-dosing-results')).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await dosingInputCol.boundingBox();
+        return box ? Math.abs(box.x - panelBox!.x) : Number.POSITIVE_INFINITY;
+      })
+      .toBeLessThan(8);
 
     const regimenPlot = page.getByTestId('regimen-preview-plot');
     await expect(regimenPlot).toBeVisible();

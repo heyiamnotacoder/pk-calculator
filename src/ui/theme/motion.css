@@ -81,12 +81,29 @@ body,
   }
 }
 
+@keyframes md-slide-in-right {
+  from {
+    transform: translateX(20px);
+  }
+}
+
+/* Clinical Dosing glides its input column from centered to left when results become ready */
+.pk-dosing-layout {
+  transition: grid-template-columns var(--md-sys-motion-expressive-slow-spatial);
+}
+
 /* A stage remounts on every switch, and the dosing tab panel on every mode switch (keyed by
    mode), so each visit opens with one rise */
 .pk-stage-main > *,
-.pk-dosing-layout > * {
+.pk-dosing-input-col {
   animation: md-fade-in var(--md-sys-motion-expressive-default-effects) both,
     md-rise var(--md-sys-motion-expressive-default-spatial) both;
+}
+
+.pk-dosing-results-col {
+  animation: md-fade-in var(--md-sys-motion-expressive-default-effects) both,
+    md-slide-in-right var(--md-sys-motion-expressive-default-spatial) both;
+  animation-delay: var(--pk-motion-stagger);
 }
 
 .pk-trace-accordion-body {

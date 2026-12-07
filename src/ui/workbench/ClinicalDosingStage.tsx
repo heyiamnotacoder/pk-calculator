@@ -117,6 +117,7 @@ export function ClinicalDosingStage({
   ) : (
     <ClinicalDosingResultsPanel state={clinicalDosing} view={linearView} />
   );
+  const hasResults = isMmMode ? mmView.hasResults : linearView.hasResults;
 
   return (
     <section className="pk-stack" aria-label="Clinical Dosing Target-to-Dose Queries">
@@ -173,19 +174,20 @@ export function ClinicalDosingStage({
         </div>
       </div>
 
-      {/* Keyed by mode: each switch remounts the panel, so its content arrives with a rise */}
+      {/* Keyed by mode: each switch remounts the panel; results mount only once output is ready */}
       <div
         key={clinicalDosing.mode}
         id={panelId}
         role="tabpanel"
         aria-labelledby={activeTabId}
-        className="pk-dosing-layout"
+        data-layout={hasResults ? 'split' : 'centered'}
+        className={hasResults ? 'pk-dosing-layout pk-dosing-layout-split' : 'pk-dosing-layout'}
       >
-        <div className="pk-stack">
+        <div className="pk-stack pk-dosing-input-col" data-testid="clinical-dosing-input-col">
           {queryCard}
           {sourceCard}
         </div>
-        {resultsPanel}
+        {hasResults && <div className="pk-dosing-results-col">{resultsPanel}</div>}
       </div>
     </section>
   );

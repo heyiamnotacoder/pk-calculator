@@ -55,6 +55,44 @@ export interface ActiveClinicalDosingView {
   readonly peakTroughSolution: TargetPeakTroughSolution | null;
   readonly adjustmentSolution: DoseAdjustmentSolution | null;
   readonly simulation: LinearRegimenSimulationResult | null;
+  readonly hasResults: boolean;
+}
+
+export function selectHasLinearDosingResults(
+  state: ClinicalDosingState,
+  solutions: Pick<
+    ActiveClinicalDosingView,
+    'cssSolution' | 'peakTroughSolution' | 'adjustmentSolution'
+  >,
+): boolean {
+  if (state.mode === 'target-css') {
+    const sol = solutions.cssSolution;
+    if (!sol) return false;
+    return sol.status === 'ok' || (state.targetCssInput.trim() !== '' && sol.errors.length > 0);
+  }
+  if (state.mode === 'peak-trough') {
+    const sol = solutions.peakTroughSolution;
+    if (!sol) return false;
+    return (
+      sol.status === 'ok' ||
+      sol.status === 'infeasible' ||
+      (state.targetPeakInput.trim() !== '' &&
+        state.targetTroughInput.trim() !== '' &&
+        sol.errors.length > 0)
+    );
+  }
+  if (state.mode === 'dose-adjustment') {
+    const sol = solutions.adjustmentSolution;
+    if (!sol) return false;
+    return (
+      sol.status === 'ok' ||
+      (state.currentDoseInput.trim() !== '' &&
+        state.observedCssInput.trim() !== '' &&
+        state.adjustTargetCssInput.trim() !== '' &&
+        sol.errors.length > 0)
+    );
+  }
+  return false;
 }
 
 export function selectActiveClinicalDosingView(
@@ -209,6 +247,12 @@ export function selectActiveClinicalDosingView(
     }
   }
 
+  const hasResults = selectHasLinearDosingResults(state, {
+    cssSolution,
+    peakTroughSolution,
+    adjustmentSolution,
+  });
+
   return {
     effectiveSource,
     linkedExtraction,
@@ -220,5 +264,6 @@ export function selectActiveClinicalDosingView(
     peakTroughSolution,
     adjustmentSolution,
     simulation,
+    hasResults,
   };
 }
