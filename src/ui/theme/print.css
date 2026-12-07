@@ -250,6 +250,7 @@
 
   .md-surface-card,
   .pk-plot-card,
+  .pk-schematic-figure,
   .pk-residual-subplot,
   .pk-trace-step {
     box-shadow: none !important;
@@ -263,7 +264,8 @@
     gap: 10px !important;
   }
 
-  .pk-plot-svg {
+  .pk-plot-svg,
+  .pk-schematic-svg {
     max-width: 100% !important;
     height: auto !important;
   }

@@ -5,8 +5,10 @@ import {
   isCandidateMichaelisMenten,
   isHighUncertaintyParameter,
   type ModelCandidateResult,
+  type TimeUnit,
   type WeightingScheme,
 } from '../../pk';
+import { CompartmentalModelSchematic } from '../charts/CompartmentalModelSchematic';
 import { formatNumericValue } from '../format';
 import { WEIGHTING_SCHEME_LABELS } from './modelingLabels';
 
@@ -14,6 +16,7 @@ export interface CompartmentalParametersPanelProps {
   readonly candidate: ModelCandidateResult | null;
   readonly weightingScheme: WeightingScheme;
   readonly isManualOverride: boolean;
+  readonly timeUnit?: TimeUnit;
 }
 
 function formatConfidenceInterval(ci: readonly [number, number] | null): string {
@@ -27,6 +30,7 @@ export function CompartmentalParametersPanel({
   candidate,
   weightingScheme,
   isManualOverride,
+  timeUnit,
 }: CompartmentalParametersPanelProps) {
   const orderedParams = getOrderedParameters(candidate);
   if (!candidate || candidate.status !== 'fitted' || orderedParams.length === 0) {
@@ -99,6 +103,10 @@ export function CompartmentalParametersPanel({
           ))}
         </div>
       )}
+
+      <CompartmentalModelSchematic candidate={candidate} timeUnit={timeUnit} />
+
+      <h4 className="pk-param-table-subheading">Numerical Parameter Estimates</h4>
 
       <div className="pk-table-wrap">
         <table className="pk-obs-table" aria-label="Compartmental parameters">
