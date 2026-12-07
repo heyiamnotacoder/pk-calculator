@@ -2,14 +2,20 @@
  * Motion (ADR 0005): every transition and keyframe in the workbench, except a primitive's own
  * (src/ui/components/*.css). Timed only with --md-sys-motion-* tokens from tokens.css.
  *
- *   1. State changes   colour, border, elevation fade on every interactive surface
+ *   1. State changes   colour, border, elevation fade on every interactive surface and on theme switch
  *   2. Press           buttons and chips squish on press and spring back
- *   3. Arrivals        a stage, an expanded proof, a result rises into place
- *   4. Data            plot points grow on hover; the landing curve reshapes as you drag
+ *   3. Arrivals        a stage, a dosing mode, an expanded proof, a result rises into place
+ *   4. Data            a selected plot point grows; the landing curve reshapes as you drag
  *   5. Reduced motion  all of it switches off
+ *
+ * Opacity always runs on an effects curve and movement on a spatial one, so an arrival is two
+ * animations (md-fade-in plus md-rise / md-unfold) rather than one keyframe doing both.
  */
 
-/* 1. State changes */
+/* 1. State changes (surfaces included, so a theme switch fades instead of flashing) */
+body,
+.pk-topbar,
+.md-surface-card,
 .md-nav-item,
 .md-input,
 .md-select,
@@ -28,7 +34,8 @@
     box-shadow var(--md-sys-motion-expressive-default-effects);
 }
 
-/* 2. Press: a quick spatial spring on transform, effects curve on colour */
+/* 2. Press: a quick spatial spring on scale, effects curve on colour. The press uses the
+   individual `scale` property (nothing else does), so reduced motion can switch it off globally. */
 .md-btn,
 .md-icon-btn,
 .md-chip,
@@ -39,7 +46,7 @@
     color var(--md-sys-motion-expressive-fast-effects),
     border-color var(--md-sys-motion-expressive-fast-effects),
     box-shadow var(--md-sys-motion-expressive-fast-effects),
-    transform var(--md-sys-motion-expressive-fast-spatial);
+    scale var(--md-sys-motion-expressive-fast-spatial);
 }
 
 .md-btn:active:not(:disabled),
@@ -48,7 +55,7 @@
 .pk-interval-chip:active,
 .pk-plot-export-btn:active:not(:disabled),
 .pk-demo-route-btn:active {
-  transform: scale(0.95);
+  scale: 0.95;
 }
 
 .pk-trace-chevron {
@@ -56,38 +63,36 @@
 }
 
 /* 3. Arrivals: content that mounts rises a few pixels and fades in */
-@keyframes md-rise-in {
+@keyframes md-fade-in {
   from {
     opacity: 0;
-    transform: translateY(14px);
   }
+}
 
-  to {
-    opacity: 1;
-    transform: none;
+@keyframes md-rise {
+  from {
+    transform: translateY(14px);
   }
 }
 
 @keyframes md-unfold {
   from {
-    opacity: 0;
     transform: translateY(-8px) scaleY(0.96);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
   }
 }
 
-/* A stage remounts on every switch, so each visit opens with one rise */
-.pk-stage-main > * {
-  animation: md-rise-in var(--md-sys-motion-expressive-default-spatial) both;
+/* A stage remounts on every switch, and the dosing tab panel on every mode switch (keyed by
+   mode), so each visit opens with one rise */
+.pk-stage-main > *,
+.pk-dosing-layout > * {
+  animation: md-fade-in var(--md-sys-motion-expressive-default-effects) both,
+    md-rise var(--md-sys-motion-expressive-default-spatial) both;
 }
 
 .pk-trace-accordion-body {
   transform-origin: top center;
-  animation: md-unfold var(--md-sys-motion-expressive-default-spatial) both;
+  animation: md-fade-in var(--md-sys-motion-expressive-default-effects) both,
+    md-unfold var(--md-sys-motion-expressive-default-spatial) both;
 }
 
 .pk-gate-banner,
@@ -96,33 +101,38 @@
 .pk-nca-warnings,
 .pk-dosing-notice,
 .pk-preset-summary {
-  animation: md-rise-in var(--md-sys-motion-expressive-fast-spatial) both;
+  animation: md-fade-in var(--md-sys-motion-expressive-fast-effects) both,
+    md-rise var(--md-sys-motion-expressive-fast-spatial) both;
 }
 
 /* Dosing results arrive one tile after another */
 .pk-dosing-hero-tile {
-  animation: md-rise-in var(--md-sys-motion-expressive-default-spatial) both;
+  animation: md-fade-in var(--md-sys-motion-expressive-default-effects) both,
+    md-rise var(--md-sys-motion-expressive-default-spatial) both;
 }
 
 .pk-dosing-hero-tile:nth-child(2) {
-  animation-delay: 60ms;
+  animation-delay: var(--pk-motion-stagger);
 }
 
 .pk-dosing-hero-tile:nth-child(3) {
-  animation-delay: 120ms;
+  animation-delay: calc(var(--pk-motion-stagger) * 2);
 }
 
 .pk-dosing-hero-tile:nth-child(n + 4) {
-  animation-delay: 180ms;
+  animation-delay: calc(var(--pk-motion-stagger) * 3);
 }
 
-/* 4. Data */
-.pk-plot-point-active {
+/* 4. Data. A selected point and its terminal ring grow together. The landing curve reshapes on
+   an effects curve: a concentration curve must never overshoot below zero, and it has to keep up
+   with the slider. Browsers without CSS `r` / `d` support simply snap. */
+.pk-plot-point-active,
+.pk-plot-point-terminal-ring {
   transition: r var(--md-sys-motion-expressive-fast-spatial);
 }
 
 .pk-demo-curve {
-  transition: d var(--md-sys-motion-expressive-default-spatial);
+  transition: d var(--md-sys-motion-expressive-default-effects);
 }
 
 /* 5. Reduced motion: state changes become instant and nothing moves */
@@ -135,5 +145,9 @@
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
     transition-delay: 0ms !important;
+  }
+
+  *:active {
+    scale: none !important;
   }
 }

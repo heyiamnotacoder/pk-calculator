@@ -170,7 +170,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
     expect(screen.getByTestId('clinical-dosing-standalone-form')).toBeInTheDocument();
   });
 
-  it('puts the dosing query first, then the PK source, for both linear and Michaelis–Menten modes', async () => {
+  it('puts the dosing query first, then the PK source, whether the parameters are linked or typed in', async () => {
     const user = userEvent.setup();
     render(<App storage={createMemoryStorageAdapter()} initialView="workbench" />);
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
@@ -180,6 +180,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
     const comesFirst = (first: HTMLElement, second: HTMLElement) =>
       Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 
+    // Linear mode links CL and V from the fitted 1-comp model: the query is the main input
     expect(
       comesFirst(
         screen.getByRole('region', { name: /target-to-dose query inputs/i }),
@@ -187,7 +188,9 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
       ),
     ).toBe(true);
 
+    // A linear fit gives no Vmax/Km, so Michaelis–Menten falls back to typed-in pairs: the query still leads
     await user.click(screen.getByRole('tab', { name: /michaelis–menten/i }));
+    expect(screen.getByTestId('mm-dosing-standalone-form')).toBeInTheDocument();
     expect(
       comesFirst(
         screen.getByRole('region', { name: /michaelis–menten target-to-dose query inputs/i }),

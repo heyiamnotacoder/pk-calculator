@@ -234,6 +234,11 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
         await nav.getByRole('button', { name: stage }).click();
         await record(`${width}px ${stage.source}`);
       }
+      // Clinical Dosing is open: every mode, including the typed-in Michaelis–Menten form
+      for (const tab of await page.getByRole('tab').all()) {
+        await tab.click();
+        await record(`${width}px dosing ${await tab.textContent()}`);
+      }
       // From tablet up, every stage button is visible without scrolling the rail
       if (width >= 768) {
         const railClipped = await nav.evaluate((rail) => rail.scrollWidth > rail.clientWidth + 1);
