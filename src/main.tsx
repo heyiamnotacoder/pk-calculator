@@ -5,6 +5,7 @@ import './ui/theme/workbench.css';
 import './ui/theme/nca.css';
 import './ui/theme/modeling.css';
 import './ui/theme/clinicalDosing.css';
+import './ui/theme/mmClinicalDosing.css';
 import { App } from './ui/App';
 
 const rootEl = document.getElementById('root');

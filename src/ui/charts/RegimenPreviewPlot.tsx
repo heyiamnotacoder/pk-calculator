@@ -48,6 +48,12 @@ export function RegimenPreviewPlot({
     if (targetOverlay.troughTargetDisplay !== undefined) {
       candidateYValues.push(targetOverlay.troughTargetDisplay);
     }
+    if (targetOverlay.bandLowDisplay !== undefined) {
+      candidateYValues.push(targetOverlay.bandLowDisplay);
+    }
+    if (targetOverlay.bandHighDisplay !== undefined) {
+      candidateYValues.push(targetOverlay.bandHighDisplay);
+    }
     const rawMaxY = Math.max(...candidateYValues, 0);
     const maxY = rawMaxY > 0 ? rawMaxY : 1;
 
@@ -119,6 +125,7 @@ export function RegimenPreviewPlot({
       <figcaption className="pk-plot-header">
         <span className="pk-plot-title">{title}</span>
         <span className="pk-plot-subtitle">
+          {simulation.subtitleNote ? `${simulation.subtitleNote} · ` : ''}
           {simulation.usedLoadingDose ? 'With Loading Dose' : 'Maintenance Only'} · SS Avg{' '}
           {formatNumericValue(simulation.steadyStateAvgDisplay)} {simulation.concentrationUnit}
         </span>
@@ -309,9 +316,18 @@ export function RegimenPreviewPlot({
             <span className="pk-legend-swatch pk-legend-swatch-window" /> Target therapeutic window
           </span>
         ) : (
-          <span className="pk-legend-item">
-            <span className="pk-legend-swatch pk-legend-swatch-target" /> Target Css
-          </span>
+          <>
+            <span className="pk-legend-item">
+              <span className="pk-legend-swatch pk-legend-swatch-target" /> Target Css
+            </span>
+            {targetOverlay.bandLowDisplay !== undefined &&
+              targetOverlay.bandHighDisplay !== undefined && (
+                <span className="pk-legend-item">
+                  <span className="pk-legend-swatch pk-legend-swatch-window" />{' '}
+                  {targetOverlay.bandLabel ?? 'Target Band'}
+                </span>
+              )}
+          </>
         )}
         {targetOverlay.observedDisplay !== undefined && (
           <span className="pk-legend-item">

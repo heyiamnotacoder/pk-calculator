@@ -1,10 +1,12 @@
 import {
   getDerivedDisplayUnits,
   type AdministrationRoute,
+  type ClinicalDosingMode,
   type DerivedDisplayUnits,
   type DosingRegimenStyle,
   type DosingSourceKind,
-  type LinearDosingMode,
+  type MmStandaloneParamMode,
+  type MmVmaxInputPeriod,
   type ProfileUnits,
   type StandaloneParamMode,
 } from '../../pk';
@@ -12,7 +14,7 @@ import { parseOptionalPositiveNumber } from './workbenchState';
 
 export interface ClinicalDosingState {
   readonly sourcePreference: DosingSourceKind | null;
-  readonly mode: LinearDosingMode;
+  readonly mode: ClinicalDosingMode;
   readonly standaloneParamMode: StandaloneParamMode;
   readonly standaloneRoute: AdministrationRoute;
   readonly standaloneUnits: ProfileUnits;
@@ -40,6 +42,32 @@ export interface ClinicalDosingState {
   readonly observedCssInput: string;
   readonly adjustTargetCssInput: string;
   readonly includeLoadingBoost: boolean;
+  // Michaelis–Menten (Non-Linear Elimination) Clinical Dosing inputs
+  readonly mmSourcePreference: DosingSourceKind | null;
+  readonly mmStandaloneMode: MmStandaloneParamMode;
+  readonly mmRoute: AdministrationRoute;
+  readonly mmUnits: ProfileUnits;
+  readonly mmBodyWeightInput: string;
+  readonly mmVmaxPeriod: MmVmaxInputPeriod;
+  readonly mmVmaxInput: string;
+  readonly mmKmInput: string;
+  readonly mmVdInput: string;
+  readonly mmSaltFactorInput: string;
+  readonly mmBioavailabilityInput: string;
+  readonly mmKaInput: string;
+  readonly mmInfusionDurationInput: string;
+  readonly mmDose1Input: string;
+  readonly mmCss1Input: string;
+  readonly mmDose2Input: string;
+  readonly mmCss2Input: string;
+  readonly mmTargetCssInput: string;
+  readonly mmRegimenStyle: DosingRegimenStyle;
+  readonly mmIntervalInput: string;
+  readonly mmCurrentDailyDoseInput: string;
+  readonly mmCurrentCssInput: string;
+  readonly mmBandLowInput: string;
+  readonly mmBandHighInput: string;
+  readonly mmIncludeLoadingDose: boolean;
 }
 
 export type ClinicalDosingTextField =
@@ -62,11 +90,29 @@ export type ClinicalDosingTextField =
   | 'currentIntervalInput'
   | 'targetIntervalInput'
   | 'observedCssInput'
-  | 'adjustTargetCssInput';
+  | 'adjustTargetCssInput'
+  | 'mmBodyWeightInput'
+  | 'mmVmaxInput'
+  | 'mmKmInput'
+  | 'mmVdInput'
+  | 'mmSaltFactorInput'
+  | 'mmBioavailabilityInput'
+  | 'mmKaInput'
+  | 'mmInfusionDurationInput'
+  | 'mmDose1Input'
+  | 'mmCss1Input'
+  | 'mmDose2Input'
+  | 'mmCss2Input'
+  | 'mmTargetCssInput'
+  | 'mmIntervalInput'
+  | 'mmCurrentDailyDoseInput'
+  | 'mmCurrentCssInput'
+  | 'mmBandLowInput'
+  | 'mmBandHighInput';
 
 export type ClinicalDosingAction =
   | { readonly type: 'SET_SOURCE_PREFERENCE'; readonly source: DosingSourceKind | null }
-  | { readonly type: 'SET_MODE'; readonly mode: LinearDosingMode }
+  | { readonly type: 'SET_MODE'; readonly mode: ClinicalDosingMode }
   | { readonly type: 'SET_STANDALONE_PARAM_MODE'; readonly paramMode: StandaloneParamMode }
   | { readonly type: 'SET_STANDALONE_ROUTE'; readonly route: AdministrationRoute }
   | { readonly type: 'UPDATE_STANDALONE_UNITS'; readonly patch: Partial<ProfileUnits> }
@@ -74,6 +120,13 @@ export type ClinicalDosingAction =
   | { readonly type: 'SET_ADJUSTMENT_REGIMEN_STYLE'; readonly style: DosingRegimenStyle }
   | { readonly type: 'TOGGLE_INCLUDE_LOADING_DOSE' }
   | { readonly type: 'TOGGLE_INCLUDE_LOADING_BOOST' }
+  | { readonly type: 'SET_MM_SOURCE_PREFERENCE'; readonly source: DosingSourceKind | null }
+  | { readonly type: 'SET_MM_STANDALONE_MODE'; readonly mode: MmStandaloneParamMode }
+  | { readonly type: 'SET_MM_ROUTE'; readonly route: AdministrationRoute }
+  | { readonly type: 'UPDATE_MM_UNITS'; readonly patch: Partial<ProfileUnits> }
+  | { readonly type: 'SET_MM_VMAX_PERIOD'; readonly period: MmVmaxInputPeriod }
+  | { readonly type: 'SET_MM_REGIMEN_STYLE'; readonly style: DosingRegimenStyle }
+  | { readonly type: 'TOGGLE_MM_LOADING_DOSE' }
   | {
       readonly type: 'SET_FIELD';
       readonly field: ClinicalDosingTextField;
@@ -112,6 +165,31 @@ export function createInitialClinicalDosingState(): ClinicalDosingState {
     observedCssInput: '',
     adjustTargetCssInput: '',
     includeLoadingBoost: false,
+    mmSourcePreference: null,
+    mmStandaloneMode: 'two-point',
+    mmRoute: 'extravascular',
+    mmUnits: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+    mmBodyWeightInput: '',
+    mmVmaxPeriod: 'day',
+    mmVmaxInput: '',
+    mmKmInput: '',
+    mmVdInput: '',
+    mmSaltFactorInput: '1',
+    mmBioavailabilityInput: '1',
+    mmKaInput: '',
+    mmInfusionDurationInput: '',
+    mmDose1Input: '',
+    mmCss1Input: '',
+    mmDose2Input: '',
+    mmCss2Input: '',
+    mmTargetCssInput: '',
+    mmRegimenStyle: 'intermittent',
+    mmIntervalInput: '24',
+    mmCurrentDailyDoseInput: '',
+    mmCurrentCssInput: '',
+    mmBandLowInput: '',
+    mmBandHighInput: '',
+    mmIncludeLoadingDose: false,
   };
 }
 
@@ -122,6 +200,13 @@ export function createInitialClinicalDosingState(): ClinicalDosingState {
 export function getStandaloneDisplayUnits(state: ClinicalDosingState): DerivedDisplayUnits {
   const validWeight = parseOptionalPositiveNumber(state.standaloneBodyWeightInput);
   return getDerivedDisplayUnits(state.standaloneUnits, {
+    bodyWeightKg: validWeight ?? 70,
+  });
+}
+
+export function getMmStandaloneDisplayUnits(state: ClinicalDosingState): DerivedDisplayUnits {
+  const validWeight = parseOptionalPositiveNumber(state.mmBodyWeightInput);
+  return getDerivedDisplayUnits(state.mmUnits, {
     bodyWeightKg: validWeight ?? 70,
   });
 }
@@ -159,6 +244,28 @@ export function clinicalDosingReducer(
       return { ...state, includeLoadingDose: !state.includeLoadingDose };
     case 'TOGGLE_INCLUDE_LOADING_BOOST':
       return { ...state, includeLoadingBoost: !state.includeLoadingBoost };
+    case 'SET_MM_SOURCE_PREFERENCE':
+      return { ...state, mmSourcePreference: action.source };
+    case 'SET_MM_STANDALONE_MODE':
+      return { ...state, mmStandaloneMode: action.mode };
+    case 'SET_MM_ROUTE':
+      return {
+        ...state,
+        mmRoute: action.route,
+        mmRegimenStyle:
+          action.route === 'extravascular' ? 'intermittent' : state.mmRegimenStyle,
+      };
+    case 'UPDATE_MM_UNITS':
+      return {
+        ...state,
+        mmUnits: { ...state.mmUnits, ...action.patch },
+      };
+    case 'SET_MM_VMAX_PERIOD':
+      return { ...state, mmVmaxPeriod: action.period };
+    case 'SET_MM_REGIMEN_STYLE':
+      return { ...state, mmRegimenStyle: action.style };
+    case 'TOGGLE_MM_LOADING_DOSE':
+      return { ...state, mmIncludeLoadingDose: !state.mmIncludeLoadingDose };
     case 'SET_FIELD':
       return { ...state, [action.field]: action.value };
     case 'RESET_CLINICAL_DOSING':

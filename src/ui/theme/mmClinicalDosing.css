@@ -1,0 +1,52 @@
+/* V1.8 Michaelis–Menten Clinical Dosing extensions */
+
+.pk-mm-pairs-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pk-mm-validation-list {
+  color: var(--md-sys-color-error);
+}
+
+.pk-dosing-validation-inline {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  color: var(--md-sys-color-error);
+}
+
+.pk-mm-sensitivity-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.pk-mm-sensitivity-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.84rem;
+}
+
+.pk-mm-sensitivity-line {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: var(--md-sys-color-on-surface);
+}
+
+.pk-mm-sensitivity-actual {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-meta-pill-danger {
+  background-color: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}

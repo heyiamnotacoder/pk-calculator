@@ -156,10 +156,17 @@ export function ClinicalDosingPkSourceCard({
             </strong>
           </div>
           <p className="pk-nonlinear-banner-body">{linkedExtraction.message}</p>
-          <div>
+          <div className="pk-dosing-inline-actions">
             <button
               type="button"
               className="md-btn md-btn-filled"
+              onClick={() => onAction({ type: 'SET_MODE', mode: 'michaelis-menten' })}
+            >
+              Open Michaelis–Menten Dosing
+            </button>
+            <button
+              type="button"
+              className="md-btn md-btn-outlined"
               onClick={() => onAction({ type: 'SET_SOURCE_PREFERENCE', source: 'standalone' })}
             >
               Switch to Standalone Linear PK
