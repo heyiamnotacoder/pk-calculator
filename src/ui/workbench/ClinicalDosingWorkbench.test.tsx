@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
+import { selectPreset } from '../../test/workbenchHelpers';
 import { App } from '../App';
 
 describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Real PK Engine)', () => {
@@ -12,8 +13,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
     render(<App storage={storage} initialView="workbench" />);
 
     // Load 1-Comp IV Bolus preset (CL = 3.75 L/h, Vd = 25 L, ke = 0.15 h^-1, t1/2 = 4.62 h)
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp iv bolus/i }));
+    await selectPreset(user, /1-comp iv bolus/i);
 
     // Navigate directly to Stage 4: Clinical Dosing
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
@@ -134,8 +134,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
 
     render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp oral/i }));
+    await selectPreset(user, /1-comp oral/i);
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
 
     const linkedSummary = screen.getByTestId('clinical-dosing-linked-summary');
@@ -158,8 +157,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
 
     render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /michaelis–menten/i }));
+    await selectPreset(user, /michaelis–menten/i);
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
 
     const guardrail = screen.getByTestId('clinical-dosing-nonlinear-guardrail');
@@ -173,8 +171,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
   it('puts the dosing query first, then the PK source, whether the parameters are linked or typed in', async () => {
     const user = userEvent.setup();
     render(<App storage={createMemoryStorageAdapter()} initialView="workbench" />);
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp iv bolus/i }));
+    await selectPreset(user, /1-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
 
     const comesFirst = (first: HTMLElement, second: HTMLElement) =>

@@ -112,6 +112,25 @@ describe('workbenchReducer (pure state transitions & single-source profile selec
     expect(next.activePresetId).toBe('1comp-iv-bolus');
   });
 
+  it('defaults observationInputMode to manual, updates it via SET_OBSERVATION_INPUT_MODE without clearing activePresetId, and resets on RESET_PROFILE', () => {
+    const initial = createInitialWorkbenchState(null);
+    expect(initial.observationInputMode).toBe('manual');
+
+    const presetLoaded = workbenchReducer(initial, {
+      type: 'SELECT_PRESET',
+      presetId: '1comp-iv-bolus',
+    });
+    const inPresets = workbenchReducer(presetLoaded, {
+      type: 'SET_OBSERVATION_INPUT_MODE',
+      mode: 'presets',
+    });
+    expect(inPresets.observationInputMode).toBe('presets');
+    expect(inPresets.activePresetId).toBe('1comp-iv-bolus');
+
+    const reset = workbenchReducer(inPresets, { type: 'RESET_PROFILE' });
+    expect(reset.observationInputMode).toBe('manual');
+  });
+
   it('updates BLQ Policy via SET_BLQ_POLICY without clearing activePresetId', () => {
     const presetLoaded = workbenchReducer(createInitialWorkbenchState(null), {
       type: 'SELECT_PRESET',

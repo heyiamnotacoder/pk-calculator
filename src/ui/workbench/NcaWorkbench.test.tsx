@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
+import { selectPreset } from '../../test/workbenchHelpers';
 import { App } from '../App';
 
 describe('V1.3 Regulatory NCA & Interactive Observation Controls (Seam 2 — Real PK Engine)', () => {
@@ -11,8 +12,7 @@ describe('V1.3 Regulatory NCA & Interactive Observation Controls (Seam 2 — Rea
 
     render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await selectPreset(user, /2-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     const ncaPanel = screen.getByTestId('nca-metrics-panel');
@@ -43,8 +43,7 @@ describe('V1.3 Regulatory NCA & Interactive Observation Controls (Seam 2 — Rea
 
     const { unmount } = render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp iv bolus/i }));
+    await selectPreset(user, /1-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
     await user.click(
       within(screen.getByRole('group', { name: /trapezoidal rule/i })).getByRole('button', {
@@ -68,8 +67,7 @@ describe('V1.3 Regulatory NCA & Interactive Observation Controls (Seam 2 — Rea
 
     render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await selectPreset(user, /2-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     const ncaPanel = screen.getByTestId('nca-metrics-panel');
@@ -96,8 +94,7 @@ describe('V1.3 Regulatory NCA & Interactive Observation Controls (Seam 2 — Rea
 
     render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await selectPreset(user, /2-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     const ncaPanel = screen.getByTestId('nca-metrics-panel');
@@ -133,8 +130,7 @@ describe('V1.3 Regulatory NCA & Interactive Observation Controls (Seam 2 — Rea
 
     render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await selectPreset(user, /2-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     const ncaPanel = screen.getByTestId('nca-metrics-panel');

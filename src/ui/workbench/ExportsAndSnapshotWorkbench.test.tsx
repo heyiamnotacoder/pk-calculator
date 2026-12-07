@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createMemoryExportAdapter } from '../../export';
 import { parseDelimitedTable } from '../../pk';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
+import { selectObservationInputMode, selectPreset } from '../../test/workbenchHelpers';
 import { App } from '../App';
 
 describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real PK Engine)', () => {
@@ -15,8 +16,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
     render(<App storage={storage} exportAdapter={exportAdapter} initialView="workbench" />);
 
     // Load 2-Comp IV Bolus preset and open Plot & Model ID
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await selectPreset(user, /2-comp iv bolus/i);
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
     await user.click(within(nav).getByRole('button', { name: /plot & model id/i }));
 
@@ -83,8 +83,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
 
     render(<App storage={storage} exportAdapter={exportAdapter} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await selectPreset(user, /2-comp iv bolus/i);
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
     await user.click(within(nav).getByRole('button', { name: /parameters & proof/i }));
 
@@ -114,8 +113,8 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
     render(<App storage={storage} exportAdapter={exportAdapter} initialView="workbench" />);
 
     // Configure Oral preset with custom BLQ Policy, Weighting Scheme, exclusion, and bioavailability F
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp oral/i }));
+    await selectPreset(user, /1-comp oral/i);
+    await selectObservationInputMode(user, /manual/i);
     const blqGroup = screen.getByRole('group', { name: /blq policy/i });
     await user.click(within(blqGroup).getByRole('button', { name: /omit all/i }));
 
@@ -183,8 +182,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
 
     render(<App storage={storage} exportAdapter={exportAdapter} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp iv bolus/i }));
+    await selectPreset(user, /1-comp iv bolus/i);
 
     await user.click(screen.getByRole('button', { name: /print \/ pdf report/i }));
 

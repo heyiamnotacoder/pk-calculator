@@ -37,7 +37,7 @@ export function ObservationInputTable({
   );
 
   return (
-    <div className="pk-pane-section">
+    <div className="pk-obs-mode-content">
       <BlqPolicyControl
         policy={profile.blqPolicy}
         summary={blqResolution.summary}

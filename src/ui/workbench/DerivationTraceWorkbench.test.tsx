@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
+import { selectObservationInputMode, selectPreset } from '../../test/workbenchHelpers';
 import { App } from '../App';
 
 describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — Real PK Engine & KaTeX)', () => {
@@ -11,8 +12,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     render(<App storage={storage} initialView="workbench" />);
 
     // Load 2-Comp IV Bolus preset
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await selectPreset(user, /2-comp iv bolus/i);
 
     // Exclude an observation and toggle Terminal Phase membership in Plot & Model ID
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
@@ -76,8 +76,8 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     render(<App storage={storage} initialView="workbench" />);
 
     // Load 1-Comp Oral preset and switch BLQ Policy to Omit All
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp oral/i }));
+    await selectPreset(user, /1-comp oral/i);
+    await selectObservationInputMode(user, /manual/i);
     const blqGroup = screen.getByRole('group', { name: /blq policy/i });
     await user.click(within(blqGroup).getByRole('button', { name: /omit all/i }));
 
@@ -114,12 +114,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     render(<App storage={storage} initialView="workbench" />);
 
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
-    await user.click(
-      within(screen.getByRole('group', { name: /textbook verification presets/i })).getByRole(
-        'button',
-        { name: /iv infusion/i },
-      ),
-    );
+    await selectPreset(user, /iv infusion/i);
     await user.click(within(nav).getByRole('button', { name: /plot & model id/i }));
     fireEvent.change(screen.getByLabelText(/infusion duration/i), { target: { value: '3' } });
 
@@ -136,8 +131,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     render(<App storage={storage} initialView="workbench" />);
 
     // Load 1-Comp IV Bolus preset and go to Clinical Dosing
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp iv bolus/i }));
+    await selectPreset(user, /1-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
 
     // Target Css,avg = 10 mg/L q8h -> MD = 300 mg

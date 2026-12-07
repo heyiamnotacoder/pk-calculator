@@ -45,6 +45,8 @@ export interface ProfileMetaState {
   readonly covariates: Covariates;
 }
 
+export type ObservationInputMode = 'manual' | 'file' | 'paste' | 'presets';
+
 export interface SnapshotFeedback {
   readonly kind: 'info' | 'error';
   readonly message: string;
@@ -53,6 +55,7 @@ export interface SnapshotFeedback {
 export interface WorkbenchState {
   readonly showLanding: boolean;
   readonly activeStage: WorkbenchStageId;
+  readonly observationInputMode: ObservationInputMode;
   readonly meta: ProfileMetaState;
   readonly doseInput: string;
   readonly bodyWeightInput: string;
@@ -72,6 +75,7 @@ export interface WorkbenchState {
 export type WorkbenchAction =
   | { readonly type: 'OPEN_LANDING' }
   | { readonly type: 'SELECT_STAGE'; readonly stage: WorkbenchStageId }
+  | { readonly type: 'SET_OBSERVATION_INPUT_MODE'; readonly mode: ObservationInputMode }
   | { readonly type: 'IMPORT_RAW_TEXT'; readonly rawText: string; readonly sourceName?: string }
   | { readonly type: 'UPDATE_IMPORT_MAPPING'; readonly patch: Partial<TabularColumnMapping> }
   | { readonly type: 'SELECT_IMPORT_SUBJECT_ID'; readonly subjectId: string }
@@ -122,6 +126,7 @@ export type WorkbenchAction =
 export const CLEARS_ACTIVE_PRESET: Readonly<Record<WorkbenchAction['type'], boolean>> = {
   OPEN_LANDING: false,
   SELECT_STAGE: false,
+  SET_OBSERVATION_INPUT_MODE: false,
   IMPORT_RAW_TEXT: true,
   UPDATE_IMPORT_MAPPING: true,
   SELECT_IMPORT_SUBJECT_ID: true,
@@ -217,6 +222,7 @@ export function createInitialWorkbenchState(
     return {
       showLanding: false,
       activeStage: 'input-dose',
+      observationInputMode: 'manual',
       ...hydrateInputsFromProfile(persisted),
       flipFlopMode: false,
       activePresetId: null,
@@ -232,6 +238,7 @@ export function createInitialWorkbenchState(
   return {
     showLanding: options?.showLanding ?? true,
     activeStage: 'input-dose',
+    observationInputMode: 'manual',
     meta: profileToMeta(createBlankProfile()),
     doseInput: '',
     bodyWeightInput: '',
@@ -254,6 +261,7 @@ export function createWorkbenchStateFromSnapshot(snapshot: WorkspaceSnapshot): W
   return {
     showLanding: false,
     activeStage: overrides.activeStage,
+    observationInputMode: 'manual',
     ...hydrateInputsFromProfile(profile),
     flipFlopMode: overrides.flipFlopMode,
     activePresetId: overrides.activePresetId,

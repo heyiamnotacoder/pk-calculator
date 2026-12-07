@@ -12,7 +12,7 @@ export function PresetSelector({ activePresetId, onSelectPreset }: PresetSelecto
     : undefined;
 
   return (
-    <div className="pk-pane-section">
+    <div className="pk-obs-mode-content">
       <h3 className="pk-pane-section-title">
         <FlaskConical size={13} strokeWidth={2.1} aria-hidden="true" />
         Verification presets

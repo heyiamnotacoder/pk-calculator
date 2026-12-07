@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
+import { selectPreset } from '../../test/workbenchHelpers';
 import { App } from '../App';
 
 describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€” Real PK Engine)', () => {
@@ -12,8 +13,7 @@ describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€
     render(<App storage={storage} initialView="workbench" />);
 
     // Stage 1 never exposes upfront Route, T_inf, or F controls
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /iv infusion/i }));
+    await selectPreset(user, /iv infusion/i);
     expect(screen.queryByLabelText(/infusion duration/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
@@ -55,8 +55,7 @@ describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€
 
     render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp oral/i }));
+    await selectPreset(user, /1-comp oral/i);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     const postPlotPanel = screen.getByTestId('post-plot-route-controls');
@@ -102,8 +101,7 @@ describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€
 
     render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp oral/i }));
+    await selectPreset(user, /1-comp oral/i);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     const postPlotPanel = screen.getByTestId('post-plot-route-controls');
@@ -125,8 +123,7 @@ describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€
 
     render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp oral/i }));
+    await selectPreset(user, /1-comp oral/i);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     const postPlotPanel = screen.getByTestId('post-plot-route-controls');
@@ -156,8 +153,7 @@ describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€
   it('keeps the plot click mode with the stage header and the Linear / Semi-Log switch with the plots it changes', async () => {
     const user = userEvent.setup();
     render(<App storage={createMemoryStorageAdapter()} initialView="workbench" />);
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp iv bolus/i }));
+    await selectPreset(user, /1-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     const plots = screen.getByRole('region', { name: /concentrationâ€“time plots/i });

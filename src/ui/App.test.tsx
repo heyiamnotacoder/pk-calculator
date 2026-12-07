@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { PROFILE_STORAGE_KEY, createMemoryStorageAdapter } from '../storage/profileStorage';
+import { selectObservationInputMode } from '../test/workbenchHelpers';
 import { App } from './App';
 
 describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
@@ -226,6 +227,7 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
       'SUBJ-B,8,8.0,4.0,',
     ].join('\n');
 
+    await selectObservationInputMode(user, /upload file/i);
     const file = new File([multiSubjectCsv], 'multi-subject-study.csv', { type: 'text/csv' });
     const dropzone = screen.getByTestId('csv-dropzone');
     fireEvent.drop(dropzone, { dataTransfer: { files: [file] } });
@@ -247,12 +249,15 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     const concColumnSelect = screen.getByLabelText(/concentration column/i);
     await user.selectOptions(concColumnSelect, '3');
 
+    await user.click(screen.getByRole('button', { name: /view table/i }));
     const concInputs = screen.getAllByLabelText(/observation concentration/i);
     expect(concInputs[0]).toHaveValue('BLQ');
     expect(concInputs[1]).toHaveValue('15.0');
     expect(concInputs[2]).toHaveValue('9.0');
     expect(concInputs[3]).toHaveValue('4.0');
 
+    // Return to Upload File to unmap Subject ID column and upload another CSV
+    await selectObservationInputMode(user, /upload file/i);
     // Unmapping Subject ID column resets Subject ID back to default instead of leaking SUBJ-B
     await user.selectOptions(screen.getByLabelText(/subject id column/i), '');
     expect(screen.getByLabelText(/^subject id$/i)).toHaveValue('SUBJ-01');
@@ -280,12 +285,16 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
       '12\t<0.1',
     ].join('\n');
 
+    await selectObservationInputMode(user, /paste data/i);
     const pasteBox = screen.getByLabelText(/paste spreadsheet data/i);
     await user.click(pasteBox);
     await user.paste(tsvPaste);
 
     // Enter dose to unlock plots
     await user.type(screen.getByLabelText(/^dose$/i), '320');
+
+    // Switch to Manual to inspect BLQ Policy & loaded observations
+    await user.click(screen.getByRole('button', { name: /view table/i }));
 
     // Default BLQ Policy is regulatory (pre-Tmax = 0 for AUC, post-Tmax omitted)
     const blqPolicyGroup = screen.getByRole('group', { name: /blq policy/i });
@@ -326,23 +335,49 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     ).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('gathers every way to fill Observations into one pane and counts included over total in the status chip', async () => {
+  it('combines all four Observation input methods behind a pill switcher showing one option at a time and counts included over total in the status chip', async () => {
     const user = userEvent.setup();
     render(<App storage={createMemoryStorageAdapter()} initialView="workbench" />);
 
     const pane = screen.getByRole('region', { name: /concentration–time observations/i });
-    expect(within(pane).getByRole('group', { name: /textbook verification presets/i })).toBeInTheDocument();
-    expect(within(pane).getByTestId('csv-dropzone')).toBeInTheDocument();
-    expect(within(pane).getByLabelText(/paste spreadsheet data/i)).toBeInTheDocument();
-    expect(within(pane).getByRole('group', { name: /blq policy/i })).toBeInTheDocument();
-    expect(within(pane).getByRole('table')).toBeInTheDocument();
+    const modeGroup = within(pane).getByRole('group', { name: /observation input method/i });
 
-    await user.click(
-      within(pane).getByRole('button', { name: /1-comp iv bolus/i }),
+    // Defaults to Manual Entry: table + BLQ policy visible; file, paste, presets hidden
+    expect(within(modeGroup).getByRole('button', { name: /manual/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
+    expect(within(pane).getByRole('table')).toBeInTheDocument();
+    expect(within(pane).getByRole('group', { name: /blq policy/i })).toBeInTheDocument();
+    expect(within(pane).queryByTestId('csv-dropzone')).not.toBeInTheDocument();
+    expect(within(pane).queryByLabelText(/paste spreadsheet data/i)).not.toBeInTheDocument();
+    expect(
+      within(pane).queryByRole('group', { name: /textbook verification presets/i }),
+    ).not.toBeInTheDocument();
+
+    // Switch to Upload File: only CSV dropzone visible
+    await user.click(within(modeGroup).getByRole('button', { name: /upload file/i }));
+    expect(within(pane).getByTestId('csv-dropzone')).toBeInTheDocument();
+    expect(within(pane).queryByRole('table')).not.toBeInTheDocument();
+    expect(within(pane).queryByLabelText(/paste spreadsheet data/i)).not.toBeInTheDocument();
+
+    // Switch to Paste Data: only spreadsheet paste textarea visible
+    await user.click(within(modeGroup).getByRole('button', { name: /paste data/i }));
+    expect(within(pane).getByLabelText(/paste spreadsheet data/i)).toBeInTheDocument();
+    expect(within(pane).queryByTestId('csv-dropzone')).not.toBeInTheDocument();
+    expect(within(pane).queryByRole('table')).not.toBeInTheDocument();
+
+    // Switch to Presets: only verification presets visible
+    await user.click(within(modeGroup).getByRole('button', { name: /presets/i }));
+    expect(within(pane).getByRole('group', { name: /textbook verification presets/i })).toBeInTheDocument();
+    expect(within(pane).queryByRole('table')).not.toBeInTheDocument();
+
+    await user.click(within(pane).getByRole('button', { name: /1-comp iv bolus/i }));
     const chip = screen.getByTitle('10/10 observations included');
     expect(chip).toHaveTextContent('10/10 observations');
 
+    // Switch back to Manual to inspect and exclude an observation
+    await user.click(within(modeGroup).getByRole('button', { name: /manual/i }));
     await user.click(within(pane).getByRole('button', { name: /exclude observation 1 \(/i }));
     expect(chip).toHaveTextContent('9/10 observations');
     expect(chip).toHaveAttribute('title', '9/10 observations included');
@@ -362,6 +397,7 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
       { button: /michaelis–menten/i, subjectId: 'PRESET-MM', dose: '1000', concUnit: 'mg/L' },
     ] as const;
 
+    await selectObservationInputMode(user, /presets/i);
     const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
 
     for (const preset of expectedPresets) {

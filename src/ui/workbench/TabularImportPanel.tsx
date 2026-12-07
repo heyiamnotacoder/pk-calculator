@@ -1,5 +1,5 @@
 import { useId, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react';
-import { ClipboardPaste, FileSpreadsheet, Upload, X } from 'lucide-react';
+import { ClipboardPaste, Table2, Upload, X } from 'lucide-react';
 import { readBrowserFileAsText } from '../fileReader';
 import {
   type ParsedTabularData,
@@ -26,7 +26,9 @@ export interface TabularImportController {
 }
 
 export interface TabularImportPanelProps {
+  readonly mode: 'file' | 'paste';
   readonly controller: TabularImportController;
+  readonly onReviewTable?: () => void;
 }
 
 interface MappingFieldConfig {
@@ -77,7 +79,11 @@ function parseColumnIndex(value: string): number | null {
   return Number.isInteger(idx) && idx >= 0 ? idx : null;
 }
 
-export function TabularImportPanel({ controller }: TabularImportPanelProps) {
+export function TabularImportPanel({
+  mode,
+  controller,
+  onReviewTable,
+}: TabularImportPanelProps) {
   const {
     activeImport,
     onImportRawText,
@@ -146,12 +152,8 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
   const hasMultipleSubjects = (activeImport?.availableSubjects.length ?? 0) > 1;
 
   return (
-    <div className="pk-pane-section">
-      <h3 className="pk-pane-section-title">
-        <FileSpreadsheet size={13} strokeWidth={2.1} aria-hidden="true" />
-        Import from a file or spreadsheet
-      </h3>
-      <div className="pk-import-grid">
+    <div className="pk-obs-mode-content">
+      {mode === 'file' ? (
         <div
           data-testid="csv-dropzone"
           className={isDragging ? 'pk-dropzone pk-dropzone-active' : 'pk-dropzone'}
@@ -159,7 +161,12 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
         >
-          <Upload size={18} strokeWidth={2} className="text-[var(--md-sys-color-primary)]" aria-hidden="true" />
+          <Upload
+            size={18}
+            strokeWidth={2}
+            className="text-[var(--md-sys-color-primary)]"
+            aria-hidden="true"
+          />
           <p className="pk-dropzone-title">Drop CSV or TSV file here</p>
           <p className="pk-dropzone-hint">Multi-subject tables, BLQ, &lt;LLOQ, &lt;0.1, 0</p>
           <span className="pk-file-upload-control">
@@ -176,7 +183,7 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
             />
           </span>
         </div>
-
+      ) : (
         <div className="pk-paste-box">
           <label htmlFor={pasteInputId} className="md-field-label flex items-center gap-1.5">
             <ClipboardPaste size={13} aria-hidden="true" />
@@ -185,7 +192,7 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
           <textarea
             id={pasteInputId}
             className="md-textarea"
-            rows={3}
+            rows={5}
             value={pasteText}
             onChange={(event) => setPasteText(event.target.value)}
             onPaste={handlePaste}
@@ -202,7 +209,7 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
             </button>
           </div>
         </div>
-      </div>
+      )}
 
       {uploadError && (
         <p className="pk-import-warning" role="alert">
@@ -221,14 +228,26 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
               {activeImport.importedRowCount} Observation
               {activeImport.importedRowCount === 1 ? '' : 's'} loaded
             </span>
-            <button
-              type="button"
-              className="md-btn md-btn-text md-btn-sm pk-mapping-clear"
-              onClick={onDismissImport}
-            >
-              <X size={14} aria-hidden="true" />
-              Clear import
-            </button>
+            <div className="pk-mapping-actions">
+              {onReviewTable && (
+                <button
+                  type="button"
+                  className="md-btn md-btn-tonal md-btn-sm"
+                  onClick={onReviewTable}
+                >
+                  <Table2 size={13} aria-hidden="true" />
+                  View table
+                </button>
+              )}
+              <button
+                type="button"
+                className="md-btn md-btn-text md-btn-sm"
+                onClick={onDismissImport}
+              >
+                <X size={14} aria-hidden="true" />
+                Clear import
+              </button>
+            </div>
           </div>
 
           {activeImport.availableSubjects.length > 0 && (

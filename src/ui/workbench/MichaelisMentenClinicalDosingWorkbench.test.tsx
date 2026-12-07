@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
+import { selectPreset } from '../../test/workbenchHelpers';
 import { App } from '../App';
 
 describe('V1.8 Clinical Dosing (Michaelis–Menten Target-to-Dose) Workbench (Seam 2 — Real PK Engine)', () => {
@@ -12,8 +13,7 @@ describe('V1.8 Clinical Dosing (Michaelis–Menten Target-to-Dose) Workbench (Se
     render(<App storage={storage} initialView="workbench" />);
 
     // Load 1-Comp Michaelis–Menten preset (Vmax = 80 mg/h = 1920 mg/day, Km = 4 mg/L, Vd = 40 L)
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /michaelis–menten/i }));
+    await selectPreset(user, /michaelis–menten/i);
 
     // Navigate to Clinical Dosing and open Michaelis–Menten mode via the non-linear guardrail CTA
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));

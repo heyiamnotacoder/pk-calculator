@@ -100,7 +100,8 @@ body,
 .pk-import-warning,
 .pk-nca-warnings,
 .pk-dosing-notice,
-.pk-preset-summary {
+.pk-preset-summary,
+.pk-obs-mode-panel {
   animation: md-fade-in var(--md-sys-motion-expressive-fast-effects) both,
     md-rise var(--md-sys-motion-expressive-fast-spatial) both;
 }

@@ -65,8 +65,13 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     // Enter Stage 1 via primary Landing Page CTA
     await page.getByRole('button', { name: /start pk analysis/i }).click();
     await expect(page.getByRole('button', { name: /^export json$/i })).toHaveCount(0);
+    expect(await connectedGroupLayoutProblems(page)).toEqual([]);
 
-    // 2. Load 2-Comp IV Bolus preset and open Plot & Model ID
+    // 2. Switch to Presets pill, load 2-Comp IV Bolus preset, and open Plot & Model ID
+    await page
+      .getByRole('group', { name: /observation input method/i })
+      .getByRole('button', { name: /presets/i })
+      .click();
     await page.getByRole('button', { name: /2-comp iv bolus/i }).click();
     expect(await partialMetricRows(page)).toEqual([]);
     await page.getByRole('navigation', { name: /workbench stages/i })
@@ -170,6 +175,10 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
       .click();
 
     // Load 1-Comp Oral preset, configure Target-to-Dose query, and verify Regimen Preview SVG
+    await page
+      .getByRole('group', { name: /observation input method/i })
+      .getByRole('button', { name: /presets/i })
+      .click();
     await page.getByRole('button', { name: /1-comp oral/i }).click();
     await page.getByRole('navigation', { name: /workbench stages/i })
       .getByRole('button', { name: /clinical dosing/i })
@@ -228,6 +237,10 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
       await page.reload();
       await record(`${width}px landing`);
       await page.getByRole('button', { name: /start pk analysis/i }).click();
+      await page
+        .getByRole('group', { name: /observation input method/i })
+        .getByRole('button', { name: /presets/i })
+        .click();
       await page.getByRole('button', { name: /2-comp iv bolus/i }).click();
       const nav = page.getByRole('navigation', { name: /workbench stages/i });
       for (const stage of stages) {

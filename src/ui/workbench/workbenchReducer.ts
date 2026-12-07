@@ -1,17 +1,16 @@
 import {
-  buildProfileFromTable,
   computeNextTerminalOverride,
   loadPresetProfile,
   parseDelimitedTable,
   type TabularColumnMapping,
 } from '../../pk';
-import { type ActiveTabularImport } from './TabularImportPanel';
 import { clinicalDosingReducer } from './clinicalDosingReducer';
 import {
   createEmptyDraft,
   getNextObservationId,
   observationsToDrafts,
 } from './observationDrafts';
+import { applyTabularBuild } from './tabularImportTransition';
 import {
   CLEARS_ACTIVE_PRESET,
   createInitialWorkbenchState,
@@ -21,6 +20,7 @@ import {
   profileToMeta,
   selectActiveProfile,
   selectHasWorkspaceData,
+  type ObservationInputMode,
   type ProfileMetaState,
   type WorkbenchAction,
   type WorkbenchState,
@@ -30,52 +30,11 @@ export {
   createInitialWorkbenchState,
   selectActiveProfile,
   selectHasWorkspaceData,
+  type ObservationInputMode,
   type ProfileMetaState,
   type WorkbenchAction,
   type WorkbenchState,
 };
-
-function applyTabularBuild(
-  state: WorkbenchState,
-  table: ActiveTabularImport['table'],
-  mapping: TabularColumnMapping,
-  selectedSubjectId: string | null,
-): WorkbenchState {
-  // Never carry prior profile's dose or subjectId across an import, subject switch, or unmapping
-  const built = buildProfileFromTable(table, {
-    mapping,
-    selectedSubjectId,
-    fallbackUnits: state.meta.units,
-    fallbackSubjectId: 'SUBJ-01',
-    fallbackDose: null,
-    blqPolicy: state.meta.blqPolicy,
-    trapezoidalRule: state.meta.trapezoidalRule,
-    weightingScheme: state.meta.weightingScheme,
-  });
-
-  const primaryAmount = built.profile.dosingEvents[0]?.amount ?? null;
-  return {
-    ...state,
-    meta: profileToMeta(built.profile),
-    doseInput: primaryAmount !== null ? String(primaryAmount) : '',
-    bodyWeightInput:
-      built.profile.bodyWeightKg !== null ? String(built.profile.bodyWeightKg) : '',
-    infusionDurationInput: '',
-    bioavailabilityInput: '',
-    flipFlopMode: false,
-    drafts: observationsToDrafts(built.profile.observations),
-    selectedModelOverride: null,
-    activeImport: {
-      table: built.table,
-      mapping,
-      availableSubjects: built.availableSubjects,
-      selectedSubjectId: built.selectedSubjectId,
-      importedRowCount: built.importedRowCount,
-      skippedRowCount: built.skippedRowCount,
-      warnings: built.warnings,
-    },
-  };
-}
 
 function applyWorkbenchTransition(
   state: WorkbenchState,
@@ -87,6 +46,9 @@ function applyWorkbenchTransition(
 
     case 'SELECT_STAGE':
       return { ...state, showLanding: false, activeStage: action.stage, printReportOpen: false };
+
+    case 'SET_OBSERVATION_INPUT_MODE':
+      return { ...state, observationInputMode: action.mode };
 
     case 'IMPORT_RAW_TEXT': {
       const parsed = parseDelimitedTable(action.rawText, action.sourceName);
