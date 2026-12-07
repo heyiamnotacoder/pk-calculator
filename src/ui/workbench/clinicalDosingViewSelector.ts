@@ -55,6 +55,46 @@ export interface ActiveClinicalDosingView {
   readonly peakTroughSolution: TargetPeakTroughSolution | null;
   readonly adjustmentSolution: DoseAdjustmentSolution | null;
   readonly simulation: LinearRegimenSimulationResult | null;
+  readonly hasResults: boolean;
+}
+
+export function hasSolutionOrInputError(
+  solution: { readonly status: string; readonly errors: readonly string[] } | null,
+  requiredInputs: readonly string[],
+): boolean {
+  if (!solution) {
+    return false;
+  }
+  if (solution.status === 'ok' || solution.status === 'infeasible') {
+    return true;
+  }
+  return requiredInputs.every((raw) => raw.trim() !== '') && solution.errors.length > 0;
+}
+
+export function selectHasLinearDosingResults(
+  state: ClinicalDosingState,
+  solutions: Pick<
+    ActiveClinicalDosingView,
+    'cssSolution' | 'peakTroughSolution' | 'adjustmentSolution'
+  >,
+): boolean {
+  switch (state.mode) {
+    case 'target-css':
+      return hasSolutionOrInputError(solutions.cssSolution, [state.targetCssInput]);
+    case 'peak-trough':
+      return hasSolutionOrInputError(solutions.peakTroughSolution, [
+        state.targetPeakInput,
+        state.targetTroughInput,
+      ]);
+    case 'dose-adjustment':
+      return hasSolutionOrInputError(solutions.adjustmentSolution, [
+        state.currentDoseInput,
+        state.observedCssInput,
+        state.adjustTargetCssInput,
+      ]);
+    case 'michaelis-menten':
+      return false;
+  }
 }
 
 export function selectActiveClinicalDosingView(
@@ -209,6 +249,12 @@ export function selectActiveClinicalDosingView(
     }
   }
 
+  const hasResults = selectHasLinearDosingResults(state, {
+    cssSolution,
+    peakTroughSolution,
+    adjustmentSolution,
+  });
+
   return {
     effectiveSource,
     linkedExtraction,
@@ -220,5 +266,6 @@ export function selectActiveClinicalDosingView(
     peakTroughSolution,
     adjustmentSolution,
     simulation,
+    hasResults,
   };
 }

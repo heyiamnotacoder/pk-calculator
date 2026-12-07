@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
+import { selectPreset } from '../../test/workbenchHelpers';
 import { App } from '../App';
 
 describe('V1.8 Clinical Dosing (Michaelis–Menten Target-to-Dose) Workbench (Seam 2 — Real PK Engine)', () => {
@@ -12,8 +13,7 @@ describe('V1.8 Clinical Dosing (Michaelis–Menten Target-to-Dose) Workbench (Se
     render(<App storage={storage} initialView="workbench" />);
 
     // Load 1-Comp Michaelis–Menten preset (Vmax = 80 mg/h = 1920 mg/day, Km = 4 mg/L, Vd = 40 L)
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /michaelis–menten/i }));
+    await selectPreset(user, /michaelis–menten/i);
 
     // Navigate to Clinical Dosing and open Michaelis–Menten mode via the non-linear guardrail CTA
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
@@ -26,9 +26,16 @@ describe('V1.8 Clinical Dosing (Michaelis–Menten Target-to-Dose) Workbench (Se
     expect(linkedSummary).toHaveTextContent(/4\s*mg\/L/i);
     expect(linkedSummary).toHaveTextContent(/40\s*L/i);
 
+    // Centered and results hidden before entering Target Css
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('data-layout', 'centered');
+    expect(screen.queryByTestId('mm-clinical-dosing-results')).not.toBeInTheDocument();
+
     // Enter Target Css = 12 mg/L (75% of Vmax -> 1440 mg/day, approaching saturation warning)
     const targetInput = screen.getByLabelText(/target steady-state css/i);
     await user.type(targetInput, '12');
+
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('data-layout', 'split');
+    expect(screen.getByTestId('mm-clinical-dosing-results')).toBeInTheDocument();
 
     const output = screen.getByTestId('mm-target-dose-output');
     expect(output).toHaveTextContent(/1440\s*mg\/day/i);

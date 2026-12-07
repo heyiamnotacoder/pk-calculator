@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
+import { selectObservationInputMode, selectPreset } from '../../test/workbenchHelpers';
 import { App } from '../App';
 
 describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — Real PK Engine & KaTeX)', () => {
@@ -11,8 +12,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     render(<App storage={storage} initialView="workbench" />);
 
     // Load 2-Comp IV Bolus preset
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await selectPreset(user, /2-comp iv bolus/i);
 
     // Exclude an observation and toggle Terminal Phase membership in Plot & Model ID
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
@@ -70,14 +70,59 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     ).toBeInTheDocument();
   });
 
+  it('renders Trapezoidal Integration Audit as a collapsed-by-default tile inside Derivation Trace and updates live with Trapezoidal Rule', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorageAdapter();
+    render(<App storage={storage} initialView="workbench" />);
+
+    await selectPreset(user, /2-comp iv bolus/i);
+    const nav = screen.getByRole('navigation', { name: /workbench stages/i });
+    await user.click(within(nav).getByRole('button', { name: /parameters & proof/i }));
+
+    const tracePanel = screen.getByTestId('parameters-derivation-trace');
+    const auditTile = within(tracePanel).getByTestId('derivation-section-trapezoidal-integration-audit');
+    const auditTrigger = within(auditTile).getByRole('button', {
+      name: /trapezoidal integration audit/i,
+    });
+
+    // Collapsed by default and not duplicated outside Derivation Trace
+    expect(auditTrigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('table', { name: /trapezoidal integration audit/i })).not.toBeInTheDocument();
+    expect(screen.getAllByText(/trapezoidal integration audit/i)).toHaveLength(1);
+
+    // Clicking the tile reveals the segment-by-segment audit table
+    await user.click(auditTrigger);
+    expect(auditTrigger).toHaveAttribute('aria-expanded', 'true');
+    const auditTable = within(auditTile).getByRole('table', {
+      name: /trapezoidal integration audit/i,
+    });
+    expect(auditTable).toHaveTextContent(/log-down/i);
+
+    // Switching Trapezoidal Rule updates the tile badge and table live
+    const trapRuleGroup = screen.getByRole('group', { name: /trapezoidal rule/i });
+    await user.click(within(trapRuleGroup).getByRole('button', { name: /linear trapezoidal/i }));
+    expect(auditTile).toHaveTextContent(/linear trapezoidal/i);
+    expect(auditTable).toHaveTextContent(/linear/i);
+    expect(auditTable).not.toHaveTextContent(/log-down/i);
+
+    // Collapse All hides the audit table; Expand All re-opens it
+    await user.click(within(tracePanel).getByRole('button', { name: /collapse all/i }));
+    expect(auditTrigger).toHaveAttribute('aria-expanded', 'false');
+    expect(within(auditTile).queryByRole('table')).not.toBeInTheDocument();
+
+    await user.click(within(tracePanel).getByRole('button', { name: /expand all/i }));
+    expect(auditTrigger).toHaveAttribute('aria-expanded', 'true');
+    expect(within(auditTile).getByRole('table')).toBeInTheDocument();
+  });
+
   it('reactively reflects BLQ Policy, bioavailability F, Weighting Scheme, and IV Infusion T_inf in Parameters & Proof Derivation Trace', async () => {
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
     render(<App storage={storage} initialView="workbench" />);
 
     // Load 1-Comp Oral preset and switch BLQ Policy to Omit All
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp oral/i }));
+    await selectPreset(user, /1-comp oral/i);
+    await selectObservationInputMode(user, /manual/i);
     const blqGroup = screen.getByRole('group', { name: /blq policy/i });
     await user.click(within(blqGroup).getByRole('button', { name: /omit all/i }));
 
@@ -114,12 +159,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     render(<App storage={storage} initialView="workbench" />);
 
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
-    await user.click(
-      within(screen.getByRole('group', { name: /textbook verification presets/i })).getByRole(
-        'button',
-        { name: /iv infusion/i },
-      ),
-    );
+    await selectPreset(user, /iv infusion/i);
     await user.click(within(nav).getByRole('button', { name: /plot & model id/i }));
     fireEvent.change(screen.getByLabelText(/infusion duration/i), { target: { value: '3' } });
 
@@ -136,8 +176,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     render(<App storage={storage} initialView="workbench" />);
 
     // Load 1-Comp IV Bolus preset and go to Clinical Dosing
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp iv bolus/i }));
+    await selectPreset(user, /1-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
 
     // Target Css,avg = 10 mg/L q8h -> MD = 300 mg

@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
+import { selectPreset } from '../../test/workbenchHelpers';
 import { App } from '../App';
 
 describe('V1.6 Non-Linear Elimination (Michaelis–Menten) Workbench (Seam 2 — Real PK Engine)', () => {
@@ -11,8 +12,7 @@ describe('V1.6 Non-Linear Elimination (Michaelis–Menten) Workbench (Seam 2 —
 
     render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /michaelis–menten/i }));
+    await selectPreset(user, /michaelis–menten/i);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     // Prominent Non-Linear Elimination banner warns that linear CL & t1/2 are concentration-dependent
@@ -65,8 +65,7 @@ describe('V1.6 Non-Linear Elimination (Michaelis–Menten) Workbench (Seam 2 —
 
     render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await selectPreset(user, /2-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     const curvatureBar = screen.getByTestId('curvature-diagnostic-bar');
@@ -87,8 +86,7 @@ describe('V1.6 Non-Linear Elimination (Michaelis–Menten) Workbench (Seam 2 —
 
     render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp oral/i }));
+    await selectPreset(user, /1-comp oral/i);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     const postPlotPanel = screen.getByTestId('post-plot-route-controls');
@@ -110,8 +108,7 @@ describe('V1.6 Non-Linear Elimination (Michaelis–Menten) Workbench (Seam 2 —
 
     render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /michaelis–menten/i }));
+    await selectPreset(user, /michaelis–menten/i);
 
     // Change Time unit to day -> Vmax unit becomes mg/day (value scaled by 1/24? No: timestamps are now interpreted in days!)
     // Actually: changing Time unit from h to day changes time labels; Vmax unit MUST display explicitly as mg/day,

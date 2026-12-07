@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
+import { selectPreset } from '../../test/workbenchHelpers';
 import { App } from '../App';
 
 describe('V1.4 Two-Stage Linear Compartmental Modeling, Feathering & Residuals (Seam 2 — Real PK Engine)', () => {
@@ -11,8 +12,7 @@ describe('V1.4 Two-Stage Linear Compartmental Modeling, Feathering & Residuals (
 
     render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await selectPreset(user, /2-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     // Both Linear & Semi-Log plots render the fitted curve overlay and Terminal Phase window label
@@ -86,8 +86,7 @@ describe('V1.4 Two-Stage Linear Compartmental Modeling, Feathering & Residuals (
 
     const { unmount } = render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await selectPreset(user, /2-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     const weightingGroup = screen.getByRole('group', { name: /weighting scheme/i });
@@ -133,8 +132,7 @@ describe('V1.4 Two-Stage Linear Compartmental Modeling, Feathering & Residuals (
 
     render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await selectPreset(user, /2-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     const semiLogPlot = screen.getByRole('figure', { name: /semi-log concentration–time plot/i });
@@ -165,8 +163,7 @@ describe('V1.4 Two-Stage Linear Compartmental Modeling, Feathering & Residuals (
 
     render(<App storage={storage} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await selectPreset(user, /2-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     const modelTable = screen.getByRole('table', { name: /model identification comparison/i });

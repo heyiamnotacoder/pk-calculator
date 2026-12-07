@@ -1,4 +1,4 @@
-import { useId, useReducer } from 'react';
+import { useId, useReducer, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { type DerivationStep, type DerivationTraceSection } from '../../pk';
 import { KatexFormula } from '../math/KatexFormula';
@@ -8,13 +8,79 @@ import {
   isSectionExpanded,
 } from './derivationTraceReducer';
 
+export interface DerivationTraceExtraTile {
+  readonly id: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly badges?: readonly string[];
+  readonly content: ReactNode;
+}
+
 export interface DerivationTracePanelProps {
   readonly title: string;
   readonly description?: string;
   readonly sections: readonly DerivationTraceSection[];
+  readonly extraTiles?: readonly DerivationTraceExtraTile[];
   /** Only the printable report expands every section; on screen the trace opens compact. */
   readonly defaultExpandAll?: boolean;
   readonly testId?: string;
+}
+
+interface TraceAccordionTileProps {
+  readonly tile: DerivationTraceExtraTile;
+  readonly expanded: boolean;
+  readonly contentId: string;
+  readonly onToggle: () => void;
+}
+
+function TraceAccordionTile({
+  tile,
+  expanded,
+  contentId,
+  onToggle,
+}: TraceAccordionTileProps) {
+  return (
+    <div
+      className={expanded ? 'pk-trace-accordion pk-trace-accordion-open' : 'pk-trace-accordion'}
+      data-testid={`derivation-section-${tile.id}`}
+    >
+      <h4 className="pk-trace-accordion-header-wrap">
+        <button
+          type="button"
+          className="pk-trace-accordion-trigger"
+          aria-expanded={expanded}
+          aria-controls={contentId}
+          onClick={onToggle}
+        >
+          <div className="pk-trace-accordion-heading">
+            <span className="pk-trace-accordion-title">{tile.title}</span>
+            <span className="pk-trace-accordion-subtitle">{tile.subtitle}</span>
+          </div>
+
+          <div className="pk-trace-accordion-meta">
+            {tile.badges && tile.badges.length > 0 && (
+              <div className="pk-trace-badge-row">
+                {tile.badges.map((badge) => (
+                  <span key={badge} className="pk-meta-pill pk-trace-badge">
+                    {badge}
+                  </span>
+                ))}
+              </div>
+            )}
+            <span className="pk-trace-chevron" aria-hidden="true">
+              <ChevronDown size={15} strokeWidth={2.3} />
+            </span>
+          </div>
+        </button>
+      </h4>
+
+      {expanded && (
+        <div id={contentId} className="pk-trace-accordion-body">
+          {tile.content}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function DerivationStepCard({
@@ -96,6 +162,7 @@ export function DerivationTracePanel({
   title,
   description,
   sections,
+  extraTiles = [],
   defaultExpandAll = false,
   testId,
 }: DerivationTracePanelProps) {
@@ -106,7 +173,20 @@ export function DerivationTracePanel({
     createInitialAccordionState,
   );
 
-  if (sections.length === 0) {
+  const allTiles: readonly DerivationTraceExtraTile[] = [
+    ...sections.map((section) => ({
+      id: section.id,
+      title: section.title,
+      subtitle: `${section.subtitle} · ${section.steps.length} ${section.steps.length === 1 ? 'step' : 'steps'}`,
+      badges: section.badges,
+      content: section.steps.map((step, idx) => (
+        <DerivationStepCard key={step.id} step={step} stepNumber={idx + 1} />
+      )),
+    })),
+    ...extraTiles,
+  ];
+
+  if (allTiles.length === 0) {
     return null;
   }
 
@@ -141,62 +221,15 @@ export function DerivationTracePanel({
       </div>
 
       <div className="pk-trace-accordion-list">
-        {sections.map((section) => {
-          const expanded = isSectionExpanded(accordionState, section.id);
-          const contentId = `${idPrefix}-section-${section.id}`;
-          return (
-            <div
-              key={section.id}
-              className={
-                expanded
-                  ? 'pk-trace-accordion pk-trace-accordion-open'
-                  : 'pk-trace-accordion'
-              }
-              data-testid={`derivation-section-${section.id}`}
-            >
-              <h4 className="pk-trace-accordion-header-wrap">
-                <button
-                  type="button"
-                  className="pk-trace-accordion-trigger"
-                  aria-expanded={expanded}
-                  aria-controls={contentId}
-                  onClick={() => dispatch({ type: 'TOGGLE_SECTION', sectionId: section.id })}
-                >
-                  <div className="pk-trace-accordion-heading">
-                    <span className="pk-trace-accordion-title">{section.title}</span>
-                    <span className="pk-trace-accordion-subtitle">
-                      {section.subtitle} · {section.steps.length}{' '}
-                      {section.steps.length === 1 ? 'step' : 'steps'}
-                    </span>
-                  </div>
-
-                  <div className="pk-trace-accordion-meta">
-                    {section.badges && section.badges.length > 0 && (
-                      <div className="pk-trace-badge-row">
-                        {section.badges.map((badge) => (
-                          <span key={badge} className="pk-meta-pill pk-trace-badge">
-                            {badge}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    <span className="pk-trace-chevron" aria-hidden="true">
-                      <ChevronDown size={15} strokeWidth={2.3} />
-                    </span>
-                  </div>
-                </button>
-              </h4>
-
-              {expanded && (
-                <div id={contentId} className="pk-trace-accordion-body">
-                  {section.steps.map((step, idx) => (
-                    <DerivationStepCard key={step.id} step={step} stepNumber={idx + 1} />
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
+        {allTiles.map((tile) => (
+          <TraceAccordionTile
+            key={tile.id}
+            tile={tile}
+            expanded={isSectionExpanded(accordionState, tile.id)}
+            contentId={`${idPrefix}-section-${tile.id}`}
+            onToggle={() => dispatch({ type: 'TOGGLE_SECTION', sectionId: tile.id })}
+          />
+        ))}
       </div>
     </section>
   );

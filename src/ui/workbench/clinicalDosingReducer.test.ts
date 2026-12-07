@@ -112,4 +112,28 @@ describe('clinicalDosingReducer', () => {
     expect(view.standaloneResolution?.valid).toBe(false);
     expect(view.standaloneResolution?.errors.some((e) => /bioavailability/i.test(e))).toBe(true);
   });
+
+  it('reports hasResults as false when Target Css,avg is blank even with linked parameters', () => {
+    const state = createInitialClinicalDosingState();
+    const profile = loadPresetProfile('2comp-iv-bolus');
+    const candidate = selectActiveModelCandidate(identifyModels(profile), null);
+    const linked = extractLinkedLinearParameters(profile, candidate);
+
+    const view = selectActiveClinicalDosingView(state, linked);
+    expect(view.hasResults).toBe(false);
+  });
+
+  it('reports hasResults as true when Peak & Trough produces an infeasible window notice', () => {
+    let state = createInitialClinicalDosingState();
+    state = clinicalDosingReducer(state, { type: 'SET_MODE', mode: 'peak-trough' });
+    state = clinicalDosingReducer(state, { type: 'SET_FIELD', field: 'targetPeakInput', value: '5' });
+    state = clinicalDosingReducer(state, { type: 'SET_FIELD', field: 'targetTroughInput', value: '20' });
+    const profile = loadPresetProfile('1comp-iv-bolus');
+    const candidate = selectActiveModelCandidate(identifyModels(profile), null);
+    const linked = extractLinkedLinearParameters(profile, candidate);
+
+    const view = selectActiveClinicalDosingView(state, linked);
+    expect(view.peakTroughSolution?.status).toBe('infeasible');
+    expect(view.hasResults).toBe(true);
+  });
 });

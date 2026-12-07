@@ -13,16 +13,56 @@
   justify-content: center;
 }
 
+/*
+ * Centered-to-sideways progressive layout: when no dosing output is ready yet, track 1 (1fr) and
+ * track 3 (minmax(0, 1fr)) share free space equally so the input column stays centered in track 2.
+ * Once output is ready (.pk-dosing-layout-split), track 1 collapses to 0fr (animated in motion.css)
+ * so the input column glides smoothly left while the results column mounts in track 3.
+ */
 .pk-dosing-layout {
   display: grid;
-  grid-template-columns: minmax(350px, 430px) minmax(0, 1fr);
-  gap: 18px;
+  grid-template-columns: 1fr minmax(350px, 440px) minmax(0, 1fr);
+  column-gap: 0;
+  row-gap: 18px;
   align-items: start;
 }
 
+.pk-dosing-layout-split {
+  grid-template-columns: 0fr minmax(350px, 440px) minmax(0, 1fr);
+}
+
+.pk-dosing-input-col {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.pk-dosing-results-col {
+  grid-column: 3;
+  min-width: 0;
+  padding-left: 18px;
+}
+
 @media (max-width: 1120px) {
-  .pk-dosing-layout {
+  .pk-dosing-layout,
+  .pk-dosing-layout-split {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pk-dosing-input-col {
+    grid-column: 1;
+    width: 100%;
+    max-width: 560px;
+    justify-self: center;
+  }
+
+  .pk-dosing-layout-split .pk-dosing-input-col {
+    max-width: none;
+    justify-self: stretch;
+  }
+
+  .pk-dosing-results-col {
+    grid-column: 1;
+    padding-left: 0;
   }
 }
 

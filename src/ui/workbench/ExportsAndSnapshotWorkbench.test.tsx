@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createMemoryExportAdapter } from '../../export';
 import { parseDelimitedTable } from '../../pk';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
+import { selectObservationInputMode, selectPreset } from '../../test/workbenchHelpers';
 import { App } from '../App';
 
 describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real PK Engine)', () => {
@@ -15,8 +16,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
     render(<App storage={storage} exportAdapter={exportAdapter} initialView="workbench" />);
 
     // Load 2-Comp IV Bolus preset and open Plot & Model ID
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await selectPreset(user, /2-comp iv bolus/i);
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
     await user.click(within(nav).getByRole('button', { name: /plot & model id/i }));
 
@@ -83,8 +83,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
 
     render(<App storage={storage} exportAdapter={exportAdapter} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
+    await selectPreset(user, /2-comp iv bolus/i);
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
     await user.click(within(nav).getByRole('button', { name: /parameters & proof/i }));
 
@@ -104,6 +103,23 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
     expect(clRow?.[7]).not.toBe('');
     expect(clRow?.[8]).not.toBe('');
     expect(clRow?.[9]).not.toBe('');
+
+    // Export actions sit in their own left group while Continue to Clinical Dosing is separated on the right
+    const exportBar = screen.getByTestId('parameters-export-bar');
+    const exportGroup = within(exportBar).getByRole('group', { name: /export actions/i });
+    expect(within(exportGroup).getByRole('button', { name: /export parameters csv/i })).toBeInTheDocument();
+    expect(within(exportGroup).getByRole('button', { name: /export snapshot \(json\)/i })).toBeInTheDocument();
+    expect(within(exportGroup).getByRole('button', { name: /print \/ save as pdf/i })).toBeInTheDocument();
+    expect(
+      within(exportGroup).queryByRole('button', { name: /continue to clinical dosing/i }),
+    ).not.toBeInTheDocument();
+
+    const continueBtn = within(exportBar).getByRole('button', {
+      name: /continue to clinical dosing/i,
+    });
+    expect(continueBtn).toHaveClass('pk-export-next-btn');
+    await user.click(continueBtn);
+    expect(screen.getByRole('region', { name: /clinical dosing target-to-dose queries/i })).toBeInTheDocument();
   });
 
   it('round-trips a deterministic JSON snapshot across Reset / New Profile and rejects invalid snapshot files', async () => {
@@ -114,8 +130,8 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
     render(<App storage={storage} exportAdapter={exportAdapter} initialView="workbench" />);
 
     // Configure Oral preset with custom BLQ Policy, Weighting Scheme, exclusion, and bioavailability F
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp oral/i }));
+    await selectPreset(user, /1-comp oral/i);
+    await selectObservationInputMode(user, /manual/i);
     const blqGroup = screen.getByRole('group', { name: /blq policy/i });
     await user.click(within(blqGroup).getByRole('button', { name: /omit all/i }));
 
@@ -183,8 +199,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
 
     render(<App storage={storage} exportAdapter={exportAdapter} initialView="workbench" />);
 
-    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
-    await user.click(within(presetGroup).getByRole('button', { name: /1-comp iv bolus/i }));
+    await selectPreset(user, /1-comp iv bolus/i);
 
     await user.click(screen.getByRole('button', { name: /print \/ pdf report/i }));
 

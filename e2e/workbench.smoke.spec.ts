@@ -40,6 +40,14 @@ async function partialMetricRows(page: Page): Promise<string[]> {
   );
 }
 
+async function selectPreset(page: Page, presetName: RegExp): Promise<void> {
+  await page
+    .getByRole('group', { name: /observation input method/i })
+    .getByRole('button', { name: /presets/i })
+    .click();
+  await page.getByRole('button', { name: presetName }).click();
+}
+
 test.describe('PK Calculator Browser Smoke Suite', () => {
   test('renders Material Design 3 surfaces, D3/SVG log-scale charts, KaTeX Derivation Trace, and reproducible SVG/PNG/CSV/JSON exports', async ({
     page,
@@ -65,9 +73,10 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     // Enter Stage 1 via primary Landing Page CTA
     await page.getByRole('button', { name: /start pk analysis/i }).click();
     await expect(page.getByRole('button', { name: /^export json$/i })).toHaveCount(0);
+    expect(await connectedGroupLayoutProblems(page)).toEqual([]);
 
-    // 2. Load 2-Comp IV Bolus preset and open Plot & Model ID
-    await page.getByRole('button', { name: /2-comp iv bolus/i }).click();
+    // 2. Switch to Presets pill, load 2-Comp IV Bolus preset, and open Plot & Model ID
+    await selectPreset(page, /2-comp iv bolus/i);
     expect(await partialMetricRows(page)).toEqual([]);
     await page.getByRole('navigation', { name: /workbench stages/i })
       .getByRole('button', { name: /plot & model id/i })
@@ -113,13 +122,35 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     );
     expect(pngBytes.byteLength).toBeGreaterThan(2000);
 
-    // 4. Open Parameters & Proof, verify real KaTeX Derivation Trace rendering, and export CSV + JSON snapshot
+    // 4. Open Parameters & Proof, verify right-aligned Continue CTA, collapsible Trapezoidal Audit, KaTeX Derivation Trace, and CSV + JSON exports
     await page.getByRole('navigation', { name: /workbench stages/i })
       .getByRole('button', { name: /parameters & proof/i })
       .click();
 
+    const exportBar = page.getByTestId('parameters-export-bar');
+    const exportBarBox = await exportBar.boundingBox();
+    const continueBtnBox = await exportBar
+      .getByRole('button', { name: /continue to clinical dosing/i })
+      .boundingBox();
+    const printBtnBox = await exportBar
+      .getByRole('button', { name: /print \/ save as pdf/i })
+      .boundingBox();
+    expect(exportBarBox).not.toBeNull();
+    expect(continueBtnBox).not.toBeNull();
+    expect(printBtnBox).not.toBeNull();
+    // Continue CTA sits aligned to the right edge, well separated from the left export group
+    expect(continueBtnBox!.x).toBeGreaterThan(printBtnBox!.x + printBtnBox!.width + 40);
+    expect(
+      Math.abs(exportBarBox!.x + exportBarBox!.width - (continueBtnBox!.x + continueBtnBox!.width)),
+    ).toBeLessThan(40);
+
     const tracePanel = page.getByTestId('parameters-derivation-trace');
+    const auditTrigger = tracePanel.getByRole('button', {
+      name: /trapezoidal integration audit/i,
+    });
+    await expect(auditTrigger).toHaveAttribute('aria-expanded', 'false');
     await tracePanel.getByRole('button', { name: /expand all/i }).click();
+    await expect(auditTrigger).toHaveAttribute('aria-expanded', 'true');
     const katexCount = await tracePanel.locator('.katex').count();
     expect(katexCount).toBeGreaterThanOrEqual(10);
     expect(await tracePanel.locator('.katex-error').count()).toBe(0);
@@ -169,12 +200,36 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
       .getByRole('button', { name: /input & dose/i })
       .click();
 
-    // Load 1-Comp Oral preset, configure Target-to-Dose query, and verify Regimen Preview SVG
-    await page.getByRole('button', { name: /1-comp oral/i }).click();
+    // Load 1-Comp Oral preset, configure Target-to-Dose query, and verify centered-to-sideways flow & Regimen Preview SVG
+    await selectPreset(page, /1-comp oral/i);
     await page.getByRole('navigation', { name: /workbench stages/i })
       .getByRole('button', { name: /clinical dosing/i })
       .click();
+
+    // Before entering Target Css: input column is centered and results panel is not mounted
+    const dosingPanel = page.getByRole('tabpanel');
+    const dosingInputCol = page.getByTestId('clinical-dosing-input-col');
+    await expect(dosingPanel).toHaveAttribute('data-layout', 'centered');
+    await expect(page.getByTestId('clinical-dosing-results')).toHaveCount(0);
+    const panelBox = await dosingPanel.boundingBox();
+    const centeredBox = await dosingInputCol.boundingBox();
+    expect(panelBox).not.toBeNull();
+    expect(centeredBox).not.toBeNull();
+    const panelCenterX = panelBox!.x + panelBox!.width / 2;
+    const inputCenterX = centeredBox!.x + centeredBox!.width / 2;
+    expect(Math.abs(panelCenterX - inputCenterX)).toBeLessThan(8);
+
     await page.getByRole('textbox', { name: /target css,avg/i }).fill('12');
+
+    // After entering Target Css: layout switches to split, input column moves to left edge, results appear
+    await expect(dosingPanel).toHaveAttribute('data-layout', 'split');
+    await expect(page.getByTestId('clinical-dosing-results')).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await dosingInputCol.boundingBox();
+        return box ? Math.abs(box.x - panelBox!.x) : Number.POSITIVE_INFINITY;
+      })
+      .toBeLessThan(8);
 
     const regimenPlot = page.getByTestId('regimen-preview-plot');
     await expect(regimenPlot).toBeVisible();
@@ -228,7 +283,7 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
       await page.reload();
       await record(`${width}px landing`);
       await page.getByRole('button', { name: /start pk analysis/i }).click();
-      await page.getByRole('button', { name: /2-comp iv bolus/i }).click();
+      await selectPreset(page, /2-comp iv bolus/i);
       const nav = page.getByRole('navigation', { name: /workbench stages/i });
       for (const stage of stages) {
         await nav.getByRole('button', { name: stage }).click();

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createWorkspaceSnapshot } from '../../export/workspaceSnapshot';
 import {
   createInitialWorkbenchState,
   selectActiveProfile,
@@ -110,6 +111,49 @@ describe('workbenchReducer (pure state transitions & single-source profile selec
 
     expect(next.activeStage).toBe('plot-model-id');
     expect(next.activePresetId).toBe('1comp-iv-bolus');
+  });
+
+  it('defaults observationInputMode to manual', () => {
+    expect(createInitialWorkbenchState(null).observationInputMode).toBe('manual');
+  });
+
+  it('updates observationInputMode via SET_OBSERVATION_INPUT_MODE without clearing activePresetId', () => {
+    const presetLoaded = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'SELECT_PRESET',
+      presetId: '1comp-iv-bolus',
+    });
+    const next = workbenchReducer(presetLoaded, {
+      type: 'SET_OBSERVATION_INPUT_MODE',
+      mode: 'presets',
+    });
+
+    expect(next.observationInputMode).toBe('presets');
+    expect(next.activePresetId).toBe('1comp-iv-bolus');
+  });
+
+  it('resets observationInputMode to manual on RESET_PROFILE', () => {
+    const inPresets = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'SET_OBSERVATION_INPUT_MODE',
+      mode: 'presets',
+    });
+    const reset = workbenchReducer(inPresets, { type: 'RESET_PROFILE' });
+
+    expect(reset.observationInputMode).toBe('manual');
+  });
+
+  it('resets observationInputMode to manual on RESTORE_SNAPSHOT', () => {
+    const base = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'SELECT_PRESET',
+      presetId: '1comp-iv-bolus',
+    });
+    const inPaste = workbenchReducer(base, {
+      type: 'SET_OBSERVATION_INPUT_MODE',
+      mode: 'paste',
+    });
+    const snapshot = createWorkspaceSnapshot(inPaste);
+
+    const restored = workbenchReducer(inPaste, { type: 'RESTORE_SNAPSHOT', snapshot });
+    expect(restored.observationInputMode).toBe('manual');
   });
 
   it('updates BLQ Policy via SET_BLQ_POLICY without clearing activePresetId', () => {

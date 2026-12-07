@@ -1,5 +1,5 @@
 import { useId, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react';
-import { ClipboardPaste, FileSpreadsheet, Upload, X } from 'lucide-react';
+import { ClipboardPaste, Upload, X } from 'lucide-react';
 import { readBrowserFileAsText } from '../fileReader';
 import {
   type ParsedTabularData,
@@ -26,7 +26,10 @@ export interface TabularImportController {
 }
 
 export interface TabularImportPanelProps {
+  readonly mode: 'file' | 'paste';
   readonly controller: TabularImportController;
+  readonly pasteText: string;
+  readonly onPasteTextChange: (value: string) => void;
 }
 
 interface MappingFieldConfig {
@@ -77,7 +80,12 @@ function parseColumnIndex(value: string): number | null {
   return Number.isInteger(idx) && idx >= 0 ? idx : null;
 }
 
-export function TabularImportPanel({ controller }: TabularImportPanelProps) {
+export function TabularImportPanel({
+  mode,
+  controller,
+  pasteText,
+  onPasteTextChange,
+}: TabularImportPanelProps) {
   const {
     activeImport,
     onImportRawText,
@@ -87,7 +95,6 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
   } = controller;
   const fileInputId = useId();
   const pasteInputId = useId();
-  const [pasteText, setPasteText] = useState('');
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -129,7 +136,7 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
     const pasted = event.clipboardData?.getData('text/plain') ?? '';
     if (pasted.trim() !== '') {
       event.preventDefault();
-      setPasteText(pasted);
+      onPasteTextChange(pasted);
       setUploadError(null);
       onImportRawText(pasted, 'Spreadsheet paste');
     }
@@ -146,12 +153,8 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
   const hasMultipleSubjects = (activeImport?.availableSubjects.length ?? 0) > 1;
 
   return (
-    <div className="pk-pane-section">
-      <h3 className="pk-pane-section-title">
-        <FileSpreadsheet size={13} strokeWidth={2.1} aria-hidden="true" />
-        Import from a file or spreadsheet
-      </h3>
-      <div className="pk-import-grid">
+    <div className="pk-obs-mode-content">
+      {mode === 'file' ? (
         <div
           data-testid="csv-dropzone"
           className={isDragging ? 'pk-dropzone pk-dropzone-active' : 'pk-dropzone'}
@@ -159,7 +162,12 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
         >
-          <Upload size={18} strokeWidth={2} className="text-[var(--md-sys-color-primary)]" aria-hidden="true" />
+          <Upload
+            size={18}
+            strokeWidth={2}
+            className="text-[var(--md-sys-color-primary)]"
+            aria-hidden="true"
+          />
           <p className="pk-dropzone-title">Drop CSV or TSV file here</p>
           <p className="pk-dropzone-hint">Multi-subject tables, BLQ, &lt;LLOQ, &lt;0.1, 0</p>
           <span className="pk-file-upload-control">
@@ -176,7 +184,7 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
             />
           </span>
         </div>
-
+      ) : (
         <div className="pk-paste-box">
           <label htmlFor={pasteInputId} className="md-field-label flex items-center gap-1.5">
             <ClipboardPaste size={13} aria-hidden="true" />
@@ -185,9 +193,9 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
           <textarea
             id={pasteInputId}
             className="md-textarea"
-            rows={3}
+            rows={5}
             value={pasteText}
-            onChange={(event) => setPasteText(event.target.value)}
+            onChange={(event) => onPasteTextChange(event.target.value)}
             onPaste={handlePaste}
             placeholder={'Time\tConc\n0\tBLQ\n1\t14.2\n4\t7.8'}
           />
@@ -202,7 +210,7 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
             </button>
           </div>
         </div>
-      </div>
+      )}
 
       {uploadError && (
         <p className="pk-import-warning" role="alert">
