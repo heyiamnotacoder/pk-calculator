@@ -1,4 +1,4 @@
-import { useId, type Dispatch } from 'react';
+import { useId, useState, type Dispatch } from 'react';
 import { ArrowUpDown, Plus, Table2 } from 'lucide-react';
 import { type ConcentrationTimeProfile, type NcaResult, type PresetId } from '../../pk';
 import {
@@ -12,7 +12,7 @@ import { TabularImportPanel, type TabularImportController } from './TabularImpor
 import { type ObservationInputMode, type WorkbenchAction } from './workbenchReducer';
 
 const OBSERVATION_INPUT_OPTIONS: readonly ConnectedButtonGroupOption<ObservationInputMode>[] = [
-  { value: 'manual', label: 'Manual' },
+  { value: 'manual', label: 'Manual Entry' },
   { value: 'file', label: 'Upload File' },
   { value: 'paste', label: 'Paste Data' },
   { value: 'presets', label: 'Presets' },
@@ -29,9 +29,9 @@ export interface ObservationsPaneProps {
 }
 
 /**
- * Single Concentration–Time Observations pane combining the four entry methods (Manual table,
- * CSV/TSV file upload, spreadsheet paste, and textbook presets) behind a pill switcher so only
- * one input method is shown at a time.
+ * Single Concentration–Time Observations pane combining the four entry methods (Manual Entry,
+ * Upload File, Paste Data, and Presets) behind a pill switcher so only one input method is
+ * shown at a time.
  */
 export function ObservationsPane({
   inputMode,
@@ -43,7 +43,7 @@ export function ObservationsPane({
   dispatch,
 }: ObservationsPaneProps) {
   const headingId = useId();
-  const switchToManual = () => dispatch({ type: 'SET_OBSERVATION_INPUT_MODE', mode: 'manual' });
+  const [pasteText, setPasteText] = useState('');
 
   return (
     <section className="md-surface-card pk-obs-pane" aria-labelledby={headingId}>
@@ -105,7 +105,8 @@ export function ObservationsPane({
           <TabularImportPanel
             mode={inputMode}
             controller={tabularImport}
-            onReviewTable={switchToManual}
+            pasteText={pasteText}
+            onPasteTextChange={setPasteText}
           />
         )}
 

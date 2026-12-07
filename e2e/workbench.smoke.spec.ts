@@ -40,6 +40,14 @@ async function partialMetricRows(page: Page): Promise<string[]> {
   );
 }
 
+async function selectPreset(page: Page, presetName: RegExp): Promise<void> {
+  await page
+    .getByRole('group', { name: /observation input method/i })
+    .getByRole('button', { name: /presets/i })
+    .click();
+  await page.getByRole('button', { name: presetName }).click();
+}
+
 test.describe('PK Calculator Browser Smoke Suite', () => {
   test('renders Material Design 3 surfaces, D3/SVG log-scale charts, KaTeX Derivation Trace, and reproducible SVG/PNG/CSV/JSON exports', async ({
     page,
@@ -68,11 +76,7 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     expect(await connectedGroupLayoutProblems(page)).toEqual([]);
 
     // 2. Switch to Presets pill, load 2-Comp IV Bolus preset, and open Plot & Model ID
-    await page
-      .getByRole('group', { name: /observation input method/i })
-      .getByRole('button', { name: /presets/i })
-      .click();
-    await page.getByRole('button', { name: /2-comp iv bolus/i }).click();
+    await selectPreset(page, /2-comp iv bolus/i);
     expect(await partialMetricRows(page)).toEqual([]);
     await page.getByRole('navigation', { name: /workbench stages/i })
       .getByRole('button', { name: /plot & model id/i })
@@ -197,11 +201,7 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
       .click();
 
     // Load 1-Comp Oral preset, configure Target-to-Dose query, and verify centered-to-sideways flow & Regimen Preview SVG
-    await page
-      .getByRole('group', { name: /observation input method/i })
-      .getByRole('button', { name: /presets/i })
-      .click();
-    await page.getByRole('button', { name: /1-comp oral/i }).click();
+    await selectPreset(page, /1-comp oral/i);
     await page.getByRole('navigation', { name: /workbench stages/i })
       .getByRole('button', { name: /clinical dosing/i })
       .click();
@@ -283,11 +283,7 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
       await page.reload();
       await record(`${width}px landing`);
       await page.getByRole('button', { name: /start pk analysis/i }).click();
-      await page
-        .getByRole('group', { name: /observation input method/i })
-        .getByRole('button', { name: /presets/i })
-        .click();
-      await page.getByRole('button', { name: /2-comp iv bolus/i }).click();
+      await selectPreset(page, /2-comp iv bolus/i);
       const nav = page.getByRole('navigation', { name: /workbench stages/i });
       for (const stage of stages) {
         await nav.getByRole('button', { name: stage }).click();

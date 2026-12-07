@@ -38,10 +38,7 @@
   color: var(--md-sys-color-on-surface-variant);
 }
 
-.pk-mapping-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.pk-mapping-clear {
   margin-left: auto;
 }
 

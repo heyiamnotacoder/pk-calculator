@@ -58,6 +58,19 @@ export interface ActiveClinicalDosingView {
   readonly hasResults: boolean;
 }
 
+export function hasSolutionOrInputError(
+  solution: { readonly status: string; readonly errors: readonly string[] } | null,
+  requiredInputs: readonly string[],
+): boolean {
+  if (!solution) {
+    return false;
+  }
+  if (solution.status === 'ok' || solution.status === 'infeasible') {
+    return true;
+  }
+  return requiredInputs.every((raw) => raw.trim() !== '') && solution.errors.length > 0;
+}
+
 export function selectHasLinearDosingResults(
   state: ClinicalDosingState,
   solutions: Pick<
@@ -65,34 +78,23 @@ export function selectHasLinearDosingResults(
     'cssSolution' | 'peakTroughSolution' | 'adjustmentSolution'
   >,
 ): boolean {
-  if (state.mode === 'target-css') {
-    const sol = solutions.cssSolution;
-    if (!sol) return false;
-    return sol.status === 'ok' || (state.targetCssInput.trim() !== '' && sol.errors.length > 0);
+  switch (state.mode) {
+    case 'target-css':
+      return hasSolutionOrInputError(solutions.cssSolution, [state.targetCssInput]);
+    case 'peak-trough':
+      return hasSolutionOrInputError(solutions.peakTroughSolution, [
+        state.targetPeakInput,
+        state.targetTroughInput,
+      ]);
+    case 'dose-adjustment':
+      return hasSolutionOrInputError(solutions.adjustmentSolution, [
+        state.currentDoseInput,
+        state.observedCssInput,
+        state.adjustTargetCssInput,
+      ]);
+    case 'michaelis-menten':
+      return false;
   }
-  if (state.mode === 'peak-trough') {
-    const sol = solutions.peakTroughSolution;
-    if (!sol) return false;
-    return (
-      sol.status === 'ok' ||
-      sol.status === 'infeasible' ||
-      (state.targetPeakInput.trim() !== '' &&
-        state.targetTroughInput.trim() !== '' &&
-        sol.errors.length > 0)
-    );
-  }
-  if (state.mode === 'dose-adjustment') {
-    const sol = solutions.adjustmentSolution;
-    if (!sol) return false;
-    return (
-      sol.status === 'ok' ||
-      (state.currentDoseInput.trim() !== '' &&
-        state.observedCssInput.trim() !== '' &&
-        state.adjustTargetCssInput.trim() !== '' &&
-        sol.errors.length > 0)
-    );
-  }
-  return false;
 }
 
 export function selectActiveClinicalDosingView(

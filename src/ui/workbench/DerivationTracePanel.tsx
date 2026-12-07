@@ -27,30 +27,22 @@ export interface DerivationTracePanelProps {
 }
 
 interface TraceAccordionTileProps {
-  readonly id: string;
-  readonly title: string;
-  readonly subtitle: string;
-  readonly badges?: readonly string[];
+  readonly tile: DerivationTraceExtraTile;
   readonly expanded: boolean;
   readonly contentId: string;
   readonly onToggle: () => void;
-  readonly children: ReactNode;
 }
 
 function TraceAccordionTile({
-  id,
-  title,
-  subtitle,
-  badges,
+  tile,
   expanded,
   contentId,
   onToggle,
-  children,
 }: TraceAccordionTileProps) {
   return (
     <div
       className={expanded ? 'pk-trace-accordion pk-trace-accordion-open' : 'pk-trace-accordion'}
-      data-testid={`derivation-section-${id}`}
+      data-testid={`derivation-section-${tile.id}`}
     >
       <h4 className="pk-trace-accordion-header-wrap">
         <button
@@ -61,14 +53,14 @@ function TraceAccordionTile({
           onClick={onToggle}
         >
           <div className="pk-trace-accordion-heading">
-            <span className="pk-trace-accordion-title">{title}</span>
-            <span className="pk-trace-accordion-subtitle">{subtitle}</span>
+            <span className="pk-trace-accordion-title">{tile.title}</span>
+            <span className="pk-trace-accordion-subtitle">{tile.subtitle}</span>
           </div>
 
           <div className="pk-trace-accordion-meta">
-            {badges && badges.length > 0 && (
+            {tile.badges && tile.badges.length > 0 && (
               <div className="pk-trace-badge-row">
-                {badges.map((badge) => (
+                {tile.badges.map((badge) => (
                   <span key={badge} className="pk-meta-pill pk-trace-badge">
                     {badge}
                   </span>
@@ -84,7 +76,7 @@ function TraceAccordionTile({
 
       {expanded && (
         <div id={contentId} className="pk-trace-accordion-body">
-          {children}
+          {tile.content}
         </div>
       )}
     </div>
@@ -181,7 +173,20 @@ export function DerivationTracePanel({
     createInitialAccordionState,
   );
 
-  if (sections.length === 0 && extraTiles.length === 0) {
+  const allTiles: readonly DerivationTraceExtraTile[] = [
+    ...sections.map((section) => ({
+      id: section.id,
+      title: section.title,
+      subtitle: `${section.subtitle} · ${section.steps.length} ${section.steps.length === 1 ? 'step' : 'steps'}`,
+      badges: section.badges,
+      content: section.steps.map((step, idx) => (
+        <DerivationStepCard key={step.id} step={step} stepNumber={idx + 1} />
+      )),
+    })),
+    ...extraTiles,
+  ];
+
+  if (allTiles.length === 0) {
     return null;
   }
 
@@ -216,36 +221,14 @@ export function DerivationTracePanel({
       </div>
 
       <div className="pk-trace-accordion-list">
-        {sections.map((section) => (
-          <TraceAccordionTile
-            key={section.id}
-            id={section.id}
-            title={section.title}
-            subtitle={`${section.subtitle} · ${section.steps.length} ${section.steps.length === 1 ? 'step' : 'steps'}`}
-            badges={section.badges}
-            expanded={isSectionExpanded(accordionState, section.id)}
-            contentId={`${idPrefix}-section-${section.id}`}
-            onToggle={() => dispatch({ type: 'TOGGLE_SECTION', sectionId: section.id })}
-          >
-            {section.steps.map((step, idx) => (
-              <DerivationStepCard key={step.id} step={step} stepNumber={idx + 1} />
-            ))}
-          </TraceAccordionTile>
-        ))}
-
-        {extraTiles.map((tile) => (
+        {allTiles.map((tile) => (
           <TraceAccordionTile
             key={tile.id}
-            id={tile.id}
-            title={tile.title}
-            subtitle={tile.subtitle}
-            badges={tile.badges}
+            tile={tile}
             expanded={isSectionExpanded(accordionState, tile.id)}
             contentId={`${idPrefix}-section-${tile.id}`}
             onToggle={() => dispatch({ type: 'TOGGLE_SECTION', sectionId: tile.id })}
-          >
-            {tile.content}
-          </TraceAccordionTile>
+          />
         ))}
       </div>
     </section>

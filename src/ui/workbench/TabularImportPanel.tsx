@@ -1,5 +1,5 @@
 import { useId, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react';
-import { ClipboardPaste, Table2, Upload, X } from 'lucide-react';
+import { ClipboardPaste, Upload, X } from 'lucide-react';
 import { readBrowserFileAsText } from '../fileReader';
 import {
   type ParsedTabularData,
@@ -28,7 +28,8 @@ export interface TabularImportController {
 export interface TabularImportPanelProps {
   readonly mode: 'file' | 'paste';
   readonly controller: TabularImportController;
-  readonly onReviewTable?: () => void;
+  readonly pasteText: string;
+  readonly onPasteTextChange: (value: string) => void;
 }
 
 interface MappingFieldConfig {
@@ -82,7 +83,8 @@ function parseColumnIndex(value: string): number | null {
 export function TabularImportPanel({
   mode,
   controller,
-  onReviewTable,
+  pasteText,
+  onPasteTextChange,
 }: TabularImportPanelProps) {
   const {
     activeImport,
@@ -93,7 +95,6 @@ export function TabularImportPanel({
   } = controller;
   const fileInputId = useId();
   const pasteInputId = useId();
-  const [pasteText, setPasteText] = useState('');
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -135,7 +136,7 @@ export function TabularImportPanel({
     const pasted = event.clipboardData?.getData('text/plain') ?? '';
     if (pasted.trim() !== '') {
       event.preventDefault();
-      setPasteText(pasted);
+      onPasteTextChange(pasted);
       setUploadError(null);
       onImportRawText(pasted, 'Spreadsheet paste');
     }
@@ -194,7 +195,7 @@ export function TabularImportPanel({
             className="md-textarea"
             rows={5}
             value={pasteText}
-            onChange={(event) => setPasteText(event.target.value)}
+            onChange={(event) => onPasteTextChange(event.target.value)}
             onPaste={handlePaste}
             placeholder={'Time\tConc\n0\tBLQ\n1\t14.2\n4\t7.8'}
           />
@@ -228,26 +229,14 @@ export function TabularImportPanel({
               {activeImport.importedRowCount} Observation
               {activeImport.importedRowCount === 1 ? '' : 's'} loaded
             </span>
-            <div className="pk-mapping-actions">
-              {onReviewTable && (
-                <button
-                  type="button"
-                  className="md-btn md-btn-tonal md-btn-sm"
-                  onClick={onReviewTable}
-                >
-                  <Table2 size={13} aria-hidden="true" />
-                  View table
-                </button>
-              )}
-              <button
-                type="button"
-                className="md-btn md-btn-text md-btn-sm"
-                onClick={onDismissImport}
-              >
-                <X size={14} aria-hidden="true" />
-                Clear import
-              </button>
-            </div>
+            <button
+              type="button"
+              className="md-btn md-btn-text md-btn-sm pk-mapping-clear"
+              onClick={onDismissImport}
+            >
+              <X size={14} aria-hidden="true" />
+              Clear import
+            </button>
           </div>
 
           {activeImport.availableSubjects.length > 0 && (

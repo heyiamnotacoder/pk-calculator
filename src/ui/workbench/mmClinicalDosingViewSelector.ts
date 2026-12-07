@@ -15,7 +15,10 @@ import {
   type ResolvedMmPkParameters,
 } from '../../pk';
 import { type ClinicalDosingState } from './clinicalDosingReducer';
-import { parseStrictOptionalNumber } from './clinicalDosingViewSelector';
+import {
+  hasSolutionOrInputError,
+  parseStrictOptionalNumber,
+} from './clinicalDosingViewSelector';
 
 export function selectEffectiveMmSourceMode(
   state: ClinicalDosingState,
@@ -43,8 +46,7 @@ export function selectHasMmDosingResults(
   state: ClinicalDosingState,
   solution: MmTargetDoseSolution | null,
 ): boolean {
-  if (!solution) return false;
-  return solution.status === 'ok' || (state.mmTargetCssInput.trim() !== '' && solution.errors.length > 0);
+  return hasSolutionOrInputError(solution, [state.mmTargetCssInput]);
 }
 
 export function selectActiveMmClinicalDosingView(

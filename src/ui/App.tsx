@@ -72,6 +72,7 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
       } else if (
         action.type !== 'OPEN_LANDING' &&
         action.type !== 'SELECT_STAGE' &&
+        action.type !== 'SET_OBSERVATION_INPUT_MODE' &&
         action.type !== 'DISMISS_IMPORT' &&
         action.type !== 'SET_MODEL_OVERRIDE' &&
         action.type !== 'TOGGLE_FEATHERING_OVERLAY' &&
