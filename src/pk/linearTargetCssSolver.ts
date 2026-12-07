@@ -5,6 +5,8 @@ import {
   type TargetCssQuery,
   type TargetCssSolution,
 } from './clinicalDosingTypes';
+import { EMPTY_DERIVATION_TRACE } from './derivationTraceTypes';
+import { buildTargetCssDerivationTrace } from './linearDosingDerivationTrace';
 import {
   isPositiveFinite,
   makeQuantity,
@@ -51,6 +53,7 @@ export function solveTargetCssAvg(
     predictedSteadyStateTrough: null,
     timeToSteadyStateMin: null,
     timeToSteadyStateMax: null,
+    derivationTrace: EMPTY_DERIVATION_TRACE,
   });
 
   if (!isPositiveFinite(query.targetCssDisplay)) {
@@ -75,7 +78,7 @@ export function solveTargetCssAvg(
     const r0Base = params.clBase * targetCssBase;
     const ldBase = params.vdBase * targetCssBase;
 
-    return {
+    const baseSolution: Omit<TargetCssSolution, 'derivationTrace'> = {
       status: 'ok',
       errors: [],
       warnings,
@@ -106,6 +109,10 @@ export function solveTargetCssAvg(
       ),
       timeToSteadyStateMin: makeQuantity(tSsMinBase, du.time.fromBase(tSsMinBase), du.time.label),
       timeToSteadyStateMax: makeQuantity(tSsMaxBase, du.time.fromBase(tSsMaxBase), du.time.label),
+    };
+    return {
+      ...baseSolution,
+      derivationTrace: buildTargetCssDerivationTrace(params, baseSolution),
     };
   }
 
@@ -156,7 +163,7 @@ export function solveTargetCssAvg(
     });
   }
 
-  return {
+  const baseSolution: Omit<TargetCssSolution, 'derivationTrace'> = {
     status: 'ok',
     errors: [],
     warnings,
@@ -187,5 +194,9 @@ export function solveTargetCssAvg(
     ),
     timeToSteadyStateMin: makeQuantity(tSsMinBase, du.time.fromBase(tSsMinBase), du.time.label),
     timeToSteadyStateMax: makeQuantity(tSsMaxBase, du.time.fromBase(tSsMaxBase), du.time.label),
+  };
+  return {
+    ...baseSolution,
+    derivationTrace: buildTargetCssDerivationTrace(params, baseSolution),
   };
 }

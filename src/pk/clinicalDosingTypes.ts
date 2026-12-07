@@ -1,3 +1,4 @@
+import { type DerivationTrace } from './derivationTraceTypes';
 import {
   type AdministrationRoute,
   type DerivedDisplayUnits,
@@ -146,6 +147,7 @@ export interface TargetCssSolution {
   readonly predictedSteadyStateTrough: LinearDosingQuantity | null;
   readonly timeToSteadyStateMin: LinearDosingQuantity | null;
   readonly timeToSteadyStateMax: LinearDosingQuantity | null;
+  readonly derivationTrace: DerivationTrace;
 }
 
 export interface TargetPeakTroughQuery {
@@ -185,6 +187,7 @@ export interface TargetPeakTroughSolution {
   readonly predictedSteadyStateAvg: LinearDosingQuantity | null;
   readonly timeToSteadyStateMin: LinearDosingQuantity | null;
   readonly timeToSteadyStateMax: LinearDosingQuantity | null;
+  readonly derivationTrace: DerivationTrace;
 }
 
 export interface DoseAdjustmentQuery {
@@ -232,6 +235,7 @@ export interface DoseAdjustmentSolution {
   readonly washoutHoldTime: LinearDosingQuantity | null;
   readonly timeToSteadyStateMin: LinearDosingQuantity | null;
   readonly timeToSteadyStateMax: LinearDosingQuantity | null;
+  readonly derivationTrace: DerivationTrace;
 }
 
 export interface RegimenSimulationPoint {

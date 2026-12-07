@@ -1,3 +1,5 @@
+import { type DerivationTrace } from './derivationTraceTypes';
+import { buildFeatheringDerivationTrace } from './featheringDerivationTrace';
 import {
   fitLogLinearRegression,
   type QuantifiablePoint,
@@ -39,6 +41,7 @@ export interface FeatheringResult {
   readonly absorptionLineDisplay: FeatheringLineDisplay | null;
   readonly peeledPoints: readonly PeeledResidualPoint[];
   readonly oneCompInitialBase: { readonly A: number; readonly alpha: number } | null;
+  readonly derivationTrace: DerivationTrace;
 }
 
 function estimateOneCompInitial(
@@ -82,45 +85,62 @@ function estimateOneCompInitial(
     : null;
 }
 
-function buildUnavailableFeathering(
-  oneCompInitialBase: { readonly A: number; readonly alpha: number } | null,
-): FeatheringResult {
-  return {
-    status: 'unavailable',
-    reason: 'A valid declining Terminal Phase (λz) is required to anchor Feathering.',
-    terminalObservationIds: [],
-    terminalLineBase: null,
-    terminalLineDisplay: null,
-    distributionLineBase: null,
-    distributionLineDisplay: null,
-    absorptionLineBase: null,
-    absorptionLineDisplay: null,
-    peeledPoints: [],
-    oneCompInitialBase,
-  };
-}
-
-function buildTerminalOnlyFeathering(args: {
-  readonly reason: string;
+function makeFeatheringResult(args: {
+  readonly status: FeatheringResult['status'];
+  readonly phaseKind: 'distribution' | 'absorption';
+  readonly displayUnits: DerivedDisplayUnits;
+  readonly reason: string | null;
   readonly terminalObservationIds: readonly string[];
-  readonly terminalLineBase: ExponentialLineBase;
-  readonly terminalLineDisplay: FeatheringLineDisplay;
+  readonly terminalLineBase: ExponentialLineBase | null;
+  readonly terminalLineDisplay: FeatheringLineDisplay | null;
+  readonly peeledLineBase?: ExponentialLineBase | null;
+  readonly peeledLineDisplay?: FeatheringLineDisplay | null;
   readonly peeledPoints: readonly PeeledResidualPoint[];
   readonly oneCompInitialBase: { readonly A: number; readonly alpha: number } | null;
 }): FeatheringResult {
+  const isAbs = args.status === 'valid-absorption';
+  const isDist = args.status === 'valid-2comp';
   return {
-    status: 'terminal-only',
+    status: args.status,
     reason: args.reason,
     terminalObservationIds: args.terminalObservationIds,
     terminalLineBase: args.terminalLineBase,
     terminalLineDisplay: args.terminalLineDisplay,
-    distributionLineBase: null,
-    distributionLineDisplay: null,
-    absorptionLineBase: null,
-    absorptionLineDisplay: null,
+    distributionLineBase: isDist ? (args.peeledLineBase ?? null) : null,
+    distributionLineDisplay: isDist ? (args.peeledLineDisplay ?? null) : null,
+    absorptionLineBase: isAbs ? (args.peeledLineBase ?? null) : null,
+    absorptionLineDisplay: isAbs ? (args.peeledLineDisplay ?? null) : null,
     peeledPoints: args.peeledPoints,
     oneCompInitialBase: args.oneCompInitialBase,
+    derivationTrace: buildFeatheringDerivationTrace({
+      status: args.status,
+      phaseKind: args.phaseKind,
+      reason: args.reason,
+      terminalObservationCount: args.terminalObservationIds.length,
+      terminalLineDisplay: args.terminalLineDisplay,
+      peeledLineDisplay: args.peeledLineDisplay ?? null,
+      peeledPoints: args.peeledPoints,
+      displayUnits: args.displayUnits,
+    }),
   };
+}
+
+function buildUnavailableFeathering(
+  oneCompInitialBase: { readonly A: number; readonly alpha: number } | null,
+  displayUnits: DerivedDisplayUnits,
+  phaseKind: 'distribution' | 'absorption' = 'distribution',
+): FeatheringResult {
+  return makeFeatheringResult({
+    status: 'unavailable',
+    phaseKind,
+    displayUnits,
+    reason: 'A valid declining Terminal Phase (λz) is required to anchor Feathering.',
+    terminalObservationIds: [],
+    terminalLineBase: null,
+    terminalLineDisplay: null,
+    peeledPoints: [],
+    oneCompInitialBase,
+  });
 }
 
 function runResidualPeeling(args: {
@@ -156,7 +176,7 @@ function runResidualPeeling(args: {
     terminalPhase.selectedIds.length === 0 ||
     activePoints.length === 0
   ) {
-    return buildUnavailableFeathering(oneCompInitialBase);
+    return buildUnavailableFeathering(oneCompInitialBase, displayUnits, phaseKind);
   }
 
   const betaBase = -terminalPhase.slopeBase;
@@ -214,27 +234,26 @@ function runResidualPeeling(args: {
     }
   }
 
-  if (peeledQuantifiable.length < 2) {
-    return buildTerminalOnlyFeathering({
-      reason: fewPointsReason,
+  const terminalOnly = (reason: string) =>
+    makeFeatheringResult({
+      status: 'terminal-only',
+      phaseKind,
+      displayUnits,
+      reason,
       terminalObservationIds: terminalPhase.selectedIds,
       terminalLineBase,
       terminalLineDisplay,
       peeledPoints,
       oneCompInitialBase,
     });
+
+  if (peeledQuantifiable.length < 2) {
+    return terminalOnly(fewPointsReason);
   }
 
   const peeledFit = fitLogLinearRegression(peeledQuantifiable);
   if (!peeledFit || !peeledFit.validSlope) {
-    return buildTerminalOnlyFeathering({
-      reason: invalidSlopeReason,
-      terminalObservationIds: terminalPhase.selectedIds,
-      terminalLineBase,
-      terminalLineDisplay,
-      peeledPoints,
-      oneCompInitialBase,
-    });
+    return terminalOnly(invalidSlopeReason);
   }
 
   const peeledRateBase = -peeledFit.slope;
@@ -245,14 +264,7 @@ function runResidualPeeling(args: {
     !Number.isFinite(peeledRateBase) ||
     peeledRateBase <= betaBase * 1.05
   ) {
-    return buildTerminalOnlyFeathering({
-      reason: slowSlopeReason,
-      terminalObservationIds: terminalPhase.selectedIds,
-      terminalLineBase,
-      terminalLineDisplay,
-      peeledPoints,
-      oneCompInitialBase,
-    });
+    return terminalOnly(slowSlopeReason);
   }
 
   const lastPeeledTimeBase = peeledPoints[peeledPoints.length - 1]!.timeBase;
@@ -267,35 +279,19 @@ function runResidualPeeling(args: {
     tEndDisplay: displayUnits.time.fromBase(lastPeeledTimeBase),
   };
 
-  if (phaseKind === 'absorption') {
-    return {
-      status: 'valid-absorption',
-      reason: null,
-      terminalObservationIds: terminalPhase.selectedIds,
-      terminalLineBase,
-      terminalLineDisplay,
-      distributionLineBase: null,
-      distributionLineDisplay: null,
-      absorptionLineBase: peeledLineBase,
-      absorptionLineDisplay: peeledLineDisplay,
-      peeledPoints,
-      oneCompInitialBase,
-    };
-  }
-
-  return {
-    status: 'valid-2comp',
+  return makeFeatheringResult({
+    status: phaseKind === 'absorption' ? 'valid-absorption' : 'valid-2comp',
+    phaseKind,
+    displayUnits,
     reason: null,
     terminalObservationIds: terminalPhase.selectedIds,
     terminalLineBase,
     terminalLineDisplay,
-    distributionLineBase: peeledLineBase,
-    distributionLineDisplay: peeledLineDisplay,
-    absorptionLineBase: null,
-    absorptionLineDisplay: null,
+    peeledLineBase,
+    peeledLineDisplay,
     peeledPoints,
     oneCompInitialBase,
-  };
+  });
 }
 
 /**
@@ -331,7 +327,11 @@ export function computeIvInfusionFeathering(
   displayUnits: DerivedDisplayUnits,
 ): FeatheringResult {
   if (!(tInfBase > 0)) {
-    return buildUnavailableFeathering(estimateOneCompInitial(activePoints, terminalPhase));
+    return buildUnavailableFeathering(
+      estimateOneCompInitial(activePoints, terminalPhase),
+      displayUnits,
+      'distribution',
+    );
   }
   return runResidualPeeling({
     activePoints,

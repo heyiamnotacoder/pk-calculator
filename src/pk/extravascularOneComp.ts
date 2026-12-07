@@ -1,3 +1,4 @@
+import { buildCompartmentalDerivationTrace } from './compartmentalDerivationTrace';
 import { buildExtravascularOneCompParameterList } from './compartmentalParams';
 import {
   buildDiagnosticWarnings,
@@ -268,6 +269,21 @@ export function fitExtravascularOneCompartment(args: {
     extraWarnings,
   );
 
+  const parameters = toParameterMap(parameterList);
+  const derivationTrace = buildCompartmentalDerivationTrace({
+    modelId: '1comp-extravascular',
+    label,
+    apparentParameters,
+    rawDoseMg: doseMg,
+    effectiveDoseMg,
+    bioavailability,
+    weightingScheme,
+    curveDisplay,
+    parameters,
+    metrics,
+    displayUnits,
+  });
+
   return {
     modelId: '1comp-extravascular',
     route: 'extravascular',
@@ -281,10 +297,11 @@ export function fitExtravascularOneCompartment(args: {
     apparentParameters,
     curveBase,
     curveDisplay,
-    parameters: toParameterMap(parameterList),
+    parameters,
     metrics,
     residuals,
     runsTest,
     warnings,
+    derivationTrace,
   };
 }

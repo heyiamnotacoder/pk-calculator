@@ -1,4 +1,5 @@
 import {
+  formatCvPercent,
   getOrderedParameters,
   isCandidateFlipFlop,
   isCandidateMichaelisMenten,
@@ -20,16 +21,6 @@ function formatConfidenceInterval(ci: readonly [number, number] | null): string 
     return '—';
   }
   return `[${formatNumericValue(ci[0])}, ${formatNumericValue(ci[1])}]`;
-}
-
-function formatCvPercent(cv: number | null): string {
-  if (cv === null || !Number.isFinite(cv)) {
-    return '—';
-  }
-  if (cv < 0.01) {
-    return '<0.01%';
-  }
-  return `${cv.toFixed(1)}%`;
 }
 
 export function CompartmentalParametersPanel({

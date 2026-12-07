@@ -5,6 +5,7 @@ import {
 } from '../../pk';
 import { RegimenPreviewPlot } from '../charts/RegimenPreviewPlot';
 import { formatNumericValue } from '../format';
+import { DerivationTracePanel } from './DerivationTracePanel';
 import { type ActiveMmClinicalDosingView } from './mmClinicalDosingViewSelector';
 
 export interface MmClinicalDosingResultsPanelProps {
@@ -224,6 +225,16 @@ export function MmClinicalDosingResultsPanel({ view }: MmClinicalDosingResultsPa
             concentration band.
           </p>
         </section>
+      )}
+
+      {solution && solution.derivationTrace.sections.length > 0 && (
+        <DerivationTracePanel
+          title="Michaelis–Menten Derivation Trace (Show Your Work)"
+          description="Step-by-step symbolic and numerically substituted capacity-limited equations, saturation sensitivity, and nonlinear t₉₀% timing."
+          sections={solution.derivationTrace.sections}
+          defaultExpandAll
+          testId="mm-dosing-derivation-trace"
+        />
       )}
 
       <section

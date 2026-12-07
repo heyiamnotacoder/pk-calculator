@@ -101,7 +101,16 @@ export function fitExtravascularMichaelisMenten(args: {
       fittedParamCount: 4,
       icParamCount: 4,
     },
-    { activePoints, sqrtWeights, weightingScheme, displayUnits, effectiveDoseMg, cMax },
+    {
+      activePoints,
+      sqrtWeights,
+      weightingScheme,
+      displayUnits,
+      rawDoseMg: doseMg,
+      bioavailability,
+      effectiveDoseMg,
+      cMax,
+    },
     {
       scale: doseOverVd,
       vm,

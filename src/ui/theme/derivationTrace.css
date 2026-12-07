@@ -1,0 +1,281 @@
+/* Material Design 3 KaTeX Derivation Trace ("Show Your Work") Styles */
+
+.pk-trace-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pk-trace-header {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.pk-trace-toolbar {
+  display: inline-flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.pk-trace-toolbar-btn {
+  padding: 6px 14px;
+  font-size: 0.8125rem;
+}
+
+.pk-trace-accordion-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pk-trace-accordion {
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-surface-container-low);
+  overflow: hidden;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.pk-trace-accordion-open {
+  border-color: var(--md-sys-color-primary);
+  background: var(--md-sys-color-surface-container-lowest);
+}
+
+.pk-trace-accordion-header-wrap {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.pk-trace-accordion-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  background: transparent;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  color: var(--md-sys-color-on-surface);
+  font-family: var(--md-sys-typescale-font-sans);
+}
+
+.pk-trace-accordion-trigger:hover {
+  background: var(--md-sys-color-surface-container);
+}
+
+.pk-trace-accordion-trigger:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}
+
+.pk-trace-accordion-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pk-trace-accordion-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.pk-trace-accordion-subtitle {
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-trace-accordion-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.pk-trace-badge-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.pk-trace-badge {
+  font-size: 0.72rem;
+}
+
+.pk-trace-chevron {
+  font-size: 1rem;
+  color: var(--md-sys-color-primary);
+  width: 20px;
+  text-align: center;
+}
+
+.pk-trace-accordion-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 16px 16px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.pk-trace-step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.pk-trace-step-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pk-trace-step-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pk-trace-step-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  font-size: 0.75rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.pk-trace-step-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.pk-trace-result-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.pk-trace-equations {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pk-trace-eq-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.pk-trace-eq-substituted {
+  border-left: 3px solid var(--md-sys-color-primary);
+}
+
+.pk-trace-eq-label,
+.pk-trace-sublabel {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-katex-display {
+  display: block;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+  color: var(--md-sys-color-on-surface);
+}
+
+.pk-katex-display .katex-display {
+  margin: 0.25em 0;
+  text-align: left;
+}
+
+.pk-katex-inline {
+  display: inline;
+  color: inherit;
+}
+
+.pk-trace-intermediates {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pk-trace-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.pk-trace-kv-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface-container);
+}
+
+.pk-trace-kv-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-trace-kv-symbol {
+  color: var(--md-sys-color-primary);
+  font-weight: 600;
+}
+
+.pk-trace-kv-value {
+  margin: 0;
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.pk-trace-notes {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+}

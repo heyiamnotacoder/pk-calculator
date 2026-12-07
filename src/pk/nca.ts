@@ -1,3 +1,5 @@
+import { type DerivationTrace } from './derivationTraceTypes';
+import { buildNcaDerivationTrace } from './ncaDerivationTrace';
 import { normalizeProfile } from './profile';
 import {
   extractQuantifiablePoints,
@@ -86,6 +88,7 @@ export interface NcaResult {
   readonly segments: readonly TrapezoidalSegment[];
   readonly metrics: NcaMetrics;
   readonly warnings: readonly NcaWarning[];
+  readonly derivationTrace: DerivationTrace;
 }
 
 export interface ComputeNcaOptions {
@@ -312,36 +315,82 @@ export function computeNca(
   // Regulatory NCA (WinNonlin): Vss = CL * MRT_iv is undefined for extravascular profiles because MAT is unknown
   const vssBase = !extravascularRoute && clBase !== null && mrtBase !== null ? clBase * mrtBase : null;
 
+  const c0BackExtrapolatedDisplay =
+    c0BackExtrapolatedBase !== null
+      ? displayUnits.concentration.fromBase(c0BackExtrapolatedBase)
+      : null;
+
+  const firstTwoActiveForC0 =
+    c0BackExtrapolatedBase !== null && activePoints.length > 0
+      ? ([
+          {
+            tDisplay: displayUnits.time.fromBase(activePoints[0]!.timeHours),
+            cDisplay: displayUnits.concentration.fromBase(activePoints[0]!.concentrationBase),
+          },
+          activePoints[1]
+            ? {
+                tDisplay: displayUnits.time.fromBase(activePoints[1].timeHours),
+                cDisplay: displayUnits.concentration.fromBase(activePoints[1].concentrationBase),
+              }
+            : null,
+        ] as const)
+      : null;
+
+  const metrics: NcaMetrics = {
+    cMax: makeMetric(cMaxBase, displayUnits.concentration.fromBase, displayUnits.concentration.label),
+    tMax: makeMetric(tMaxBase, displayUnits.time.fromBase, displayUnits.time.label),
+    cLast: makeMetric(cLastBase, displayUnits.concentration.fromBase, displayUnits.concentration.label),
+    tLast: makeMetric(tLastBase, displayUnits.time.fromBase, displayUnits.time.label),
+    aucLast: makeMetric(aucLastBase, displayUnits.auc.fromBase, displayUnits.auc.label),
+    aucInf: makeMetric(aucInfBase, displayUnits.auc.fromBase, displayUnits.auc.label),
+    percentAucExtrap: makeMetric(percentAucExtrap, (v) => v, '%'),
+    aumcLast: makeMetric(aumcLastBase, displayUnits.aumc.fromBase, displayUnits.aumc.label),
+    aumcInf: makeMetric(aumcInfBase, displayUnits.aumc.fromBase, displayUnits.aumc.label),
+    mrt: makeMetric(mrtBase, displayUnits.time.fromBase, displayUnits.time.label),
+    lambdaZ: makeMetric(lambdaZBase, displayUnits.rateConstant.fromBase, displayUnits.rateConstant.label),
+    halfLife: makeMetric(halfLifeBase, displayUnits.halfLife.fromBase, displayUnits.halfLife.label),
+    cl: makeMetric(clBase, displayUnits.clearance.fromBase, displayUnits.clearance.label),
+    vz: makeMetric(vzBase, displayUnits.volume.fromBase, displayUnits.volume.label),
+    vss: makeMetric(vssBase, displayUnits.volume.fromBase, displayUnits.volume.label),
+  };
+
+  const derivationTrace = buildNcaDerivationTrace({
+    blqPolicy: normalized.blqPolicy,
+    trapezoidalRule: rule,
+    effectiveRoute,
+    normalizedObservations: normalized.observations,
+    activeCount: activePoints.length,
+    displayUnits,
+    rawDoseMg: primaryDose.amountMg,
+    effectiveDoseMg,
+    bioavailability,
+    apparentParameters,
+    extravascularRoute,
+    infusionDurationHours,
+    c0BackExtrapolatedDisplay,
+    firstTwoActiveForC0,
+    zeroAnchorInserted,
+    terminalPhase,
+    segments,
+    metrics,
+    aucExtrapDisplay:
+      aucExtrapBase !== null ? displayUnits.auc.fromBase(aucExtrapBase) : null,
+    aumcExtrapDisplay:
+      aumcExtrapBase !== null ? displayUnits.aumc.fromBase(aumcExtrapBase) : null,
+  });
+
   return {
     trapezoidalRule: rule,
     apparentParameters,
     extravascularRoute,
     infusionMrtAdjusted,
     c0BackExtrapolatedBase,
-    c0BackExtrapolatedDisplay:
-      c0BackExtrapolatedBase !== null
-        ? displayUnits.concentration.fromBase(c0BackExtrapolatedBase)
-        : null,
+    c0BackExtrapolatedDisplay,
     zeroAnchorInserted,
     terminalPhase,
     segments,
-    metrics: {
-      cMax: makeMetric(cMaxBase, displayUnits.concentration.fromBase, displayUnits.concentration.label),
-      tMax: makeMetric(tMaxBase, displayUnits.time.fromBase, displayUnits.time.label),
-      cLast: makeMetric(cLastBase, displayUnits.concentration.fromBase, displayUnits.concentration.label),
-      tLast: makeMetric(tLastBase, displayUnits.time.fromBase, displayUnits.time.label),
-      aucLast: makeMetric(aucLastBase, displayUnits.auc.fromBase, displayUnits.auc.label),
-      aucInf: makeMetric(aucInfBase, displayUnits.auc.fromBase, displayUnits.auc.label),
-      percentAucExtrap: makeMetric(percentAucExtrap, (v) => v, '%'),
-      aumcLast: makeMetric(aumcLastBase, displayUnits.aumc.fromBase, displayUnits.aumc.label),
-      aumcInf: makeMetric(aumcInfBase, displayUnits.aumc.fromBase, displayUnits.aumc.label),
-      mrt: makeMetric(mrtBase, displayUnits.time.fromBase, displayUnits.time.label),
-      lambdaZ: makeMetric(lambdaZBase, displayUnits.rateConstant.fromBase, displayUnits.rateConstant.label),
-      halfLife: makeMetric(halfLifeBase, displayUnits.halfLife.fromBase, displayUnits.halfLife.label),
-      cl: makeMetric(clBase, displayUnits.clearance.fromBase, displayUnits.clearance.label),
-      vz: makeMetric(vzBase, displayUnits.volume.fromBase, displayUnits.volume.label),
-      vss: makeMetric(vssBase, displayUnits.volume.fromBase, displayUnits.volume.label),
-    },
+    metrics,
     warnings,
+    derivationTrace,
   };
 }
