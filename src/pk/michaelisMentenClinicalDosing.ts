@@ -115,28 +115,31 @@ export function solveMichaelisMentenTargetDose(
   }
 
   const defaultPair = params.referencePairs ? params.referencePairs[1] : null;
+  const hasExplicitCurrentDose =
+    query.currentDailyDoseDisplay !== undefined && query.currentDailyDoseDisplay !== null;
+  const hasExplicitCurrentCss =
+    query.currentCssDisplay !== undefined && query.currentCssDisplay !== null;
+  const useDefaultPair = !hasExplicitCurrentDose && !hasExplicitCurrentCss && defaultPair !== null;
+
   let currentDailyDoseDisplay: number | null = null;
-  if (query.currentDailyDoseDisplay !== undefined && query.currentDailyDoseDisplay !== null) {
+  if (hasExplicitCurrentDose) {
     if (!isPositiveFinite(query.currentDailyDoseDisplay)) {
       errors.push(`Current daily dose must be positive (${du.dose.label}/day).`);
     } else {
       currentDailyDoseDisplay = query.currentDailyDoseDisplay;
     }
-  } else if (defaultPair) {
+  } else if (useDefaultPair) {
     currentDailyDoseDisplay = defaultPair.dailyDoseDisplay;
   }
 
   let currentCssDisplay: number | null = null;
-  if (query.currentCssDisplay !== undefined && query.currentCssDisplay !== null) {
+  if (hasExplicitCurrentCss) {
     if (!isPositiveFinite(query.currentCssDisplay)) {
       errors.push(`Current steady-state concentration must be positive (${du.concentration.label}).`);
     } else {
       currentCssDisplay = query.currentCssDisplay;
     }
-  } else if (
-    defaultPair &&
-    (query.currentDailyDoseDisplay === undefined || query.currentDailyDoseDisplay === null)
-  ) {
+  } else if (useDefaultPair) {
     currentCssDisplay = defaultPair.cssDisplay;
   }
 

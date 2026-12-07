@@ -20,6 +20,9 @@ import {
 } from './types';
 import { getDerivedDisplayUnits, isWeightBasedDoseUnit } from './units';
 
+export const SALT_FACTOR_ERROR_MESSAGE =
+  'Salt factor S must be strictly greater than 0 and at most 1 (e.g., 0.92 for sodium phenytoin).';
+
 /** Validate salt factor S in (0, 1]. Returns null when missing or out of bounds. */
 export function resolveValidSaltFactor(value: number | null | undefined): number | null {
   return resolveValidBioavailability(value ?? undefined);
@@ -53,9 +56,7 @@ export function resolveSharedStandaloneMmFields(
   if (input.saltFactor !== undefined && input.saltFactor !== null) {
     const validS = resolveValidSaltFactor(input.saltFactor);
     if (validS === null) {
-      errors.push(
-        'Salt factor S must be strictly greater than 0 and at most 1 (e.g., 0.92 for sodium phenytoin).',
-      );
+      errors.push(SALT_FACTOR_ERROR_MESSAGE);
     } else {
       saltFactor = validS;
     }
@@ -115,7 +116,6 @@ export function resolveSharedStandaloneMmFields(
 export function extractLinkedMichaelisMentenParameters(
   profile: ConcentrationTimeProfile | null,
   activeCandidate: ModelCandidateResult | null,
-  options?: { readonly saltFactor?: number | null },
 ): LinkedMmExtractionResult {
   if (!profile) {
     return {
@@ -171,10 +171,7 @@ export function extractLinkedMichaelisMentenParameters(
       ? explicitF
       : 1;
 
-  const saltFactor =
-    options?.saltFactor !== undefined && options.saltFactor !== null
-      ? (resolveValidSaltFactor(options.saltFactor) ?? 1)
-      : 1;
+  const saltFactor = 1;
 
   const kaBase =
     activeCandidate.route === 'extravascular' && isPositiveFinite(activeCandidate.parameters.ka.base)
@@ -207,7 +204,7 @@ export function extractLinkedMichaelisMentenParameters(
       source: 'linked',
       sourceLabel: `${profile.subjectId} · ${activeCandidate.shortLabel}`,
       sourceModelId: activeCandidate.modelId,
-      estimationMethod: 'linked-curve',
+      estimationMethod: 'linked-profile',
       route: activeCandidate.route,
       units: profile.units,
       bodyWeightKg: profile.bodyWeightKg,

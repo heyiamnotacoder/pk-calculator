@@ -134,8 +134,14 @@ export function buildMmSensitivityMetrics(args: {
     actualConcChangePercent = ((targetCssBase - currentCssBase) / currentCssBase) * 100;
     if (Math.abs(actualDoseChangePercent) > 1e-6) {
       actualSensitivityRatio = actualConcChangePercent / actualDoseChangePercent;
-      const direction = actualDoseChangePercent > 0 ? 'increase' : 'decrease';
-      actualSummary = `A ${formatPercentMagnitude(actualDoseChangePercent)}% dose ${direction} produces a ${formatPercentMagnitude(actualConcChangePercent)}% concentration ${direction} (${Number(actualSensitivityRatio.toFixed(2))}× ratio).`;
+      const doseDirection = actualDoseChangePercent > 0 ? 'increase' : 'decrease';
+      const concDirection =
+        actualConcChangePercent > 1e-6
+          ? 'increase'
+          : actualConcChangePercent < -1e-6
+            ? 'decrease'
+            : 'change';
+      actualSummary = `A ${formatPercentMagnitude(actualDoseChangePercent)}% dose ${doseDirection} produces a ${formatPercentMagnitude(actualConcChangePercent)}% concentration ${concDirection} (${Number(actualSensitivityRatio.toFixed(2))}× ratio).`;
     }
   }
 
@@ -155,6 +161,27 @@ export function buildMmSensitivityMetrics(args: {
   };
 }
 
+export type MmSaturationRiskTier = 'normal' | 'moderate' | 'high' | 'extreme';
+
+/** Pure single-source-of-truth saturation risk classifier shared by solver warnings and UI badges. */
+export function getMmSaturationRiskTier(sensitivity: MmSensitivityMetrics): MmSaturationRiskTier {
+  if (
+    sensitivity.saturationFraction >= MM_EXTREME_SATURATION_THRESHOLD ||
+    sensitivity.probeExceedsVmax ||
+    (sensitivity.probeConcIncreasePercent !== null &&
+      sensitivity.probeConcIncreasePercent >= MM_EXTREME_PROBE_CONC_SWING_PERCENT)
+  ) {
+    return 'extreme';
+  }
+  if (sensitivity.saturationFraction >= MM_HIGH_SATURATION_THRESHOLD) {
+    return 'high';
+  }
+  if (sensitivity.saturationFraction >= MM_MODERATE_SATURATION_THRESHOLD) {
+    return 'moderate';
+  }
+  return 'normal';
+}
+
 export function evaluateMmSaturationWarnings(args: {
   readonly sensitivity: MmSensitivityMetrics;
   readonly practicalDailyDisplay: number;
@@ -172,25 +199,21 @@ export function evaluateMmSaturationWarnings(args: {
     concUnitLabel,
   } = args;
   const warnings: MmDosingWarning[] = [];
+  const tier = getMmSaturationRiskTier(sensitivity);
 
-  if (
-    sensitivity.saturationFraction >= MM_EXTREME_SATURATION_THRESHOLD ||
-    sensitivity.probeExceedsVmax ||
-    (sensitivity.probeConcIncreasePercent !== null &&
-      sensitivity.probeConcIncreasePercent >= MM_EXTREME_PROBE_CONC_SWING_PERCENT)
-  ) {
+  if (tier === 'extreme') {
     warnings.push({
       code: 'EXTREME_SATURATION',
       severity: 'error',
       message: `Critical saturation / toxicity risk: target dosing rate is ${sensitivity.saturationPercent.toFixed(1)}% of Vmax (elasticity ${sensitivity.localElasticity.toFixed(2)}×). ${sensitivity.probeSummary} Use minimal increments and intensive TDM.`,
     });
-  } else if (sensitivity.saturationFraction >= MM_HIGH_SATURATION_THRESHOLD) {
+  } else if (tier === 'high') {
     warnings.push({
       code: 'APPROACHING_SATURATION',
       severity: 'warning',
       message: `Approaching elimination saturation (${sensitivity.saturationPercent.toFixed(1)}% of Vmax, elasticity ${sensitivity.localElasticity.toFixed(2)}×). ${sensitivity.probeSummary} Small dose or bioavailability changes will cause steep steady-state swings.`,
     });
-  } else if (sensitivity.saturationFraction >= MM_MODERATE_SATURATION_THRESHOLD) {
+  } else if (tier === 'moderate') {
     warnings.push({
       code: 'MODERATE_NONLINEARITY',
       severity: 'info',

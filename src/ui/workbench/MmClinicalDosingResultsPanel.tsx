@@ -1,4 +1,8 @@
-import { CLINICAL_DOSING_DISCLAIMER, type MmDosingWarning } from '../../pk';
+import {
+  CLINICAL_DOSING_DISCLAIMER,
+  getMmSaturationRiskTier,
+  type MmDosingWarning,
+} from '../../pk';
 import { RegimenPreviewPlot } from '../charts/RegimenPreviewPlot';
 import { formatNumericValue } from '../format';
 import { type ActiveMmClinicalDosingView } from './mmClinicalDosingViewSelector';
@@ -176,9 +180,9 @@ export function MmClinicalDosingResultsPanel({ view }: MmClinicalDosingResultsPa
                   <strong>Disproportionate-Jump Sensitivity</strong>
                   <span
                     className={
-                      solution.sensitivity.saturationFraction >= 0.85
+                      getMmSaturationRiskTier(solution.sensitivity) === 'extreme'
                         ? 'pk-meta-pill pk-meta-pill-danger'
-                        : solution.sensitivity.saturationFraction >= 0.7
+                        : getMmSaturationRiskTier(solution.sensitivity) === 'high'
                           ? 'pk-meta-pill pk-meta-pill-warn'
                           : 'pk-meta-pill'
                     }
@@ -199,8 +203,9 @@ export function MmClinicalDosingResultsPanel({ view }: MmClinicalDosingResultsPa
 
         {!solution && (
           <p className="pk-card-description">
-            Provide valid Michaelis–Menten parameters (linked curve, 2 steady-state pairs, or manual
-            Vmax &amp; Km) and a target Css to compute the nonlinear dosing regimen.
+            Provide valid Michaelis–Menten parameters (linked Concentration–Time Profile, 2
+            steady-state pairs, or manual Vmax &amp; Km) and a target Css to compute the nonlinear
+            dosing regimen.
           </p>
         )}
       </section>

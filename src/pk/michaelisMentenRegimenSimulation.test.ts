@@ -236,4 +236,37 @@ describe('V1.8 Michaelis–Menten Multi-Dose RK4 Regimen Simulation (Seam 1)', (
     const run2 = simulateMichaelisMentenRegimen(input);
     expect(JSON.stringify(run1)).toBe(JSON.stringify(run2));
   });
+
+  it('auto-extends intermittent horizon past t90% for high-saturation q12h phenytoin regimens', () => {
+    // Vmax = 500 mg/day, Km = 4 mg/L, Vd = 45.5 L, Target Css = 18 mg/L (R = 409.09 mg/day, t90 ≈ 17.2 days)
+    const manual = resolveStandaloneManualMmParameters({
+      route: 'extravascular',
+      units: STANDARD_UNITS,
+      vmaxPeriod: 'day',
+      vmaxDisplay: 500,
+      kmDisplay: 4,
+      vdDisplay: 45.5,
+    });
+    const params = manual.params!;
+    const t90Hours = computeMmTimeTo90SteadyStateHours({
+      vmaxBase: params.vmaxBase,
+      kmBase: params.kmBase,
+      vdBase: params.vdBase!,
+      targetCssBase: 18,
+      initialCssBase: 0,
+    });
+
+    const sim = simulateMichaelisMentenRegimen({
+      params,
+      regimenStyle: 'intermittent',
+      maintenanceDoseOrRateBase: (500 * 18) / (4 + 18) / 2,
+      intervalHours: 12,
+      useLoadingDose: false,
+      timeTo90SteadyStateHours: t90Hours,
+      targetOverlay: { kind: 'single-target', targetDisplay: 18 },
+    });
+
+    expect(sim.horizonDisplay).toBeGreaterThan(t90Hours);
+    expect(sim.steadyStateAvgDisplay).toBeGreaterThan(17.2);
+  });
 });

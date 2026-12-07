@@ -275,4 +275,52 @@ describe('V1.8 Michaelis–Menten Target-to-Dose Solver (Seam 1)', () => {
     expect(invalidBand.status).toBe('invalid');
     expect(invalidBand.errors.some((e) => /band/i.test(e))).toBe(true);
   });
+
+  it('reports independent dose and concentration directions when an off-curve current pair moves in opposite directions', () => {
+    const manual = resolveStandaloneManualMmParameters({
+      route: 'extravascular',
+      units: STANDARD_UNITS,
+      vmaxPeriod: 'day',
+      vmaxDisplay: 600,
+      kmDisplay: 10,
+      vdDisplay: 45,
+    });
+
+    const sol = solveMichaelisMentenTargetDose(manual.params!, {
+      targetCssDisplay: 15, // requires 360 mg/day (-10% from 400)
+      regimenStyle: 'intermittent',
+      intervalDisplay: 24,
+      currentDailyDoseDisplay: 400,
+      currentCssDisplay: 12, // +25% concentration increase from 12 to 15
+      includeLoadingDose: false,
+    });
+
+    expect(sol.status).toBe('ok');
+    expect(sol.sensitivity!.actualSummary).toMatch(/10% dose decrease.*25% concentration increase/i);
+  });
+
+  it('does not mix Pair 2 dose with a manually overridden currentCssDisplay in 2-point mode', () => {
+    const est = estimateMichaelisMentenTwoPoint({
+      route: 'extravascular',
+      units: STANDARD_UNITS,
+      dailyDose1Display: 300,
+      css1Display: 10,
+      dailyDose2Display: 400,
+      css2Display: 20,
+      vdDisplay: 45,
+    });
+
+    const sol = solveMichaelisMentenTargetDose(est.params!, {
+      targetCssDisplay: 15,
+      regimenStyle: 'intermittent',
+      intervalDisplay: 24,
+      currentCssDisplay: 12,
+      includeLoadingDose: false,
+    });
+
+    expect(sol.status).toBe('ok');
+    expect(sol.currentCss!.display).toBeCloseTo(12, 6);
+    expect(sol.currentDailyDose).toBeNull();
+    expect(sol.signedDeltaDailyDose).toBeNull();
+  });
 });

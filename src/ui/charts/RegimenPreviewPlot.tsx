@@ -3,15 +3,15 @@ import { scaleLinear } from 'd3-scale';
 import { line } from 'd3-shape';
 import { useId, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import {
-  type LinearRegimenSimulationResult,
   type RegimenSimulationPoint,
+  type RegimenSimulationResult,
 } from '../../pk';
 import { formatNumericValue } from '../format';
 import { RegimenReferenceOverlays } from './RegimenReferenceOverlays';
 import { formatScientificTick } from './plotScales';
 
 export interface RegimenPreviewPlotProps {
-  readonly simulation: LinearRegimenSimulationResult;
+  readonly simulation: RegimenSimulationResult;
   readonly title?: string;
 }
 

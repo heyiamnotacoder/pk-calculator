@@ -11,7 +11,7 @@ const DEFAULT_MAX_DOSES = 12;
 const SAMPLES_PER_INTERMITTENT_SEGMENT = 28;
 const CONTINUOUS_INFUSION_SAMPLES = 140;
 
-function makePoint(
+export function makeRegimenPoint(
   timeHours: number,
   concBase: number,
   fromBaseTime: (h: number) => number,
@@ -78,7 +78,7 @@ export function simulateLinearRegimen(
     timeGridSet.add(5 * tHalfBase);
     const sortedTimes = [...timeGridSet].sort((a, b) => a - b);
 
-    const points = sortedTimes.map((t) => makePoint(t, evalConc(t), fromBaseTime, fromBaseConc));
+    const points = sortedTimes.map((t) => makeRegimenPoint(t, evalConc(t), fromBaseTime, fromBaseConc));
     const ssDisplay = fromBaseConc(cSsBase);
 
     return {
@@ -150,7 +150,7 @@ export function simulateLinearRegimen(
         }
         const s = (i / inSteps) * tInf;
         const c = cPre * Math.exp(-keBase * s) + cInfAsymptote * -Math.expm1(-keBase * s);
-        points.push(makePoint(tStart + s, c, fromBaseTime, fromBaseConc));
+        points.push(makeRegimenPoint(tStart + s, c, fromBaseTime, fromBaseConc));
         if (k === 0 && c > firstDosePeakBase) {
           firstDosePeakBase = c;
         }
@@ -165,7 +165,7 @@ export function simulateLinearRegimen(
       for (let i = 1; i <= postSteps; i += 1) {
         const u = (i / postSteps) * postDur;
         const c = cAtEndInf * Math.exp(-keBase * u);
-        points.push(makePoint(tStart + tInf + u, c, fromBaseTime, fromBaseConc));
+        points.push(makeRegimenPoint(tStart + tInf + u, c, fromBaseTime, fromBaseConc));
       }
 
       cPre = cAtEndInf * Math.exp(-keBase * postDur);
@@ -183,7 +183,7 @@ export function simulateLinearRegimen(
         const c =
           cPre * Math.exp(-keBase * s) +
           doseOverVd * evaluateBatemanFactor(effectiveKaBase, keBase, s);
-        points.push(makePoint(tStart + s, c, fromBaseTime, fromBaseConc));
+        points.push(makeRegimenPoint(tStart + s, c, fromBaseTime, fromBaseConc));
         if (k === 0 && c > firstDosePeakBase) {
           firstDosePeakBase = c;
         }
@@ -196,7 +196,7 @@ export function simulateLinearRegimen(
     } else {
       // IV Bolus (or rapid-absorption extravascular approximation)
       if (k === 0 && initialConcentrationBase > 0) {
-        points.push(makePoint(tStart, cPre, fromBaseTime, fromBaseConc));
+        points.push(makeRegimenPoint(tStart, cPre, fromBaseTime, fromBaseConc));
       }
       const cPost = cPre + (bioavailability * doseMg) / vdBase;
       if (k === 0 && cPost > firstDosePeakBase) {
@@ -207,7 +207,7 @@ export function simulateLinearRegimen(
       for (let i = 0; i <= steps; i += 1) {
         const s = (i / steps) * tau;
         const c = cPost * Math.exp(-keBase * s);
-        points.push(makePoint(tStart + s, c, fromBaseTime, fromBaseConc));
+        points.push(makeRegimenPoint(tStart + s, c, fromBaseTime, fromBaseConc));
       }
 
       cPre = cPost * Math.exp(-keBase * tau);

@@ -17,7 +17,7 @@ export type MmStandaloneParamMode = (typeof MM_STANDALONE_PARAM_MODES)[number];
 export const MM_VMAX_INPUT_PERIODS = ['day', 'time-unit'] as const;
 export type MmVmaxInputPeriod = (typeof MM_VMAX_INPUT_PERIODS)[number];
 
-export type MmEstimationMethod = 'linked-curve' | 'two-point' | 'manual';
+export type MmEstimationMethod = 'linked-profile' | 'two-point' | 'manual';
 
 export type MmDosingWarningCode =
   | 'EXTREME_SATURATION'
@@ -25,8 +25,7 @@ export type MmDosingWarningCode =
   | 'MODERATE_NONLINEARITY'
   | 'PRACTICAL_DOSE_OVERSHOOT'
   | 'APPARENT_PARAMETERS'
-  | 'MISSING_VD_FOR_SIMULATION'
-  | 'LINEAR_PROFILE_LINKED';
+  | 'MISSING_VD_FOR_SIMULATION';
 
 export interface MmDosingWarning {
   readonly code: MmDosingWarningCode;
@@ -80,19 +79,11 @@ export interface LinkedMmExtractionResult {
   readonly sourceModelLabel: string | null;
 }
 
-export interface MmTwoPointInput {
+export interface MmStandaloneBaseInput {
   readonly route: AdministrationRoute;
   readonly units: ProfileUnits;
   readonly bodyWeightKg?: number | null;
   readonly molecularWeightGPerMol?: number | null;
-  /** Prescribed daily dose 1 in display dose units per day (e.g., 300 mg/day). */
-  readonly dailyDose1Display: number | null;
-  /** Steady-state concentration 1 in display concentration units (e.g., 10 mg/L). */
-  readonly css1Display: number | null;
-  /** Prescribed daily dose 2 in display dose units per day (e.g., 400 mg/day). */
-  readonly dailyDose2Display: number | null;
-  /** Steady-state concentration 2 in display concentration units (e.g., 20 mg/L). */
-  readonly css2Display: number | null;
   /** Salt factor S in (0, 1]; defaults to 1. */
   readonly saltFactor?: number | null;
   /** Bioavailability F in (0, 1]; defaults to 1 (always 1 for IV). */
@@ -105,26 +96,23 @@ export interface MmTwoPointInput {
   readonly infusionDurationDisplay?: number | null;
 }
 
-export interface MmManualInput {
-  readonly route: AdministrationRoute;
-  readonly units: ProfileUnits;
-  readonly bodyWeightKg?: number | null;
-  readonly molecularWeightGPerMol?: number | null;
+export interface MmTwoPointInput extends MmStandaloneBaseInput {
+  /** Prescribed daily dose 1 in display dose units per day (e.g., 300 mg/day). */
+  readonly dailyDose1Display: number | null;
+  /** Steady-state concentration 1 in display concentration units (e.g., 10 mg/L). */
+  readonly css1Display: number | null;
+  /** Prescribed daily dose 2 in display dose units per day (e.g., 400 mg/day). */
+  readonly dailyDose2Display: number | null;
+  /** Steady-state concentration 2 in display concentration units (e.g., 20 mg/L). */
+  readonly css2Display: number | null;
+}
+
+export interface MmManualInput extends MmStandaloneBaseInput {
   readonly vmaxPeriod: MmVmaxInputPeriod;
   /** Vmax in display dose/day (when vmaxPeriod === 'day') or display vmax unit (when 'time-unit'). */
   readonly vmaxDisplay: number | null;
   /** Km in display concentration units. */
   readonly kmDisplay: number | null;
-  /** Optional volume of distribution Vd in display volume units. */
-  readonly vdDisplay?: number | null;
-  /** Salt factor S in (0, 1]; defaults to 1. */
-  readonly saltFactor?: number | null;
-  /** Bioavailability F in (0, 1]; defaults to 1 (always 1 for IV). */
-  readonly bioavailability?: number | null;
-  /** Optional absorption rate constant ka in display rate constant units. */
-  readonly kaDisplay?: number | null;
-  /** Optional intermittent IV infusion duration T_inf in display time units. */
-  readonly infusionDurationDisplay?: number | null;
 }
 
 export interface MmParameterResolutionResult {
@@ -229,7 +217,7 @@ export interface MmRegimenSimulationInput {
   readonly initialConcentrationBase?: number;
   /** Analytical t90% in hours (used to choose an informative simulation horizon). */
   readonly timeTo90SteadyStateHours?: number | null;
-  /** Optional explicit number of intervals (intermittent) or horizon hours (continuous). */
+  /** Optional explicit number of intermittent dosing intervals (ignored for continuous infusion). */
   readonly doseCount?: number;
   readonly targetOverlay: RegimenTargetOverlay;
 }

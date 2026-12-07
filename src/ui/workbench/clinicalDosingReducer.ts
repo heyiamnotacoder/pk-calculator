@@ -193,22 +193,26 @@ export function createInitialClinicalDosingState(): ClinicalDosingState {
   };
 }
 
+function resolveFormDisplayUnits(
+  units: ProfileUnits,
+  bodyWeightInput: string,
+): DerivedDisplayUnits {
+  const validWeight = parseOptionalPositiveNumber(bodyWeightInput);
+  return getDerivedDisplayUnits(units, {
+    bodyWeightKg: validWeight ?? 70,
+  });
+}
+
 /**
  * Shared display-unit resolver for standalone Clinical Dosing forms, reusing parseOptionalPositiveNumber
  * so invalid or negative body weight text never silently coerces into a negative weight.
  */
 export function getStandaloneDisplayUnits(state: ClinicalDosingState): DerivedDisplayUnits {
-  const validWeight = parseOptionalPositiveNumber(state.standaloneBodyWeightInput);
-  return getDerivedDisplayUnits(state.standaloneUnits, {
-    bodyWeightKg: validWeight ?? 70,
-  });
+  return resolveFormDisplayUnits(state.standaloneUnits, state.standaloneBodyWeightInput);
 }
 
 export function getMmStandaloneDisplayUnits(state: ClinicalDosingState): DerivedDisplayUnits {
-  const validWeight = parseOptionalPositiveNumber(state.mmBodyWeightInput);
-  return getDerivedDisplayUnits(state.mmUnits, {
-    bodyWeightKg: validWeight ?? 70,
-  });
+  return resolveFormDisplayUnits(state.mmUnits, state.mmBodyWeightInput);
 }
 
 export function clinicalDosingReducer(

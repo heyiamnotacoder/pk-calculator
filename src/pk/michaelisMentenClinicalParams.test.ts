@@ -139,7 +139,7 @@ describe('V1.8 Michaelis–Menten Clinical Parameters & 2-Point Estimator (Seam 
     expect(result.errors.some((e) => /dose-proportional|linear/i.test(e))).toBe(true);
   });
 
-  it('flags duplicate doses or duplicate steady-state concentrations cleanly', () => {
+  it('flags duplicate steady-state daily doses cleanly', () => {
     const sameDose = estimateMichaelisMentenTwoPoint({
       route: 'extravascular',
       units: STANDARD_UNITS,
@@ -150,7 +150,9 @@ describe('V1.8 Michaelis–Menten Clinical Parameters & 2-Point Estimator (Seam 
     });
     expect(sameDose.valid).toBe(false);
     expect(sameDose.errors.some((e) => /distinct/i.test(e))).toBe(true);
+  });
 
+  it('flags duplicate steady-state concentrations cleanly', () => {
     const sameCss = estimateMichaelisMentenTwoPoint({
       route: 'extravascular',
       units: STANDARD_UNITS,
@@ -177,7 +179,7 @@ describe('V1.8 Michaelis–Menten Clinical Parameters & 2-Point Estimator (Seam 
     expect(badSalt.errors.some((e) => /salt factor/i.test(e))).toBe(true);
   });
 
-  it('resolves manually entered (Vmax, Km, Vd) parameters in both per-day and per-time-unit Vmax modes', () => {
+  it('resolves manually entered (Vmax, Km, Vd) parameters when Vmax is given per day', () => {
     const perDay = resolveStandaloneManualMmParameters({
       route: 'extravascular',
       units: STANDARD_UNITS,
@@ -192,7 +194,9 @@ describe('V1.8 Michaelis–Menten Clinical Parameters & 2-Point Estimator (Seam 
     expect(perDay.params!.vmaxBase).toBeCloseTo(20, 8);
     expect(perDay.params!.kmBase).toBeCloseTo(4, 8);
     expect(perDay.params!.vdBase).toBeCloseTo(45, 8);
+  });
 
+  it('resolves manually entered (Vmax, Km, Vd) parameters when Vmax is given per display time unit', () => {
     const perHour = resolveStandaloneManualMmParameters({
       route: 'iv-bolus',
       units: STANDARD_UNITS,
@@ -216,7 +220,7 @@ describe('V1.8 Michaelis–Menten Clinical Parameters & 2-Point Estimator (Seam 
     const linked = extractLinkedMichaelisMentenParameters(profile, activeCandidate);
     expect(linked.status).toBe('ready');
     expect(linked.params).not.toBeNull();
-    expect(linked.params!.estimationMethod).toBe('linked-curve');
+    expect(linked.params!.estimationMethod).toBe('linked-profile');
     expect(linked.params!.vmaxBase).toBeCloseTo(80, 1);
     expect(linked.params!.kmBase).toBeCloseTo(4.0, 1);
     expect(linked.params!.vdBase!).toBeCloseTo(40, 1);

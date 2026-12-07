@@ -1,15 +1,17 @@
 import {
   estimateMichaelisMentenTwoPoint,
+  isPositiveFinite,
   resolveStandaloneManualMmParameters,
   resolveValidSaltFactor,
+  SALT_FACTOR_ERROR_MESSAGE,
   simulateMichaelisMentenRegimen,
   solveMichaelisMentenTargetDose,
   type DosingRegimenStyle,
   type DosingSourceKind,
-  type LinearRegimenSimulationResult,
   type LinkedMmExtractionResult,
   type MmParameterResolutionResult,
   type MmTargetDoseSolution,
+  type RegimenSimulationResult,
   type ResolvedMmPkParameters,
 } from '../../pk';
 import { type ClinicalDosingState } from './clinicalDosingReducer';
@@ -33,7 +35,7 @@ export interface ActiveMmClinicalDosingView {
   readonly linkedSaltError: string | null;
   readonly effectiveRegimenStyle: DosingRegimenStyle;
   readonly solution: MmTargetDoseSolution | null;
-  readonly simulation: LinearRegimenSimulationResult | null;
+  readonly simulation: RegimenSimulationResult | null;
 }
 
 export function selectActiveMmClinicalDosingView(
@@ -50,8 +52,7 @@ export function selectActiveMmClinicalDosingView(
   if (effectiveSource === 'linked') {
     if (linkedExtraction.params) {
       if (parsedSalt !== null && resolveValidSaltFactor(parsedSalt) === null) {
-        linkedSaltError =
-          'Salt factor S must be strictly greater than 0 and at most 1 (e.g., 0.92 for sodium phenytoin).';
+        linkedSaltError = SALT_FACTOR_ERROR_MESSAGE;
       } else {
         activeParams = {
           ...linkedExtraction.params,
@@ -98,7 +99,7 @@ export function selectActiveMmClinicalDosingView(
     : state.mmRegimenStyle;
 
   let solution: MmTargetDoseSolution | null = null;
-  let simulation: LinearRegimenSimulationResult | null = null;
+  let simulation: RegimenSimulationResult | null = null;
 
   if (activeParams) {
     solution = solveMichaelisMentenTargetDose(activeParams, {
@@ -112,12 +113,7 @@ export function selectActiveMmClinicalDosingView(
       includeLoadingDose: state.mmIncludeLoadingDose,
     });
 
-    if (
-      solution.status === 'ok' &&
-      solution.targetCss &&
-      activeParams.vdBase !== null &&
-      activeParams.vdBase > 0
-    ) {
+    if (solution.status === 'ok' && solution.targetCss && isPositiveFinite(activeParams.vdBase)) {
       const doseOrRateBase =
         solution.regimenStyle === 'continuous-infusion'
           ? solution.requiredPrescribedRate!.base

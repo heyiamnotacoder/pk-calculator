@@ -1,10 +1,11 @@
 import {
-  type LinearRegimenSimulationResult,
   type RegimenSimulationPoint,
+  type RegimenSimulationResult,
 } from './clinicalDosingTypes';
 import { isPositiveFinite } from './linearClinicalParams';
 import { type MmRegimenSimulationInput } from './michaelisMentenDosingTypes';
 import { computeMmTimeTo90SteadyStateHours } from './michaelisMentenSensitivity';
+import { makeRegimenPoint } from './regimenSimulation';
 import {
   advanceExtravascularMmInterval,
   advanceScalarInterval,
@@ -13,25 +14,9 @@ import {
 } from './rk4Solver';
 
 const DEFAULT_MIN_MM_DOSES = 7;
-const DEFAULT_MAX_MM_DOSES = 36;
+const DEFAULT_MAX_MM_DOSES = 90;
 const CONTINUOUS_INFUSION_SAMPLES = 140;
-const INTERMITTENT_SAMPLES_PER_DOSE = 20;
 const MAX_CONTINUOUS_HORIZON_HOURS = 2400; // 100 days
-
-function makePoint(
-  timeHours: number,
-  concBase: number,
-  fromBaseTime: (h: number) => number,
-  fromBaseConc: (c: number) => number,
-): RegimenSimulationPoint {
-  const safeBase = Number.isFinite(concBase) ? Math.max(0, concBase) : 0;
-  return {
-    timeHours,
-    timeDisplay: fromBaseTime(timeHours),
-    concentrationBase: safeBase,
-    concentrationDisplay: fromBaseConc(safeBase),
-  };
-}
 
 function advanceSampledScalarPhase(args: {
   readonly tAbsStart: number;
@@ -128,7 +113,7 @@ function resolveT90Hours(
  */
 export function simulateMichaelisMentenRegimen(
   input: MmRegimenSimulationInput,
-): LinearRegimenSimulationResult {
+): RegimenSimulationResult {
   const {
     params,
     regimenStyle,
@@ -216,7 +201,7 @@ export function simulateMichaelisMentenRegimen(
         });
         tCur = targetTime;
       }
-      points.push(makePoint(tCur, cCur, fromBaseTime, fromBaseConc));
+      points.push(makeRegimenPoint(tCur, cCur, fromBaseTime, fromBaseConc));
     }
 
     const ssDisplay = fromBaseConc(cSsExact ?? cCur);
@@ -254,6 +239,8 @@ export function simulateMichaelisMentenRegimen(
       ? Math.round(input.doseCount)
       : Math.max(DEFAULT_MIN_MM_DOSES, Math.min(DEFAULT_MAX_MM_DOSES, autoDoses));
 
+  const samplesPerDose = doseCount > 45 ? 10 : 20;
+
   const tInf =
     params.route === 'iv-infusion' &&
     isPositiveFinite(input.infusionDurationHours) &&
@@ -289,7 +276,7 @@ export function simulateMichaelisMentenRegimen(
 
     const recordSample = (tAbs: number, cVal: number, pushToPoints = true) => {
       if (pushToPoints) {
-        points.push(makePoint(tAbs, cVal, fromBaseTime, fromBaseConc));
+        points.push(makeRegimenPoint(tAbs, cVal, fromBaseTime, fromBaseConc));
       }
       if (k === 0 && cVal > firstDosePeakBase) {
         firstDosePeakBase = cVal;
@@ -300,8 +287,8 @@ export function simulateMichaelisMentenRegimen(
     };
 
     if (tInf !== null) {
-      const inSteps = Math.max(6, Math.round(INTERMITTENT_SAMPLES_PER_DOSE * 0.4));
-      const postSteps = Math.max(10, INTERMITTENT_SAMPLES_PER_DOSE - inSteps);
+      const inSteps = Math.max(4, Math.round(samplesPerDose * 0.4));
+      const postSteps = Math.max(6, samplesPerDose - inSteps);
       recordSample(tStart, cPre, k === 0);
       const cEndInf = advanceSampledScalarPhase({
         tAbsStart: tStart,
@@ -334,8 +321,8 @@ export function simulateMichaelisMentenRegimen(
       let tLocal = 0;
       const maxSegStep = Math.max(tau / 32, 1e-6);
       recordSample(tStart, state[1], k === 0);
-      for (let i = 1; i <= INTERMITTENT_SAMPLES_PER_DOSE; i += 1) {
-        const nextLocal = (i / INTERMITTENT_SAMPLES_PER_DOSE) * tau;
+      for (let i = 1; i <= samplesPerDose; i += 1) {
+        const nextLocal = (i / samplesPerDose) * tau;
         state = advanceExtravascularMmInterval({
           tStart: tLocal,
           tEnd: nextLocal,
@@ -356,7 +343,7 @@ export function simulateMichaelisMentenRegimen(
       cPre = state[1];
     } else {
       if (k === 0 && cInit > 0) {
-        points.push(makePoint(tStart, cPre, fromBaseTime, fromBaseConc));
+        points.push(makeRegimenPoint(tStart, cPre, fromBaseTime, fromBaseConc));
       }
       const cPost = cPre + (sf * doseMg) / vdBase;
       recordSample(tStart, cPost);
@@ -364,7 +351,7 @@ export function simulateMichaelisMentenRegimen(
         tAbsStart: tStart,
         localStart: 0,
         localEnd: tau,
-        steps: INTERMITTENT_SAMPLES_PER_DOSE,
+        steps: samplesPerDose,
         cInit: cPost,
         k0: 0,
         vm,
