@@ -23,7 +23,7 @@ describe('Observations Input Methods & Pill Switcher (Seam 2 — Real PK Engine)
       'SUBJ-B,8,8.0,4.0,',
     ].join('\n');
 
-    await selectObservationInputMode(user, /upload file/i);
+    await selectObservationInputMode(user, /upload csv\/tsv/i);
     const file = new File([multiSubjectCsv], 'multi-subject-study.csv', { type: 'text/csv' });
     const dropzone = screen.getByTestId('csv-dropzone');
     fireEvent.drop(dropzone, { dataTransfer: { files: [file] } });
@@ -53,7 +53,7 @@ describe('Observations Input Methods & Pill Switcher (Seam 2 — Real PK Engine)
     expect(concInputs[3]).toHaveValue('4.0');
 
     // Return to Upload File to unmap Subject ID column and upload another CSV
-    await selectObservationInputMode(user, /upload file/i);
+    await selectObservationInputMode(user, /upload csv\/tsv/i);
     await user.selectOptions(screen.getByLabelText(/subject id column/i), '');
     expect(screen.getByLabelText(/^subject id$/i)).toHaveValue('SUBJ-01');
 
@@ -151,8 +151,8 @@ describe('Observations Input Methods & Pill Switcher (Seam 2 — Real PK Engine)
       within(pane).queryByRole('group', { name: /textbook verification presets/i }),
     ).not.toBeInTheDocument();
 
-    // Switch to Upload File: only CSV dropzone visible
-    await user.click(within(modeGroup).getByRole('button', { name: /^upload file$/i }));
+    // Switch to Upload CSV/TSV: only CSV dropzone visible
+    await user.click(within(modeGroup).getByRole('button', { name: /^upload csv\/tsv$/i }));
     expect(within(pane).getByTestId('csv-dropzone')).toBeInTheDocument();
     expect(within(pane).queryByRole('table')).not.toBeInTheDocument();
     expect(within(pane).queryByLabelText(/paste spreadsheet data/i)).not.toBeInTheDocument();

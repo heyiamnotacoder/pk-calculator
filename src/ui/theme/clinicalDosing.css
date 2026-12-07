@@ -1,9 +1,25 @@
 /* Clinical Dosing (Linear & Michaelis–Menten Target-to-Dose) & Regimen Preview Plot */
 
+.pk-dosing-stage {
+  --pk-dosing-centered-max: 740px;
+}
+
 .pk-dosing-header-card {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  width: 100%;
+  max-width: var(--pk-dosing-centered-max);
+  margin-inline: auto;
+}
+
+.pk-dosing-header-card .pk-card-header {
+  margin-bottom: 0;
+}
+
+.pk-dosing-header-card .pk-card-header > div {
+  flex: 1 1 320px;
+  min-width: 0;
 }
 
 /* The mode tabs switch the whole stage below them, so they sit centred over it */
@@ -15,16 +31,19 @@
 
 /*
  * Centered-to-sideways progressive layout: when no dosing output is ready yet, track 1 (1fr) and
- * track 3 (minmax(0, 1fr)) share free space equally so the input column stays centered in track 2.
- * Once output is ready (.pk-dosing-layout-split), track 1 collapses to 0fr (animated in motion.css)
- * so the input column glides smoothly left while the results column mounts in track 3.
+ * track 3 (minmax(0, 1fr)) share free space equally so the input column stays centered in track 2
+ * at the same width as the mode header card above. Once output is ready (.pk-dosing-layout-split),
+ * track 1 collapses to 0fr and track 2 compacts to 440px (animated in motion.css) so the input
+ * column glides smoothly left while the results column mounts in track 3.
  */
 .pk-dosing-layout {
   display: grid;
-  grid-template-columns: 1fr minmax(350px, 440px) minmax(0, 1fr);
+  grid-template-columns: 1fr minmax(350px, var(--pk-dosing-centered-max)) minmax(0, 1fr);
   column-gap: 0;
   row-gap: 18px;
   align-items: start;
+  overflow-x: clip;
+  overflow-clip-margin: 8px;
 }
 
 .pk-dosing-layout-split {
@@ -51,7 +70,7 @@
   .pk-dosing-input-col {
     grid-column: 1;
     width: 100%;
-    max-width: 560px;
+    max-width: var(--pk-dosing-centered-max);
     justify-self: center;
   }
 

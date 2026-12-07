@@ -87,7 +87,8 @@ body,
   }
 }
 
-/* Clinical Dosing glides its input column from centered to left when results become ready */
+/* Input & Dose and Clinical Dosing glide their input column from centered to left when output is ready */
+.pk-input-layout,
 .pk-dosing-layout {
   transition: grid-template-columns var(--md-sys-motion-expressive-slow-spatial);
 }
@@ -100,6 +101,7 @@ body,
     md-rise var(--md-sys-motion-expressive-default-spatial) both;
 }
 
+.pk-input-preview-col,
 .pk-dosing-results-col {
   animation: md-fade-in var(--md-sys-motion-expressive-default-effects) both,
     md-slide-in-right var(--md-sys-motion-expressive-default-spatial) both;

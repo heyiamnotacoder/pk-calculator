@@ -151,8 +151,10 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
     const originalAucText = screen.getByTestId('nca-metric-aucInf').textContent;
     const originalClText = screen.getByTestId('comp-param-cl').textContent;
 
-    // Export deterministic JSON snapshot
-    await user.click(screen.getByRole('button', { name: /export json/i }));
+    // Export deterministic JSON snapshot via the clearly labeled top-bar button
+    const exportJsonBtn = screen.getByRole('button', { name: /export json/i });
+    expect(exportJsonBtn).toHaveTextContent(/^Export JSON$/);
+    await user.click(exportJsonBtn);
     expect(exportAdapter.downloads).toHaveLength(1);
     const snapshotPayload = exportAdapter.downloads[0]!;
     expect(snapshotPayload.filename).toMatch(/^pk-snapshot-PRESET-ORAL\.json$/);
@@ -162,8 +164,9 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
     await user.click(screen.getByRole('button', { name: /reset \/ new profile/i }));
     expect(screen.getByLabelText(/^dose$/i)).toHaveValue('');
 
-    // Re-import the exported JSON snapshot via the file input
+    // Re-import the exported JSON snapshot via the top-bar Import JSON control
     const fileInput = screen.getByLabelText(/import json snapshot/i);
+    expect(fileInput.closest('label')).toHaveTextContent(/^Import JSON$/);
     const snapshotFile = new File([snapshotJson], 'pk-snapshot-PRESET-ORAL.json', {
       type: 'application/json',
     });
