@@ -53,6 +53,20 @@ export interface ResidualPoint {
   readonly weightedResidualDisplay: number;
 }
 
+export function percentPredictionError(
+  point: Pick<ResidualPoint, 'observedBase' | 'predictedBase'>,
+): number | null {
+  if (
+    !Number.isFinite(point.observedBase) ||
+    !Number.isFinite(point.predictedBase) ||
+    point.predictedBase <= 0
+  ) {
+    return null;
+  }
+  const errorPct = ((point.observedBase - point.predictedBase) / point.predictedBase) * 100;
+  return Number.isFinite(errorPct) ? errorPct : null;
+}
+
 export interface RunsTestResult {
   readonly status: 'pass' | 'systematic-bias' | 'noiseless' | 'insufficient';
   readonly runs: number;

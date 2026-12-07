@@ -31,7 +31,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
 
     // Export Residual Diagnostics subplot as SVG and PNG
     const residualTimeFigure = screen.getByRole('figure', {
-      name: /weighted residuals vs\. time/i,
+      name: /% prediction error vs\. time/i,
     });
     await user.click(within(residualTimeFigure).getByRole('button', { name: /export .* as svg/i }));
     await user.click(within(residualTimeFigure).getByRole('button', { name: /export .* as png/i }));

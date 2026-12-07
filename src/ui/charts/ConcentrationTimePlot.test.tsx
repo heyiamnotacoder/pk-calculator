@@ -173,4 +173,34 @@ describe('ConcentrationTimePlot (D3/SVG Linear & Semi-Log)', () => {
     fireEvent.keyDown(screen.getByTestId(`obs-point-active-${terminalId}`), { key: 'Enter' });
     expect(onClickObservation).toHaveBeenCalledWith(terminalId);
   });
+
+  it('shows the Terminal Phase window label on both Linear and Semi-Log plots for auto and manual modes', () => {
+    const profile = loadPresetProfile('2comp-iv-bolus');
+    const nca = computeNca(profile);
+    const [tStart, tEnd] = nca.terminalPhase.timeRangeDisplay!;
+    const expectedAuto = `${nca.terminalPhase.pointCount} pts, ${tStart}–${tEnd} h, auto`;
+
+    const { rerender } = render(
+      <ConcentrationTimePlot
+        profile={profile}
+        scale="linear"
+        terminalPhase={nca.terminalPhase}
+      />,
+    );
+    expect(screen.getByTestId('terminal-window-label')).toHaveTextContent(expectedAuto);
+
+    rerender(
+      <ConcentrationTimePlot
+        profile={profile}
+        scale="semi-log"
+        terminalPhase={{ ...nca.terminalPhase, mode: 'manual' }}
+      />,
+    );
+    expect(screen.getByTestId('terminal-window-label')).toHaveTextContent(
+      `${nca.terminalPhase.pointCount} pts, ${tStart}–${tEnd} h, manual`,
+    );
+
+    rerender(<ConcentrationTimePlot profile={profile} scale="semi-log" terminalPhase={null} />);
+    expect(screen.queryByTestId('terminal-window-label')).not.toBeInTheDocument();
+  });
 });

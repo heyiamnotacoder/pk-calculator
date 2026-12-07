@@ -15,11 +15,17 @@ describe('V1.4 Two-Stage Linear Compartmental Modeling, Feathering & Residuals (
     await user.click(within(presetGroup).getByRole('button', { name: /2-comp iv bolus/i }));
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
-    // Both Linear & Semi-Log plots render the fitted curve overlay
+    // Both Linear & Semi-Log plots render the fitted curve overlay and Terminal Phase window label
     const linearPlot = screen.getByRole('figure', { name: /linear concentration–time plot/i });
     const semiLogPlot = screen.getByRole('figure', { name: /semi-log concentration–time plot/i });
     expect(within(linearPlot).getByTestId('fitted-curve-line')).toBeInTheDocument();
     expect(within(semiLogPlot).getByTestId('fitted-curve-line')).toBeInTheDocument();
+    expect(within(linearPlot).getByTestId('terminal-window-label')).toHaveTextContent(
+      /\d+ pts, .+ h, auto/,
+    );
+    expect(within(semiLogPlot).getByTestId('terminal-window-label')).toHaveTextContent(
+      /\d+ pts, .+ h, auto/,
+    );
 
     // Model Identification table recommends 2-Compartment Linear (IV Bolus)
     const modelTable = screen.getByRole('table', { name: /model identification comparison/i });
@@ -27,16 +33,25 @@ describe('V1.4 Two-Stage Linear Compartmental Modeling, Feathering & Residuals (
     expect(twoCompRow).toHaveTextContent(/recommended/i);
     expect(twoCompRow).toHaveTextContent(/active/i);
 
-    // Weighted residual subplot displays both Residuals vs. Time and Residuals vs. Predicted Concentration
+    // Residual Diagnostics displays % Prediction Error vs. Time and vs. Predicted Concentration
     const residualPanel = screen.getByTestId('residual-diagnostics-panel');
-    expect(
-      within(residualPanel).getByRole('figure', { name: /weighted residuals vs\. time/i }),
-    ).toBeInTheDocument();
-    expect(
-      within(residualPanel).getByRole('figure', {
-        name: /weighted residuals vs\. predicted concentration/i,
-      }),
-    ).toBeInTheDocument();
+    const errorTimeFigure = within(residualPanel).getByRole('figure', {
+      name: /% prediction error vs\. time/i,
+    });
+    const errorPredFigure = within(residualPanel).getByRole('figure', {
+      name: /% prediction error vs\. predicted concentration/i,
+    });
+    expect(errorTimeFigure).toBeInTheDocument();
+    expect(errorPredFigure).toBeInTheDocument();
+
+    for (const fig of [errorTimeFigure, errorPredFigure]) {
+      expect(within(fig).getByText('+20%')).toBeInTheDocument();
+      expect(within(fig).getByText('−20%')).toBeInTheDocument();
+    }
+    const timeDots = within(errorTimeFigure).getAllByTestId(/^residual-point-time-/);
+    const timeLabels = within(errorTimeFigure).getAllByTestId(/^residual-label-time-/);
+    expect(timeLabels).toHaveLength(timeDots.length);
+    expect(timeDots.length).toBeGreaterThan(0);
 
     // Complete 2-comp parameters displayed with explicit units
     const paramsPanel = screen.getByTestId('compartmental-parameters-panel');

@@ -47,6 +47,8 @@ describe('plotExport (Seam 1 — Standalone Vector SVG & High-DPI PNG)', () => {
     expect(result.markup).toContain('data-export-background="true"');
     expect(result.markup).not.toContain('var(--');
     expect(result.markup).toContain('#6750a4');
+    expect(result.markup).toContain('.pk-plot-terminal-label');
+    expect(result.markup).toContain('.pk-residual-point-label');
   });
 
   it('strips transient hover crosshairs and interactive hit-test rectangles from exported SVG markup', () => {
