@@ -31,7 +31,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
 
     // Export Residual Diagnostics subplot as SVG and PNG
     const residualTimeFigure = screen.getByRole('figure', {
-      name: /weighted residuals vs\. time/i,
+      name: /% prediction error vs\. time/i,
     });
     await user.click(within(residualTimeFigure).getByRole('button', { name: /export .* as svg/i }));
     await user.click(within(residualTimeFigure).getByRole('button', { name: /export .* as png/i }));
@@ -65,6 +65,12 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
       expect(svgItem.content as string).toContain('xmlns="http://www.w3.org/2000/svg"');
       expect(svgItem.content as string).not.toContain('var(--');
     }
+
+    // Exported Linear and Semi-Log SVGs preserve the Terminal Phase window label
+    const exportedLinearSvg = svgDownloads.find((d) => d.filename.includes('linear'))!.content as string;
+    const exportedSemiLogSvg = svgDownloads.find((d) => d.filename.includes('semi-log'))!.content as string;
+    expect(exportedLinearSvg).toMatch(/\d+ pts, .+ h, auto/);
+    expect(exportedSemiLogSvg).toMatch(/\d+ pts, .+ h, auto/);
 
     // All PNG exports requested 3x high-DPI scaling
     expect(exportAdapter.pngRenderCalls.every((call) => call.scale === 3)).toBe(true);
@@ -184,12 +190,20 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
 
     const report = screen.getByTestId('printable-report');
     expect(report).toBeInTheDocument();
-    expect(
-      within(report).getByRole('figure', { name: /linear concentration–time plot/i }),
-    ).toBeInTheDocument();
-    expect(
-      within(report).getByRole('figure', { name: /semi-log concentration–time plot/i }),
-    ).toBeInTheDocument();
+    const reportLinear = within(report).getByRole('figure', {
+      name: /linear concentration–time plot/i,
+    });
+    const reportSemiLog = within(report).getByRole('figure', {
+      name: /semi-log concentration–time plot/i,
+    });
+    expect(reportLinear).toBeInTheDocument();
+    expect(reportSemiLog).toBeInTheDocument();
+    expect(within(reportLinear).getByTestId('terminal-window-label')).toHaveTextContent(
+      /\d+ pts, .+ h, auto/,
+    );
+    expect(within(reportSemiLog).getByTestId('terminal-window-label')).toHaveTextContent(
+      /\d+ pts, .+ h, auto/,
+    );
     expect(within(report).getByTestId('residual-diagnostics-panel')).toBeInTheDocument();
     const reportNca = within(report).getByTestId('nca-metrics-panel');
     expect(reportNca).toBeInTheDocument();

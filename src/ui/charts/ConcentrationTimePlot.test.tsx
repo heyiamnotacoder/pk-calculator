@@ -173,4 +173,46 @@ describe('ConcentrationTimePlot (D3/SVG Linear & Semi-Log)', () => {
     fireEvent.keyDown(screen.getByTestId(`obs-point-active-${terminalId}`), { key: 'Enter' });
     expect(onClickObservation).toHaveBeenCalledWith(terminalId);
   });
+
+  it('shows the auto Terminal Phase window label on the Linear plot', () => {
+    const profile = loadPresetProfile('2comp-iv-bolus');
+    const nca = computeNca(profile);
+    const [tStart, tEnd] = nca.terminalPhase.timeRangeDisplay!;
+
+    render(
+      <ConcentrationTimePlot
+        profile={profile}
+        scale="linear"
+        terminalPhase={nca.terminalPhase}
+      />,
+    );
+
+    expect(screen.getByTestId('terminal-window-label')).toHaveTextContent(
+      `${nca.terminalPhase.pointCount} pts, ${tStart}–${tEnd} h, auto`,
+    );
+  });
+
+  it('shows the manual Terminal Phase window label on the Semi-Log plot', () => {
+    const profile = loadPresetProfile('2comp-iv-bolus');
+    const nca = computeNca(profile);
+    const [tStart, tEnd] = nca.terminalPhase.timeRangeDisplay!;
+
+    render(
+      <ConcentrationTimePlot
+        profile={profile}
+        scale="semi-log"
+        terminalPhase={{ ...nca.terminalPhase, mode: 'manual' }}
+      />,
+    );
+
+    expect(screen.getByTestId('terminal-window-label')).toHaveTextContent(
+      `${nca.terminalPhase.pointCount} pts, ${tStart}–${tEnd} h, manual`,
+    );
+  });
+
+  it('omits the Terminal Phase window label when no Terminal Phase is provided', () => {
+    const profile = loadPresetProfile('2comp-iv-bolus');
+    render(<ConcentrationTimePlot profile={profile} scale="semi-log" terminalPhase={null} />);
+    expect(screen.queryByTestId('terminal-window-label')).not.toBeInTheDocument();
+  });
 });

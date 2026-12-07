@@ -3,7 +3,7 @@ import { scaleLinear } from 'd3-scale';
 import { useId, useMemo, useRef, useState } from 'react';
 import { sanitizeFilenamePart } from '../../export';
 import {
-  getWeightedResidualUnitLabel,
+  percentPredictionError,
   type ModelCandidateResult,
   type ProfileUnits,
   type ResidualPoint,
@@ -13,6 +13,12 @@ import { formatNumericValue } from '../format';
 import { WEIGHTING_SCHEME_LABELS } from '../workbench/modelingLabels';
 import { PlotExportActions } from './PlotExportActions';
 import { formatScientificTick } from './plotScales';
+import {
+  formatPercentErrorLabel,
+  formatPercentErrorTick,
+  percentErrorAxisLimit,
+  percentErrorAxisTicks,
+} from './residualAxis';
 
 export interface ResidualDiagnosticsPlotProps {
   readonly candidate: ModelCandidateResult;
@@ -20,16 +26,25 @@ export interface ResidualDiagnosticsPlotProps {
   readonly units: ProfileUnits;
 }
 
-const RESIDUAL_MARGIN = { top: 16, right: 20, bottom: 44, left: 62 } as const;
+const RESIDUAL_MARGIN = { top: 22, right: 28, bottom: 44, left: 66 } as const;
 const SUBPLOT_WIDTH = 460;
-const SUBPLOT_HEIGHT = 220;
+const SUBPLOT_HEIGHT = 224;
+
+interface PlottedPercentErrorPoint {
+  readonly residual: ResidualPoint;
+  readonly pctError: number;
+  readonly cx: number;
+  readonly cy: number;
+  readonly label: string;
+  readonly labelY: number;
+  readonly labelAnchor: 'start' | 'middle' | 'end';
+}
 
 interface SingleResidualChartProps {
   readonly mode: 'time' | 'predicted';
   readonly modelId: string;
   readonly residuals: readonly ResidualPoint[];
   readonly xAxisLabel: string;
-  readonly yUnitLabel: string;
   readonly title: string;
   readonly units: ProfileUnits;
 }
@@ -39,11 +54,10 @@ function SingleResidualChart({
   modelId,
   residuals,
   xAxisLabel,
-  yUnitLabel,
   title,
   units,
 }: SingleResidualChartProps) {
-  const [hovered, setHovered] = useState<ResidualPoint | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const tooltipId = useId();
 
@@ -51,21 +65,40 @@ function SingleResidualChart({
   const innerHeight = SUBPLOT_HEIGHT - RESIDUAL_MARGIN.top - RESIDUAL_MARGIN.bottom;
 
   const { xScale, yScale, xTicks, yTicks, zeroY, points } = useMemo(() => {
-    const xValues = residuals.map((r) => (mode === 'time' ? r.timeDisplay : r.predictedDisplay));
+    const validEntries: Array<{ readonly residual: ResidualPoint; readonly pctError: number }> = [];
+    for (const residual of residuals) {
+      const pctError = percentPredictionError(residual);
+      if (pctError !== null) {
+        validEntries.push({ residual, pctError });
+      }
+    }
+
+    const xValues = validEntries.map(({ residual }) =>
+      mode === 'time' ? residual.timeDisplay : residual.predictedDisplay,
+    );
     const maxX = max(xValues) ?? 1;
     const xUpper = maxX > 0 ? maxX * 1.06 : 1;
     const xS = scaleLinear().domain([0, xUpper]).range([0, innerWidth]).nice(5);
 
-    const maxAbsY = max(residuals, (r) => Math.abs(r.weightedResidualDisplay)) ?? 0;
-    const yLimit = maxAbsY > 1e-12 ? maxAbsY * 1.2 : 1e-3;
-    const yS = scaleLinear().domain([-yLimit, yLimit]).range([innerHeight, 0]).nice(4);
+    const yLimit = percentErrorAxisLimit(validEntries.map((entry) => entry.pctError));
+    const yS = scaleLinear().domain([-yLimit, yLimit]).range([innerHeight, 0]);
+    const ticks = percentErrorAxisTicks(yLimit);
 
-    const pts = residuals.map((r) => {
-      const xVal = mode === 'time' ? r.timeDisplay : r.predictedDisplay;
+    const pts: PlottedPercentErrorPoint[] = validEntries.map(({ residual, pctError }) => {
+      const xVal = mode === 'time' ? residual.timeDisplay : residual.predictedDisplay;
+      const cx = xS(xVal);
+      const cy = yS(pctError);
+      const labelAnchor = cx < 28 ? 'start' : cx > innerWidth - 28 ? 'end' : 'middle';
+      const belowY = cy + 14;
+      const labelY = pctError >= 0 || belowY > innerHeight - 2 ? cy - 9 : belowY;
       return {
-        residual: r,
-        cx: xS(xVal),
-        cy: yS(r.weightedResidualDisplay),
+        residual,
+        pctError,
+        cx,
+        cy,
+        label: formatPercentErrorLabel(pctError),
+        labelY,
+        labelAnchor,
       };
     });
 
@@ -73,14 +106,14 @@ function SingleResidualChart({
       xScale: xS,
       yScale: yS,
       xTicks: xS.ticks(5),
-      yTicks: yS.ticks(4),
+      yTicks: ticks,
       zeroY: yS(0),
       points: pts,
     };
   }, [residuals, mode, innerWidth, innerHeight]);
 
-  const hoveredPoint = hovered
-    ? points.find((pt) => pt.residual.observationId === hovered.observationId) ?? null
+  const hoveredPoint = hoveredId
+    ? points.find((pt) => pt.residual.observationId === hoveredId) ?? null
     : null;
 
   const tooltipPosition = hoveredPoint
@@ -177,7 +210,7 @@ function SingleResidualChart({
               <g key={`ryt-${tick}`} transform={`translate(0, ${yScale(tick)})`}>
                 <line className="pk-plot-tick" x2={-4} />
                 <text className="pk-plot-tick-label" x={-8} dy="0.32em" textAnchor="end">
-                  {formatScientificTick(tick)}
+                  {formatPercentErrorTick(tick)}
                 </text>
               </g>
             ))}
@@ -192,15 +225,15 @@ function SingleResidualChart({
             </text>
             <text
               className="pk-plot-axis-label"
-              transform={`translate(${-46}, ${innerHeight / 2}) rotate(-90)`}
+              transform={`translate(${-50}, ${innerHeight / 2}) rotate(-90)`}
               textAnchor="middle"
             >
-              Weighted Residual ({yUnitLabel})
+              Prediction Error (%)
             </text>
 
-            {points.map(({ residual, cx, cy }) => {
-              const isHovered = hovered?.observationId === residual.observationId;
-              const isPositive = residual.weightedResidualDisplay >= 0;
+            {points.map(({ residual, pctError, cx, cy, label, labelY, labelAnchor }) => {
+              const isHovered = hoveredId === residual.observationId;
+              const isPositive = pctError >= 0;
               return (
                 <g
                   key={residual.observationId}
@@ -208,11 +241,11 @@ function SingleResidualChart({
                   className="pk-residual-point-group"
                   tabIndex={0}
                   aria-describedby={isHovered ? tooltipId : undefined}
-                  aria-label={`Weighted residual at t=${formatNumericValue(residual.timeDisplay)} ${units.time}: ${formatNumericValue(residual.weightedResidualDisplay)} ${yUnitLabel}`}
-                  onMouseEnter={() => setHovered(residual)}
-                  onMouseLeave={() => setHovered(null)}
-                  onFocus={() => setHovered(residual)}
-                  onBlur={() => setHovered(null)}
+                  aria-label={`Prediction error at t=${formatNumericValue(residual.timeDisplay)} ${units.time}: ${label}`}
+                  onMouseEnter={() => setHoveredId(residual.observationId)}
+                  onMouseLeave={() => setHoveredId(null)}
+                  onFocus={() => setHoveredId(residual.observationId)}
+                  onBlur={() => setHoveredId(null)}
                 >
                   <line
                     className="pk-residual-stem"
@@ -231,13 +264,27 @@ function SingleResidualChart({
                         : 'pk-residual-dot pk-residual-dot-neg'
                     }
                   />
+                  <text
+                    data-testid={`residual-label-${mode}-${residual.observationId}`}
+                    className={
+                      isPositive
+                        ? 'pk-residual-point-label pk-residual-point-label-pos'
+                        : 'pk-residual-point-label pk-residual-point-label-neg'
+                    }
+                    x={cx}
+                    y={labelY}
+                    textAnchor={labelAnchor}
+                    pointerEvents="none"
+                  >
+                    {label}
+                  </text>
                 </g>
               );
             })}
           </g>
         </svg>
 
-        {hovered && tooltipPosition && (
+        {hoveredPoint && tooltipPosition && (
           <div
             id={tooltipId}
             className="pk-plot-tooltip"
@@ -251,21 +298,18 @@ function SingleResidualChart({
             <div className="pk-plot-tooltip-row">
               <span>Time:</span>{' '}
               <strong>
-                {formatNumericValue(hovered.timeDisplay)} {units.time}
+                {formatNumericValue(hoveredPoint.residual.timeDisplay)} {units.time}
               </strong>
             </div>
             <div className="pk-plot-tooltip-row">
               <span>Observed / Pred:</span>{' '}
               <strong>
-                {formatNumericValue(hovered.observedDisplay)} /{' '}
-                {formatNumericValue(hovered.predictedDisplay)} {units.concentration}
+                {formatNumericValue(hoveredPoint.residual.observedDisplay)} /{' '}
+                {formatNumericValue(hoveredPoint.residual.predictedDisplay)} {units.concentration}
               </strong>
             </div>
             <div className="pk-plot-tooltip-row">
-              <span>Weighted Residual:</span>{' '}
-              <strong>
-                {formatNumericValue(hovered.weightedResidualDisplay)} {yUnitLabel}
-              </strong>
+              <span>Prediction Error:</span> <strong>{hoveredPoint.label}</strong>
             </div>
           </div>
         )}
@@ -283,7 +327,6 @@ export function ResidualDiagnosticsPlot({
     return null;
   }
 
-  const yUnitLabel = getWeightedResidualUnitLabel(weightingScheme, units.concentration);
   const runs = candidate.runsTest;
   const runsBadgeClass =
     runs?.status === 'systematic-bias'
@@ -293,15 +336,15 @@ export function ResidualDiagnosticsPlot({
   return (
     <section
       className="md-surface-card"
-      aria-label="Weighted Residual Diagnostics"
+      aria-label="Residual Diagnostics"
       data-testid="residual-diagnostics-panel"
     >
       <div className="pk-card-header">
         <div>
-          <h3 className="pk-card-title">Weighted Residual Diagnostics</h3>
+          <h3 className="pk-card-title">Residual Diagnostics</h3>
           <p className="pk-card-description">
             {candidate.label} · Weighting Scheme: {WEIGHTING_SCHEME_LABELS[weightingScheme]} ·{' '}
-            {runs?.message ?? 'Inspecting weighted residuals around zero.'}
+            {runs?.message ?? 'Inspecting % prediction error around zero.'}
           </p>
         </div>
         {runs && (
@@ -323,8 +366,7 @@ export function ResidualDiagnosticsPlot({
           modelId={candidate.modelId}
           residuals={candidate.residuals}
           xAxisLabel={`Time (${units.time})`}
-          yUnitLabel={yUnitLabel}
-          title="Weighted Residuals vs. Time"
+          title="% Prediction Error vs. Time"
           units={units}
         />
         <SingleResidualChart
@@ -332,8 +374,7 @@ export function ResidualDiagnosticsPlot({
           modelId={candidate.modelId}
           residuals={candidate.residuals}
           xAxisLabel={`Predicted Concentration (${units.concentration})`}
-          yUnitLabel={yUnitLabel}
-          title="Weighted Residuals vs. Predicted Concentration"
+          title="% Prediction Error vs. Predicted Concentration"
           units={units}
         />
       </div>

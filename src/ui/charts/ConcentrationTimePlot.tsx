@@ -6,12 +6,14 @@ import {
   type ConcentrationTimeProfile,
   type TerminalPhaseResult,
 } from '../../pk';
+import { PlotCurveOverlays } from './PlotCurveOverlays';
 import { PlotExportActions } from './PlotExportActions';
 import { PlotMarkers } from './PlotMarkers';
 import { PlotLegend, PlotTooltip } from './PlotOverlayChrome';
 import {
   computePlotGeometry,
   formatScientificTick,
+  formatTerminalWindow,
   getObservationClickHint,
   type PlottedObservation,
   type PlotInteractionMode,
@@ -72,12 +74,15 @@ export function ConcentrationTimePlot({
     xTicks,
     yMajorTicks,
     yMinorTicks,
-    activeLinePath,
-    terminalLinePath,
     modelOverlayGeometry,
     points,
   } = geometry;
   const { margin, innerWidth, innerHeight } = dimensions;
+  const terminalWindowText = formatTerminalWindow(terminalPhase, profile.units.time);
+  const terminalLabel =
+    geometry.terminalLabelAnchor && terminalWindowText
+      ? { anchor: geometry.terminalLabelAnchor, text: terminalWindowText }
+      : null;
 
   const isSemiLog = scale === 'semi-log';
   const plotTitle = isSemiLog
@@ -313,96 +318,14 @@ export function ConcentrationTimePlot({
               </text>
             )}
 
-            {linearAreaPath && (
-              <path
-                className="pk-plot-area-fill"
-                d={linearAreaPath}
-                fill={`url(#${areaGradId})`}
-                pointerEvents="none"
-              />
-            )}
-
-            {activeLinePath && (
-              <path
-                className={
-                  modelOverlayGeometry.fittedCurvePath
-                    ? 'pk-plot-line pk-plot-line-observed-muted'
-                    : isSemiLog
-                      ? 'pk-plot-line pk-plot-line-semilog'
-                      : 'pk-plot-line'
-                }
-                d={activeLinePath}
-                fill="none"
-              />
-            )}
-
-            {terminalLinePath && !modelOverlayGeometry.featheringTerminalPath && (
-              <g clipPath={`url(#${clipId})`}>
-                <path
-                  data-testid="terminal-regression-line"
-                  className="pk-plot-terminal-line"
-                  d={terminalLinePath}
-                  fill="none"
-                />
-              </g>
-            )}
-
-            {modelOverlayGeometry.featheringTerminalPath && (
-              <g clipPath={`url(#${clipId})`}>
-                <path
-                  data-testid="feathering-terminal-line"
-                  className="pk-plot-feathering-terminal"
-                  d={modelOverlayGeometry.featheringTerminalPath}
-                  fill="none"
-                />
-              </g>
-            )}
-
-            {modelOverlayGeometry.featheringDistributionPath && (
-              <g clipPath={`url(#${clipId})`}>
-                <path
-                  data-testid="feathering-distribution-line"
-                  className="pk-plot-feathering-distribution"
-                  d={modelOverlayGeometry.featheringDistributionPath}
-                  fill="none"
-                />
-              </g>
-            )}
-
-            {modelOverlayGeometry.featheringAbsorptionPath && (
-              <g clipPath={`url(#${clipId})`}>
-                <path
-                  data-testid="feathering-absorption-line"
-                  className="pk-plot-feathering-absorption"
-                  d={modelOverlayGeometry.featheringAbsorptionPath}
-                  fill="none"
-                />
-              </g>
-            )}
-
-            {modelOverlayGeometry.featheringPeeledPoints.length > 0 && (
-              <g clipPath={`url(#${clipId})`}>
-                {modelOverlayGeometry.featheringPeeledPoints.map((pt) => (
-                  <polygon
-                    key={`peeled-${pt.observationId}`}
-                    data-testid={`feathering-peeled-point-${pt.observationId}`}
-                    className="pk-plot-peeled-point"
-                    points={`${pt.cx},${pt.cy - 4.5} ${pt.cx + 4.5},${pt.cy} ${pt.cx},${pt.cy + 4.5} ${pt.cx - 4.5},${pt.cy}`}
-                  />
-                ))}
-              </g>
-            )}
-
-            {modelOverlayGeometry.fittedCurvePath && (
-              <g clipPath={`url(#${clipId})`}>
-                <path
-                  data-testid="fitted-curve-line"
-                  className="pk-plot-fitted-curve"
-                  d={modelOverlayGeometry.fittedCurvePath}
-                  fill="none"
-                />
-              </g>
-            )}
+            <PlotCurveOverlays
+              clipId={clipId}
+              areaGradId={areaGradId}
+              isSemiLog={isSemiLog}
+              linearAreaPath={linearAreaPath}
+              geometry={geometry}
+              terminalLabel={terminalLabel}
+            />
 
             <PlotMarkers
               points={points}

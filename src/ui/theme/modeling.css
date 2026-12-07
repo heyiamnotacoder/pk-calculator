@@ -178,6 +178,26 @@
   fill: var(--pk-plot-terminal);
 }
 
+.pk-residual-point-label {
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--md-sys-color-surface-container-low);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.pk-residual-point-label-pos {
+  fill: var(--pk-plot-linear);
+}
+
+.pk-residual-point-label-neg {
+  fill: var(--pk-plot-terminal);
+}
+
 /* Model Identification & Compartmental Parameters Tables */
 .pk-model-row-active {
   background-color: color-mix(in srgb, var(--pk-kinetic) 9%, transparent);

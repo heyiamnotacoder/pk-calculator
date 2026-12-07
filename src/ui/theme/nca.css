@@ -8,6 +8,19 @@
   pointer-events: none;
 }
 
+.pk-plot-terminal-label {
+  fill: var(--pk-plot-terminal);
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--md-sys-color-surface-container-low);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
 .pk-plot-point-terminal {
   fill: var(--pk-plot-terminal);
 }

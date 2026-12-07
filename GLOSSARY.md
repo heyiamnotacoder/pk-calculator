@@ -52,6 +52,10 @@ _Avoid_: curve peeling, back-projection, stripping
 The variance weight applied to each Observation during nonlinear least-squares regression: Uniform ($1$), Inverse ($1/C$), or Inverse-Squared ($1/C^2$, default).
 _Avoid_: error model, scaling factor
 
+**Percent Prediction Error**:
+The signed relative difference between an observed concentration and a Structural Model's predicted concentration in base units, expressed as a percentage: $(\text{Observed} - \text{Predicted}) / \text{Predicted} \times 100$ (undefined when $\text{Predicted} \le 0$). Plotted in Residual Diagnostics against time and predicted concentration.
+_Avoid_: %PE, relative residual, error %
+
 **Non-Linear Elimination**:
 Capacity-limited (Michaelis–Menten) drug elimination parameterized by $V_{\max}$ and $K_m$, where clearance decreases as concentration increases and the semi-log curve bows convexly.
 _Avoid_: zero-order kinetics, saturation kinetics
