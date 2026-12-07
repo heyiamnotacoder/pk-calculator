@@ -59,6 +59,12 @@ export const STRUCTURAL_MODEL_IDS = [
 ] as const;
 export type StructuralModelId = (typeof STRUCTURAL_MODEL_IDS)[number];
 
+export function isStructuralModelId(value: unknown): value is StructuralModelId {
+  return (
+    typeof value === 'string' && (STRUCTURAL_MODEL_IDS as readonly string[]).includes(value)
+  );
+}
+
 export type BlqObservationPosition =
   | 'leading'
   | 'embedded-pre-tmax'

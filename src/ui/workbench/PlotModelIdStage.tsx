@@ -32,6 +32,24 @@ export interface ModelingViewContext {
   readonly postPlotInputs: PostPlotControlInputs;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
+export function buildModelingPlotOverlay(
+  modelingContext: Pick<
+    ModelingViewContext,
+    'modeling' | 'activeCandidate' | 'showFeatheringOverlay'
+  >,
+): PlotModelOverlay | null {
+  const { modeling, activeCandidate, showFeatheringOverlay } = modelingContext;
+  if (!modeling) {
+    return null;
+  }
+  return {
+    activeCandidate,
+    feathering: selectActiveFeathering(modeling, activeCandidate),
+    showFeathering: showFeatheringOverlay,
+  };
+}
+
 export interface PlotModelIdStageProps {
   readonly profile: ConcentrationTimeProfile;
   readonly gate: ProfileGateResult;
@@ -53,21 +71,10 @@ export function PlotModelIdStage({
   const { modeling, activeCandidate, modelOverride, showFeatheringOverlay, postPlotInputs } =
     modelingContext;
 
-  const activeFeathering = useMemo(
-    () => selectActiveFeathering(modeling, activeCandidate),
-    [modeling, activeCandidate],
+  const modelOverlay = useMemo<PlotModelOverlay | null>(
+    () => buildModelingPlotOverlay({ modeling, activeCandidate, showFeatheringOverlay }),
+    [modeling, activeCandidate, showFeatheringOverlay],
   );
-
-  const modelOverlay = useMemo<PlotModelOverlay | null>(() => {
-    if (!modeling) {
-      return null;
-    }
-    return {
-      activeCandidate,
-      feathering: activeFeathering,
-      showFeathering: showFeatheringOverlay,
-    };
-  }, [modeling, activeCandidate, activeFeathering, showFeatheringOverlay]);
 
   const hasExcludedObservations = profile.observations.some((obs) => obs.flags.excluded);
 

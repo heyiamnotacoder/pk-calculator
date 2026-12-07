@@ -1,4 +1,5 @@
 import { useId, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react';
+import { readBrowserFileAsText } from '../fileReader';
 import {
   type ParsedTabularData,
   type SubjectOption,
@@ -67,18 +68,6 @@ const DELIMITER_LABELS: Readonly<Record<ParsedTabularData['delimiter'], string>>
   ';': 'Semicolon-delimited',
 };
 
-function readFileAsText(file: File): Promise<string> {
-  if (typeof file.text === 'function') {
-    return file.text();
-  }
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-    reader.onerror = () => reject(reader.error ?? new Error('Unable to read uploaded file.'));
-    reader.readAsText(file);
-  });
-}
-
 function parseColumnIndex(value: string): number | null {
   if (value === '') {
     return null;
@@ -108,7 +97,7 @@ export function TabularImportPanel({ controller }: TabularImportPanelProps) {
     }
     try {
       setUploadError(null);
-      const text = await readFileAsText(file);
+      const text = await readBrowserFileAsText(file);
       onImportRawText(text, file.name);
     } catch {
       setUploadError(`Could not read "${file.name}".`);

@@ -1,0 +1,264 @@
+/* V1.10 Exports, Snapshot Banners & Print / Save-as-PDF Stylesheet */
+
+.pk-plot-header-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pk-plot-export-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pk-plot-export-btn {
+  padding: 2px 8px;
+  min-height: 24px;
+  border-radius: var(--md-sys-shape-corner-full);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface-variant);
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.pk-plot-export-btn:hover:not(:disabled) {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border-color: var(--md-sys-color-outline);
+}
+
+.pk-plot-export-btn:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.pk-plot-export-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.pk-plot-export-error {
+  font-size: 0.72rem;
+  color: var(--md-sys-color-error);
+  font-weight: 500;
+}
+
+.pk-residual-subplot-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.pk-residual-subplot-header .pk-residual-subplot-title {
+  margin-bottom: 0;
+}
+
+.pk-export-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.pk-export-btn-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pk-sr-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.pk-import-json-label {
+  position: relative;
+}
+
+.pk-import-json-label:focus-within {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.pk-snapshot-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  margin: 0 24px 12px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  font-size: 0.85rem;
+}
+
+.pk-snapshot-banner-info {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.pk-snapshot-banner-error {
+  background-color: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  border: 1px solid var(--md-sys-color-error);
+}
+
+.pk-print-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.pk-print-report-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.pk-print-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 0 0 12px;
+}
+
+@media (max-width: 900px) {
+  .pk-print-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.pk-print-meta-item {
+  padding: 8px 10px;
+  border-radius: var(--md-sys-shape-corner-small);
+  background-color: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.pk-print-meta-item dt {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--md-sys-color-on-surface-variant);
+  margin-bottom: 2px;
+}
+
+.pk-print-meta-item dd {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pk-print-disclaimer {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--md-sys-shape-corner-small);
+  background-color: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.78rem;
+}
+
+@page {
+  size: auto;
+  margin: 12mm;
+}
+
+@media print {
+  :root,
+  [data-theme='dark'],
+  [data-theme='light'] {
+    color-scheme: light !important;
+    --md-sys-color-surface: #ffffff;
+    --md-sys-color-surface-container-lowest: #ffffff;
+    --md-sys-color-surface-container-low: #f7fafb;
+    --md-sys-color-surface-container: #eff4f5;
+    --md-sys-color-on-surface: #111617;
+    --md-sys-color-on-surface-variant: #374042;
+    --md-sys-color-outline: #5c6668;
+    --md-sys-color-outline-variant: #c4cdd0;
+    --pk-plot-linear: #006874;
+    --pk-plot-semilog: #41518c;
+    --pk-plot-fitted: #0c7c59;
+    --pk-plot-feather-dist: #c2590a;
+    --pk-plot-terminal: #b52b54;
+    --pk-plot-blq: #9a5b13;
+    --pk-plot-excluded: #6f797a;
+    --pk-plot-grid-major: rgba(63, 72, 74, 0.16);
+    --pk-plot-grid-minor: rgba(63, 72, 74, 0.07);
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body,
+  .pk-workbench {
+    background-color: #ffffff !important;
+    color: #111617 !important;
+  }
+
+  .pk-topbar,
+  .pk-nav-rail,
+  .pk-no-print,
+  .pk-trace-toolbar,
+  .pk-nca-controls,
+  .pk-snapshot-banner {
+    display: none !important;
+  }
+
+  .pk-shell-body {
+    display: block !important;
+  }
+
+  .pk-stage-main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .md-surface-card,
+  .pk-plot-card,
+  .pk-residual-subplot,
+  .pk-trace-step {
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .pk-plots-dual-wide,
+  .pk-residuals-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .pk-plot-svg {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  .pk-table-wrap {
+    overflow: visible !important;
+  }
+}

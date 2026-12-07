@@ -14,12 +14,34 @@ import { NcaSummaryPanel } from './NcaSummaryPanel';
 import { type ModelingViewContext } from './PlotModelIdStage';
 import { type WorkbenchAction } from './workbenchReducer';
 
+export interface ParametersExportActions {
+  readonly onExportCsv: () => void;
+  readonly onExportSnapshot: () => void;
+  readonly onOpenPrintReport: () => void;
+}
+
 export interface ParametersProofStageProps {
   readonly profile: ConcentrationTimeProfile;
   readonly gate: ProfileGateResult;
   readonly nca: NcaResult | null;
   readonly modelingContext: ModelingViewContext;
+  readonly exportActions: ParametersExportActions;
   readonly dispatch: Dispatch<WorkbenchAction>;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function collectProfileDerivationTraceSections(
+  nca: NcaResult,
+  modelingContext: Pick<ModelingViewContext, 'modeling' | 'activeCandidate'>,
+): DerivationTraceSection[] {
+  const { modeling, activeCandidate } = modelingContext;
+  const activeFeathering = selectActiveFeathering(modeling, activeCandidate);
+  return [
+    ...nca.derivationTrace.sections,
+    ...(activeFeathering ? activeFeathering.derivationTrace.sections : []),
+    ...(modeling ? modeling.derivationTrace.sections : []),
+    ...(activeCandidate ? activeCandidate.derivationTrace.sections : []),
+  ];
 }
 
 export function ParametersProofStage({
@@ -27,6 +49,7 @@ export function ParametersProofStage({
   gate,
   nca,
   modelingContext,
+  exportActions,
   dispatch,
 }: ParametersProofStageProps) {
   if (!gate.ready || !nca) {
@@ -57,17 +80,43 @@ export function ParametersProofStage({
 
   const { modeling, activeCandidate, modelOverride } = modelingContext;
   const isManualOverride = isManualModelOverride(modeling, activeCandidate, modelOverride);
-  const activeFeathering = selectActiveFeathering(modeling, activeCandidate);
-
-  const traceSections: DerivationTraceSection[] = [
-    ...nca.derivationTrace.sections,
-    ...(activeFeathering ? activeFeathering.derivationTrace.sections : []),
-    ...(modeling ? modeling.derivationTrace.sections : []),
-    ...(activeCandidate ? activeCandidate.derivationTrace.sections : []),
-  ];
+  const traceSections = collectProfileDerivationTraceSections(nca, modelingContext);
 
   return (
     <section className="pk-stack" aria-label="Parameters and Proof">
+      <div className="md-surface-card pk-export-bar pk-no-print" data-testid="parameters-export-bar">
+        <div>
+          <h2 className="pk-card-title">Exports &amp; Reproducibility</h2>
+          <p className="pk-card-description">
+            Download parameter tables (CSV), deterministic workspace snapshots (JSON), or open the
+            consolidated Print / Save-as-PDF report.
+          </p>
+        </div>
+        <div className="pk-export-btn-group">
+          <button
+            type="button"
+            className="md-btn md-btn-filled"
+            onClick={exportActions.onExportCsv}
+          >
+            Export Parameters CSV
+          </button>
+          <button
+            type="button"
+            className="md-btn md-btn-tonal"
+            onClick={exportActions.onExportSnapshot}
+          >
+            Export Snapshot (JSON)
+          </button>
+          <button
+            type="button"
+            className="md-btn md-btn-outlined"
+            onClick={exportActions.onOpenPrintReport}
+          >
+            Print / Save as PDF
+          </button>
+        </div>
+      </div>
+
       {modeling && activeCandidate && (
         <CompartmentalParametersPanel
           candidate={activeCandidate}

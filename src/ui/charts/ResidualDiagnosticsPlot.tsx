@@ -1,6 +1,7 @@
 import { max } from 'd3-array';
 import { scaleLinear } from 'd3-scale';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
+import { sanitizeFilenamePart } from '../../export';
 import {
   getWeightedResidualUnitLabel,
   type ModelCandidateResult,
@@ -10,6 +11,7 @@ import {
 } from '../../pk';
 import { formatNumericValue } from '../format';
 import { WEIGHTING_SCHEME_LABELS } from '../workbench/modelingLabels';
+import { PlotExportActions } from './PlotExportActions';
 import { formatScientificTick } from './plotScales';
 
 export interface ResidualDiagnosticsPlotProps {
@@ -24,6 +26,7 @@ const SUBPLOT_HEIGHT = 220;
 
 interface SingleResidualChartProps {
   readonly mode: 'time' | 'predicted';
+  readonly modelId: string;
   readonly residuals: readonly ResidualPoint[];
   readonly xAxisLabel: string;
   readonly yUnitLabel: string;
@@ -33,6 +36,7 @@ interface SingleResidualChartProps {
 
 function SingleResidualChart({
   mode,
+  modelId,
   residuals,
   xAxisLabel,
   yUnitLabel,
@@ -40,6 +44,7 @@ function SingleResidualChart({
   units,
 }: SingleResidualChartProps) {
   const [hovered, setHovered] = useState<ResidualPoint | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const tooltipId = useId();
 
   const innerWidth = SUBPLOT_WIDTH - RESIDUAL_MARGIN.left - RESIDUAL_MARGIN.right;
@@ -87,9 +92,17 @@ function SingleResidualChart({
 
   return (
     <figure className="pk-residual-subplot" aria-label={title}>
-      <figcaption className="pk-residual-subplot-title">{title}</figcaption>
+      <figcaption className="pk-residual-subplot-header">
+        <span className="pk-residual-subplot-title">{title}</span>
+        <PlotExportActions
+          svgRef={svgRef}
+          filenameBase={`pk-residuals-${mode}-${sanitizeFilenamePart(modelId)}`}
+          plotLabel={title}
+        />
+      </figcaption>
       <div className="pk-plot-canvas-wrap">
         <svg
+          ref={svgRef}
           className="pk-plot-svg"
           viewBox={`0 0 ${SUBPLOT_WIDTH} ${SUBPLOT_HEIGHT}`}
           role="group"
@@ -307,6 +320,7 @@ export function ResidualDiagnosticsPlot({
       <div className="pk-residuals-pair">
         <SingleResidualChart
           mode="time"
+          modelId={candidate.modelId}
           residuals={candidate.residuals}
           xAxisLabel={`Time (${units.time})`}
           yUnitLabel={yUnitLabel}
@@ -315,6 +329,7 @@ export function ResidualDiagnosticsPlot({
         />
         <SingleResidualChart
           mode="predicted"
+          modelId={candidate.modelId}
           residuals={candidate.residuals}
           xAxisLabel={`Predicted Concentration (${units.concentration})`}
           yUnitLabel={yUnitLabel}

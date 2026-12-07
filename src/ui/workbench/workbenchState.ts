@@ -17,6 +17,7 @@ import {
   type TrapezoidalRule,
   type WeightingScheme,
 } from '../../pk';
+import { type WorkspaceSnapshot } from '../../export/workspaceSnapshot';
 import {
   createInitialClinicalDosingState,
   type ClinicalDosingAction,
@@ -44,6 +45,11 @@ export interface ProfileMetaState {
   readonly covariates: Covariates;
 }
 
+export interface SnapshotFeedback {
+  readonly kind: 'info' | 'error';
+  readonly message: string;
+}
+
 export interface WorkbenchState {
   readonly activeStage: WorkbenchStageId;
   readonly meta: ProfileMetaState;
@@ -58,6 +64,8 @@ export interface WorkbenchState {
   readonly selectedModelOverride: StructuralModelId | null;
   readonly showFeatheringOverlay: boolean;
   readonly clinicalDosing: ClinicalDosingState;
+  readonly printReportOpen: boolean;
+  readonly snapshotFeedback: SnapshotFeedback | null;
 }
 
 export type WorkbenchAction =
@@ -99,6 +107,10 @@ export type WorkbenchAction =
   | { readonly type: 'RESET_TERMINAL_PHASE' }
   | { readonly type: 'REINCLUDE_ALL_EXCLUDED' }
   | { readonly type: 'CLINICAL_DOSING'; readonly action: ClinicalDosingAction }
+  | { readonly type: 'RESTORE_SNAPSHOT'; readonly snapshot: WorkspaceSnapshot }
+  | { readonly type: 'SET_PRINT_REPORT_OPEN'; readonly open: boolean }
+  | { readonly type: 'TOGGLE_PRINT_REPORT' }
+  | { readonly type: 'SET_SNAPSHOT_FEEDBACK'; readonly feedback: SnapshotFeedback | null }
   | { readonly type: 'RESET_PROFILE' };
 
 /**
@@ -136,6 +148,10 @@ export const CLEARS_ACTIVE_PRESET: Readonly<Record<WorkbenchAction['type'], bool
   RESET_TERMINAL_PHASE: false,
   REINCLUDE_ALL_EXCLUDED: false,
   CLINICAL_DOSING: false,
+  RESTORE_SNAPSHOT: false,
+  SET_PRINT_REPORT_OPEN: false,
+  TOGGLE_PRINT_REPORT: false,
+  SET_SNAPSHOT_FEEDBACK: false,
   RESET_PROFILE: true,
 };
 
@@ -175,28 +191,36 @@ export function profileToMeta(profile: ConcentrationTimeProfile): ProfileMetaSta
   };
 }
 
+function hydrateInputsFromProfile(profile: ConcentrationTimeProfile) {
+  const primaryDose = profile.dosingEvents[0];
+  const primaryAmount = primaryDose?.amount ?? null;
+  return {
+    meta: profileToMeta(profile),
+    doseInput: primaryAmount !== null ? String(primaryAmount) : '',
+    bodyWeightInput: profile.bodyWeightKg !== null ? String(profile.bodyWeightKg) : '',
+    infusionDurationInput:
+      primaryDose?.infusionDuration !== undefined ? String(primaryDose.infusionDuration) : '',
+    bioavailabilityInput:
+      primaryDose?.bioavailability !== undefined ? String(primaryDose.bioavailability) : '',
+    drafts: observationsToDrafts(profile.observations),
+  };
+}
+
 export function createInitialWorkbenchState(
   persisted: ConcentrationTimeProfile | null,
 ): WorkbenchState {
   if (persisted) {
-    const primaryDose = persisted.dosingEvents[0];
-    const primaryAmount = primaryDose?.amount ?? null;
     return {
       activeStage: 'input-dose',
-      meta: profileToMeta(persisted),
-      doseInput: primaryAmount !== null ? String(primaryAmount) : '',
-      bodyWeightInput: persisted.bodyWeightKg !== null ? String(persisted.bodyWeightKg) : '',
-      infusionDurationInput:
-        primaryDose?.infusionDuration !== undefined ? String(primaryDose.infusionDuration) : '',
-      bioavailabilityInput:
-        primaryDose?.bioavailability !== undefined ? String(primaryDose.bioavailability) : '',
+      ...hydrateInputsFromProfile(persisted),
       flipFlopMode: false,
-      drafts: observationsToDrafts(persisted.observations),
       activePresetId: null,
       activeImport: null,
       selectedModelOverride: null,
       showFeatheringOverlay: false,
       clinicalDosing: createInitialClinicalDosingState(),
+      printReportOpen: false,
+      snapshotFeedback: null,
     };
   }
 
@@ -214,6 +238,27 @@ export function createInitialWorkbenchState(
     selectedModelOverride: null,
     showFeatheringOverlay: false,
     clinicalDosing: createInitialClinicalDosingState(),
+    printReportOpen: false,
+    snapshotFeedback: null,
+  };
+}
+
+export function createWorkbenchStateFromSnapshot(snapshot: WorkspaceSnapshot): WorkbenchState {
+  const { profile, overrides, clinicalDosing } = snapshot;
+  return {
+    activeStage: overrides.activeStage,
+    ...hydrateInputsFromProfile(profile),
+    flipFlopMode: overrides.flipFlopMode,
+    activePresetId: overrides.activePresetId,
+    activeImport: null,
+    selectedModelOverride: overrides.selectedModelOverride,
+    showFeatheringOverlay: overrides.showFeatheringOverlay,
+    clinicalDosing,
+    printReportOpen: false,
+    snapshotFeedback: {
+      kind: 'info',
+      message: `Restored deterministic snapshot for ${profile.subjectId} (${profile.observations.length} Observations).`,
+    },
   };
 }
 

@@ -1,0 +1,296 @@
+import {
+  ADMINISTRATION_ROUTE_LABELS,
+  getOrderedParameters,
+  isCandidateFlipFlop,
+  isCandidateMichaelisMenten,
+  isHighUncertaintyParameter,
+  type ConcentrationTimeProfile,
+  type ModelCandidateResult,
+  type ModelIdentificationResult,
+  type NcaMetricValue,
+  type NcaResult,
+} from '../pk';
+
+export interface ParameterCsvExportInput {
+  readonly profile: ConcentrationTimeProfile;
+  readonly nca: NcaResult;
+  readonly modeling: ModelIdentificationResult | null;
+  readonly activeCandidate: ModelCandidateResult | null;
+}
+
+const CSV_HEADERS = [
+  'Category',
+  'Model',
+  'Parameter',
+  'Symbol',
+  'Estimate',
+  'Unit',
+  'SE',
+  'CV_Percent',
+  'CI95_Lower',
+  'CI95_Upper',
+  'Notes',
+] as const;
+
+type CsvRow = readonly [
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+];
+
+function escapeCsvField(value: string): string {
+  if (
+    value.includes(',') ||
+    value.includes('"') ||
+    value.includes('\n') ||
+    value.includes('\r')
+  ) {
+    return `"${value.replace(/"/g, '""')}"`;
+  }
+  return value;
+}
+
+function formatCsvNumber(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return '';
+  }
+  return Number(value.toPrecision(8)).toString();
+}
+
+function buildNcaRows(nca: NcaResult): readonly CsvRow[] {
+  const { metrics, apparentParameters, extravascularRoute, infusionMrtAdjusted, terminalPhase } = nca;
+  const terminalNote =
+    terminalPhase.status === 'valid' && terminalPhase.rSquared !== null
+      ? `${terminalPhase.mode} (${terminalPhase.pointCount} pts, R2=${terminalPhase.rSquared.toFixed(4)})`
+      : 'Terminal phase unavailable';
+
+  const specs: readonly {
+    readonly name: string;
+    readonly symbol: string;
+    readonly metric: NcaMetricValue;
+    readonly note: string;
+  }[] = [
+    { name: 'Peak concentration', symbol: 'Cmax', metric: metrics.cMax, note: '' },
+    { name: 'Time of peak', symbol: 'Tmax', metric: metrics.tMax, note: '' },
+    { name: 'Last quantifiable concentration', symbol: 'Clast', metric: metrics.cLast, note: '' },
+    { name: 'Time of last quantifiable concentration', symbol: 'Tlast', metric: metrics.tLast, note: '' },
+    {
+      name: 'Area under curve to Tlast',
+      symbol: 'AUC0-t',
+      metric: metrics.aucLast,
+      note: `Trapezoidal Rule: ${nca.trapezoidalRule}`,
+    },
+    {
+      name: 'Total extrapolated area under curve',
+      symbol: 'AUC0-inf',
+      metric: metrics.aucInf,
+      note: terminalNote,
+    },
+    {
+      name: 'Extrapolated AUC percentage',
+      symbol: '%AUC_extrap',
+      metric: metrics.percentAucExtrap,
+      note: '',
+    },
+    {
+      name: 'First moment area to Tlast',
+      symbol: 'AUMC0-t',
+      metric: metrics.aumcLast,
+      note: `Trapezoidal Rule: ${nca.trapezoidalRule}`,
+    },
+    {
+      name: 'Total first moment area',
+      symbol: 'AUMC0-inf',
+      metric: metrics.aumcInf,
+      note: terminalNote,
+    },
+    {
+      name: 'Mean residence time',
+      symbol: 'MRT',
+      metric: metrics.mrt,
+      note: infusionMrtAdjusted ? 'Adjusted for Tinf/2' : '',
+    },
+    {
+      name: 'Terminal elimination rate constant',
+      symbol: 'lambda_z',
+      metric: metrics.lambdaZ,
+      note: terminalNote,
+    },
+    {
+      name: 'Terminal elimination half-life',
+      symbol: 't1/2',
+      metric: metrics.halfLife,
+      note: terminalNote,
+    },
+    {
+      name: apparentParameters ? 'Apparent total clearance' : 'Total clearance',
+      symbol: apparentParameters ? 'CL/F' : 'CL',
+      metric: metrics.cl,
+      note: apparentParameters ? 'Apparent parameter (bioavailability F unknown)' : '',
+    },
+    {
+      name: apparentParameters ? 'Apparent terminal volume' : 'Terminal volume of distribution',
+      symbol: apparentParameters ? 'Vz/F' : 'Vz',
+      metric: metrics.vz,
+      note: apparentParameters ? 'Apparent parameter (bioavailability F unknown)' : '',
+    },
+    {
+      name: 'Steady-state volume of distribution',
+      symbol: 'Vss',
+      metric: metrics.vss,
+      note: extravascularRoute ? 'N/A for extravascular route (MAT unknown)' : '',
+    },
+  ];
+
+  return specs.map((spec) => [
+    'NCA',
+    `NCA (${nca.trapezoidalRule})`,
+    spec.name,
+    spec.symbol,
+    formatCsvNumber(spec.metric.display),
+    spec.metric.unit,
+    '',
+    '',
+    '',
+    '',
+    spec.note,
+  ]);
+}
+
+function buildStructuralModelRows(candidate: ModelCandidateResult | null): readonly CsvRow[] {
+  if (!candidate || candidate.status !== 'fitted') {
+    return [];
+  }
+  const ordered = getOrderedParameters(candidate).filter((param) => param.display !== null);
+  const isMm = isCandidateMichaelisMenten(candidate);
+  const isFlipFlop = isCandidateFlipFlop(candidate);
+
+  return ordered.map((param) => {
+    const notes: string[] = [];
+    if (candidate.apparentParameters) {
+      notes.push('Apparent parameter (F unknown)');
+    }
+    if (isHighUncertaintyParameter(param)) {
+      notes.push('High uncertainty (%CV > 100%)');
+    }
+    if (isMm) {
+      notes.push('Capacity-limited Michaelis-Menten');
+    }
+    if (isFlipFlop) {
+      notes.push('Flip-flop kinetics (ka < ke)');
+    }
+    return [
+      'Structural Model',
+      candidate.label,
+      param.name,
+      param.symbol,
+      formatCsvNumber(param.display),
+      param.unit,
+      formatCsvNumber(param.seDisplay),
+      formatCsvNumber(param.cvPercent),
+      formatCsvNumber(param.ci95Display?.[0]),
+      formatCsvNumber(param.ci95Display?.[1]),
+      notes.join('; '),
+    ];
+  });
+}
+
+function buildModelComparisonRows(modeling: ModelIdentificationResult | null): readonly CsvRow[] {
+  if (!modeling) {
+    return [];
+  }
+  const rows: CsvRow[] = [];
+  for (const candidate of modeling.candidates) {
+    if (candidate.status !== 'fitted' || !candidate.metrics) {
+      continue;
+    }
+    rows.push([
+      'Model Identification',
+      candidate.label,
+      'AICc',
+      'AICc',
+      formatCsvNumber(candidate.metrics.aicc),
+      '',
+      '',
+      '',
+      '',
+      '',
+      `Rank ${candidate.rank ?? '—'}; R2=${candidate.metrics.weightedR2.toFixed(4)}; WRSS=${formatCsvNumber(candidate.metrics.weightedSse)}; Identifiable=${candidate.identifiable ? 'yes' : 'no'}`,
+    ]);
+  }
+  return rows;
+}
+
+export function buildParametersCsv({
+  profile,
+  nca,
+  modeling,
+  activeCandidate,
+}: ParameterCsvExportInput): string {
+  const primaryDose = profile.dosingEvents[0];
+  const resolvedRoute = activeCandidate?.route ?? modeling?.routeInference.resolvedRoute ?? null;
+
+  const metadataRows: readonly CsvRow[] = [
+    ['Profile', 'Metadata', 'Subject ID', 'ID', profile.subjectId, '', '', '', '', '', ''],
+    [
+      'Profile',
+      'Metadata',
+      'Administered Dose',
+      'Dose',
+      formatCsvNumber(primaryDose?.amount),
+      profile.units.dose,
+      '',
+      '',
+      '',
+      '',
+      profile.bodyWeightKg !== null ? `Body Weight=${profile.bodyWeightKg} kg` : '',
+    ],
+    [
+      'Profile',
+      'Metadata',
+      'Administration Route',
+      'Route',
+      resolvedRoute ? ADMINISTRATION_ROUTE_LABELS[resolvedRoute] : '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      primaryDose?.bioavailability !== undefined ? `F=${primaryDose.bioavailability}` : '',
+    ],
+    [
+      'Profile',
+      'Metadata',
+      'Analysis Policies',
+      'Policy',
+      `BLQ=${profile.blqPolicy}; Trapezoidal=${nca.trapezoidalRule}; Weighting=${modeling?.weightingScheme ?? profile.weightingScheme ?? '1/c2'}`,
+      '',
+      '',
+      '',
+      '',
+      '',
+      activeCandidate ? `Active Model=${activeCandidate.label}` : '',
+    ],
+  ];
+
+  const allRows: readonly CsvRow[] = [
+    ...metadataRows,
+    ...buildNcaRows(nca),
+    ...buildStructuralModelRows(activeCandidate),
+    ...buildModelComparisonRows(modeling),
+  ];
+
+  const lines = [
+    CSV_HEADERS.map(escapeCsvField).join(','),
+    ...allRows.map((row) => row.map(escapeCsvField).join(',')),
+  ];
+  return `${lines.join('\n')}\n`;
+}

@@ -15,6 +15,7 @@ import {
 import {
   CLEARS_ACTIVE_PRESET,
   createInitialWorkbenchState,
+  createWorkbenchStateFromSnapshot,
   parseOptionalFiniteNumber,
   parseOptionalPositiveNumber,
   profileToMeta,
@@ -80,7 +81,7 @@ function applyWorkbenchTransition(
 ): WorkbenchState {
   switch (action.type) {
     case 'SELECT_STAGE':
-      return { ...state, activeStage: action.stage };
+      return { ...state, activeStage: action.stage, printReportOpen: false };
 
     case 'IMPORT_RAW_TEXT': {
       const parsed = parseDelimitedTable(action.rawText, action.sourceName);
@@ -357,6 +358,27 @@ function applyWorkbenchTransition(
       return {
         ...state,
         clinicalDosing: clinicalDosingReducer(state.clinicalDosing, action.action),
+      };
+
+    case 'RESTORE_SNAPSHOT':
+      return createWorkbenchStateFromSnapshot(action.snapshot);
+
+    case 'SET_PRINT_REPORT_OPEN':
+      return {
+        ...state,
+        printReportOpen: action.open,
+      };
+
+    case 'TOGGLE_PRINT_REPORT':
+      return {
+        ...state,
+        printReportOpen: !state.printReportOpen,
+      };
+
+    case 'SET_SNAPSHOT_FEEDBACK':
+      return {
+        ...state,
+        snapshotFeedback: action.feedback,
       };
 
     case 'RESET_PROFILE':

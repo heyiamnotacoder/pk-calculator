@@ -1,0 +1,269 @@
+import { type ExportAdapter } from './exportAdapter';
+
+export type PlotExportTheme = 'light' | 'dark';
+
+export interface SvgExportOptions {
+  readonly theme?: PlotExportTheme;
+}
+
+export interface PngExportOptions extends SvgExportOptions {
+  readonly scale?: number;
+}
+
+export interface SerializedSvgResult {
+  readonly markup: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+interface ResolvedPlotPalette {
+  readonly cardBg: string;
+  readonly plotBg: string;
+  readonly onSurface: string;
+  readonly onSurfaceVariant: string;
+  readonly outline: string;
+  readonly gridMajor: string;
+  readonly gridMinor: string;
+  readonly linear: string;
+  readonly semiLog: string;
+  readonly fitted: string;
+  readonly featherDist: string;
+  readonly terminal: string;
+  readonly blq: string;
+  readonly excluded: string;
+  readonly fontSans: string;
+  readonly fontMono: string;
+}
+
+const LIGHT_PALETTE: ResolvedPlotPalette = {
+  cardBg: '#ffffff',
+  plotBg: '#f5fafb',
+  onSurface: '#171d1e',
+  onSurfaceVariant: '#3f484a',
+  outline: '#6f797a',
+  gridMajor: 'rgba(63, 72, 74, 0.16)',
+  gridMinor: 'rgba(63, 72, 74, 0.07)',
+  linear: '#006874',
+  semiLog: '#41518c',
+  fitted: '#0c7c59',
+  featherDist: '#c2590a',
+  terminal: '#b52b54',
+  blq: '#9a5b13',
+  excluded: '#6f797a',
+  fontSans: 'Inter, Roboto, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif',
+  fontMono: 'JetBrains Mono, SF Mono, Roboto Mono, ui-monospace, Menlo, monospace',
+};
+
+const DARK_PALETTE: ResolvedPlotPalette = {
+  cardBg: '#090f10',
+  plotBg: '#0e1415',
+  onSurface: '#dee3e5',
+  onSurfaceVariant: '#bfc8ca',
+  outline: '#899294',
+  gridMajor: 'rgba(191, 200, 202, 0.16)',
+  gridMinor: 'rgba(191, 200, 202, 0.06)',
+  linear: '#82d3e0',
+  semiLog: '#b4c5ff',
+  fitted: '#6ee7b7',
+  featherDist: '#f5a65b',
+  terminal: '#ff8fab',
+  blq: '#f2b872',
+  excluded: '#899294',
+  fontSans: 'Inter, Roboto, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif',
+  fontMono: 'JetBrains Mono, SF Mono, Roboto Mono, ui-monospace, Menlo, monospace',
+};
+
+function readTokenOrFallback(
+  style: CSSStyleDeclaration | null,
+  token: string,
+  fallback: string,
+): string {
+  const val = style?.getPropertyValue(token).trim();
+  return val && !val.includes('var(') ? val : fallback;
+}
+
+function resolvePlotPalette(svg: SVGSVGElement, theme: PlotExportTheme): ResolvedPlotPalette {
+  const base = theme === 'dark' ? DARK_PALETTE : LIGHT_PALETTE;
+  if (typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
+    return base;
+  }
+  const domTheme =
+    svg.closest('[data-theme]')?.getAttribute('data-theme') ??
+    document.documentElement.getAttribute('data-theme');
+  if (domTheme && domTheme !== theme) {
+    return base;
+  }
+  const style = window.getComputedStyle(svg);
+  return {
+    cardBg: readTokenOrFallback(style, '--md-sys-color-surface-container-lowest', base.cardBg),
+    plotBg: readTokenOrFallback(style, '--md-sys-color-surface', base.plotBg),
+    onSurface: readTokenOrFallback(style, '--md-sys-color-on-surface', base.onSurface),
+    onSurfaceVariant: readTokenOrFallback(
+      style,
+      '--md-sys-color-on-surface-variant',
+      base.onSurfaceVariant,
+    ),
+    outline: readTokenOrFallback(style, '--md-sys-color-outline', base.outline),
+    gridMajor: readTokenOrFallback(style, '--pk-plot-grid-major', base.gridMajor),
+    gridMinor: readTokenOrFallback(style, '--pk-plot-grid-minor', base.gridMinor),
+    linear: readTokenOrFallback(style, '--pk-plot-linear', base.linear),
+    semiLog: readTokenOrFallback(style, '--pk-plot-semilog', base.semiLog),
+    fitted: readTokenOrFallback(style, '--pk-plot-fitted', base.fitted),
+    featherDist: readTokenOrFallback(style, '--pk-plot-feather-dist', base.featherDist),
+    terminal: readTokenOrFallback(style, '--pk-plot-terminal', base.terminal),
+    blq: readTokenOrFallback(style, '--pk-plot-blq', base.blq),
+    excluded: readTokenOrFallback(style, '--pk-plot-excluded', base.excluded),
+    fontSans: base.fontSans,
+    fontMono: base.fontMono,
+  };
+}
+
+function buildStandalonePlotCss(p: ResolvedPlotPalette): string {
+  return [
+    `svg { font-family: ${p.fontSans}; }`,
+    `.pk-plot-bg { fill: ${p.plotBg}; }`,
+    `.pk-plot-grid-major { stroke: ${p.gridMajor}; stroke-width: 1; }`,
+    `.pk-plot-grid-minor { stroke: ${p.gridMinor}; stroke-width: 0.75; }`,
+    `.pk-plot-axis-line { stroke: ${p.outline}; stroke-width: 1.25; }`,
+    `.pk-plot-tick { stroke: ${p.outline}; stroke-width: 1; }`,
+    `.pk-plot-tick-label { fill: ${p.onSurfaceVariant}; font-family: ${p.fontMono}; font-size: 11px; }`,
+    `.pk-plot-axis-label { fill: ${p.onSurface}; font-family: ${p.fontSans}; font-size: 12px; font-weight: 500; }`,
+    `.pk-plot-blq-note { fill: ${p.onSurfaceVariant}; font-size: 10.5px; font-style: italic; }`,
+    `.pk-plot-line { stroke: ${p.linear}; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; fill: none; }`,
+    `.pk-plot-line-semilog { stroke: ${p.semiLog}; }`,
+    `.pk-plot-line-observed-muted { stroke: ${p.outline}; stroke-width: 1.25; stroke-dasharray: 2 3; opacity: 0.45; }`,
+    `.pk-plot-fitted-curve { stroke: ${p.fitted}; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; fill: none; }`,
+    `.pk-plot-terminal-line { stroke: ${p.terminal}; stroke-width: 2.25; stroke-dasharray: 6 4; stroke-linecap: round; fill: none; }`,
+    `.pk-plot-feathering-terminal { stroke: ${p.terminal}; stroke-width: 2; stroke-dasharray: 7 4; stroke-linecap: round; fill: none; }`,
+    `.pk-plot-feathering-distribution, .pk-plot-feathering-absorption { stroke: ${p.featherDist}; stroke-width: 2; stroke-dasharray: 4 3; stroke-linecap: round; fill: none; }`,
+    `.pk-plot-peeled-point { fill: ${p.cardBg}; stroke: ${p.featherDist}; stroke-width: 1.75; }`,
+    `.pk-plot-point-active { fill: ${p.linear}; stroke: ${p.cardBg}; stroke-width: 1.75; }`,
+    `.pk-plot-point-semilog { fill: ${p.semiLog}; }`,
+    `.pk-plot-point-terminal { fill: ${p.terminal}; }`,
+    `.pk-plot-point-terminal-ring { fill: none; stroke: ${p.terminal}; stroke-width: 1.75; opacity: 0.72; }`,
+    `.pk-plot-point-blq polygon { fill: ${p.cardBg}; stroke: ${p.blq}; stroke-width: 2; }`,
+    `.pk-plot-point-blq-zero polygon { fill: ${p.blq}; stroke: ${p.cardBg}; stroke-width: 1.5; }`,
+    `.pk-plot-point-blq-omitted polygon { fill: ${p.cardBg}; stroke: ${p.blq}; stroke-width: 2; }`,
+    `.pk-plot-point-excluded circle { fill: ${p.cardBg}; stroke: ${p.excluded}; stroke-width: 1.75; stroke-dasharray: 2 2; }`,
+    `.pk-plot-point-excluded line { stroke: ${p.excluded}; stroke-width: 1.5; }`,
+    `.pk-residual-zero-line { stroke: ${p.outline}; stroke-width: 1.5; stroke-dasharray: 5 4; }`,
+    `.pk-residual-stem { stroke: ${p.outline}; stroke-width: 1.25; opacity: 0.55; }`,
+    `.pk-residual-dot { stroke: ${p.cardBg}; stroke-width: 1.5; }`,
+    `.pk-residual-dot-pos { fill: ${p.linear}; }`,
+    `.pk-residual-dot-neg { fill: ${p.terminal}; }`,
+    `.pk-regimen-curve { stroke: ${p.linear}; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; fill: none; }`,
+    `.pk-regimen-target-line { stroke: ${p.fitted}; stroke-width: 1.8; stroke-dasharray: 6 4; }`,
+    `.pk-regimen-observed-line { stroke: ${p.featherDist}; stroke-width: 1.6; stroke-dasharray: 3 3; }`,
+    `.pk-regimen-window-band { fill: ${p.fitted}; fill-opacity: 0.14; }`,
+    `.pk-regimen-window-bound { stroke: ${p.fitted}; stroke-width: 1.4; stroke-dasharray: 5 4; }`,
+    `.pk-regimen-ref-label { fill: ${p.fitted}; font-size: 10.5px; font-weight: 600; }`,
+    `.pk-regimen-obs-label { fill: ${p.featherDist}; font-size: 10.5px; font-weight: 600; }`,
+    `.pk-regimen-dose-tick { fill: ${p.outline}; opacity: 0.65; }`,
+    `.pk-regimen-dose-tick-ld { fill: ${p.terminal}; opacity: 0.95; }`,
+  ].join('\n');
+}
+
+function parseSvgDimensions(svg: SVGSVGElement): { readonly width: number; readonly height: number } {
+  const viewBox = svg.getAttribute('viewBox');
+  if (viewBox) {
+    const parts = viewBox
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number);
+    const width = parts[2];
+    const height = parts[3];
+    if (
+      width !== undefined &&
+      height !== undefined &&
+      Number.isFinite(width) &&
+      Number.isFinite(height) &&
+      width > 0 &&
+      height > 0
+    ) {
+      return { width, height };
+    }
+  }
+  const attrW = Number(svg.getAttribute('width'));
+  const attrH = Number(svg.getAttribute('height'));
+  return {
+    width: Number.isFinite(attrW) && attrW > 0 ? attrW : 580,
+    height: Number.isFinite(attrH) && attrH > 0 ? attrH : 340,
+  };
+}
+
+export function serializeStandaloneSvg(
+  svg: SVGSVGElement,
+  options?: SvgExportOptions,
+): SerializedSvgResult {
+  const theme: PlotExportTheme = options?.theme ?? 'light';
+  const { width, height } = parseSvgDimensions(svg);
+  const palette = resolvePlotPalette(svg, theme);
+
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  clone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+  clone.setAttribute('width', String(width));
+  clone.setAttribute('height', String(height));
+  if (!clone.getAttribute('viewBox')) {
+    clone.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  }
+
+  // Strip interactive-only transient overlays so exported figures stay publication-clean
+  const transientNodes = clone.querySelectorAll('.pk-plot-crosshair, .pk-regimen-hit-area');
+  transientNodes.forEach((node) => node.remove());
+
+  const styleEl = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+  styleEl.textContent = buildStandalonePlotCss(palette);
+
+  const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  bgRect.setAttribute('data-export-background', 'true');
+  bgRect.setAttribute('x', '0');
+  bgRect.setAttribute('y', '0');
+  bgRect.setAttribute('width', String(width));
+  bgRect.setAttribute('height', String(height));
+  bgRect.setAttribute('fill', palette.cardBg);
+
+  clone.insertBefore(bgRect, clone.firstChild);
+  clone.insertBefore(styleEl, clone.firstChild);
+
+  const serializer = new XMLSerializer();
+  const serialized = serializer.serializeToString(clone);
+  const markup = `<?xml version="1.0" encoding="UTF-8"?>\n${serialized}`;
+  return { markup, width, height };
+}
+
+export function exportPlotAsSvg(
+  svg: SVGSVGElement,
+  filenameBase: string,
+  adapter: ExportAdapter,
+  options?: SvgExportOptions,
+): SerializedSvgResult {
+  const result = serializeStandaloneSvg(svg, options);
+  adapter.download({
+    filename: `${filenameBase}.svg`,
+    mimeType: 'image/svg+xml;charset=utf-8',
+    content: result.markup,
+  });
+  return result;
+}
+
+export async function exportPlotAsPng(
+  svg: SVGSVGElement,
+  filenameBase: string,
+  adapter: ExportAdapter,
+  options?: PngExportOptions,
+): Promise<SerializedSvgResult> {
+  const scale = options?.scale ?? 3;
+  const result = serializeStandaloneSvg(svg, options);
+  const pngBlob = await adapter.svgToPngBlob(result.markup, {
+    width: result.width,
+    height: result.height,
+    scale,
+  });
+  adapter.download({
+    filename: `${filenameBase}.png`,
+    mimeType: 'image/png',
+    content: pngBlob,
+  });
+  return result;
+}
