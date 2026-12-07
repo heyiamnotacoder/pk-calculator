@@ -58,3 +58,8 @@ export function useTheme(): ThemeContextValue {
   }
   return ctx;
 }
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useOptionalThemeMode(): ThemeMode {
+  return useContext(ThemeContext)?.mode ?? 'light';
+}

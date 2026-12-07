@@ -1,0 +1,152 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+
+test.describe('PK Calculator Browser Smoke Suite', () => {
+  test('renders Material Design 3 surfaces, D3/SVG log-scale charts, KaTeX Derivation Trace, and reproducible SVG/PNG/CSV/JSON exports', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    // 1. Verify Material Design 3 shell & live CSS token theme toggle
+    const root = page.getByTestId('workbench-root');
+    await expect(root).toBeVisible();
+    await expect(root).toHaveAttribute('data-theme', 'light');
+    const lightBg = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+    await page.getByRole('button', { name: /switch to dark theme/i }).click();
+    await expect(root).toHaveAttribute('data-theme', 'dark');
+    const darkBg = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(darkBg).not.toBe(lightBg);
+
+    await page.getByRole('button', { name: /switch to light theme/i }).click();
+    await expect(root).toHaveAttribute('data-theme', 'light');
+
+    // 2. Load 2-Comp IV Bolus preset and open Plot & Model ID
+    await page.getByRole('button', { name: /2-comp iv bolus/i }).click();
+    await page.getByRole('navigation', { name: /workbench stages/i })
+      .getByRole('button', { name: /plot & model id/i })
+      .click();
+
+    // Verify real D3/SVG Linear, Semi-Log (with log10 minor gridlines), and Residual plots
+    const semiLogFigure = page.getByRole('figure', { name: /semi-log concentration–time plot/i });
+    await expect(semiLogFigure).toBeVisible();
+    const semiLogSvg = semiLogFigure.locator('svg.pk-plot-svg');
+    const svgBox = await semiLogSvg.boundingBox();
+    expect(svgBox).not.toBeNull();
+    expect(svgBox!.width).toBeGreaterThan(250);
+    expect(svgBox!.height).toBeGreaterThan(150);
+    expect(await semiLogFigure.locator('.pk-plot-grid-minor').count()).toBeGreaterThan(5);
+    await expect(semiLogFigure.getByTestId('fitted-curve-line')).toBeVisible();
+    await expect(page.getByTestId('residual-diagnostics-panel')).toBeVisible();
+
+    // 3. Verify real browser SVG and high-DPI PNG plot downloads
+    const [svgDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      semiLogFigure.getByRole('button', { name: /export .* as svg/i }).click(),
+    ]);
+    expect(svgDownload.suggestedFilename()).toMatch(/semi-log.*\.svg$/);
+    const svgPath = await svgDownload.path();
+    expect(svgPath).toBeTruthy();
+    const svgContent = await readFile(svgPath, 'utf8');
+    expect(svgContent).toContain('xmlns="http://www.w3.org/2000/svg"');
+    expect(svgContent).not.toContain('var(--');
+
+    const [pngDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      semiLogFigure.getByRole('button', { name: /export .* as png/i }).click(),
+    ]);
+    expect(pngDownload.suggestedFilename()).toMatch(/semi-log.*\.png$/);
+    const pngPath = await pngDownload.path();
+    expect(pngPath).toBeTruthy();
+    const pngBytes = await readFile(pngPath);
+    // Real PNG file magic signature: 89 50 4E 47 0D 0A 1A 0A
+    expect(pngBytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).toBe(
+      true,
+    );
+    expect(pngBytes.byteLength).toBeGreaterThan(2000);
+
+    // 4. Open Parameters & Proof, verify real KaTeX Derivation Trace rendering, and export CSV + JSON snapshot
+    await page.getByRole('navigation', { name: /workbench stages/i })
+      .getByRole('button', { name: /parameters & proof/i })
+      .click();
+
+    const tracePanel = page.getByTestId('parameters-derivation-trace');
+    await tracePanel.getByRole('button', { name: /expand all/i }).click();
+    const katexCount = await tracePanel.locator('.katex').count();
+    expect(katexCount).toBeGreaterThanOrEqual(10);
+    expect(await tracePanel.locator('.katex-error').count()).toBe(0);
+    const firstKatexBox = await tracePanel.locator('.katex').first().boundingBox();
+    expect(firstKatexBox).not.toBeNull();
+    expect(firstKatexBox!.width).toBeGreaterThan(10);
+    expect(firstKatexBox!.height).toBeGreaterThan(8);
+
+    const originalAucText = await page.getByTestId('nca-metric-aucInf').textContent();
+
+    const [csvDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: /export parameters csv/i }).click(),
+    ]);
+    expect(csvDownload.suggestedFilename()).toMatch(/^pk-parameters-.*\.csv$/);
+    const csvContent = await readFile(await csvDownload.path(), 'utf8');
+    expect(csvContent).toContain('Category,Model,Parameter,Symbol,Estimate,Unit,SE,CV_Percent');
+    expect(csvContent).toContain('Structural Model');
+
+    // 5. Export deterministic JSON snapshot, Reset profile, and re-import to verify exact reproduction
+    const [jsonDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: /^export json$/i }).click(),
+    ]);
+    const snapshotPath = await jsonDownload.path();
+    expect(snapshotPath).toBeTruthy();
+
+    await page.getByRole('button', { name: /reset \/ new profile/i }).click();
+    await expect(page.getByLabel(/^dose$/i)).toHaveValue('');
+
+    await page.getByLabel(/import json snapshot/i).setInputFiles(snapshotPath);
+    await expect(page.getByTestId('nca-metric-aucInf')).toHaveText(originalAucText ?? '');
+  });
+
+  test('renders Clinical Dosing Regimen Preview Plot and Print / Save-as-PDF report layout cleanly under @media print', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    // Load 1-Comp Oral preset, configure Target-to-Dose query, and verify Regimen Preview SVG
+    await page.getByRole('button', { name: /1-comp oral/i }).click();
+    await page.getByRole('navigation', { name: /workbench stages/i })
+      .getByRole('button', { name: /clinical dosing/i })
+      .click();
+    await page.getByRole('textbox', { name: /target css,avg/i }).fill('12');
+
+    const regimenPlot = page.getByTestId('regimen-preview-plot');
+    await expect(regimenPlot).toBeVisible();
+    await expect(regimenPlot.getByTestId('regimen-preview-curve')).toBeVisible();
+
+    // Open consolidated Print / PDF Report view
+    await page.getByRole('button', { name: /print \/ pdf report/i }).click();
+    const report = page.getByTestId('printable-report');
+    await expect(report).toBeVisible();
+    await expect(
+      report.getByRole('figure', { name: /linear concentration–time plot/i }),
+    ).toBeVisible();
+    await expect(
+      report.getByRole('figure', { name: /semi-log concentration–time plot/i }),
+    ).toBeVisible();
+    await expect(report.getByTestId('residual-diagnostics-panel')).toBeVisible();
+    await expect(report.getByTestId('print-derivation-trace').locator('.katex').first()).toBeVisible();
+
+    // Emulate real print media and assert interactive chrome hides while report charts & KaTeX stay visible
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('.pk-topbar')).toBeHidden();
+    await expect(page.locator('.pk-nav-rail')).toBeHidden();
+    await expect(page.locator('.pk-print-toolbar')).toBeHidden();
+    await expect(report).toBeVisible();
+    const printPlotBox = await report
+      .getByRole('figure', { name: /semi-log concentration–time plot/i })
+      .locator('svg.pk-plot-svg')
+      .boundingBox();
+    expect(printPlotBox).not.toBeNull();
+    expect(printPlotBox!.width).toBeGreaterThan(200);
+    expect(printPlotBox!.height).toBeGreaterThan(100);
+  });
+});

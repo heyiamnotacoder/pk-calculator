@@ -1,6 +1,8 @@
-import { type ReactNode } from 'react';
+import { type ChangeEvent, type ReactNode } from 'react';
+import { readFileAsText } from '../../export';
 import { type ConcentrationTimeProfile, type ProfileGateResult } from '../../pk';
 import { useTheme } from '../theme/ThemeProvider';
+import { type SnapshotFeedback } from './workbenchState';
 
 export type WorkbenchStageId =
   | 'input-dose'
@@ -21,12 +23,23 @@ const WORKBENCH_STAGES: readonly WorkbenchStageMeta[] = [
   { id: 'clinical-dosing', step: 4, label: 'Clinical Dosing' },
 ];
 
+export interface WorkbenchExportControls {
+  readonly canPrintReport: boolean;
+  readonly printReportOpen: boolean;
+  readonly snapshotFeedback: SnapshotFeedback | null;
+  readonly onExportSnapshot: () => void;
+  readonly onImportSnapshotText: (rawJson: string) => void;
+  readonly onTogglePrintReport: () => void;
+  readonly onDismissSnapshotFeedback: () => void;
+}
+
 export interface WorkbenchShellProps {
   readonly activeStage: WorkbenchStageId;
   readonly onSelectStage: (stage: WorkbenchStageId) => void;
   readonly profile: ConcentrationTimeProfile;
   readonly gate: ProfileGateResult;
   readonly onResetProfile: () => void;
+  readonly exportControls: WorkbenchExportControls;
   readonly children: ReactNode;
 }
 
@@ -36,10 +49,22 @@ export function WorkbenchShell({
   profile,
   gate,
   onResetProfile,
+  exportControls,
   children,
 }: WorkbenchShellProps) {
   const { mode, toggleTheme } = useTheme();
   const nextThemeLabel = mode === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
+
+  const handleSnapshotFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+    void readFileAsText(file).then((rawJson) => {
+      exportControls.onImportSnapshotText(rawJson);
+    });
+  };
 
   return (
     <div className="pk-workbench" data-testid="workbench-root" data-theme={mode}>
@@ -72,6 +97,39 @@ export function WorkbenchShell({
           <button
             type="button"
             className="md-btn md-btn-outlined"
+            onClick={exportControls.onExportSnapshot}
+          >
+            Export JSON
+          </button>
+
+          <label className="md-btn md-btn-outlined pk-import-json-label">
+            <span>Import JSON</span>
+            <input
+              type="file"
+              accept=".json,application/json"
+              className="pk-sr-file-input"
+              aria-label="Import JSON Snapshot"
+              onChange={handleSnapshotFileChange}
+            />
+          </label>
+
+          {exportControls.canPrintReport && (
+            <button
+              type="button"
+              className={
+                exportControls.printReportOpen
+                  ? 'md-btn md-btn-filled'
+                  : 'md-btn md-btn-tonal'
+              }
+              onClick={exportControls.onTogglePrintReport}
+            >
+              {exportControls.printReportOpen ? 'Exit Print Report' : 'Print / PDF Report'}
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="md-btn md-btn-outlined"
             onClick={toggleTheme}
             aria-label={nextThemeLabel}
           >
@@ -84,10 +142,31 @@ export function WorkbenchShell({
         </div>
       </header>
 
+      {exportControls.snapshotFeedback && (
+        <div
+          role={exportControls.snapshotFeedback.kind === 'error' ? 'alert' : 'status'}
+          data-testid="snapshot-feedback-banner"
+          className={
+            exportControls.snapshotFeedback.kind === 'error'
+              ? 'pk-snapshot-banner pk-snapshot-banner-error'
+              : 'pk-snapshot-banner pk-snapshot-banner-info'
+          }
+        >
+          <span>{exportControls.snapshotFeedback.message}</span>
+          <button
+            type="button"
+            className="md-btn md-btn-text"
+            onClick={exportControls.onDismissSnapshotFeedback}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       <div className="pk-shell-body">
         <nav className="pk-nav-rail" aria-label="Workbench stages">
           {WORKBENCH_STAGES.map((stage) => {
-            const isActive = stage.id === activeStage;
+            const isActive = !exportControls.printReportOpen && stage.id === activeStage;
             return (
               <button
                 key={stage.id}

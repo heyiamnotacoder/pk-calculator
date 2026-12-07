@@ -15,6 +15,7 @@ import {
 import {
   CLEARS_ACTIVE_PRESET,
   createInitialWorkbenchState,
+  createWorkbenchStateFromSnapshot,
   parseOptionalFiniteNumber,
   parseOptionalPositiveNumber,
   profileToMeta,
@@ -357,6 +358,21 @@ function applyWorkbenchTransition(
       return {
         ...state,
         clinicalDosing: clinicalDosingReducer(state.clinicalDosing, action.action),
+      };
+
+    case 'RESTORE_SNAPSHOT':
+      return createWorkbenchStateFromSnapshot(action.snapshot);
+
+    case 'SET_PRINT_REPORT_OPEN':
+      return {
+        ...state,
+        printReportOpen: action.open,
+      };
+
+    case 'SET_SNAPSHOT_FEEDBACK':
+      return {
+        ...state,
+        snapshotFeedback: action.feedback,
       };
 
     case 'RESET_PROFILE':

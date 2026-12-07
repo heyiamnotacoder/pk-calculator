@@ -1,9 +1,11 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
+import { sanitizeFilenamePart } from '../../export';
 import {
   isCandidateFlipFlop,
   type ConcentrationTimeProfile,
   type TerminalPhaseResult,
 } from '../../pk';
+import { PlotExportActions } from './PlotExportActions';
 import { PlotMarkers } from './PlotMarkers';
 import { PlotLegend, PlotTooltip } from './PlotOverlayChrome';
 import {
@@ -36,6 +38,7 @@ export function ConcentrationTimePlot({
   onClickObservation,
 }: ConcentrationTimePlotProps) {
   const [hovered, setHovered] = useState<PlottedObservation | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const tooltipId = useId();
   const clipId = useId();
 
@@ -92,13 +95,21 @@ export function ConcentrationTimePlot({
         <span className="pk-plot-title">
           {isSemiLog ? 'Semi-Log (log₁₀ C vs. t)' : 'Linear (C vs. t)'}
         </span>
-        <span className="pk-plot-subtitle">
-          {profile.subjectId} · {profile.units.concentration} / {profile.units.time}
-        </span>
+        <div className="pk-plot-header-meta">
+          <span className="pk-plot-subtitle">
+            {profile.subjectId} · {profile.units.concentration} / {profile.units.time}
+          </span>
+          <PlotExportActions
+            svgRef={svgRef}
+            filenameBase={`pk-plot-${scale}-${sanitizeFilenamePart(profile.subjectId)}`}
+            plotLabel={plotTitle}
+          />
+        </div>
       </figcaption>
 
       <div className="pk-plot-canvas-wrap">
         <svg
+          ref={svgRef}
           className="pk-plot-svg"
           viewBox={`0 0 ${width} ${height}`}
           role="group"

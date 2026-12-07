@@ -1,12 +1,13 @@
 import { bisector } from 'd3-array';
 import { scaleLinear } from 'd3-scale';
 import { line } from 'd3-shape';
-import { useId, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import {
   type RegimenSimulationPoint,
   type RegimenSimulationResult,
 } from '../../pk';
 import { formatNumericValue } from '../format';
+import { PlotExportActions } from './PlotExportActions';
 import { RegimenReferenceOverlays } from './RegimenReferenceOverlays';
 import { formatScientificTick } from './plotScales';
 
@@ -28,6 +29,7 @@ export function RegimenPreviewPlot({
   title = 'Regimen Preview Plot (Multi-Dose Simulation)',
 }: RegimenPreviewPlotProps) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const clipId = useId();
   const tooltipId = useId();
 
@@ -124,15 +126,23 @@ export function RegimenPreviewPlot({
     <figure className="pk-plot-card" aria-label={title} data-testid="regimen-preview-plot">
       <figcaption className="pk-plot-header">
         <span className="pk-plot-title">{title}</span>
-        <span className="pk-plot-subtitle">
-          {simulation.subtitleNote ? `${simulation.subtitleNote} · ` : ''}
-          {simulation.usedLoadingDose ? 'With Loading Dose' : 'Maintenance Only'} · SS Avg{' '}
-          {formatNumericValue(simulation.steadyStateAvgDisplay)} {simulation.concentrationUnit}
-        </span>
+        <div className="pk-plot-header-meta">
+          <span className="pk-plot-subtitle">
+            {simulation.subtitleNote ? `${simulation.subtitleNote} · ` : ''}
+            {simulation.usedLoadingDose ? 'With Loading Dose' : 'Maintenance Only'} · SS Avg{' '}
+            {formatNumericValue(simulation.steadyStateAvgDisplay)} {simulation.concentrationUnit}
+          </span>
+          <PlotExportActions
+            svgRef={svgRef}
+            filenameBase="pk-regimen-preview"
+            plotLabel={title}
+          />
+        </div>
       </figcaption>
 
       <div className="pk-plot-canvas-wrap">
         <svg
+          ref={svgRef}
           className="pk-plot-svg"
           viewBox={`0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}`}
           role="group"

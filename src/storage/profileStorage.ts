@@ -160,19 +160,7 @@ function parseCovariates(raw: unknown): Covariates {
   return result;
 }
 
-export function loadPersistedProfile(adapter: StorageAdapter): ConcentrationTimeProfile | null {
-  const serialized = adapter.getItem(PROFILE_STORAGE_KEY);
-  if (!serialized) {
-    return null;
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(serialized);
-  } catch {
-    return null;
-  }
-
+export function parseProfilePayload(parsed: unknown): ConcentrationTimeProfile | null {
   if (!isRecord(parsed) || (parsed.schemaVersion !== 1 && parsed.schemaVersion !== PROFILE_SCHEMA_VERSION)) {
     return null;
   }
@@ -239,6 +227,22 @@ export function loadPersistedProfile(adapter: StorageAdapter): ConcentrationTime
     observations: sortObservationsByTime(observations),
     covariates: parseCovariates(parsed.covariates),
   };
+}
+
+export function loadPersistedProfile(adapter: StorageAdapter): ConcentrationTimeProfile | null {
+  const serialized = adapter.getItem(PROFILE_STORAGE_KEY);
+  if (!serialized) {
+    return null;
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(serialized);
+  } catch {
+    return null;
+  }
+
+  return parseProfilePayload(parsed);
 }
 
 export function savePersistedProfile(
