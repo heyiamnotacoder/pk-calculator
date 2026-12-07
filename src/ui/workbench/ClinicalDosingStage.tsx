@@ -145,17 +145,17 @@ export function ClinicalDosingStage({
       >
         {isMmMode ? (
           <>
-            <div className="pk-stack pk-sticky-pane">
+            <div className="pk-stack">
+              <MmClinicalDosingQueryCard
+                state={clinicalDosing}
+                view={mmView}
+                onAction={onDosingAction}
+              />
               <MmClinicalDosingSourceCard
                 state={clinicalDosing}
                 view={mmView}
                 onAction={onDosingAction}
                 onGoToInputStage={() => dispatch({ type: 'SELECT_STAGE', stage: 'input-dose' })}
-              />
-              <MmClinicalDosingQueryCard
-                state={clinicalDosing}
-                view={mmView}
-                onAction={onDosingAction}
               />
             </div>
 
@@ -163,17 +163,17 @@ export function ClinicalDosingStage({
           </>
         ) : (
           <>
-            <div className="pk-stack pk-sticky-pane">
+            <div className="pk-stack">
+              <ClinicalDosingQueryCard
+                state={clinicalDosing}
+                view={linearView}
+                onAction={onDosingAction}
+              />
               <ClinicalDosingPkSourceCard
                 state={clinicalDosing}
                 view={linearView}
                 onAction={onDosingAction}
                 onGoToInputStage={() => dispatch({ type: 'SELECT_STAGE', stage: 'input-dose' })}
-              />
-              <ClinicalDosingQueryCard
-                state={clinicalDosing}
-                view={linearView}
-                onAction={onDosingAction}
               />
             </div>
 

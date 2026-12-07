@@ -6,9 +6,11 @@
   gap: 14px;
 }
 
+/* The mode tabs switch the whole stage below them, so they sit centred over it */
 .pk-dosing-mode-tabs {
-  align-self: flex-start;
+  align-self: center;
   flex-wrap: wrap;
+  justify-content: center;
 }
 
 .pk-dosing-layout {
@@ -20,7 +22,7 @@
 
 @media (max-width: 1120px) {
   .pk-dosing-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -88,7 +90,7 @@
 @media (max-width: 560px) {
   .pk-dosing-units-grid,
   .pk-dosing-field-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -210,7 +212,7 @@
 
 @media (max-width: 640px) {
   .pk-dosing-metrics-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

@@ -551,9 +551,9 @@
 }
 
 /* Responsive Layout Breakpoints */
-@media (max-width: 1260px) {
+@media (max-width: 1400px) {
   .pk-topbar {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     row-gap: 10px;
   }
 
@@ -566,7 +566,7 @@
 
 @media (max-width: 1120px) {
   .pk-input-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .pk-sticky-pane {
@@ -579,8 +579,15 @@
     padding: 12px 12px 24px;
   }
 
+  /* Phones: brand, then the actions on their own wrapping row, then the stage rail */
   .pk-topbar {
+    grid-template-columns: minmax(0, 1fr);
     padding: 10px 12px;
+  }
+
+  .pk-topbar-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
   }
 
   .pk-topbar-label-hide-sm {
@@ -588,6 +595,6 @@
   }
 
   .pk-form-grid-3 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

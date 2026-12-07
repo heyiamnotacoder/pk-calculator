@@ -43,6 +43,10 @@
   text-align: center;
   cursor: pointer;
   isolation: isolate;
+  /* The selected button morphs fully round on a spatial spring (reduced motion: theme/motion.css) */
+  transition: border-radius var(--md-sys-motion-expressive-fast-spatial),
+    background-color var(--md-sys-motion-expressive-fast-effects),
+    color var(--md-sys-motion-expressive-fast-effects);
 }
 
 .md-connected-group--fill > .md-connected-group__button {
@@ -106,6 +110,7 @@
   border-radius: inherit;
   background-color: currentColor;
   opacity: 0;
+  transition: opacity var(--md-sys-motion-expressive-fast-effects);
 }
 
 .md-connected-group__button:hover::before {

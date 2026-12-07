@@ -14,7 +14,7 @@
 
 .pk-plots-pair {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -26,7 +26,7 @@
 
 @media (max-width: 1120px) {
   .pk-plots-dual-wide {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

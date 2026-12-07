@@ -182,8 +182,9 @@ export function LandingStage({
             fill="none"
             aria-label="Interactive pharmacokinetic decay preview"
           >
-            <path d={areaPath} fill="currentColor" fillOpacity="0.16" />
+            <path className="pk-demo-curve" d={areaPath} fill="currentColor" fillOpacity="0.16" />
             <path
+              className="pk-demo-curve"
               d={linePath}
               stroke="currentColor"
               strokeWidth="3.2"

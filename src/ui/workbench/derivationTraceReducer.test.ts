@@ -6,21 +6,14 @@ import {
 } from './derivationTraceReducer';
 
 describe('derivationTraceAccordionReducer', () => {
-  it('initializes collapsed by default except for specified initialExpandedIds', () => {
-    const state = createInitialAccordionState({
-      defaultExpanded: false,
-      initialExpandedIds: ['nca-terminal-phase', 'model-identification'],
-    });
-    expect(isSectionExpanded(state, 'nca-terminal-phase')).toBe(true);
-    expect(isSectionExpanded(state, 'model-identification')).toBe(true);
+  it('starts with every section collapsed by default', () => {
+    const state = createInitialAccordionState();
+    expect(isSectionExpanded(state, 'nca-terminal-phase')).toBe(false);
     expect(isSectionExpanded(state, 'feathering')).toBe(false);
   });
 
   it('toggles an individual section open and closed in collapsed-by-default mode', () => {
-    const initial = createInitialAccordionState({
-      defaultExpanded: false,
-      initialExpandedIds: ['nca-terminal-phase'],
-    });
+    const initial = createInitialAccordionState();
     const opened = derivationTraceAccordionReducer(initial, {
       type: 'TOGGLE_SECTION',
       sectionId: 'feathering',
@@ -29,9 +22,9 @@ describe('derivationTraceAccordionReducer', () => {
 
     const closed = derivationTraceAccordionReducer(opened, {
       type: 'TOGGLE_SECTION',
-      sectionId: 'nca-terminal-phase',
+      sectionId: 'feathering',
     });
-    expect(isSectionExpanded(closed, 'nca-terminal-phase')).toBe(false);
+    expect(isSectionExpanded(closed, 'feathering')).toBe(false);
   });
 
   it('toggles an individual section closed without collapsing sibling sections in expanded-by-default mode', () => {

@@ -19,7 +19,7 @@
 
 @media (max-width: 960px) {
   .pk-landing-hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -313,7 +313,7 @@
 
 @media (max-width: 1120px) {
   .pk-input-live-split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

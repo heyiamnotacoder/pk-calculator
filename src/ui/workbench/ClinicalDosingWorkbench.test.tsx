@@ -169,4 +169,30 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
     await user.click(within(guardrail).getByRole('button', { name: /switch to standalone linear pk/i }));
     expect(screen.getByTestId('clinical-dosing-standalone-form')).toBeInTheDocument();
   });
+
+  it('puts the dosing query first, then the PK source, for both linear and Michaelis–Menten modes', async () => {
+    const user = userEvent.setup();
+    render(<App storage={createMemoryStorageAdapter()} initialView="workbench" />);
+    const presetGroup = screen.getByRole('group', { name: /textbook verification presets/i });
+    await user.click(within(presetGroup).getByRole('button', { name: /1-comp iv bolus/i }));
+    await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
+
+    const comesFirst = (first: HTMLElement, second: HTMLElement) =>
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    expect(
+      comesFirst(
+        screen.getByRole('region', { name: /target-to-dose query inputs/i }),
+        screen.getByRole('region', { name: /pharmacokinetic parameters source/i }),
+      ),
+    ).toBe(true);
+
+    await user.click(screen.getByRole('tab', { name: /michaelis–menten/i }));
+    expect(
+      comesFirst(
+        screen.getByRole('region', { name: /michaelis–menten target-to-dose query inputs/i }),
+        screen.getByRole('region', { name: /michaelis–menten parameters source/i }),
+      ),
+    ).toBe(true);
+  });
 });

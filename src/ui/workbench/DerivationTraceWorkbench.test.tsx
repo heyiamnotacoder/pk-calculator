@@ -33,6 +33,11 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     const tracePanel = screen.getByTestId('parameters-derivation-trace');
     expect(tracePanel).toBeInTheDocument();
 
+    // Opens compact: every section collapsed until asked for
+    const sectionTriggers = within(tracePanel).getAllByRole('button', { expanded: false });
+    expect(sectionTriggers.length).toBeGreaterThanOrEqual(5);
+    expect(within(tracePanel).queryAllByRole('button', { expanded: true })).toEqual([]);
+
     // Expand all sections and confirm real KaTeX markup renders with zero errors
     await user.click(within(tracePanel).getByRole('button', { name: /expand all/i }));
     expect(tracePanel.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(10);
@@ -143,6 +148,8 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
 
     const linearTrace = screen.getByTestId('clinical-dosing-derivation-trace');
     expect(linearTrace).toBeInTheDocument();
+    expect(within(linearTrace).queryAllByRole('button', { expanded: true })).toEqual([]);
+    await user.click(within(linearTrace).getByRole('button', { name: /expand all/i }));
     expect(linearTrace.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(4);
     expect(linearTrace.querySelectorAll('.katex-error').length).toBe(0);
     expect(
@@ -154,6 +161,8 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     await user.clear(targetInput);
     await user.type(targetInput, '20');
     const updatedLinearTrace = screen.getByTestId('clinical-dosing-derivation-trace');
+    // Clearing the target removed the result, so the trace came back compact
+    await user.click(within(updatedLinearTrace).getByRole('button', { name: /expand all/i }));
     expect(
       within(updatedLinearTrace).getByTestId('derivation-step-dosing-css-maintenance'),
     ).toHaveTextContent(/600/);
@@ -169,6 +178,8 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
 
     const mmTrace = screen.getByTestId('mm-dosing-derivation-trace');
     expect(mmTrace).toBeInTheDocument();
+    expect(within(mmTrace).queryAllByRole('button', { expanded: true })).toEqual([]);
+    await user.click(within(mmTrace).getByRole('button', { name: /expand all/i }));
     expect(mmTrace.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(6);
     expect(mmTrace.querySelectorAll('.katex-error').length).toBe(0);
     expect(

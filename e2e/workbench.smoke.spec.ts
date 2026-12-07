@@ -207,4 +207,40 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     expect(printPlotBox!.width).toBeGreaterThan(200);
     expect(printPlotBox!.height).toBeGreaterThan(100);
   });
+
+  test('fits every stage inside the viewport with no horizontal page scroll and an unclipped stage rail, from phone to desktop', async ({
+    page,
+  }) => {
+    const stages = [/input & dose/i, /plot & model id/i, /parameters & proof/i, /clinical dosing/i];
+    const overflowing: string[] = [];
+    const record = async (where: string) => {
+      const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      if (scrollWidth > innerWidth) overflowing.push(`${where}: ${scrollWidth} > ${innerWidth}`);
+    };
+
+    for (const width of [375, 768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      await page.evaluate(() => window.localStorage.clear());
+      await page.reload();
+      await record(`${width}px landing`);
+      await page.getByRole('button', { name: /start pk analysis/i }).click();
+      await page.getByRole('button', { name: /2-comp iv bolus/i }).click();
+      const nav = page.getByRole('navigation', { name: /workbench stages/i });
+      for (const stage of stages) {
+        await nav.getByRole('button', { name: stage }).click();
+        await record(`${width}px ${stage.source}`);
+      }
+      // From tablet up, every stage button is visible without scrolling the rail
+      if (width >= 768) {
+        const railClipped = await nav.evaluate((rail) => rail.scrollWidth > rail.clientWidth + 1);
+        if (railClipped) overflowing.push(`${width}px stage rail clipped`);
+      }
+    }
+
+    expect(overflowing).toEqual([]);
+  });
 });

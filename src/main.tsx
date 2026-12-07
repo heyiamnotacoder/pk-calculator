@@ -21,6 +21,7 @@ import './ui/theme/clinicalDosing.css';
 import './ui/theme/mmClinicalDosing.css';
 import './ui/theme/derivationTrace.css';
 import './ui/theme/print.css';
+import './ui/theme/motion.css';
 import { App } from './ui/App';
 
 const rootEl = document.getElementById('root');

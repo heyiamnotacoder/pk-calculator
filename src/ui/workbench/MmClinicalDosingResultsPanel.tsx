@@ -232,7 +232,6 @@ export function MmClinicalDosingResultsPanel({ view }: MmClinicalDosingResultsPa
           title="Michaelis–Menten Derivation Trace (Show Your Work)"
           description="Step-by-step symbolic and numerically substituted capacity-limited equations, saturation sensitivity, and nonlinear t₉₀% timing."
           sections={solution.derivationTrace.sections}
-          defaultExpandAll
           testId="mm-dosing-derivation-trace"
         />
       )}

@@ -35,6 +35,6 @@ Follow this visual and product-flow specification for all UI work (including V2�
 - **Single-select choices** of 2–5 short options use `ConnectedButtonGroup` (M3 Expressive connected button group: 2px gaps, fully round outer corners, 8px inner corners, the selected button morphs fully round). It hugs its content by default; pass `fill` only when it should span its container with equal segments. A four-option `fill` group folds into a 2×2 block in columns under 360px. Six or more options (such as the verification presets) are chips, not a button group.
 - **A missing primitive is a new primitive**: if a feature needs a control the layer lacks, add it to `src/ui/components/` with its own test file, rather than styling one inline.
 
-## 5. Motion
-- **No motion (ADR 0005)**: The UI has no transitions, animations, keyframes, hover lifts, smooth scrolling or D3/Web Animations. State changes are instant; hover feedback is colour only. `src/ui/theme/noMotion.test.ts` enforces it.
+## 5. Motion & Grids
+- **Expressive motion, one place (ADR 0005)**: Time every transition and animation with `--md-sys-motion-expressive-*` tokens (spatial for position/size/shape, effects for colour/opacity). Declare them only in `src/ui/theme/motion.css`, or in a primitive's own stylesheet. Add motion where it shows what changed (state, press, arrival, data); never decorative loops. `prefers-reduced-motion` switches it all off. `src/ui/theme/motionPolicy.test.ts` enforces this.
 - **Grids show full rows**: A metric grid sets `data-count` and sits in a `.pk-metrics-host`; it uses only column counts that divide its item count (4 → 2 or 4; 12 → 2, 3, 4 or 6), so no row is left half empty. A new count needs its own column rules. The browser smoke suite checks every such grid.

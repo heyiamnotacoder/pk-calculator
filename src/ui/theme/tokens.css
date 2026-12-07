@@ -98,6 +98,18 @@
   --md-sys-shape-corner-extra-large: 32px;
   --md-sys-shape-corner-full: 9999px;
 
+  /*
+   * M3 Expressive motion scheme (m3.material.io/styles/motion), springs converted to web curves.
+   * Spatial curves overshoot a little (position, size, shape); effects curves never do (colour,
+   * opacity). Only theme/motion.css and primitive stylesheets use these (ADR 0005).
+   */
+  --md-sys-motion-expressive-fast-spatial: 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9);
+  --md-sys-motion-expressive-default-spatial: 500ms cubic-bezier(0.38, 1.21, 0.22, 1);
+  --md-sys-motion-expressive-slow-spatial: 650ms cubic-bezier(0.39, 1.29, 0.35, 0.98);
+  --md-sys-motion-expressive-fast-effects: 150ms cubic-bezier(0.31, 0.94, 0.34, 1);
+  --md-sys-motion-expressive-default-effects: 200ms cubic-bezier(0.34, 0.8, 0.34, 1);
+  --md-sys-motion-expressive-slow-effects: 300ms cubic-bezier(0.34, 0.88, 0.34, 1);
+
   /* Typography */
   --md-sys-typescale-font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI',
     system-ui, sans-serif;

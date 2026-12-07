@@ -149,7 +149,6 @@ export function ParametersProofStage({
         title="Derivation Trace (Show Your Work)"
         description="Deterministic, hand-verifiable mathematical proof emitted directly by the PK engine across NCA, Feathering, Model Identification, and Structural Model parameter conversions."
         sections={traceSections}
-        initialExpandedIds={['nca-terminal-phase']}
         testId="parameters-derivation-trace"
       />
 
