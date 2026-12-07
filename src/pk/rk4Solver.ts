@@ -208,3 +208,48 @@ export function advanceIvSensitivityInterval(args: {
   }
   return y;
 }
+
+/**
+ * Controlled-step RK4 interval advancer for 1-Compartment Extravascular Michaelis–Menten two-ODE state [G, C]:
+ *   dG/dt = -ka * G
+ *   dC/dt =  ka * G - vm * C / (km + C)
+ */
+export function advanceExtravascularMmInterval(args: {
+  readonly tStart: number;
+  readonly tEnd: number;
+  readonly stateInit: readonly [number, number];
+  readonly ka: number;
+  readonly config: Rk4IntervalConfig;
+}): [number, number] {
+  const { tStart, tEnd, ka, config } = args;
+  const { vm, km, maxStep, zeroFloor, stepBudget } = config;
+  let t = tStart;
+  let state: number[] = [args.stateInit[0], args.stateInit[1]];
+
+  const rhs = (s: readonly number[]): readonly number[] => [
+    -ka * s[0]!,
+    ka * s[0]! - mmEliminationRate(s[1]!, vm, km),
+  ];
+
+  while (t < tEnd - 1e-15) {
+    if (!Number.isFinite(state[0]!) || !Number.isFinite(state[1]!)) {
+      return [Number.NaN, Number.NaN];
+    }
+    if (state[0]! <= zeroFloor) {
+      state[0] = 0;
+      if (state[1]! <= zeroFloor) {
+        return [0, 0];
+      }
+    }
+    if (stepBudget.count >= MAX_TOTAL_RK4_STEPS) {
+      return [Number.NaN, Number.NaN];
+    }
+    const extraRate = state[0]! > 0 ? ka : 0;
+    const h = controlledStepSize(tEnd - t, maxStep, state[1]!, vm, km, extraRate);
+    state = rk4StepVector(state, h, rhs, 2);
+    t += h;
+    stepBudget.count += 1;
+  }
+
+  return [state[0]!, state[1]!];
+}

@@ -85,7 +85,14 @@ function applyWorkbenchTransition(
     case 'IMPORT_RAW_TEXT': {
       const parsed = parseDelimitedTable(action.rawText, action.sourceName);
       return applyTabularBuild(
-        { ...state, clinicalDosing: { ...state.clinicalDosing, sourcePreference: null } },
+        {
+          ...state,
+          clinicalDosing: {
+            ...state.clinicalDosing,
+            sourcePreference: null,
+            mmSourcePreference: null,
+          },
+        },
         parsed,
         parsed.suggestedMapping,
         null,
@@ -140,7 +147,11 @@ function applyWorkbenchTransition(
         activePresetId: action.presetId,
         activeImport: null,
         selectedModelOverride: null,
-        clinicalDosing: { ...state.clinicalDosing, sourcePreference: null },
+        clinicalDosing: {
+          ...state.clinicalDosing,
+          sourcePreference: null,
+          mmSourcePreference: null,
+        },
       };
     }
 

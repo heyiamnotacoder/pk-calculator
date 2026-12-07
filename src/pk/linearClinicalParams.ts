@@ -96,7 +96,7 @@ export function extractLinkedLinearParameters(
       status: 'non-linear-profile',
       params: null,
       message:
-        'Active fitted Structural Model exhibits Non-Linear Elimination (Michaelis–Menten kinetics). Linear proportionality does not apply because clearance changes with concentration. Switch to Standalone mode for a linear drug or wait for Michaelis–Menten Target-to-Dose in V1.8.',
+        'Active fitted Structural Model exhibits Non-Linear Elimination (Michaelis–Menten kinetics). Linear proportionality does not apply because clearance changes with concentration. Switch to Michaelis–Menten (Non-Linear) Target-to-Dose mode for this profile, or switch to Standalone mode for a linear drug.',
       sourceModelId: activeCandidate.modelId,
       sourceModelLabel: activeCandidate.label,
     };

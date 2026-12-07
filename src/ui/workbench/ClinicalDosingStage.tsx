@@ -1,18 +1,23 @@
 import { useId, useMemo, type Dispatch, type KeyboardEvent } from 'react';
 import {
   extractLinkedLinearParameters,
+  extractLinkedMichaelisMentenParameters,
+  type ClinicalDosingMode,
   type ConcentrationTimeProfile,
-  type LinearDosingMode,
   type ModelCandidateResult,
 } from '../../pk';
 import { ClinicalDosingPkSourceCard } from './ClinicalDosingPkSourceCard';
 import { ClinicalDosingQueryCard } from './ClinicalDosingQueryCard';
 import { ClinicalDosingResultsPanel } from './ClinicalDosingResultsPanel';
+import { MmClinicalDosingQueryCard } from './MmClinicalDosingQueryCard';
+import { MmClinicalDosingResultsPanel } from './MmClinicalDosingResultsPanel';
+import { MmClinicalDosingSourceCard } from './MmClinicalDosingSourceCard';
 import {
   type ClinicalDosingAction,
   type ClinicalDosingState,
 } from './clinicalDosingReducer';
 import { selectActiveClinicalDosingView } from './clinicalDosingViewSelector';
+import { selectActiveMmClinicalDosingView } from './mmClinicalDosingViewSelector';
 import { type WorkbenchAction } from './workbenchReducer';
 
 export interface ClinicalDosingStageProps {
@@ -24,12 +29,13 @@ export interface ClinicalDosingStageProps {
 }
 
 const MODE_TABS: readonly {
-  readonly id: LinearDosingMode;
+  readonly id: ClinicalDosingMode;
   readonly label: string;
 }[] = [
   { id: 'target-css', label: 'Target Css,avg' },
   { id: 'peak-trough', label: 'Peak & Trough Window' },
   { id: 'dose-adjustment', label: 'Dose Adjustment' },
+  { id: 'michaelis-menten', label: 'Michaelis–Menten (Non-Linear)' },
 ];
 
 export function ClinicalDosingStage({
@@ -40,14 +46,22 @@ export function ClinicalDosingStage({
   dispatch,
 }: ClinicalDosingStageProps) {
   const idPrefix = useId();
-  const linkedExtraction = useMemo(
+  const linkedLinearExtraction = useMemo(
     () => extractLinkedLinearParameters(hasReadyProfile ? profile : null, activeCandidate),
     [hasReadyProfile, profile, activeCandidate],
   );
+  const linkedMmExtraction = useMemo(
+    () => extractLinkedMichaelisMentenParameters(hasReadyProfile ? profile : null, activeCandidate),
+    [hasReadyProfile, profile, activeCandidate],
+  );
 
-  const view = useMemo(
-    () => selectActiveClinicalDosingView(clinicalDosing, linkedExtraction),
-    [clinicalDosing, linkedExtraction],
+  const linearView = useMemo(
+    () => selectActiveClinicalDosingView(clinicalDosing, linkedLinearExtraction),
+    [clinicalDosing, linkedLinearExtraction],
+  );
+  const mmView = useMemo(
+    () => selectActiveMmClinicalDosingView(clinicalDosing, linkedMmExtraction),
+    [clinicalDosing, linkedMmExtraction],
   );
 
   const onDosingAction = (action: ClinicalDosingAction) =>
@@ -65,16 +79,22 @@ export function ClinicalDosingStage({
 
   const panelId = `${idPrefix}-panel`;
   const activeTabId = `${idPrefix}-tab-${clinicalDosing.mode}`;
+  const isMmMode = clinicalDosing.mode === 'michaelis-menten';
 
   return (
     <section className="pk-stack" aria-label="Clinical Dosing Target-to-Dose Queries">
       <div className="md-surface-card pk-dosing-header-card">
         <div className="pk-card-header">
           <div>
-            <h2 className="pk-card-title">Clinical Dosing (Linear Target-to-Dose)</h2>
+            <h2 className="pk-card-title">
+              {isMmMode
+                ? 'Clinical Dosing (Michaelis–Menten Target-to-Dose)'
+                : 'Clinical Dosing (Target-to-Dose)'}
+            </h2>
             <p className="pk-card-description">
-              Compute target maintenance doses, loading doses, practical intervals, and steady-state
-              dose adjustments in either linked profile mode or standalone manual PK mode.
+              {isMmMode
+                ? 'Compute capacity-limited steady-state dosing rates, 2-point Phenytoin Vmax/Km estimates, saturation guardrails, and RK4 nonlinear multi-dose simulations.'
+                : 'Compute target maintenance doses, loading doses, practical intervals, linear dose adjustments, and Michaelis–Menten nonlinear regimens in linked or standalone mode.'}
             </p>
           </div>
           <button
@@ -89,7 +109,7 @@ export function ClinicalDosingStage({
         <div
           className="md-segmented pk-dosing-mode-tabs"
           role="tablist"
-          aria-label="Linear Target-to-Dose mode"
+          aria-label="Clinical Target-to-Dose mode"
         >
           {MODE_TABS.map((tab, idx) => {
             const isActive = clinicalDosing.mode === tab.id;
@@ -121,17 +141,43 @@ export function ClinicalDosingStage({
         aria-labelledby={activeTabId}
         className="pk-dosing-layout"
       >
-        <div className="pk-stack">
-          <ClinicalDosingPkSourceCard
-            state={clinicalDosing}
-            view={view}
-            onAction={onDosingAction}
-            onGoToInputStage={() => dispatch({ type: 'SELECT_STAGE', stage: 'input-dose' })}
-          />
-          <ClinicalDosingQueryCard state={clinicalDosing} view={view} onAction={onDosingAction} />
-        </div>
+        {isMmMode ? (
+          <>
+            <div className="pk-stack">
+              <MmClinicalDosingSourceCard
+                state={clinicalDosing}
+                view={mmView}
+                onAction={onDosingAction}
+                onGoToInputStage={() => dispatch({ type: 'SELECT_STAGE', stage: 'input-dose' })}
+              />
+              <MmClinicalDosingQueryCard
+                state={clinicalDosing}
+                view={mmView}
+                onAction={onDosingAction}
+              />
+            </div>
 
-        <ClinicalDosingResultsPanel state={clinicalDosing} view={view} />
+            <MmClinicalDosingResultsPanel view={mmView} />
+          </>
+        ) : (
+          <>
+            <div className="pk-stack">
+              <ClinicalDosingPkSourceCard
+                state={clinicalDosing}
+                view={linearView}
+                onAction={onDosingAction}
+                onGoToInputStage={() => dispatch({ type: 'SELECT_STAGE', stage: 'input-dose' })}
+              />
+              <ClinicalDosingQueryCard
+                state={clinicalDosing}
+                view={linearView}
+                onAction={onDosingAction}
+              />
+            </div>
+
+            <ClinicalDosingResultsPanel state={clinicalDosing} view={linearView} />
+          </>
+        )}
       </div>
     </section>
   );

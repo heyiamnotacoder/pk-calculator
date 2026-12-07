@@ -73,6 +73,48 @@ export function RegimenReferenceOverlays({
         )}
 
       {targetOverlay.kind === 'single-target' &&
+        targetOverlay.bandLowDisplay !== undefined &&
+        targetOverlay.bandHighDisplay !== undefined && (
+          <>
+            <rect
+              data-testid="regimen-target-band"
+              className="pk-regimen-window-band"
+              x={0}
+              y={yScale(targetOverlay.bandHighDisplay)}
+              width={innerWidth}
+              height={Math.max(
+                0,
+                yScale(targetOverlay.bandLowDisplay) - yScale(targetOverlay.bandHighDisplay),
+              )}
+            />
+            <line
+              className="pk-regimen-window-bound"
+              x1={0}
+              x2={innerWidth}
+              y1={yScale(targetOverlay.bandHighDisplay)}
+              y2={yScale(targetOverlay.bandHighDisplay)}
+            />
+            <line
+              className="pk-regimen-window-bound"
+              x1={0}
+              x2={innerWidth}
+              y1={yScale(targetOverlay.bandLowDisplay)}
+              y2={yScale(targetOverlay.bandLowDisplay)}
+            />
+            <text
+              className="pk-regimen-ref-label"
+              x={6}
+              y={Math.max(12, yScale(targetOverlay.bandHighDisplay) - 4)}
+              textAnchor="start"
+            >
+              {targetOverlay.bandLabel ?? 'Target Band'} (
+              {formatNumericValue(targetOverlay.bandLowDisplay)}–
+              {formatNumericValue(targetOverlay.bandHighDisplay)} {concentrationUnit})
+            </text>
+          </>
+        )}
+
+      {targetOverlay.kind === 'single-target' &&
         targetOverlay.observedDisplay !== undefined && (
           <>
             <line

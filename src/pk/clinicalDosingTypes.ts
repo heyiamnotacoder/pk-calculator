@@ -8,6 +8,14 @@ import {
 export const LINEAR_DOSING_MODES = ['target-css', 'peak-trough', 'dose-adjustment'] as const;
 export type LinearDosingMode = (typeof LINEAR_DOSING_MODES)[number];
 
+export const CLINICAL_DOSING_MODES = [
+  'target-css',
+  'peak-trough',
+  'dose-adjustment',
+  'michaelis-menten',
+] as const;
+export type ClinicalDosingMode = (typeof CLINICAL_DOSING_MODES)[number];
+
 export const STANDALONE_PARAM_MODES = ['cl-vd', 'ke-vd', 'thalf-vd', 'cl-thalf'] as const;
 export type StandaloneParamMode = (typeof STANDALONE_PARAM_MODES)[number];
 
@@ -239,6 +247,10 @@ export interface RegimenTargetOverlay {
   readonly observedDisplay?: number;
   readonly peakTargetDisplay?: number;
   readonly troughTargetDisplay?: number;
+  /** Optional shaded therapeutic concentration band rendered alongside a single target line. */
+  readonly bandLowDisplay?: number;
+  readonly bandHighDisplay?: number;
+  readonly bandLabel?: string;
 }
 
 export interface LinearRegimenSimulationInput {
@@ -273,4 +285,8 @@ export interface LinearRegimenSimulationResult {
   readonly targetOverlay: RegimenTargetOverlay;
   readonly timeUnit: string;
   readonly concentrationUnit: string;
+  /** Optional subtitle tag displayed in the plot header (e.g., "RK4 Michaelis–Menten"). */
+  readonly subtitleNote?: string;
 }
+
+export type RegimenSimulationResult = LinearRegimenSimulationResult;
