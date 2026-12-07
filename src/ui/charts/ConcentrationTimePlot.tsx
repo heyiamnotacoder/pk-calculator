@@ -78,7 +78,11 @@ export function ConcentrationTimePlot({
     points,
   } = geometry;
   const { margin, innerWidth, innerHeight } = dimensions;
-  const terminalWindowLabel = formatTerminalWindow(terminalPhase, profile.units.time);
+  const terminalWindowText = formatTerminalWindow(terminalPhase, profile.units.time);
+  const terminalLabel =
+    geometry.terminalLabelAnchor && terminalWindowText
+      ? { anchor: geometry.terminalLabelAnchor, text: terminalWindowText }
+      : null;
 
   const isSemiLog = scale === 'semi-log';
   const plotTitle = isSemiLog
@@ -320,7 +324,7 @@ export function ConcentrationTimePlot({
               isSemiLog={isSemiLog}
               linearAreaPath={linearAreaPath}
               geometry={geometry}
-              terminalWindowLabel={terminalWindowLabel}
+              terminalLabel={terminalLabel}
             />
 
             <PlotMarkers

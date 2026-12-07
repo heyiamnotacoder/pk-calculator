@@ -89,13 +89,15 @@ function SingleResidualChart({
       const cx = xS(xVal);
       const cy = yS(pctError);
       const labelAnchor = cx < 28 ? 'start' : cx > innerWidth - 28 ? 'end' : 'middle';
+      const belowY = cy + 14;
+      const labelY = pctError >= 0 || belowY > innerHeight - 2 ? cy - 9 : belowY;
       return {
         residual,
         pctError,
         cx,
         cy,
         label: formatPercentErrorLabel(pctError),
-        labelY: pctError >= 0 ? cy - 9 : cy + 14,
+        labelY,
         labelAnchor,
       };
     });

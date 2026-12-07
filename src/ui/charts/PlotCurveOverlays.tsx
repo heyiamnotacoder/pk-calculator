@@ -1,15 +1,17 @@
-import { type PlotGeometry } from './plotScales';
+import { type PlotGeometry, type TerminalLabelAnchor } from './plotScales';
+
+export interface TerminalWindowOverlayLabel {
+  readonly anchor: TerminalLabelAnchor;
+  readonly text: string;
+}
 
 export interface PlotCurveOverlaysProps {
   readonly clipId: string;
   readonly areaGradId: string;
   readonly isSemiLog: boolean;
   readonly linearAreaPath: string | null;
-  readonly geometry: Pick<
-    PlotGeometry,
-    'activeLinePath' | 'terminalLinePath' | 'terminalLabelAnchor' | 'modelOverlayGeometry'
-  >;
-  readonly terminalWindowLabel: string | null;
+  readonly geometry: Pick<PlotGeometry, 'activeLinePath' | 'terminalLinePath' | 'modelOverlayGeometry'>;
+  readonly terminalLabel: TerminalWindowOverlayLabel | null;
 }
 
 export function PlotCurveOverlays({
@@ -18,9 +20,9 @@ export function PlotCurveOverlays({
   isSemiLog,
   linearAreaPath,
   geometry,
-  terminalWindowLabel,
+  terminalLabel,
 }: PlotCurveOverlaysProps) {
-  const { activeLinePath, terminalLinePath, terminalLabelAnchor, modelOverlayGeometry } = geometry;
+  const { activeLinePath, terminalLinePath, modelOverlayGeometry } = geometry;
   return (
     <>
       {linearAreaPath && (
@@ -114,16 +116,16 @@ export function PlotCurveOverlays({
         </g>
       )}
 
-      {terminalLabelAnchor && terminalWindowLabel && (
+      {terminalLabel && (
         <text
           data-testid="terminal-window-label"
           className="pk-plot-terminal-label"
-          x={terminalLabelAnchor.x}
-          y={terminalLabelAnchor.y}
-          textAnchor={terminalLabelAnchor.textAnchor}
+          x={terminalLabel.anchor.x}
+          y={terminalLabel.anchor.y}
+          textAnchor={terminalLabel.anchor.textAnchor}
           pointerEvents="none"
         >
-          {terminalWindowLabel}
+          {terminalLabel.text}
         </text>
       )}
     </>

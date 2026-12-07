@@ -44,14 +44,17 @@ describe('V1.4 Two-Stage Linear Compartmental Modeling, Feathering & Residuals (
     expect(errorTimeFigure).toBeInTheDocument();
     expect(errorPredFigure).toBeInTheDocument();
 
-    for (const fig of [errorTimeFigure, errorPredFigure]) {
+    for (const [fig, mode] of [
+      [errorTimeFigure, 'time'],
+      [errorPredFigure, 'predicted'],
+    ] as const) {
       expect(within(fig).getByText('+20%')).toBeInTheDocument();
       expect(within(fig).getByText('−20%')).toBeInTheDocument();
+      const dots = within(fig).getAllByTestId(new RegExp(`^residual-point-${mode}-`));
+      const labels = within(fig).getAllByTestId(new RegExp(`^residual-label-${mode}-`));
+      expect(labels).toHaveLength(dots.length);
+      expect(dots.length).toBeGreaterThan(0);
     }
-    const timeDots = within(errorTimeFigure).getAllByTestId(/^residual-point-time-/);
-    const timeLabels = within(errorTimeFigure).getAllByTestId(/^residual-label-time-/);
-    expect(timeLabels).toHaveLength(timeDots.length);
-    expect(timeDots.length).toBeGreaterThan(0);
 
     // Complete 2-comp parameters displayed with explicit units
     const paramsPanel = screen.getByTestId('compartmental-parameters-panel');
