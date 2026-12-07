@@ -1,0 +1,43 @@
+name: Production Gate
+
+on:
+  pull_request:
+    branches: [production]
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-source:
+    name: Verify Production PR Source
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Enforce release promotion source branch
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REPO" != "$BASE_REPO" ]; then
+            echo "::error::Production PRs must originate from this repository ($BASE_REPO), not '$HEAD_REPO'."
+            exit 1
+          fi
+
+          if [ "$HEAD_REF" = "main" ] || [[ "$HEAD_REF" =~ ^hotfix/.+ ]]; then
+            echo "Allowed promotion source branch: '$HEAD_REF' -> 'production'."
+            {
+              echo "### Production PR Source Check Passed"
+              echo "- **Source branch:** \`$HEAD_REF\`"
+              echo "- **Reminder:** Merge into \`production\` using **Create a merge commit** (not Squash) so \`main\` and \`production\` histories stay aligned."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "::error::Pull requests targeting 'production' must come from 'main' (or an emergency 'hotfix/*' branch). Got '$HEAD_REF'. Merge your changes into 'main' first, then promote 'main' -> 'production'."
+          exit 1

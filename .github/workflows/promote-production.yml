@@ -1,0 +1,171 @@
+name: Promote to Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_bump:
+        description: "Optional package.json semver bump before promotion ('none' opens main -> production PR directly)"
+        required: true
+        default: none
+        type: choice
+        options:
+          - none
+          - patch
+          - minor
+          - major
+      custom_version:
+        description: "Optional explicit semver (e.g. 1.0.0 or 2.0.0); overrides version_bump when set"
+        required: false
+        default: ""
+        type: string
+      release_summary:
+        description: "Optional release summary to include in the pull request body"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: promote-production
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Prepare Release or Open Promotion PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch remote branches and tags
+        run: git fetch origin --prune --tags
+
+      - name: Prepare version bump PR or open promotion PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_BUMP: ${{ inputs.version_bump }}
+          CUSTOM_VERSION: ${{ inputs.custom_version }}
+          RELEASE_SUMMARY: ${{ inputs.release_summary }}
+        run: |
+          set -euo pipefail
+
+          if ! git rev-parse -q --verify origin/production >/dev/null; then
+            echo "::error::Remote branch 'origin/production' does not exist yet."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          TRIMMED_CUSTOM="$(printf '%s' "$CUSTOM_VERSION" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+
+          if [ -n "$TRIMMED_CUSTOM" ] || [ "$VERSION_BUMP" != "none" ]; then
+            TARGET="$VERSION_BUMP"
+            if [ -n "$TRIMMED_CUSTOM" ]; then
+              if ! [[ "$TRIMMED_CUSTOM" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+                echo "::error::custom_version must be valid semver (e.g. 1.0.0 or 2.0.0-rc.1). Got '$TRIMMED_CUSTOM'."
+                exit 1
+              fi
+              TARGET="$TRIMMED_CUSTOM"
+            fi
+
+            npm version "$TARGET" --no-git-tag-version
+            NEW_VERSION="$(node -p "require('./package.json').version")"
+            RELEASE_BRANCH="release/v${NEW_VERSION}"
+
+            git checkout -B "$RELEASE_BRANCH"
+            git add package.json package-lock.json
+
+            if git diff --cached --quiet; then
+              echo "::error::package.json is already at version ${NEW_VERSION}."
+              exit 1
+            fi
+
+            git commit -m "chore(release): prepare v${NEW_VERSION}"
+            git push --force-with-lease origin "$RELEASE_BRANCH"
+
+            PR_BODY=$(cat <<EOF
+          ## Summary
+
+          Prepares \`package.json\` and \`package-lock.json\` for release **v${NEW_VERSION}**.
+
+          ${RELEASE_SUMMARY:+> ${RELEASE_SUMMARY}
+          }
+          ## Next steps
+
+          1. Wait for CI (\`Typecheck, Lint, Test & Build\`) to pass and merge this PR into \`main\`.
+          2. Run **Actions → Promote to Production** with \`version_bump: none\` (or open a PR \`main\` → \`production\`) to deploy **v${NEW_VERSION}** live on Vercel and automatically publish GitHub Release \`v${NEW_VERSION}\`.
+          EOF
+          )
+
+            EXISTING_PR="$(gh pr list --head "$RELEASE_BRANCH" --base main --state open --json number --jq '.[0].number // empty')"
+            if [ -n "$EXISTING_PR" ]; then
+              gh pr edit "$EXISTING_PR" --title "chore(release): prepare v${NEW_VERSION}" --body "$PR_BODY"
+              PR_URL="$(gh pr view "$EXISTING_PR" --json url --jq .url)"
+            else
+              PR_URL="$(gh pr create --base main --head "$RELEASE_BRANCH" --title "chore(release): prepare v${NEW_VERSION}" --body "$PR_BODY")"
+            fi
+
+            {
+              echo "### Version Bump PR Ready"
+              echo "- **Target version:** \`v${NEW_VERSION}\`"
+              echo "- **Pull request:** ${PR_URL}"
+              echo "- Merge this PR into \`main\`, then re-run **Promote to Production** with \`version_bump: none\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          AHEAD_COUNT="$(git rev-list --count origin/production..origin/main)"
+          if [ "$AHEAD_COUNT" -eq 0 ]; then
+            echo "::error::main has no commits ahead of production. Nothing to promote."
+            exit 1
+          fi
+
+          CURRENT_VERSION="$(node -p "require('./package.json').version")"
+          COMMIT_LIST="$(git log --no-merges --pretty=format:'- %s (%h)' origin/production..origin/main)"
+
+          PR_BODY=$(cat <<EOF
+          ## Release Promotion: \`main\` → \`production\` (v${CURRENT_VERSION})
+
+          ${RELEASE_SUMMARY:+${RELEASE_SUMMARY}
+
+          }### Changes included (${AHEAD_COUNT} commits ahead of \`production\`)
+
+          ${COMMIT_LIST}
+
+          ### Release Checklist
+
+          - [ ] CI (\`Typecheck, Lint, Test & Build\`) and \`Verify Production PR Source\` are green
+          - [ ] Preview deployment on \`main\` verified
+          - [ ] Merge using **Create a merge commit** (do not squash-merge \`main\` into \`production\`)
+
+          Merging this PR automatically deploys \`production\` live on Vercel and creates tag/GitHub Release \`v${CURRENT_VERSION}\` (if not already tagged).
+          EOF
+          )
+
+          EXISTING_PR="$(gh pr list --head main --base production --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --title "release: v${CURRENT_VERSION}" --body "$PR_BODY"
+            PR_URL="$(gh pr view "$EXISTING_PR" --json url --jq .url)"
+          else
+            PR_URL="$(gh pr create --base production --head main --title "release: v${CURRENT_VERSION}" --body "$PR_BODY")"
+          fi
+
+          {
+            echo "### Production Promotion PR Ready"
+            echo "- **Version:** \`v${CURRENT_VERSION}\`"
+            echo "- **Commits ahead of production:** ${AHEAD_COUNT}"
+            echo "- **Pull request:** ${PR_URL}"
+          } >> "$GITHUB_STEP_SUMMARY"
