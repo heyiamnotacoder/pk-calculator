@@ -3,6 +3,7 @@ import {
   MIN_EXTRAVASCULAR_TLAG_OBSERVATIONS,
   type ModelCandidateResult,
 } from './compartmentalTypes';
+import { compareCandidates } from './modelSelection';
 import { formatDisplayNumber } from './numericFormat';
 import { type PeakSummary } from './routeInference';
 import { type QuantifiablePoint } from './terminalPhase';
@@ -11,14 +12,6 @@ import {
   type LagTimeMode,
   type NormalizedObservation,
 } from './types';
-
-export {
-  buildLagTimeSeeds,
-  detectLagTimeBoundaryWarning,
-  getLagTimeUpperBound,
-  LAG_TIME_UPPER_BOUND_FACTOR,
-  shiftPointsByLag,
-} from './lagTimeBounds';
 
 export type LagTimeTriggerReason =
   | 'leading-post-dose-blq'
@@ -127,12 +120,17 @@ export function selectDelayedOnsetProbeBaseline(args: {
   if (fittedBaseline.length === 0) {
     return null;
   }
-  const bestBaseline = fittedBaseline.reduce((best, curr) =>
-    curr.metrics!.weightedSse < best.metrics!.weightedSse ? curr : best,
+  // If any baseline t_lag = 0 model already fits within 1% weighted RMS, suppress +t_lag cleanly.
+  const minRelRms = Math.min(
+    ...fittedBaseline.map((c) => computeWeightedRelativeRms(c, activePoints, sqrtWeights)),
   );
-  const bestRelRms = computeWeightedRelativeRms(bestBaseline, activePoints, sqrtWeights);
-  // If the best baseline t_lag = 0 model already fits within 1% weighted RMS, suppress +t_lag cleanly.
-  return bestRelRms >= 0.01 ? bestBaseline : null;
+  if (minRelRms < 0.01) {
+    return null;
+  }
+  // Rank baseline candidates by AICc/parsimony (preferring identifiable candidates) so small-sample
+  // profiles do not pick an over-parameterized 2-Comp baseline with an inflated +t_lag AICc penalty.
+  const sorted = [...fittedBaseline].sort(compareCandidates);
+  return sorted.find((c) => c.identifiable) ?? sorted[0]!;
 }
 
 /**

@@ -112,6 +112,11 @@ export function isCandidateMichaelisMenten(candidate: ModelCandidateResult | nul
   return candidate !== null && isMichaelisMentenModelId(candidate.modelId);
 }
 
+/** Pure selector returning whether a Structural Model ID represents a 2-Compartment Extravascular model. */
+export function isTwoCompExtravascularModelId(modelId: StructuralModelId | null | undefined): boolean {
+  return modelId === '2comp-extravascular' || modelId === '2comp-extravascular-tlag';
+}
+
 /** Pure selector returning whether a Structural Model ID fits an Absorption Lag Time (t_lag). */
 export function isLagTimeModelId(modelId: StructuralModelId | null | undefined): boolean {
   return (
@@ -126,9 +131,7 @@ export function isCandidateLagTime(candidate: ModelCandidateResult | null): bool
   return candidate !== null && isLagTimeModelId(candidate.modelId);
 }
 
-/** Pure selector deriving base Absorption Lag Time (h) from an Extravascular +t_lag candidate. */
-export function getCandidateLagTimeBase(candidate: ModelCandidateResult | null): number | null {
-  const curve = candidate?.curveBase;
+function extractCurveLagTime(curve: ModelCurveParameters | null | undefined): number | null {
   if (
     curve &&
     (curve.kind === 'extravascular-1comp' ||
@@ -141,19 +144,14 @@ export function getCandidateLagTimeBase(candidate: ModelCandidateResult | null):
   return null;
 }
 
+/** Pure selector deriving base Absorption Lag Time (h) from an Extravascular +t_lag candidate. */
+export function getCandidateLagTimeBase(candidate: ModelCandidateResult | null): number | null {
+  return extractCurveLagTime(candidate?.curveBase);
+}
+
 /** Pure selector deriving display-unit Absorption Lag Time from an Extravascular +t_lag candidate. */
 export function getCandidateLagTimeDisplay(candidate: ModelCandidateResult | null): number | null {
-  const curve = candidate?.curveDisplay;
-  if (
-    curve &&
-    (curve.kind === 'extravascular-1comp' ||
-      curve.kind === 'extravascular-2comp' ||
-      curve.kind === 'mm-extravascular') &&
-    curve.tLag !== undefined
-  ) {
-    return curve.tLag;
-  }
-  return null;
+  return extractCurveLagTime(candidate?.curveDisplay);
 }
 
 /** Pure selector returning a candidate's parameters in canonical display order. */
@@ -215,9 +213,7 @@ export function isCandidateFlipFlop(candidate: ModelCandidateResult | null): boo
 
 /** Pure selector returning the flip-flop inequality label for an Extravascular Structural Model. */
 export function getFlipFlopInequalityLabel(modelId: StructuralModelId | null | undefined): string {
-  return modelId === '2comp-extravascular' || modelId === '2comp-extravascular-tlag'
-    ? 'ka < β'
-    : 'ka < ke';
+  return isTwoCompExtravascularModelId(modelId) ? 'ka < β' : 'ka < ke';
 }
 
 /**

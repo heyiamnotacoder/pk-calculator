@@ -4,6 +4,7 @@ import {
   getFlipFlopInequalityLabel,
   isCandidateFlipFlop,
   isCandidateMichaelisMenten,
+  isTwoCompExtravascularModelId,
   type AdministrationRoute,
   type LagTimeMode,
   type ModelCandidateResult,
@@ -60,9 +61,7 @@ export function PostPlotRouteControls({
   const flipFlopActive = isCandidateFlipFlop(activeCandidate);
   const flipFlopLabel = getFlipFlopInequalityLabel(activeCandidate?.modelId);
   const isMichaelisMenten = isCandidateMichaelisMenten(activeCandidate);
-  const isTwoCompEv =
-    activeCandidate?.modelId === '2comp-extravascular' ||
-    activeCandidate?.modelId === '2comp-extravascular-tlag';
+  const isTwoCompEv = isTwoCompExtravascularModelId(activeCandidate?.modelId);
   const showLagTimeControls =
     activeRoute === 'extravascular' ||
     (routeInference.candidateRoutes.includes('extravascular') &&

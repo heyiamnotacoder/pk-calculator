@@ -1,6 +1,6 @@
 import { type ModelWarning } from './compartmentalTypes';
 import { formatDisplayNumber } from './numericFormat';
-import { type QuantifiablePoint } from './terminalPhase';
+import { type QuantifiablePoint, type TerminalPhaseResult } from './terminalPhase';
 import { type DerivedDisplayUnits } from './types';
 
 /** Strict upper-bound margin ensuring t_lag < t_first,quant during optimization. */
@@ -30,6 +30,58 @@ export function shiftPointsByLag(
     ...pt,
     timeHours: Math.max(pt.timeHours - tLagBase, 1e-9),
   }));
+}
+
+/**
+ * Shift a TerminalPhaseResult left by tLagBase so Stage-1 double Feathering on time-shifted
+ * observations evaluates the exact shifted terminal intercept ln(C) = (a + slope * t_lag) + slope * tau.
+ */
+export function shiftTerminalPhaseByLag(
+  terminalPhase: TerminalPhaseResult,
+  tLagBase: number,
+  displayUnits: DerivedDisplayUnits,
+): TerminalPhaseResult {
+  if (
+    !(tLagBase > 0) ||
+    terminalPhase.status !== 'valid' ||
+    terminalPhase.slopeBase === null ||
+    terminalPhase.interceptBase === null
+  ) {
+    return terminalPhase;
+  }
+
+  const tLagDisp = displayUnits.time.fromBase(tLagBase);
+  const shiftedInterceptBase = terminalPhase.interceptBase + terminalPhase.slopeBase * tLagBase;
+  const shiftedRangeBase: readonly [number, number] | null = terminalPhase.timeRangeBase
+    ? [
+        Math.max(terminalPhase.timeRangeBase[0] - tLagBase, 0),
+        Math.max(terminalPhase.timeRangeBase[1] - tLagBase, 0),
+      ]
+    : null;
+  const shiftedRangeDisplay: readonly [number, number] | null = terminalPhase.timeRangeDisplay
+    ? [
+        Math.max(terminalPhase.timeRangeDisplay[0] - tLagDisp, 0),
+        Math.max(terminalPhase.timeRangeDisplay[1] - tLagDisp, 0),
+      ]
+    : null;
+  const shiftedRegressionDisplay = terminalPhase.regressionDisplay
+    ? {
+        ...terminalPhase.regressionDisplay,
+        interceptLn:
+          terminalPhase.regressionDisplay.interceptLn -
+          terminalPhase.regressionDisplay.lambdaZ * tLagDisp,
+        tStart: Math.max(terminalPhase.regressionDisplay.tStart - tLagDisp, 0),
+        tEnd: Math.max(terminalPhase.regressionDisplay.tEnd - tLagDisp, 0),
+      }
+    : null;
+
+  return {
+    ...terminalPhase,
+    interceptBase: shiftedInterceptBase,
+    timeRangeBase: shiftedRangeBase,
+    timeRangeDisplay: shiftedRangeDisplay,
+    regressionDisplay: shiftedRegressionDisplay,
+  };
 }
 
 /**

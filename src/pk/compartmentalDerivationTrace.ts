@@ -1,10 +1,14 @@
-import { type ModelCurveParameters } from './compartmentalTypes';
+import {
+  isTwoCompExtravascularModelId,
+  type ModelCurveParameters,
+} from './compartmentalTypes';
 import {
   buildDoseDenominatorScale,
   formatLatexNumber,
   formatLatexQuantity,
   formatWeightingLatex,
   makeNumericIntermediate,
+  makeTextIntermediate,
   type DerivationIntermediateValue,
   type DerivationStep,
   type DerivationTrace,
@@ -54,19 +58,44 @@ function buildPrecisionStep(
     }),
   );
 
+  const tLag = parameters.tLag;
+  let substitutedPrecision = `n = ${metrics.observationCount}, \\quad df = ${df}, \\quad WRSS = ${formatLatexNumber(metrics.weightedSse)}, \\quad \\text{RMSE} = ${metrics.rmse !== null ? formatLatexNumber(metrics.rmse) : '\\text{N/A}'}`;
+  const precisionNotes: string[] = [
+    `Stage 2 weighted Levenberg–Marquardt (${weightingInfo.label}) ${metrics.converged ? 'converged' : 'reached iteration cap'} in ${metrics.iterations} iterations.`,
+    'Derived physiological and micro-rate parameter SEs are propagated via the multivariate Delta Method.',
+  ];
+
+  if (tLag.display !== null) {
+    const seText = tLag.seDisplay !== null ? `${formatDisplayNumber(tLag.seDisplay)} ${tLag.unit}` : 'N/A';
+    const cvText = formatCvPercent(tLag.cvPercent);
+    const ciText =
+      tLag.ci95Display !== null
+        ? `[${formatDisplayNumber(tLag.ci95Display[0])}, ${formatDisplayNumber(tLag.ci95Display[1])}] ${tLag.unit}`
+        : 'N/A';
+    intermediates.push(
+      makeTextIntermediate(
+        't_lag Precision (SE / %CV / 95% CI)',
+        `SE = ${seText}, %CV = ${cvText}, 95% CI = ${ciText}`,
+      ),
+    );
+    if (tLag.seDisplay !== null && tLag.ci95Display !== null) {
+      substitutedPrecision += `, \\quad t_{\\text{lag}} = ${formatLatexNumber(tLag.display)} \\pm ${formatLatexNumber(tLag.seDisplay)}\\;\\text{${tLag.unit}}\\;(95\\%\\;\\text{CI}\\;[${formatLatexNumber(tLag.ci95Display[0])},\\,${formatLatexNumber(tLag.ci95Display[1])}])`;
+    }
+    precisionNotes.push(
+      `Absorption Lag Time precision: t_lag = ${formatDisplayNumber(tLag.display)} ${tLag.unit}, SE = ${seText}, %CV = ${cvText}, 95% CI ${ciText}.`,
+    );
+  }
+
   return {
     id: 'comp-precision',
     title: 'Parameter Uncertainty (Jacobian Covariance, %CV & Student-t 95% CI)',
     symbolicLatex:
       '\\widehat{\\text{Cov}}(\\hat{\\theta}) = \\hat{\\sigma}^2 (J^T W J)^{-1}, \\quad \\hat{\\sigma}^2 = \\frac{WRSS}{n - p}, \\quad \\%CV = \\frac{\\text{SE}(\\hat{\\theta})}{|\\hat{\\theta}|}\\times 100\\%, \\quad \\text{CI}_{95\\%} = \\hat{\\theta} \\pm t_{0.975,\\,df}\\cdot \\text{SE}',
-    substitutedLatex: `n = ${metrics.observationCount}, \\quad df = ${df}, \\quad WRSS = ${formatLatexNumber(metrics.weightedSse)}, \\quad \\text{RMSE} = ${metrics.rmse !== null ? formatLatexNumber(metrics.rmse) : '\\text{N/A}'}`,
+    substitutedLatex: substitutedPrecision,
     resultValue: metrics.rmse,
     resultFormatted: metrics.rmse !== null ? formatDisplayNumber(metrics.rmse) : null,
     intermediates,
-    notes: [
-      `Stage 2 weighted Levenberg–Marquardt (${weightingInfo.label}) ${metrics.converged ? 'converged' : 'reached iteration cap'} in ${metrics.iterations} iterations.`,
-      'Derived physiological and micro-rate parameter SEs are propagated via the multivariate Delta Method.',
-    ],
+    notes: precisionNotes,
   };
 }
 
@@ -325,7 +354,7 @@ export function buildCompartmentalDerivationTrace(
       ],
     });
   } else if (
-    (modelId === '2comp-extravascular' || modelId === '2comp-extravascular-tlag') &&
+    isTwoCompExtravascularModelId(modelId) &&
     curveDisplay.kind === 'extravascular-2comp'
   ) {
     const ev2Trace = buildExtravascularTwoCompSteps({

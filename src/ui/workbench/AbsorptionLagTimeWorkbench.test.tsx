@@ -45,11 +45,10 @@ describe('V2.2 Absorption Lag Time (t_lag) Workbench (Seam 2 — Real PK Engine)
 
     // Linear Concentration-Time plot renders fitted curve including zero-concentration lag plateau
     const linearPlot = screen.getByRole('figure', { name: /linear concentration–time plot/i });
-    const fittedLine = within(linearPlot).getByTestId('fitted-curve-line');
-    const pathD = fittedLine.getAttribute('d') ?? '';
-    expect(pathD.length).toBeGreaterThan(20);
+    const autoCurvePath = within(linearPlot).getByTestId('fitted-curve-line').getAttribute('d') ?? '';
+    expect(autoCurvePath.length).toBeGreaterThan(20);
 
-    // Toggle Absorption Lag Time to Exclude -> +t_lag models removed and t_lag row hidden
+    // Toggle Absorption Lag Time to Exclude -> +t_lag models removed, t_lag row hidden, plot curve & Derivation Trace update
     const tLagGroup = within(tLagSection).getByRole('group', { name: /absorption lag time/i });
     await user.click(within(tLagGroup).getByRole('button', { name: /^exclude$/i }));
 
@@ -60,19 +59,41 @@ describe('V2.2 Absorption Lag Time (t_lag) Workbench (Seam 2 — Real PK Engine)
       within(modelTable).queryByTestId('model-row-1comp-extravascular-tlag'),
     ).not.toBeInTheDocument();
     expect(within(paramsPanel).queryByTestId('comp-param-tLag')).not.toBeInTheDocument();
+    const excludedCurvePath =
+      within(linearPlot).getByTestId('fitted-curve-line').getAttribute('d') ?? '';
+    expect(excludedCurvePath).not.toBe(autoCurvePath);
 
-    // Toggle Absorption Lag Time to Include -> +t_lag models return and win again
-    await user.click(within(tLagGroup).getByRole('button', { name: /^include$/i }));
-    expect(within(tLagSection).getByTestId('lag-time-status-tag')).toHaveTextContent(
-      /manual: included/i,
-    );
+    // Verify Derivation Trace reflects excluded state (no time-shifted Bateman equation)
+    await user.click(screen.getByRole('button', { name: /continue to parameters & proof/i }));
+    const excludedTracePanel = screen.getByTestId('parameters-derivation-trace');
+    await user.click(within(excludedTracePanel).getByRole('button', { name: /expand all/i }));
+    expect(excludedTracePanel).toHaveTextContent(/manual override \(exclude\)/i);
+    expect(excludedTracePanel).not.toHaveTextContent(/time-shifted bateman equation/i);
+
+    // Return to Plot & Model ID and toggle Include -> +t_lag models, plot curve, and Parameter Table restore
+    const nav = screen.getByRole('navigation', { name: /workbench stages/i });
+    await user.click(within(nav).getByRole('button', { name: /plot & model id/i }));
+    const restoredTLagGroup = within(
+      screen.getByTestId('post-plot-tlag-section'),
+    ).getByRole('group', { name: /absorption lag time/i });
+    await user.click(within(restoredTLagGroup).getByRole('button', { name: /^include$/i }));
+    expect(screen.getByTestId('lag-time-status-tag')).toHaveTextContent(/manual: included/i);
     expect(
-      within(modelTable).getByTestId('model-row-1comp-extravascular-tlag'),
+      within(screen.getByRole('table', { name: /model identification comparison/i })).getByTestId(
+        'model-row-1comp-extravascular-tlag',
+      ),
     ).toBeInTheDocument();
-    expect(within(paramsPanel).getByTestId('comp-param-tLag')).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('compartmental-parameters-panel')).getByTestId('comp-param-tLag'),
+    ).toBeInTheDocument();
+    const includedCurvePath =
+      within(screen.getByRole('figure', { name: /linear concentration–time plot/i }))
+        .getByTestId('fitted-curve-line')
+        .getAttribute('d') ?? '';
+    expect(includedCurvePath).toBe(autoCurvePath);
 
     // Return to Auto and inspect KaTeX Derivation Trace on Parameters & Proof stage
-    await user.click(within(tLagGroup).getByRole('button', { name: /^auto$/i }));
+    await user.click(within(restoredTLagGroup).getByRole('button', { name: /^auto$/i }));
     await user.click(screen.getByRole('button', { name: /continue to parameters & proof/i }));
 
     const tracePanel = screen.getByTestId('parameters-derivation-trace');
@@ -81,6 +102,7 @@ describe('V2.2 Absorption Lag Time (t_lag) Workbench (Seam 2 — Real PK Engine)
     expect(tracePanel.querySelectorAll('.katex-error').length).toBe(0);
     expect(tracePanel).toHaveTextContent(/absorption lag time.*onset-delay screening/i);
     expect(tracePanel).toHaveTextContent(/time-shifted bateman equation/i);
+    expect(tracePanel).toHaveTextContent(/t_lag Precision \(SE \/ %CV \/ 95% CI\)/i);
     expect(tracePanel).toHaveTextContent(/1\.25\s*h/i);
   });
 

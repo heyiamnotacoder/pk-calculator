@@ -1,18 +1,14 @@
-import { buildCompartmentalDerivationTrace } from './compartmentalDerivationTrace';
-import { buildExtravascularOneCompParameterList } from './compartmentalParams';
 import {
-  buildDiagnosticWarnings,
   buildSkippedCandidate,
-  COLLAPSED_EXTRAVASCULAR_RATIO_THRESHOLD,
   evaluateBatemanFactor,
   evaluateBatemanTimeDerivative,
-  evaluateCurveParameters,
   MIN_EXTRAVASCULAR_TLAG_OBSERVATIONS,
   type ModelCandidateResult,
-  type ModelCurveParameters,
-  type ModelWarning,
 } from './compartmentalTypes';
-import { evaluateBatemanDerivatives } from './extravascularOneComp';
+import {
+  assembleExtravascularOneCompCandidate,
+  evaluateBatemanDerivatives,
+} from './extravascularOneComp';
 import { type FeatheringResult } from './feathering';
 import {
   buildLagTimeSeeds,
@@ -25,13 +21,7 @@ import {
   solveLevenbergMarquardt,
   type LevenbergMarquardtResult,
 } from './levenbergMarquardt';
-import {
-  buildResiduals,
-  computeFitMetrics,
-  computeObservationWeight,
-  computeRunsTest,
-} from './modelDiagnostics';
-import { computeParameterCovariance, toParameterMap } from './parameterUncertainty';
+import { computeObservationWeight } from './modelDiagnostics';
 import { summarizeTrajectoryPeak } from './routeInference';
 import { type QuantifiablePoint } from './terminalPhase';
 import { type DerivedDisplayUnits, type WeightingScheme } from './types';
@@ -152,7 +142,6 @@ export function fitExtravascularOneCompartmentWithLag(args: {
   const label = '1-Compartment Linear (Extravascular + t_lag)';
   const shortLabel = '1-Comp Extravascular (+t_lag)';
   const apparentParameters = bioavailability === null;
-  const effectiveDoseMg = doseMg * (bioavailability ?? 1);
 
   if (activePoints.length < MIN_EXTRAVASCULAR_TLAG_OBSERVATIONS) {
     return buildSkippedCandidate({
@@ -206,26 +195,6 @@ export function fitExtravascularOneCompartmentWithLag(args: {
     [ka, ke] = [ke, ka];
   }
 
-  const curveBase: ModelCurveParameters = {
-    kind: 'extravascular-1comp',
-    doseOverVd,
-    ka,
-    ke,
-    tLag,
-  };
-  const curveDisplay: ModelCurveParameters = {
-    kind: 'extravascular-1comp',
-    doseOverVd: displayUnits.concentration.fromBase(doseOverVd),
-    ka: displayUnits.rateConstant.fromBase(ka),
-    ke: displayUnits.rateConstant.fromBase(ke),
-    tLag: displayUnits.time.fromBase(tLag),
-  };
-
-  const predictionsBase = activePoints.map((pt) => evaluateCurveParameters(curveBase, pt.timeHours));
-  const residuals = buildResiduals(activePoints, predictionsBase, weightingScheme, displayUnits);
-  const runsTest = computeRunsTest(residuals);
-  const metrics = computeFitMetrics(residuals, 4, bestLm.iterations, bestLm.converged);
-
   const weightedNaturalJacobian = activePoints.map((pt, i) => {
     const sw = sqrtWeights[i]!;
     const tau = pt.timeHours - tLag;
@@ -233,87 +202,26 @@ export function fitExtravascularOneCompartmentWithLag(args: {
     const dTLag = -doseOverVd * evaluateBatemanTimeDerivative(ka, ke, tau);
     return [sw * dScale, sw * dKa, sw * dKe, sw * dTLag];
   });
-  const covAnalysis = computeParameterCovariance(
-    weightedNaturalJacobian,
-    metrics.weightedSse,
-    metrics.degreesOfFreedom,
-  );
 
-  const parameterList = buildExtravascularOneCompParameterList({
+  const lagWarning = detectLagTimeBoundaryWarning(tLag, tFirstQuant, displayUnits);
+
+  return assembleExtravascularOneCompCandidate({
+    modelId: '1comp-extravascular-tlag',
+    label,
+    shortLabel,
+    parameterCount: 4,
+    activePoints,
+    doseMg,
+    bioavailability,
+    weightingScheme,
     doseOverVd,
     ka,
     ke,
     tLag,
-    effectiveDoseMg,
-    apparentParameters,
-    displayUnits,
-    covAnalysis,
-  });
-
-  const extraWarnings: ModelWarning[] = [];
-  if (ka < ke) {
-    const kaDisp = displayUnits.rateConstant.fromBase(ka);
-    const keDisp = displayUnits.rateConstant.fromBase(ke);
-    extraWarnings.push({
-      code: 'FLIP_FLOP_KINETICS',
-      severity: 'warning',
-      message: `Flip-flop kinetics warning (ka = ${kaDisp.toPrecision(3)} < ke = ${keDisp.toPrecision(3)} ${displayUnits.rateConstant.label}): the Terminal Phase slope reflects slow absorption (ka) rather than systemic elimination (ke).`,
-    });
-  }
-  const lagWarning = detectLagTimeBoundaryWarning(tLag, tFirstQuant, displayUnits);
-  if (lagWarning) {
-    extraWarnings.push(lagWarning);
-  }
-
-  const rateRatio = Math.max(ka, ke) / Math.min(ka, ke);
-  const collapsedPhaseReason =
-    rateRatio < COLLAPSED_EXTRAVASCULAR_RATIO_THRESHOLD
-      ? `Absorption and elimination rate constants are nearly identical (ratio = ${rateRatio.toFixed(2)} < ${COLLAPSED_EXTRAVASCULAR_RATIO_THRESHOLD}); ka and ke are weakly separable.`
-      : null;
-
-  const { warnings, identifiable } = buildDiagnosticWarnings(
-    parameterList,
-    covAnalysis.singularJacobian,
-    collapsedPhaseReason,
-    metrics,
-    runsTest,
-    extraWarnings,
-  );
-
-  const parameters = toParameterMap(parameterList);
-  const derivationTrace = buildCompartmentalDerivationTrace({
-    modelId: '1comp-extravascular-tlag',
-    label,
-    apparentParameters,
-    rawDoseMg: doseMg,
-    effectiveDoseMg,
-    bioavailability,
+    lm: bestLm,
+    weightedNaturalJacobian,
+    extraWarnings: lagWarning ? [lagWarning] : [],
     lagTimeRationale,
-    weightingScheme,
-    curveDisplay,
-    parameters,
-    metrics,
     displayUnits,
   });
-
-  return {
-    modelId: '1comp-extravascular-tlag',
-    route: 'extravascular',
-    label,
-    shortLabel,
-    status: 'fitted',
-    skipReason: null,
-    parameterCount: 4,
-    rank: null,
-    identifiable,
-    apparentParameters,
-    curveBase,
-    curveDisplay,
-    parameters,
-    metrics,
-    residuals,
-    runsTest,
-    warnings,
-    derivationTrace,
-  };
 }
