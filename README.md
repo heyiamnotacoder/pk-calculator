@@ -1,0 +1,153 @@
+# PK Calculator
+
+**A zero-backend, deterministic browser workbench for single-profile Non-Compartmental Analysis (NCA), automatic structural model identification, transparent KaTeX mathematical derivations, and target-based clinical dosing.**
+
+Live app: **[pk-calculator-five.vercel.app](https://pk-calculator-five.vercel.app)**
+
+> **Educational & Clinical Decision-Support Notice:** PK Calculator is an educational and clinical decision-support tool, not a substitute for clinical judgment, therapeutic drug monitoring (TDM), or institution-approved dosing protocols. Always verify patient-specific organ function, drug interactions, salt/formulation factors, and assay timing before prescribing.
+
+---
+
+## Why PK Calculator?
+
+Most pharmacokinetic tools force a trade-off between expensive commercial desktop suites (Phoenix WinNonlin, Monolix/PKanalix), code-first R/Julia scripting stacks (`PKNCA`, `nlmixr2`, `NeoPKPD`), legacy Excel macros (`PKSolver`), or narrow single-formula bedside calculators.
+
+PK Calculator brings the full single-profile analytical workflow into a fast, client-side web application:
+
+- **100% client-side & deterministic:** All numerical computations run locally in TypeScript inside the browser—no backend server, no cloud upload of patient or study concentrations, and no stochastic initial guesses. Toggling an outlier or overriding a terminal-phase point updates every plot, fit, parameter, and proof instantaneously.
+- **Two-stage deterministic fitting:** Structural models are initialized via **Feathering** (method of residuals anchored by the WinNonlin adjusted-$R^2$ terminal-phase rule) and refined with weighted **Levenberg–Marquardt** nonlinear least-squares ($1/C^2$ default; $1/C$ and uniform $1$ selectable), plus fixed-step **RK4 ODE integration** for nonlinear Michaelis–Menten elimination.
+- **Automatic route & model identification:** Paste a concentration–time table with dose and units; the engine infers the Administration Route (IV Bolus, IV Infusion with estimated $T_{\text{inf}}$, or Extravascular with auto-screened absorption lag time $t_{\text{lag}}$), ranks candidate structural models by $AIC_c$ with identifiability guardrails, and flags convex semi-log curvature indicating capacity-limited elimination.
+- **Transparent "Show Your Work" proofs:** Every NCA metric, Feathering peeling line, $AIC_c$ model verdict, and dosing recommendation includes a deterministic **Derivation Trace** rendered in KaTeX with formulas, substituted numbers, intermediate regressions, and explicit assumptions.
+
+---
+
+## Workflow Overview
+
+The landing page provides two entry paths—**Analyze a Concentration–Time Profile** (the 4-stage workbench) and **Direct Clinical Dosing** (jump straight into standalone target-to-dose calculations without raw observations):
+
+| Stage | Purpose | Key Capabilities |
+| :--- | :--- | :--- |
+| **1. Input & Dose** | Ingest and validate a Concentration–Time Profile | Pill-switched Observations pane (`Manual Entry`, `Upload CSV/TSV`, `Paste Data`, `Presets` with live editable table underneath), quote-aware CSV/TSV import, 8 built-in textbook verification presets, unit normalization (`min`/`h`/`day`; `ng/mL`, `µg/mL`, `mg/L`, `µg/L`, `nmol/L`; `µg`, `mg`, `g`, `mg/kg`, `µg/kg`), optional body weight for weight-based doses, and **BLQ Policy** (`regulatory` default vs. `omit-all`). |
+| **2. Plot & Model ID** | Visualize curves and identify the structural model | Synchronized interactive **Linear** and **Semi-Log** D3/SVG plots, click-to-exclude Observations, manual Terminal Phase overrides, Feathering tangent overlays, **Residual Diagnostics** (% Prediction Error vs. Time and vs. Predicted Concentration), automatic Route & $T_{\text{inf}}$ inference, post-plot controls (Route, $T_{\text{inf}}$, bioavailability $F$, flip-flop kinetics, $t_{\text{lag}}$ mode, weighting scheme), and $AIC_c$ candidate comparison table. |
+| **3. Parameters & Proof** | Inspect regulatory NCA, compartmental fits, and math | Single-dose **NCA** (`Linear-Up / Log-Down` default or pure `Linear` trapezoidal) with collapsible **Trapezoidal Audit** table, **Compartmental Model Schematic** diagram, fitted parameters with SE, %CV, and 95% CI, explicit Apparent Parameters ($CL/F$, $V_d/F$) when $F$ is unknown, and expandable **KaTeX Derivation Traces**. |
+| **4. Clinical Dosing** | Design target-based dosage regimens | **Linked** (auto-populated from the fitted profile) or **Standalone** Target-to-Dose queries for both **Linear PK** (Target $C_{ss,\text{avg}}$, Peak/Trough window, Dose Adjustment; intermittent or continuous IV infusion) and **Michaelis–Menten PK** (Target $C_{ss}$ with salt factor $S$ and $F$, Ludden two-point steady-state estimator, manual $V_{\max}$/$K_m$, saturation sensitivity alerts, $t_{90\%}$, and RK4 multi-dose simulation) with a live **Regimen Preview Plot**. |
+
+---
+
+## Implemented Pharmacokinetic Engine
+
+### Non-Compartmental Analysis (NCA)
+
+- **Metrics:** $C_{\max}$, $T_{\max}$, $C_{\text{last}}$, $T_{\text{last}}$, $AUC_{0\to t}$, $AUC_{0\to\infty}$, $\%AUC_{\text{extrap}}$ (with $>20\%$ regulatory warning), $AUMC_{0\to t}$, $AUMC_{0\to\infty}$, $MRT$ (with $T_{\text{inf}}/2$ infusion adjustment), $\lambda_z$, $t_{1/2}$, $CL$ (or $CL/F$), $V_z$ (or $V_z/F$), $V_{ss}$ (IV profiles), and IV-bolus $C_0$ back-extrapolation.
+- **Terminal Phase selection:** Automated WinNonlin-style adjusted-$R^2$ selection requiring $\ge 3$ positive post-$C_{\max}$ Observations, with one-click manual point overrides.
+- **Trapezoidal integration:** Regulatory **Linear-Up / Log-Down** default and pure **Linear Trapezoidal** mode, backed by a segment-by-segment audit table.
+
+### Structural Models (14 Implemented Candidates)
+
+| Administration Route | Linear Structural Models | Non-Linear Structural Models (RK4 ODE) |
+| :--- | :--- | :--- |
+| **IV Bolus** | 1-Compartment, 2-Compartment, 3-Compartment | 1-Compartment Michaelis–Menten |
+| **IV Infusion** | 1-Compartment, 2-Compartment, 3-Compartment | 1-Compartment Michaelis–Menten |
+| **Extravascular (Oral / IM)** | 1-Compartment ($\pm t_{\text{lag}}$), 2-Compartment ($\pm t_{\text{lag}}$) | 1-Compartment Michaelis–Menten ($\pm t_{\text{lag}}$) |
+
+- **Identifiability guardrails:** Candidate models enforce positive micro-constants, rate-constant separation checks, non-singular Jacobian inversion, and parameter precision bounds ($\%CV \le 100\%$) before winning $AIC_c$ ranking.
+- **Absorption lag time ($t_{\text{lag}}$):** Automatically screened when post-dose pre-$T_{\max}$ BLQ/zero observations or delayed rising onset are detected, and manually controllable via a post-plot toggle (`auto`, `include`, `exclude`).
+
+---
+
+## Reproducible Exports & Persistence
+
+- **Plot exports:** Standalone vector **SVG** and high-DPI **PNG** images synchronized with the active Porcelain Light or Obsidian Dark theme.
+- **Parameter CSV:** Download structured NCA and compartmental parameter tables.
+- **Workspace JSON Snapshot:** Export and re-import the complete profile, overrides, weighting, and analysis settings for reproducible sharing.
+- **Print / PDF Report:** Print-optimized summary report including profile metadata, NCA metrics, model parameters, and derivations.
+- **Local persistence:** Active workspace state is automatically saved in browser `localStorage`.
+
+---
+
+## Verification & Published-Study Benchmarks
+
+The numerical engine and end-to-end UI workflows are verified against both analytical presets and openly published clinical/pharmacometrics datasets:
+
+- **8 built-in textbook verification presets** (`src/pk/presets.ts`): 1-Comp IV Bolus, 2-Comp IV Bolus, 3-Comp IV Bolus, Constant-Rate IV Infusion, 1-Comp Oral, 2-Comp Oral, Delayed-Absorption Oral ($+t_{\text{lag}}$), and 1-Comp Michaelis–Menten.
+- **6 published-study CSV benchmarks** (documented in [src/pk/publishedStudies/PROVENANCE.md](src/pk/publishedStudies/PROVENANCE.md)):
+  - Schoemaker et al. (2019), *CPT: Pharmacometrics & Systems Pharmacology* (`nlmixr2data` ACOP 2016 benchmarks: 1-Comp IV Bolus, 1-Comp IV Infusion, 1-Comp Michaelis–Menten)
+  - Kwan et al. (1976), *J Pharmacokinet Biopharm* / R `datasets::Indometh` (2-Comp IV Bolus Indomethacin)
+  - Boeckmann, Sheiner & Beal (1994) / R `datasets::Theoph` (1-Comp Oral Theophylline)
+  - Martin et al. (1977) & Ludden et al. (1977) (Nonlinear Phenytoin reference curve & two-point steady-state dosing)
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- **Node.js 22+** and **npm**
+
+### Local Development
+
+```bash
+git clone https://github.com/heyiamnotacoder/pk-calculator.git
+cd pk-calculator
+npm ci
+npm run dev
+```
+
+Open the local Vite URL printed in the terminal (typically `http://localhost:5173`).
+
+### Available Scripts
+
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Start the Vite development server with hot module replacement. |
+| `npm run typecheck` | Run TypeScript strict type checking (`tsc --noEmit`). |
+| `npm run lint` | Run ESLint across the repository. |
+| `npm test` | Run all Vitest unit, numerical, and UI component tests once. |
+| `npm run test:watch` | Run Vitest in watch mode. |
+| `npm run test:e2e` | Run Playwright end-to-end browser smoke tests (`npx playwright install chromium` first if needed). |
+| `npm run build` | Build the production static bundle into `dist/`. |
+| `npm run preview` | Preview the production build locally. |
+
+---
+
+## Architecture & Tech Stack
+
+- **Core Stack:** React 19, TypeScript 5.8, Vite 6, Tailwind CSS v4, Lucide icons, KaTeX, and D3 scales (`d3-scale`, `d3-shape`, `d3-array`, `d3-format`) rendering accessible React SVG plots.
+- **Typography & Themes:** Bundled local `Plus Jakarta Sans` and `JetBrains Mono` fonts with Porcelain Light and Obsidian Dark themes.
+- **Testing:** Vitest + React Testing Library for numerical and reducer/UI tests; Playwright for browser smoke tests.
+
+```text
+src/
+├── pk/              # Pure deterministic PK engine (NCA, Feathering, LM, RK4 ODEs, dosing, traces, presets)
+│   └── publishedStudies/  # Published benchmark CSV fixtures & provenance
+├── ui/
+│   ├── charts/      # D3/SVG concentration–time plots, residuals, regimen preview, model schematics
+│   ├── components/  # Reusable Material 3 Expressive UI primitives
+│   ├── math/        # KaTeX formula renderer
+│   ├── theme/       # Design tokens, Light/Dark ThemeProvider, print stylesheet
+│   └── workbench/   # Pure reducers, selectors, and 4-stage workbench views
+├── export/          # SVG/PNG plot export, CSV export, JSON workspace snapshots
+└── storage/         # Browser localStorage persistence
+e2e/                 # Playwright end-to-end smoke suite
+docs/                # Architecture Decision Records (ADRs), roadmap, release process
+```
+
+### Project Documentation
+
+- [GLOSSARY.md](GLOSSARY.md) — Canonical pharmacokinetic domain language used across code and UI.
+- [docs/roadmap.md](docs/roadmap.md) — Multi-milestone roadmap (V1–V5).
+- [docs/release-process.md](docs/release-process.md) — Branching model (`main` → `production`), CI checks, and Vercel release workflow.
+- [docs/adr/](docs/adr/) — Architecture Decision Records covering the client-side TS engine, two-stage fitting, design tokens, higher-order compartments, and multi-dose modeling.
+
+---
+
+## Roadmap
+
+PK Calculator is being built iteratively across five milestones (see [docs/roadmap.md](docs/roadmap.md) for full details):
+
+- **V1 — Deterministic Single-Profile PK Workbench** *(Complete)*: Single-dose ingestion, NCA, 1-/2-comp linear & Michaelis–Menten fitting, KaTeX proofs, clinical dosing, and reproducible exports.
+- **V2 — Higher-Order Compartments & Multi-Dose Curves** *(In Progress)*: 2-Compartment Extravascular, Absorption Lag Time ($t_{\text{lag}}$), and 3-Compartment IV models are implemented; provisional 3-Compartment Extravascular (ADR-0007 gate), multi-dose/steady-state NCA, linear superposition, and nonlinear multi-dose fitting are next.
+- **Post-V2 — Validation Benchmark & Research Publication** *(Planned)*: Open-source license & Zenodo DOI archive, head-to-head numerical validation benchmark against reference PK engines (`PKNCA`, `nlmixr2`, Phoenix WinNonlin), and peer-reviewed software/validation publication.
+- **V3 — PopPK & Virtual Trial Simulation** *(Planned)*: Nonlinear mixed-effects modeling ($\theta, \omega^2, \sigma^2$, covariates) and Monte Carlo Virtual Trial / PTA simulation.
+- **V4 — Bayesian Precision Dosing (MAP-Bayesian TDM)** *(Planned)*: Individualized MAP estimation from population priors and sparse TDM observations.
+- **V5 — PBPK Modeling** *(Planned)*: Multi-organ physiologically-based PK ODE models with pluggable compute engine support.

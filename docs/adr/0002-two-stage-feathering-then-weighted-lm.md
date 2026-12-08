@@ -1,5 +1,7 @@
 # 0002: Two-Stage Deterministic Fitting (Feathering → Weighted Levenberg–Marquardt)
 
+> Extended for multi-dose profiles in [0006](./0006-multi-dose-modeling-and-steady-state-shooting.md) and for higher-order compartments & $t_{\text{lag}}$ in [0007](./0007-higher-order-compartments-and-absorption-lag-time.md).
+
 Structural Model fitting runs in two deterministic stages: first **Feathering** (anchored by the WinNonlin adjusted-$R^2$ Terminal Phase rule) computes closed-form initial estimates and semi-log peeling lines, and second **weighted Levenberg–Marquardt** (defaulting to $1/C^2$ weighting, selectable across $1$, $1/C$, $1/C^2$) refines the fit and produces standard errors (%CV / 95% CI) and $AIC_c$ rankings.
 
 ## Considered Options

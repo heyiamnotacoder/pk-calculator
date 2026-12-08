@@ -14,9 +14,10 @@ Follow this visual and product-flow specification for all UI work (including V2�
   2. **Direct Clinical Dosing**: One-click standalone Target-to-Dose / Michaelis–Menten dosing without concentration–time sampling.
 - **One entry per route**: Each pathway has exactly one button (the hero CTAs). The 4-step flow is an explanatory ordered list, not a second set of buttons.
 - **Contextual Actions**: Never display `Export JSON` or `Reset / New Profile` on an empty blank workspace (`selectHasWorkspaceData(state)`). Keep sample/textbook presets as a quiet secondary utility — never above the user's primary inputs.
-- **One Observations pane**: Every way to fill Observations (table with its BLQ Policy, CSV/TSV file, spreadsheet paste, verification presets) lives in `ObservationsPane` as sections of one card, in that order.
+- **One Observations pane**: Every way to fill Observations (`Manual Entry` table with its BLQ Policy, `Upload CSV/TSV`, `Paste Data`, `Presets`) lives in `ObservationsPane` behind a `ConnectedButtonGroup` pill switcher, in that order. Selecting a preset populates and renders the live editable Concentration–Time table directly beneath the preset chips.
 - **Controls sit with what they change**: A switch that changes the plots (Dual / Linear / Semi-Log) sits in the plots' own toolbar; a switch that changes how the stage behaves (plot click mode) sits with the stage header.
-- **Stage 1 Primary Focus**: When entering data, center the Profile, Dose, and Observations workspace at full comfortable width (never sideline it to a narrow column, and never render decorative placeholder charts). Expand to a 2-pane live preview once the profile gate passes.
+- **Centered-to-Split Progressive Layouts**: Both **Stage 1 (`InputDoseStage`)** and **Stage 4 (`ClinicalDosingStage`)** center their input column at full comfortable width while empty/unready (never rendering decorative placeholder charts) and transition to a 2-pane split layout (`data-layout="split"`) once the profile gate passes (Stage 1) or dosing results exist (Stage 4).
+- **Stage 3 (`ParametersProofStage`) Hierarchy**: Render the Compartmental Model Schematic directly above the numerical compartmental parameters, keep the Trapezoidal Integration Audit collapsed as a tile inside the Derivation Trace panel, and right-align the `Continue to Clinical Dosing` CTA inside the export bar.
 
 ## 2. Authentic Material 3 Expressive Tonal Harmony
 - **Single-Seed Palette (`#6750A4` Violet-Plum)**:
