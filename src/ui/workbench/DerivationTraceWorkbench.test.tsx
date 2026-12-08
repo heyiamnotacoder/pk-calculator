@@ -159,7 +159,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     render(<App storage={storage} initialView="workbench" />);
 
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
-    await selectPreset(user, /iv infusion/i);
+    await selectPreset(user, /1-comp iv infusion/i);
     await user.click(within(nav).getByRole('button', { name: /plot & model id/i }));
     fireEvent.change(screen.getByLabelText(/infusion duration/i), { target: { value: '3' } });
 

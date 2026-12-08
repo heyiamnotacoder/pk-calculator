@@ -185,7 +185,7 @@ describe('Observations Input Methods & Pill Switcher (Seam 2 — Real PK Engine)
     expect(chip).toHaveAttribute('title', '9/10 observations included');
   });
 
-  it('loads all five built-in textbook verification presets in one click with accurate units and doses', async () => {
+  it('loads built-in textbook verification presets in one click with accurate units and doses', async () => {
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
@@ -194,7 +194,9 @@ describe('Observations Input Methods & Pill Switcher (Seam 2 — Real PK Engine)
     const expectedPresets = [
       { button: /1-comp iv bolus/i, subjectId: 'PRESET-IV1', dose: '500', concUnit: 'mg/L' },
       { button: /2-comp iv bolus/i, subjectId: 'PRESET-IV2', dose: '500', concUnit: 'mg/L' },
-      { button: /iv infusion/i, subjectId: 'PRESET-INF', dose: '1000', concUnit: 'µg/mL' },
+      { button: /1-comp iv infusion/i, subjectId: 'PRESET-INF', dose: '1000', concUnit: 'µg/mL' },
+      { button: /2-comp iv infusion/i, subjectId: 'PRESET-INF2', dose: '1000', concUnit: 'mg/L' },
+      { button: /3-comp iv infusion/i, subjectId: 'PRESET-INF3', dose: '400', concUnit: 'mg/L' },
       { button: /1-comp oral/i, subjectId: 'PRESET-ORAL', dose: '320', concUnit: 'µg/mL' },
       { button: /michaelis–menten/i, subjectId: 'PRESET-MM', dose: '1000', concUnit: 'mg/L' },
     ] as const;
