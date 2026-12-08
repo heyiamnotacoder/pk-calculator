@@ -1,6 +1,7 @@
 import {
   createBlankProfile,
   DEFAULT_BLQ_POLICY,
+  DEFAULT_LAG_TIME_MODE,
   DEFAULT_TRAPEZOIDAL_RULE,
   DEFAULT_WEIGHTING_SCHEME,
   PROFILE_SCHEMA_VERSION,
@@ -9,6 +10,7 @@ import {
   type ConcentrationTimeProfile,
   type Covariates,
   type DosingEvent,
+  type LagTimeMode,
   type PresetId,
   type ProfileUnits,
   type StructuralModelId,
@@ -40,6 +42,7 @@ export interface ProfileMetaState {
   readonly blqPolicy: BlqPolicy;
   readonly trapezoidalRule: TrapezoidalRule;
   readonly weightingScheme: WeightingScheme;
+  readonly lagTimeMode: LagTimeMode;
   readonly dosingEvents: readonly DosingEvent[];
   readonly molecularWeightGPerMol?: number | null;
   readonly covariates: Covariates;
@@ -84,6 +87,7 @@ export type WorkbenchAction =
   | { readonly type: 'SET_BLQ_POLICY'; readonly blqPolicy: BlqPolicy }
   | { readonly type: 'SET_TRAPEZOIDAL_RULE'; readonly trapezoidalRule: TrapezoidalRule }
   | { readonly type: 'SET_WEIGHTING_SCHEME'; readonly weightingScheme: WeightingScheme }
+  | { readonly type: 'SET_LAG_TIME_MODE'; readonly lagTimeMode: LagTimeMode }
   | { readonly type: 'SET_MODEL_OVERRIDE'; readonly modelId: StructuralModelId | null }
   | { readonly type: 'SET_ROUTE_OVERRIDE'; readonly route: AdministrationRoute | null }
   | { readonly type: 'SET_INFUSION_DURATION_INPUT'; readonly raw: string }
@@ -135,6 +139,7 @@ export const CLEARS_ACTIVE_PRESET: Readonly<Record<WorkbenchAction['type'], bool
   SET_BLQ_POLICY: false,
   SET_TRAPEZOIDAL_RULE: false,
   SET_WEIGHTING_SCHEME: false,
+  SET_LAG_TIME_MODE: false,
   SET_MODEL_OVERRIDE: false,
   SET_ROUTE_OVERRIDE: false,
   SET_INFUSION_DURATION_INPUT: false,
@@ -191,6 +196,7 @@ export function profileToMeta(profile: ConcentrationTimeProfile): ProfileMetaSta
     blqPolicy: profile.blqPolicy ?? DEFAULT_BLQ_POLICY,
     trapezoidalRule: profile.trapezoidalRule ?? DEFAULT_TRAPEZOIDAL_RULE,
     weightingScheme: profile.weightingScheme ?? DEFAULT_WEIGHTING_SCHEME,
+    lagTimeMode: profile.lagTimeMode ?? DEFAULT_LAG_TIME_MODE,
     dosingEvents: profile.dosingEvents,
     ...(profile.molecularWeightGPerMol !== undefined
       ? { molecularWeightGPerMol: profile.molecularWeightGPerMol }
@@ -323,6 +329,7 @@ export function selectActiveProfile(state: WorkbenchState): ConcentrationTimePro
     blqPolicy: state.meta.blqPolicy,
     trapezoidalRule: state.meta.trapezoidalRule,
     weightingScheme: state.meta.weightingScheme,
+    lagTimeMode: state.meta.lagTimeMode,
     dosingEvents: [primaryDoseEvent, ...restDoses],
     bodyWeightKg: parseOptionalFiniteNumber(state.bodyWeightInput),
     ...(state.meta.molecularWeightGPerMol !== undefined

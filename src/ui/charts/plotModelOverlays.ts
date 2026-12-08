@@ -3,6 +3,7 @@ import { line } from 'd3-shape';
 import {
   evaluateCandidateCurveDisplay,
   getCandidateInfusionDurationDisplay,
+  getCandidateLagTimeDisplay,
   getCandidatePeakHintDisplay,
   hasPeeledFeathering,
   type FeatheringLineDisplay,
@@ -135,10 +136,27 @@ function buildSampleTimes(maxTime: number, candidate: ModelCandidateResult): rea
   for (let i = 0; i < sampleCount; i += 1) {
     times.push((i / (sampleCount - 1)) * maxTime);
   }
+  let needsSort = false;
   // Ensure the sharp IV infusion cusp at t = T_inf is sampled explicitly
   const tInf = getCandidateInfusionDurationDisplay(candidate);
   if (tInf !== null && Number.isFinite(tInf) && tInf > 0 && tInf < maxTime) {
     times.push(tInf);
+    needsSort = true;
+  }
+  // Ensure the flat zero-concentration plateau through t = t_lag and sharp onset immediately after are sampled explicitly
+  const tLag = getCandidateLagTimeDisplay(candidate);
+  if (tLag !== null && Number.isFinite(tLag) && tLag > 0 && tLag < maxTime) {
+    times.push(tLag);
+    const remaining = maxTime - tLag;
+    for (const frac of [0.002, 0.008, 0.02]) {
+      const tPost = tLag + remaining * frac;
+      if (tPost < maxTime) {
+        times.push(tPost);
+      }
+    }
+    needsSort = true;
+  }
+  if (needsSort) {
     times.sort((a, b) => a - b);
   }
   return times;

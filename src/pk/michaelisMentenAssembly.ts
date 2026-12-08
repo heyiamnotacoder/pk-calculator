@@ -7,6 +7,7 @@ import {
   buildDiagnosticWarnings,
   type ModelCandidateResult,
   type ModelCurveParameters,
+  type ModelWarning,
 } from './compartmentalTypes';
 import {
   runMultiSeedLevenbergMarquardt,
@@ -95,6 +96,7 @@ export interface MmCandidateFitContext {
   readonly rawDoseMg?: number;
   readonly bioavailability?: number | null;
   readonly tInfAutoEstimated?: boolean;
+  readonly lagTimeRationale?: string;
   readonly effectiveDoseMg: number;
   readonly cMax: number;
 }
@@ -104,6 +106,8 @@ export interface MmCandidateSolution {
   readonly vm: number;
   readonly km: number;
   readonly ka?: number;
+  readonly tLag?: number;
+  readonly extraWarnings?: readonly ModelWarning[];
   readonly lm: LevenbergMarquardtResult;
   readonly curveBase: ModelCurveParameters;
   readonly curveDisplay: ModelCurveParameters;
@@ -126,7 +130,8 @@ export function assembleMmCandidateResult(
   } = descriptor;
   const { activePoints, sqrtWeights, weightingScheme, displayUnits, effectiveDoseMg, cMax } =
     context;
-  const { scale, vm, km, ka, lm, curveBase, curveDisplay, solved } = solution;
+  const { scale, vm, km, ka, tLag, extraWarnings = [], lm, curveBase, curveDisplay, solved } =
+    solution;
 
   const residuals = buildResiduals(
     activePoints,
@@ -158,6 +163,7 @@ export function assembleMmCandidateResult(
     vm,
     km,
     ka,
+    tLag,
     effectiveDoseMg,
     apparentParameters,
     displayUnits,
@@ -171,7 +177,7 @@ export function assembleMmCandidateResult(
     unsaturatedReason,
     metrics,
     runsTest,
-    [],
+    extraWarnings,
     'UNSATURATED_MM_COLLAPSE',
   );
 
@@ -184,6 +190,7 @@ export function assembleMmCandidateResult(
     effectiveDoseMg,
     bioavailability: context.bioavailability,
     tInfAutoEstimated: context.tInfAutoEstimated,
+    lagTimeRationale: context.lagTimeRationale,
     weightingScheme,
     curveDisplay,
     parameters,

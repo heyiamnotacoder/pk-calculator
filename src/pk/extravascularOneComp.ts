@@ -29,7 +29,7 @@ import { summarizeTrajectoryPeak } from './routeInference';
 import { type QuantifiablePoint } from './terminalPhase';
 import { type DerivedDisplayUnits, type WeightingScheme } from './types';
 
-function evaluateBatemanDerivatives(
+export function evaluateBatemanDerivatives(
   doseOverVd: number,
   ka: number,
   ke: number,

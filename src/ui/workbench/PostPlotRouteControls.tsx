@@ -5,13 +5,18 @@ import {
   isCandidateFlipFlop,
   isCandidateMichaelisMenten,
   type AdministrationRoute,
+  type LagTimeMode,
   type ModelCandidateResult,
   type ModelIdentificationResult,
   type TimeUnit,
 } from '../../pk';
 import { ConnectedButtonGroup } from '../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../format';
-import { ADMINISTRATION_ROUTE_LABELS, ROUTE_OVERRIDE_OPTIONS } from './modelingLabels';
+import {
+  ADMINISTRATION_ROUTE_LABELS,
+  LAG_TIME_MODE_OPTIONS,
+  ROUTE_OVERRIDE_OPTIONS,
+} from './modelingLabels';
 import { type WorkbenchAction } from './workbenchReducer';
 import {
   parseOptionalBioavailability,
@@ -23,6 +28,7 @@ export interface PostPlotControlInputs {
   readonly infusionDurationInput: string;
   readonly bioavailabilityInput: string;
   readonly flipFlopMode: boolean;
+  readonly lagTimeMode: LagTimeMode;
 }
 
 export interface PostPlotRouteControlsProps {
@@ -54,7 +60,21 @@ export function PostPlotRouteControls({
   const flipFlopActive = isCandidateFlipFlop(activeCandidate);
   const flipFlopLabel = getFlipFlopInequalityLabel(activeCandidate?.modelId);
   const isMichaelisMenten = isCandidateMichaelisMenten(activeCandidate);
-  const isTwoCompEv = activeCandidate?.modelId === '2comp-extravascular';
+  const isTwoCompEv =
+    activeCandidate?.modelId === '2comp-extravascular' ||
+    activeCandidate?.modelId === '2comp-extravascular-tlag';
+  const showLagTimeControls =
+    activeRoute === 'extravascular' ||
+    (routeInference.candidateRoutes.includes('extravascular') &&
+      (inputs.lagTimeMode !== 'auto' || modeling.lagTime.onsetDelayDetected));
+  const lagTimeStatusTag =
+    inputs.lagTimeMode === 'include'
+      ? 'Manual: Included'
+      : inputs.lagTimeMode === 'exclude'
+        ? 'Manual: Excluded'
+        : modeling.lagTime.candidatesActivated
+          ? 'Auto: Onset Delay Detected'
+          : 'Auto: Suppressed (t_lag = 0)';
   const apparentParamLabels = isMichaelisMenten
     ? 'Vmax/F, Vd/F'
     : isTwoCompEv
@@ -174,6 +194,25 @@ export function PostPlotRouteControls({
               (updates infusion fits and NCA MRT/Vss immediately).
             </p>
           )}
+        </div>
+      )}
+
+      {showLagTimeControls && (
+        <div className="pk-post-plot-section" data-testid="post-plot-tlag-section">
+          <div className="pk-post-plot-field-header">
+            <span className="pk-post-plot-label">Absorption Lag Time (t_lag)</span>
+            <span className="pk-post-plot-mode-tag" data-testid="lag-time-status-tag">
+              {lagTimeStatusTag}
+            </span>
+          </div>
+          <ConnectedButtonGroup
+            label="Absorption Lag Time (t_lag)"
+            options={LAG_TIME_MODE_OPTIONS}
+            value={inputs.lagTimeMode}
+            onChange={(lagTimeMode) => dispatch({ type: 'SET_LAG_TIME_MODE', lagTimeMode })}
+            fill
+          />
+          <p className="pk-post-plot-helper">{modeling.lagTime.rationale}</p>
         </div>
       )}
 

@@ -1,5 +1,7 @@
 import {
   ADMINISTRATION_ROUTE_LABELS,
+  DEFAULT_LAG_TIME_MODE,
+  getFlipFlopInequalityLabel,
   getOrderedParameters,
   isCandidateFlipFlop,
   isCandidateMichaelisMenten,
@@ -185,7 +187,7 @@ function buildStructuralModelRows(candidate: ModelCandidateResult | null): reado
       notes.push('Capacity-limited Michaelis-Menten');
     }
     if (isFlipFlop) {
-      notes.push('Flip-flop kinetics (ka < ke)');
+      notes.push(`Flip-flop kinetics (${getFlipFlopInequalityLabel(candidate.modelId)})`);
     }
     return [
       'Structural Model',
@@ -271,7 +273,7 @@ export function buildParametersCsv({
       'Metadata',
       'Analysis Policies',
       'Policy',
-      `BLQ=${profile.blqPolicy}; Trapezoidal=${nca.trapezoidalRule}; Weighting=${modeling?.weightingScheme ?? profile.weightingScheme ?? '1/c2'}`,
+      `BLQ=${profile.blqPolicy}; Trapezoidal=${nca.trapezoidalRule}; Weighting=${modeling?.weightingScheme ?? profile.weightingScheme ?? '1/c2'}; LagTime=${profile.lagTimeMode ?? DEFAULT_LAG_TIME_MODE}`,
       '',
       '',
       '',

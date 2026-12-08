@@ -3,6 +3,7 @@ import {
   getFlipFlopInequalityLabel,
   getOrderedParameters,
   isCandidateFlipFlop,
+  isCandidateLagTime,
   isCandidateMichaelisMenten,
   isHighUncertaintyParameter,
   type ModelCandidateResult,
@@ -80,6 +81,11 @@ export function CompartmentalParametersPanel({
           )}
           {isMichaelisMenten && (
             <span className="pk-meta-pill pk-meta-pill-warn">Capacity-Limited (MM)</span>
+          )}
+          {isCandidateLagTime(candidate) && (
+            <span className="pk-meta-pill pk-meta-pill-auto" data-testid="lag-time-model-pill">
+              +t_lag
+            </span>
           )}
           {isCandidateFlipFlop(candidate) && (
             <span className="pk-meta-pill pk-meta-pill-warn">

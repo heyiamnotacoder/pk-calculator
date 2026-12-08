@@ -118,5 +118,19 @@ describe('Profile Persistence Adapter', () => {
     savePersistedProfile(adapter, profile);
     const loaded = loadPersistedProfile(adapter);
     expect(loaded?.weightingScheme).toBe('1/c');
+    expect(loaded?.lagTimeMode).toBe('auto');
+  });
+
+  it('persists and restores lagTimeMode cleanly across round-trips', () => {
+    const adapter = createMemoryStorageAdapter();
+    const profile = createBlankProfile({
+      lagTimeMode: 'include',
+      dosingEvents: [{ id: 'dose-1', time: 0, amount: 500 }],
+      observations: [createObservation({ id: 'o-1', time: 1, concentration: 15 })],
+    });
+
+    savePersistedProfile(adapter, profile);
+    const loaded = loadPersistedProfile(adapter);
+    expect(loaded?.lagTimeMode).toBe('include');
   });
 });

@@ -25,6 +25,7 @@ export function buildExtravascularTwoCompParameterList(args: {
   readonly k12: number;
   readonly k21: number;
   readonly ka: number;
+  readonly tLag?: number;
   readonly effectiveDoseMg: number;
   readonly apparentParameters: boolean;
   readonly displayUnits: DerivedDisplayUnits;
@@ -36,13 +37,17 @@ export function buildExtravascularTwoCompParameterList(args: {
     k12,
     k21,
     ka,
+    tLag,
     effectiveDoseMg,
     apparentParameters,
     displayUnits: du,
     covAnalysis,
   } = args;
 
-  const naturalParams = [doseOverVc, k10, k12, k21, ka];
+  const naturalParams =
+    tLag !== undefined
+      ? [doseOverVc, k10, k12, k21, ka, tLag]
+      : [doseOverVc, k10, k12, k21, ka];
   const est = createEstimateBuilder(naturalParams, covAnalysis);
   const macro = macroFromNaturalParams(naturalParams);
 
@@ -58,6 +63,7 @@ export function buildExtravascularTwoCompParameterList(args: {
 
   const cU = du.concentration.label;
   const rU = du.rateConstant.label;
+  const tU = du.time.label;
   const clU = du.clearance.label;
   const vU = du.volume.label;
   const vmU = du.vmax.label;
@@ -79,6 +85,9 @@ export function buildExtravascularTwoCompParameterList(args: {
     est('alpha', 'α', 'Distribution rate constant', rU, du.rateConstant.fromBase, calcAlpha),
     est('beta', 'β', 'Terminal rate constant', rU, du.rateConstant.fromBase, calcBeta),
     est('ka', 'ka', 'Absorption rate constant', rU, du.rateConstant.fromBase, (p) => p[4]!),
+    tLag !== undefined
+      ? est('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase, (p) => p[5]!)
+      : nullParam('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase),
     est('k10', 'k₁₀', 'Elimination rate constant', rU, du.rateConstant.fromBase, (p) => p[1]!),
     est('k12', 'k₁₂', 'Central-to-peripheral rate', rU, du.rateConstant.fromBase, (p) => p[2]!),
     est('k21', 'k₂₁', 'Peripheral-to-central rate', rU, du.rateConstant.fromBase, (p) => p[3]!),

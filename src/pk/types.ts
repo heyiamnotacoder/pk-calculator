@@ -47,6 +47,14 @@ export const WEIGHTING_SCHEMES = ['1/c2', '1/c', '1'] as const;
 export type WeightingScheme = (typeof WEIGHTING_SCHEMES)[number];
 export const DEFAULT_WEIGHTING_SCHEME: WeightingScheme = '1/c2';
 
+export const LAG_TIME_MODES = ['auto', 'include', 'exclude'] as const;
+export type LagTimeMode = (typeof LAG_TIME_MODES)[number];
+export const DEFAULT_LAG_TIME_MODE: LagTimeMode = 'auto';
+
+export function isLagTimeMode(value: unknown): value is LagTimeMode {
+  return typeof value === 'string' && (LAG_TIME_MODES as readonly string[]).includes(value);
+}
+
 export const STRUCTURAL_MODEL_IDS = [
   '1comp-iv-bolus',
   '2comp-iv-bolus',
@@ -55,8 +63,11 @@ export const STRUCTURAL_MODEL_IDS = [
   '2comp-iv-infusion',
   '1comp-mm-iv-infusion',
   '1comp-extravascular',
+  '1comp-extravascular-tlag',
   '2comp-extravascular',
+  '2comp-extravascular-tlag',
   '1comp-mm-extravascular',
+  '1comp-mm-extravascular-tlag',
 ] as const;
 export type StructuralModelId = (typeof STRUCTURAL_MODEL_IDS)[number];
 
@@ -127,6 +138,7 @@ export interface ConcentrationTimeProfile {
   readonly blqPolicy: BlqPolicy;
   readonly trapezoidalRule?: TrapezoidalRule;
   readonly weightingScheme?: WeightingScheme;
+  readonly lagTimeMode?: LagTimeMode;
   readonly dosingEvents: readonly DosingEvent[];
   readonly bodyWeightKg: number | null;
   readonly molecularWeightGPerMol?: number | null;

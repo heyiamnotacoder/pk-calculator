@@ -25,10 +25,12 @@ import { type AdministrationRoute, type StructuralModelId } from './types';
 export {
   deriveTwoCompExtravascularMacro,
   evaluateBatemanFactor,
+  evaluateBatemanTimeDerivative,
   evaluateCurveParameters,
   evaluateCurveParametersAtTimes,
   evaluateInfusionBasis,
   evaluateInfusionBasisDerivative,
+  evaluateTwoCompExtravascularTimeDerivative,
   evaluateTwoCompExtravascularUnit,
   type ModelCurveParameters,
   type TwoCompExtravascularMacro,
@@ -37,10 +39,13 @@ export {
 
 export const MIN_ONE_COMP_OBSERVATIONS = 3;
 export const MIN_EXTRAVASCULAR_OBSERVATIONS = 4;
+export const MIN_EXTRAVASCULAR_TLAG_OBSERVATIONS = 5;
 export const MIN_MM_IV_OBSERVATIONS = 4;
 export const MIN_TWO_COMP_OBSERVATIONS = 5;
 export const MIN_MM_EXTRAVASCULAR_OBSERVATIONS = 5;
+export const MIN_MM_EXTRAVASCULAR_TLAG_OBSERVATIONS = 6;
 export const MIN_TWO_COMP_EXTRAVASCULAR_OBSERVATIONS = 6;
+export const MIN_TWO_COMP_EXTRAVASCULAR_TLAG_OBSERVATIONS = 7;
 export const COLLAPSED_RATE_RATIO_THRESHOLD = 1.25;
 export const COLLAPSED_EXTRAVASCULAR_RATIO_THRESHOLD = 1.05;
 export const COLLAPSED_AMPLITUDE_FRACTION_THRESHOLD = 0.01;
@@ -55,7 +60,8 @@ export type ModelWarningCode =
   | 'CONVERGENCE_WARNING'
   | 'SMALL_SAMPLE_AICC'
   | 'SYSTEMATIC_RESIDUAL_RUNS'
-  | 'FLIP_FLOP_KINETICS';
+  | 'FLIP_FLOP_KINETICS'
+  | 'LAG_TIME_BOUNDARY';
 
 export interface ModelWarning {
   readonly code: ModelWarningCode;
@@ -96,13 +102,58 @@ export function isMichaelisMentenModelId(modelId: StructuralModelId | null): boo
   return (
     modelId === '1comp-mm-iv-bolus' ||
     modelId === '1comp-mm-iv-infusion' ||
-    modelId === '1comp-mm-extravascular'
+    modelId === '1comp-mm-extravascular' ||
+    modelId === '1comp-mm-extravascular-tlag'
   );
 }
 
 /** Pure selector returning whether a fitted candidate represents Non-Linear Elimination (MM). */
 export function isCandidateMichaelisMenten(candidate: ModelCandidateResult | null): boolean {
   return candidate !== null && isMichaelisMentenModelId(candidate.modelId);
+}
+
+/** Pure selector returning whether a Structural Model ID fits an Absorption Lag Time (t_lag). */
+export function isLagTimeModelId(modelId: StructuralModelId | null | undefined): boolean {
+  return (
+    modelId === '1comp-extravascular-tlag' ||
+    modelId === '2comp-extravascular-tlag' ||
+    modelId === '1comp-mm-extravascular-tlag'
+  );
+}
+
+/** Pure selector returning whether a fitted candidate includes an Absorption Lag Time (t_lag). */
+export function isCandidateLagTime(candidate: ModelCandidateResult | null): boolean {
+  return candidate !== null && isLagTimeModelId(candidate.modelId);
+}
+
+/** Pure selector deriving base Absorption Lag Time (h) from an Extravascular +t_lag candidate. */
+export function getCandidateLagTimeBase(candidate: ModelCandidateResult | null): number | null {
+  const curve = candidate?.curveBase;
+  if (
+    curve &&
+    (curve.kind === 'extravascular-1comp' ||
+      curve.kind === 'extravascular-2comp' ||
+      curve.kind === 'mm-extravascular') &&
+    curve.tLag !== undefined
+  ) {
+    return curve.tLag;
+  }
+  return null;
+}
+
+/** Pure selector deriving display-unit Absorption Lag Time from an Extravascular +t_lag candidate. */
+export function getCandidateLagTimeDisplay(candidate: ModelCandidateResult | null): number | null {
+  const curve = candidate?.curveDisplay;
+  if (
+    curve &&
+    (curve.kind === 'extravascular-1comp' ||
+      curve.kind === 'extravascular-2comp' ||
+      curve.kind === 'mm-extravascular') &&
+    curve.tLag !== undefined
+  ) {
+    return curve.tLag;
+  }
+  return null;
 }
 
 /** Pure selector returning a candidate's parameters in canonical display order. */
@@ -164,7 +215,9 @@ export function isCandidateFlipFlop(candidate: ModelCandidateResult | null): boo
 
 /** Pure selector returning the flip-flop inequality label for an Extravascular Structural Model. */
 export function getFlipFlopInequalityLabel(modelId: StructuralModelId | null | undefined): string {
-  return modelId === '2comp-extravascular' ? 'ka < β' : 'ka < ke';
+  return modelId === '2comp-extravascular' || modelId === '2comp-extravascular-tlag'
+    ? 'ka < β'
+    : 'ka < ke';
 }
 
 /**
@@ -228,7 +281,7 @@ export function buildDiagnosticWarnings(
   collapseCode: 'COLLAPSED_PHASES' | 'UNSATURATED_MM_COLLAPSE' = 'COLLAPSED_PHASES',
 ): { readonly warnings: readonly ModelWarning[]; readonly identifiable: boolean } {
   const warnings: ModelWarning[] = [...extraWarnings];
-  let identifiable = true;
+  let identifiable = !extraWarnings.some((w) => w.code === 'LAG_TIME_BOUNDARY');
 
   if (collapsedPhaseReason) {
     identifiable = false;

@@ -195,6 +195,16 @@ describe('buildModelSchematic (Seam 1)', () => {
     expect(spec!.elimination.kind).toBe('michaelis-menten');
   });
 
+  it('maps 1-Comp Extravascular (+t_lag) candidate to Depot -> Central with t_lag annotation', () => {
+    const candidate = getFittedCandidate('1comp-oral-tlag', '1comp-extravascular-tlag');
+    const spec = buildModelSchematic(candidate, { timeUnit: 'h' });
+
+    expect(spec).not.toBeNull();
+    expect(spec!.topology).toBe('one-comp-extravascular');
+    expect(spec!.absorption?.lagTime?.key).toBe('tLag');
+    expect(spec!.absorption?.lagTime?.text).toMatch(/t_lag = 1\.25\s*h/);
+  });
+
   it('flags highUncertainty on schematic parameter annotations when %CV exceeds 100%', () => {
     const candidate = getFittedCandidate('1comp-iv-bolus', '1comp-iv-bolus');
     const highCvCandidate: ModelCandidateResult = {

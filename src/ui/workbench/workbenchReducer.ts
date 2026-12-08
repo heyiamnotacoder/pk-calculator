@@ -1,5 +1,6 @@
 import {
   computeNextTerminalOverride,
+  DEFAULT_LAG_TIME_MODE,
   loadPresetProfile,
   parseDelimitedTable,
   type TabularColumnMapping,
@@ -143,6 +144,13 @@ function applyWorkbenchTransition(
         meta: { ...state.meta, weightingScheme: action.weightingScheme },
       };
 
+    case 'SET_LAG_TIME_MODE':
+      return {
+        ...state,
+        meta: { ...state.meta, lagTimeMode: action.lagTimeMode },
+        selectedModelOverride: null,
+      };
+
     case 'SET_MODEL_OVERRIDE':
       return {
         ...state,
@@ -161,6 +169,10 @@ function applyWorkbenchTransition(
         meta: {
           ...state.meta,
           dosingEvents: [nextPrimary, ...restDoses],
+          lagTimeMode:
+            action.route === 'extravascular' || action.route === null
+              ? state.meta.lagTimeMode
+              : DEFAULT_LAG_TIME_MODE,
         },
         infusionDurationInput: action.route === 'iv-infusion' ? state.infusionDurationInput : '',
         bioavailabilityInput: action.route === 'extravascular' ? state.bioavailabilityInput : '',

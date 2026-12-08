@@ -12,6 +12,7 @@ import {
   type DerivationStep,
   type DerivationTrace,
 } from './derivationTraceTypes';
+import { type LagTimeEvaluationSummary } from './lagTimeDetection';
 import { type RouteInferenceSummary } from './modelIdentification';
 import { formatDisplayNumber } from './numericFormat';
 import {
@@ -25,6 +26,7 @@ export interface BuildModelIdTraceInput {
   readonly weightingScheme: WeightingScheme;
   readonly observationCount: number;
   readonly routeInference: RouteInferenceSummary;
+  readonly lagTime: LagTimeEvaluationSummary;
   readonly curvature: SemiLogCurvatureDiagnostic;
   readonly candidates: readonly ModelCandidateResult[];
   readonly recommendedModelId: StructuralModelId | null;
@@ -38,6 +40,7 @@ export function buildModelIdentificationDerivationTrace(
     weightingScheme,
     observationCount,
     routeInference,
+    lagTime,
     curvature,
     candidates,
     recommendedModelId,
@@ -105,6 +108,49 @@ export function buildModelIdentificationDerivationTrace(
       notes: routeNotes,
     },
   ];
+
+  if (routeInference.candidateRoutes.includes('extravascular')) {
+    const lagIntermediates: DerivationIntermediateValue[] = [
+      makeTextIntermediate('Lag Time Policy', lagTime.mode),
+      makeTextIntermediate(
+        '+t_lag Candidates',
+        lagTime.candidatesActivated ? 'Activated' : 'Suppressed (t_lag = 0)',
+      ),
+    ];
+    if (lagTime.firstQuantTimeDisplay !== null) {
+      lagIntermediates.push(
+        makeNumericIntermediate('First Quantifiable Time (t_first,quant)', lagTime.firstQuantTimeDisplay, {
+          symbolLatex: 't_{\\text{first,quant}}',
+          unit: tUnit,
+        }),
+      );
+    }
+    if (lagTime.leadingBlqCount > 0 && lagTime.lastLeadingBlqTimeDisplay !== null) {
+      lagIntermediates.push(
+        makeNumericIntermediate('Latest Post-Dose BLQ/Zero Time', lagTime.lastLeadingBlqTimeDisplay, {
+          symbolLatex: 't_{\\text{BLQ,last}}',
+          unit: tUnit,
+        }),
+      );
+    }
+
+    const lagSub =
+      lagTime.firstQuantTimeDisplay !== null
+        ? `\\text{Mode} = \\text{${escapeLatexText(lagTime.mode)}}, \\quad 0 \\le t_{\\text{lag}} < ${formatLatexQuantity(lagTime.firstQuantTimeDisplay, tUnit)} \\;\\Longrightarrow\\; \\text{${escapeLatexText(lagTime.candidatesActivated ? '+t_lag candidates active' : 't_lag = 0 baseline')}}`
+        : `\\text{Mode} = \\text{${escapeLatexText(lagTime.mode)}}`;
+
+    steps.push({
+      id: 'model-id-lag-time',
+      title: 'Absorption Lag Time (t_lag) Onset-Delay Screening',
+      symbolicLatex:
+        'C(t) = 0 \\; (t \\le t_{\\text{lag}}), \\quad 0 \\le t_{\\text{lag}} < t_{\\text{first,quant}}',
+      substitutedLatex: lagSub,
+      resultValue: lagTime.firstQuantTimeDisplay,
+      resultFormatted: lagTime.candidatesActivated ? 'Activated' : 'Suppressed',
+      intermediates: lagIntermediates,
+      notes: [lagTime.rationale],
+    });
+  }
 
   // Step 2: Semi-log curvature proof
   if (curvature.classification !== 'insufficient' && curvature.quadraticCoeff !== null) {

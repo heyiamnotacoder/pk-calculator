@@ -35,7 +35,7 @@ import { computeParameterCovariance, toParameterMap } from './parameterUncertain
 import { type QuantifiablePoint } from './terminalPhase';
 import { type DerivedDisplayUnits, type WeightingScheme } from './types';
 
-function evaluateMicroNaturalDerivatives(
+export function evaluateMicroNaturalDerivatives(
   s0: number,
   k10: number,
   k12: number,

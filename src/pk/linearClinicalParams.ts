@@ -137,7 +137,8 @@ export function extractLinkedLinearParameters(
   const approximatedFromTwoComp =
     activeCandidate.modelId === '2comp-iv-bolus' ||
     activeCandidate.modelId === '2comp-iv-infusion' ||
-    activeCandidate.modelId === '2comp-extravascular';
+    activeCandidate.modelId === '2comp-extravascular' ||
+    activeCandidate.modelId === '2comp-extravascular-tlag';
 
   const notes: LinearDosingWarning[] = [];
   if (apparentParameters) {

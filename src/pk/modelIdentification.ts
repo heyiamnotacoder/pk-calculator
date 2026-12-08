@@ -4,9 +4,7 @@ import {
   type SemiLogCurvatureDiagnostic,
 } from './curvatureDiagnostic';
 import { type DerivationTrace } from './derivationTraceTypes';
-import { computeExtravascularDoubleFeathering } from './doubleFeathering';
-import { fitExtravascularOneCompartment } from './extravascularOneComp';
-import { fitExtravascularTwoCompartment } from './extravascularTwoComp';
+import { evaluateExtravascularCandidates } from './extravascularEvaluation';
 import { buildModelIdentificationDerivationTrace } from './modelIdDerivationTrace';
 import {
   computeIvBolusFeathering,
@@ -17,7 +15,10 @@ import { fitIvBolusOneCompartment } from './ivBolusOneComp';
 import { fitIvBolusTwoCompartment } from './ivBolusTwoComp';
 import { fitIvInfusionOneCompartment } from './ivInfusionOneComp';
 import { fitIvInfusionTwoCompartment } from './ivInfusionTwoComp';
-import { fitExtravascularMichaelisMenten } from './michaelisMentenExtravascularFitter';
+import {
+  buildNotApplicableLagSummary,
+  type LagTimeEvaluationSummary,
+} from './lagTimeDetection';
 import {
   fitIvBolusMichaelisMenten,
   fitIvInfusionMichaelisMenten,
@@ -44,11 +45,13 @@ import {
   type TerminalPhaseResult,
 } from './terminalPhase';
 import {
+  DEFAULT_LAG_TIME_MODE,
   DEFAULT_WEIGHTING_SCHEME,
   resolveValidBioavailability,
   resolveValidInfusionDuration,
   type AdministrationRoute,
   type ConcentrationTimeProfile,
+  type LagTimeMode,
   type StructuralModelId,
   type WeightingScheme,
 } from './types';
@@ -59,6 +62,7 @@ export interface IdentifyModelsOptions {
   readonly routeOverride?: AdministrationRoute;
   readonly infusionDurationHours?: number;
   readonly flipFlop?: boolean;
+  readonly lagTimeMode?: LagTimeMode;
 }
 
 export type IdentifyLinearIvModelsOptions = IdentifyModelsOptions;
@@ -86,6 +90,7 @@ export interface ModelIdentificationResult {
   readonly weightingScheme: WeightingScheme;
   readonly observationCount: number;
   readonly routeInference: RouteInferenceSummary;
+  readonly lagTime: LagTimeEvaluationSummary;
   readonly curvature: SemiLogCurvatureDiagnostic;
   readonly terminalPhase: TerminalPhaseResult;
   readonly feathering: FeatheringResult;
@@ -129,6 +134,8 @@ export function identifyModels(
   const candidateRoutes = getCandidateRoutesForProfile(peak.trajectoryShape, manualRoute);
 
   const flipFlopMode = options?.flipFlop ?? false;
+  const lagTimeMode: LagTimeMode =
+    options?.lagTimeMode ?? profile.lagTimeMode ?? DEFAULT_LAG_TIME_MODE;
 
   const evaluatesInfusion = candidateRoutes.includes('iv-infusion');
   const autoInfusionDurationBase = evaluatesInfusion
@@ -221,43 +228,24 @@ export function identifyModels(
     rawCandidates.push(oneCompInf, twoCompInf, mmInf);
   }
 
+  let lagTime: LagTimeEvaluationSummary = buildNotApplicableLagSummary(lagTimeMode);
   if (candidateRoutes.includes('extravascular')) {
-    const evFeathering = computeExtravascularDoubleFeathering(
-      activePoints,
-      terminalPhase,
-      peak.tMaxBase,
-      displayUnits,
-    );
-    featheringByRoute.extravascular = evFeathering;
-
-    const oneCompEv = fitExtravascularOneCompartment({
-      activePoints,
+    const evResult = evaluateExtravascularCandidates({
+      normalizedObservations: normalized.observations,
+      doseTimeHours: primaryDose.timeHours,
       doseMg: primaryDose.amountMg,
       bioavailability,
-      flipFlop: flipFlopMode,
+      flipFlopMode,
+      lagTimeMode,
       weightingScheme,
-      feathering: evFeathering,
-      displayUnits,
-    });
-    const twoCompEv = fitExtravascularTwoCompartment({
       activePoints,
-      doseMg: primaryDose.amountMg,
-      bioavailability,
-      flipFlop: flipFlopMode,
-      weightingScheme,
-      feathering: evFeathering,
-      displayUnits,
-    });
-    const mmEv = fitExtravascularMichaelisMenten({
-      activePoints,
-      doseMg: primaryDose.amountMg,
-      bioavailability,
       peak,
-      weightingScheme,
-      feathering: evFeathering,
+      terminalPhase,
       displayUnits,
     });
-    rawCandidates.push(oneCompEv, twoCompEv, mmEv);
+    featheringByRoute.extravascular = evResult.feathering;
+    lagTime = evResult.lagTime;
+    rawCandidates.push(...evResult.candidates);
   }
 
   const sorted = [...rawCandidates].sort(compareCandidates);
@@ -340,6 +328,7 @@ export function identifyModels(
     weightingScheme,
     observationCount: activePoints.length,
     routeInference,
+    lagTime,
     curvature,
     candidates: rankedCandidates,
     recommendedModelId,
@@ -350,6 +339,7 @@ export function identifyModels(
     weightingScheme,
     observationCount: activePoints.length,
     routeInference,
+    lagTime,
     curvature,
     terminalPhase,
     feathering: defaultFeathering,

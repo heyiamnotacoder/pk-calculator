@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { computeNca, loadPresetProfile, type TerminalPhaseResult } from '../../pk';
+import {
+  computeNca,
+  getCandidateLagTimeDisplay,
+  identifyModels,
+  loadPresetProfile,
+  selectActiveModelCandidate,
+  type TerminalPhaseResult,
+} from '../../pk';
 import { computePlotGeometry, formatTerminalWindow } from './plotScales';
 
 function makeTerminalPhase(overrides: Partial<TerminalPhaseResult>): TerminalPhaseResult {
@@ -91,5 +98,40 @@ describe('computePlotGeometry terminalLabelAnchor', () => {
     const profile = loadPresetProfile('2comp-iv-bolus');
     const geom = computePlotGeometry(profile.observations, 'semi-log', 580, 340, profile.blqPolicy, null);
     expect(geom.terminalLabelAnchor).toBeNull();
+  });
+
+  it('renders a flat zero-concentration lag plateau through t_lag on the linear Concentration-Time fitted curve', () => {
+    const profile = loadPresetProfile('1comp-oral-tlag');
+    const modeling = identifyModels(profile);
+    const activeCandidate = selectActiveModelCandidate(modeling, null)!;
+    const tLag = getCandidateLagTimeDisplay(activeCandidate)!;
+
+    const geom = computePlotGeometry(
+      profile.observations,
+      'linear',
+      580,
+      340,
+      profile.blqPolicy,
+      null,
+      { activeCandidate },
+    );
+
+    const path = geom.modelOverlayGeometry.fittedCurvePath;
+    expect(path).not.toBeNull();
+
+    // Parse SVG M/L coordinates and verify the curve remains flat at y(0) through x(t_lag)
+    const pairs = Array.from(path!.matchAll(/[ML]([-0-9.eE]+),([-0-9.eE]+)/g)).map((m) => ({
+      x: Number(m[1]),
+      y: Number(m[2]),
+    }));
+    const yZero = geom.yScale(0);
+    const xLag = geom.xScale(tLag);
+    const plateauPoints = pairs.filter((pt) => pt.x <= xLag + 1e-3);
+    expect(plateauPoints.length).toBeGreaterThanOrEqual(3);
+    for (const pt of plateauPoints) {
+      expect(pt.y).toBeCloseTo(yZero, 4);
+    }
+    const postLagPoints = pairs.filter((pt) => pt.x > xLag + 1e-3);
+    expect(postLagPoints.some((pt) => pt.y < yZero - 1)).toBe(true);
   });
 });

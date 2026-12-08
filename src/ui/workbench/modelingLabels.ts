@@ -2,6 +2,7 @@ import {
   ADMINISTRATION_ROUTES,
   ADMINISTRATION_ROUTE_LABELS,
   type AdministrationRoute,
+  type LagTimeMode,
   type StructuralModelId,
   type WeightingScheme,
 } from '../../pk';
@@ -19,6 +20,12 @@ export const WEIGHTING_SCHEME_OPTIONS: readonly ConnectedButtonGroupOption<Weigh
   { value: '1/c2', label: '1/C²' },
   { value: '1/c', label: '1/C' },
   { value: '1', label: '1 (Uniform)' },
+];
+
+export const LAG_TIME_MODE_OPTIONS: readonly ConnectedButtonGroupOption<LagTimeMode>[] = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'include', label: 'Include' },
+  { value: 'exclude', label: 'Exclude' },
 ];
 
 /** Every administration route, for standalone route pickers. */
@@ -42,8 +49,14 @@ export const STRUCTURAL_MODEL_EQUATIONS: Readonly<Record<StructuralModelId, stri
   '1comp-mm-iv-infusion': 'V_d\\frac{dC}{dt} = R_0(t) - \\frac{V_{\\max}\\, C}{K_m + C}',
   '1comp-extravascular':
     'C(t) = \\frac{F\\, D\\, k_a}{V_d (k_a - k_e)}\\left(e^{-k_e t} - e^{-k_a t}\\right)',
+  '1comp-extravascular-tlag':
+    'C(t) = \\frac{F\\, D\\, k_a}{V_d (k_a - k_e)}\\left(e^{-k_e (t - t_{\\text{lag}})} - e^{-k_a (t - t_{\\text{lag}})}\\right)\\; (t > t_{\\text{lag}})',
   '2comp-extravascular':
     'C(t) = A e^{-\\alpha t} + B e^{-\\beta t} - (A + B) e^{-k_a t}',
+  '2comp-extravascular-tlag':
+    'C(t) = A e^{-\\alpha (t - t_{\\text{lag}})} + B e^{-\\beta (t - t_{\\text{lag}})} - (A + B) e^{-k_a (t - t_{\\text{lag}})}\\; (t > t_{\\text{lag}})',
   '1comp-mm-extravascular':
     'V_d\\frac{dC}{dt} = F D k_a e^{-k_a t} - \\frac{V_{\\max}\\, C}{K_m + C}',
+  '1comp-mm-extravascular-tlag':
+    'V_d\\frac{dC}{dt} = F D k_a e^{-k_a (t - t_{\\text{lag}})} - \\frac{V_{\\max}\\, C}{K_m + C}\\; (t > t_{\\text{lag}})',
 };
