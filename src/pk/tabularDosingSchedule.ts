@@ -1,6 +1,11 @@
 import { type TabularColumnMapping } from './columnMapping';
 import { isMissingCell } from './delimitedParser';
-import { MAX_QUICK_REPEAT_DOSES, areTimesEqual, sortDosingEventsByTime } from './dosingHistory';
+import {
+  MAX_QUICK_REPEAT_DOSES,
+  areTimesEqual,
+  roundCleanTime,
+  sortDosingEventsByTime,
+} from './dosingHistory';
 import { type DosingEvent, type DosingMode } from './types';
 
 export interface RawTabularDosingRecord {
@@ -16,6 +21,8 @@ export interface RawTabularDosingRecord {
 export interface ResolvedTabularDosingSchedule {
   readonly dosingMode: DosingMode;
   readonly steadyStateInterval: number | null;
+  /** Non-zero start time of a Steady-State (SS=1) dosing record to shift observations onto [0, tau]. */
+  readonly steadyStateOffset: number;
   readonly dosingEvents: readonly DosingEvent[];
   readonly warnings: readonly string[];
 }
@@ -59,15 +66,14 @@ export function parseEvidCode(raw: string): number | null {
   return Number.isInteger(num) ? num : null;
 }
 
-function readCell(row: readonly string[], columnIndex: number | null | undefined): string {
+export function readTabularCell(
+  row: readonly string[],
+  columnIndex: number | null | undefined,
+): string {
   if (columnIndex === null || columnIndex === undefined || columnIndex < 0) {
     return '';
   }
   return row[columnIndex] ?? '';
-}
-
-function roundCleanTime(value: number): number {
-  return Number(value.toPrecision(12));
 }
 
 /**
@@ -88,28 +94,28 @@ export function isConstantMetadataDoseColumn(
   let rowsWithConc = 0;
 
   for (const row of rows) {
-    if (parseSteadyStateFlag(readCell(row, mapping.ssColumn))) {
+    if (parseSteadyStateFlag(readTabularCell(row, mapping.ssColumn))) {
       return false;
     }
-    if (parseOptionalPositiveNumber(readCell(row, mapping.iiColumn)) !== null) {
+    if (parseOptionalPositiveNumber(readTabularCell(row, mapping.iiColumn)) !== null) {
       return false;
     }
-    const addl = parseOptionalNonNegativeInteger(readCell(row, mapping.addlColumn));
+    const addl = parseOptionalNonNegativeInteger(readTabularCell(row, mapping.addlColumn));
     if (addl !== null && addl > 0) {
       return false;
     }
-    const evid = parseEvidCode(readCell(row, mapping.evidColumn));
+    const evid = parseEvidCode(readTabularCell(row, mapping.evidColumn));
     if (evid === 1 || evid === 4) {
       return false;
     }
 
-    const dose = parseOptionalPositiveNumber(readCell(row, mapping.doseColumn));
+    const dose = parseOptionalPositiveNumber(readTabularCell(row, mapping.doseColumn));
     if (dose !== null) {
       rowsWithPositiveDose += 1;
       distinctPositiveDoses.add(dose);
     }
 
-    if (mapping.concColumn !== null && !isMissingCell(readCell(row, mapping.concColumn))) {
+    if (mapping.concColumn !== null && !isMissingCell(readTabularCell(row, mapping.concColumn))) {
       rowsWithConc += 1;
     }
   }
@@ -135,6 +141,7 @@ export function resolveTabularDosingSchedule(
     return {
       dosingMode: 'single',
       steadyStateInterval: null,
+      steadyStateOffset: 0,
       dosingEvents: [{ id: 'dose-1', time: 0, amount: fallbackDose }],
       warnings,
     };
@@ -151,9 +158,16 @@ export function resolveTabularDosingSchedule(
         `${primarySs.rowLabel}: Steady-State (SS) record is missing a positive Dosing Interval (II).`,
       );
     }
+    const steadyStateOffset = primarySs.time > 0 ? roundCleanTime(primarySs.time) : 0;
+    if (steadyStateOffset > 0) {
+      warnings.push(
+        `Normalized Steady-State (SS) timestamps by subtracting dose time t=${steadyStateOffset} to anchor the interval to [0, τ].`,
+      );
+    }
     return {
       dosingMode: 'steady-state-interval',
       steadyStateInterval: primarySs.ii,
+      steadyStateOffset,
       dosingEvents: [
         {
           id: 'dose-1',
@@ -253,6 +267,7 @@ export function resolveTabularDosingSchedule(
     return {
       dosingMode: 'dosing-history',
       steadyStateInterval: null,
+      steadyStateOffset: 0,
       dosingEvents: sortedEvents,
       warnings,
     };
@@ -262,6 +277,7 @@ export function resolveTabularDosingSchedule(
   return {
     dosingMode: 'single',
     steadyStateInterval: null,
+    steadyStateOffset: 0,
     dosingEvents: [{ ...singleEvent, id: 'dose-1' }],
     warnings,
   };

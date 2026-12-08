@@ -135,7 +135,7 @@ describe('computePlotGeometry terminalLabelAnchor', () => {
     expect(postLagPoints.some((pt) => pt.y < yZero - 1)).toBe(true);
   });
 
-  it('anchors the X-axis cleanly to [0, tau] for Steady-State Interval profiles and computes D1..DN markers for Dosing History', () => {
+  it('anchors the X-axis cleanly to [0, tau] for Steady-State Interval profiles', () => {
     const profile = loadPresetProfile('1comp-iv-bolus');
     const ssGeom = computePlotGeometry(
       profile.observations.filter((o) => o.time <= 12),
@@ -157,7 +157,10 @@ describe('computePlotGeometry terminalLabelAnchor', () => {
     expect(ssGeom.xTicks[0]).toBe(0);
     expect(ssGeom.xTicks[ssGeom.xTicks.length - 1]).toBe(12);
     expect(ssGeom.dosingMarkers).toEqual([]);
+  });
 
+  it('computes chronological D1..DN dosingMarkers for Dosing History profiles', () => {
+    const profile = loadPresetProfile('1comp-iv-bolus');
     const historyGeom = computePlotGeometry(
       profile.observations,
       'linear',

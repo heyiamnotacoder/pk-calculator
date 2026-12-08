@@ -14,6 +14,7 @@ import {
   DEFAULT_TRAPEZOIDAL_RULE,
   DEFAULT_WEIGHTING_SCHEME,
   PROFILE_SCHEMA_VERSION,
+  resolveValidPositiveDose,
   type BlqPolicy,
   type ConcentrationTimeProfile,
   type Covariates,
@@ -191,13 +192,14 @@ export function normalizeProfile(profile: ConcentrationTimeProfile): NormalizedP
   );
 
   const normalizedDoses: NormalizedDosingEvent[] = effectiveDoses.map((event) => {
-    if (event.amount === null || !Number.isFinite(event.amount) || event.amount <= 0) {
+    const validAmount = resolveValidPositiveDose(event.amount);
+    if (validAmount === null) {
       throw new Error(`Dosing event ${event.id} must have a positive dose amount.`);
     }
     return {
       id: event.id,
       timeHours: normalizeTimeToHours(event.time, profile.units.time),
-      amountMg: normalizeDoseToMg(event.amount, profile.units.dose, profile.bodyWeightKg),
+      amountMg: normalizeDoseToMg(validAmount, profile.units.dose, profile.bodyWeightKg),
       ...(sharedRoute !== undefined ? { route: sharedRoute } : {}),
       ...(event.infusionDuration !== undefined
         ? { infusionDurationHours: normalizeTimeToHours(event.infusionDuration, profile.units.time) }
@@ -206,13 +208,10 @@ export function normalizeProfile(profile: ConcentrationTimeProfile): NormalizedP
     };
   });
 
+  const validTau = resolveValidPositiveDose(profile.steadyStateInterval);
   const steadyStateIntervalHours =
-    dosingMode === 'steady-state-interval' &&
-    profile.steadyStateInterval !== undefined &&
-    profile.steadyStateInterval !== null &&
-    Number.isFinite(profile.steadyStateInterval) &&
-    profile.steadyStateInterval > 0
-      ? normalizeTimeToHours(profile.steadyStateInterval, profile.units.time)
+    dosingMode === 'steady-state-interval' && validTau !== null
+      ? normalizeTimeToHours(validTau, profile.units.time)
       : null;
 
   const blqPolicy = profile.blqPolicy ?? DEFAULT_BLQ_POLICY;

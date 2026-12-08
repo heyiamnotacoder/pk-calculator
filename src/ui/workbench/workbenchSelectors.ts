@@ -157,15 +157,18 @@ export function createWorkbenchStateFromSnapshot(snapshot: WorkspaceSnapshot): W
  * Prevents offering "Export JSON" on a completely empty blank workspace.
  */
 export function selectHasWorkspaceData(state: WorkbenchState): boolean {
+  const hasModeDoseData =
+    state.meta.dosingMode === 'dosing-history'
+      ? hasPopulatedDosingDrafts(state.dosingDrafts)
+      : state.doseInput.trim() !== '' || state.steadyStateIntervalInput.trim() !== '';
+
   if (
     state.activePresetId !== null ||
     state.activeImport !== null ||
     state.meta.dosingMode !== 'single' ||
-    state.doseInput.trim() !== '' ||
-    state.steadyStateIntervalInput.trim() !== '' ||
+    hasModeDoseData ||
     state.bodyWeightInput.trim() !== '' ||
-    state.meta.subjectId.trim() !== 'SUBJ-01' ||
-    hasPopulatedDosingDrafts(state.dosingDrafts)
+    state.meta.subjectId.trim() !== 'SUBJ-01'
   ) {
     return true;
   }

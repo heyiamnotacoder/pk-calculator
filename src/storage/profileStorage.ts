@@ -276,8 +276,28 @@ export function loadPersistedProfile(adapter: StorageAdapter): ConcentrationTime
 export function sanitizeProfileForPersistence(
   profile: ConcentrationTimeProfile,
 ): ConcentrationTimeProfile {
+  const sanitizedDoses: DosingEvent[] = profile.dosingEvents
+    .filter((event) => Number.isFinite(event.time))
+    .map((event) => {
+      const sanitizedAmount =
+        event.amount !== null && Number.isFinite(event.amount) ? event.amount : null;
+      return {
+        id: event.id,
+        time: event.time,
+        amount: sanitizedAmount,
+        ...(event.route !== undefined ? { route: event.route } : {}),
+        ...(event.infusionDuration !== undefined && Number.isFinite(event.infusionDuration)
+          ? { infusionDuration: event.infusionDuration }
+          : {}),
+        ...(event.bioavailability !== undefined && Number.isFinite(event.bioavailability)
+          ? { bioavailability: event.bioavailability }
+          : {}),
+      };
+    });
+
   return {
     ...profile,
+    dosingEvents: sanitizedDoses,
     observations: profile.observations.filter((obs) => Number.isFinite(obs.time)),
   };
 }

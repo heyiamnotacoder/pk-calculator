@@ -68,10 +68,18 @@ export interface BlqResolutionResult {
 }
 
 interface IntervalBlqBounds {
+  readonly cMax: number | null;
   readonly tMax: number | null;
   readonly firstPositiveTime: number | null;
   readonly lastPositiveTime: number | null;
 }
+
+const EMPTY_BOUNDS: IntervalBlqBounds = {
+  cMax: null,
+  tMax: null,
+  firstPositiveTime: null,
+  lastPositiveTime: null,
+};
 
 function computeBounds(quantifiable: readonly Observation[]): IntervalBlqBounds {
   let cMax: number | null = null;
@@ -84,6 +92,7 @@ function computeBounds(quantifiable: readonly Observation[]): IntervalBlqBounds 
     }
   }
   return {
+    cMax,
     tMax,
     firstPositiveTime: quantifiable.length > 0 ? quantifiable[0]!.time : null,
     lastPositiveTime: quantifiable.length > 0 ? quantifiable[quantifiable.length - 1]!.time : null,
@@ -108,22 +117,8 @@ export function resolveBlqPolicy(
   );
 
   const quantifiable = ordered.filter(isQuantifiableObservation);
-
-  let cMax: number | null = null;
-  let tMax: number | null = null;
-  for (const obs of quantifiable) {
-    const conc = obs.concentration as number;
-    if (cMax === null || conc > cMax) {
-      cMax = conc;
-      tMax = obs.time;
-    }
-  }
-
-  const globalBounds: IntervalBlqBounds = {
-    tMax,
-    firstPositiveTime: quantifiable.length > 0 ? quantifiable[0]!.time : null,
-    lastPositiveTime: quantifiable.length > 0 ? quantifiable[quantifiable.length - 1]!.time : null,
-  };
+  const globalBounds = computeBounds(quantifiable);
+  const { cMax, tMax } = globalBounds;
 
   const boundsByInterval = new Map<number, IntervalBlqBounds>();
   if (resolvePerInterval) {
@@ -147,16 +142,9 @@ export function resolveBlqPolicy(
       return globalBounds;
     }
     if (intervalIdx < 0) {
-      // Pre-first-dose BLQ is evaluated against Interval 0's Tmax
-      return boundsByInterval.get(0) ?? { tMax: null, firstPositiveTime: null, lastPositiveTime: null };
+      return boundsByInterval.get(0) ?? EMPTY_BOUNDS;
     }
-    return (
-      boundsByInterval.get(intervalIdx) ?? {
-        tMax: null,
-        firstPositiveTime: null,
-        lastPositiveTime: null,
-      }
-    );
+    return boundsByInterval.get(intervalIdx) ?? EMPTY_BOUNDS;
   };
 
   const entries: ResolvedBlqObservation[] = [];

@@ -14,6 +14,7 @@ import './ui/theme/controls.css';
 import './ui/theme/legacySegmented.css';
 import './ui/theme/landing.css';
 import './ui/theme/tablesAndInputs.css';
+import './ui/theme/multiDoseInputs.css';
 import './ui/theme/observationsPane.css';
 import './ui/theme/plots.css';
 import './ui/theme/nca.css';

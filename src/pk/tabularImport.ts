@@ -11,6 +11,7 @@ import {
   stripBomAndNormalizeNewlines,
   type TabularDelimiter,
 } from './delimitedParser';
+import { roundCleanTime } from './dosingHistory';
 import { DEFAULT_UNITS, createObservation, parseConcentrationInput } from './observation';
 import { createBlankProfile } from './profile';
 import {
@@ -19,6 +20,7 @@ import {
   parseOptionalNonNegativeInteger,
   parseOptionalPositiveNumber,
   parseSteadyStateFlag,
+  readTabularCell,
   resolveTabularDosingSchedule,
   type RawTabularDosingRecord,
 } from './tabularDosingSchedule';
@@ -171,17 +173,14 @@ export function buildProfileFromTable(
   let constantSingleDose: number | null = null;
   let skippedRowCount = 0;
 
-  const getCell = (row: readonly string[], col: number | null | undefined): string =>
-    col !== null && col !== undefined && col >= 0 ? (row[col] ?? '') : '';
-
   if (mapping.timeColumn === null || mapping.concColumn === null) {
     warnings.push('Map both a Time column and a Concentration column to import Observations.');
   } else {
     filteredRows.forEach((row, idx) => {
       const rowLabel = `Row ${idx + 1}`;
-      const rawDose = getCell(row, mapping.doseColumn);
+      const rawDose = readTabularCell(row, mapping.doseColumn);
       const parsedRowDose = parseOptionalPositiveNumber(rawDose);
-      const evid = parseEvidCode(getCell(row, mapping.evidColumn));
+      const evid = parseEvidCode(readTabularCell(row, mapping.evidColumn));
 
       if (constantMetadataDose && parsedRowDose !== null && constantSingleDose === null) {
         constantSingleDose = parsedRowDose;
@@ -214,11 +213,11 @@ export function buildProfileFromTable(
         rawDosingRecords.push({
           time: parsedTime,
           amount: parsedRowDose,
-          ii: parseOptionalPositiveNumber(getCell(row, mapping.iiColumn)),
-          addl: parseOptionalNonNegativeInteger(getCell(row, mapping.addlColumn)),
-          ss: parseSteadyStateFlag(getCell(row, mapping.ssColumn)),
+          ii: parseOptionalPositiveNumber(readTabularCell(row, mapping.iiColumn)),
+          addl: parseOptionalNonNegativeInteger(readTabularCell(row, mapping.addlColumn)),
+          ss: parseSteadyStateFlag(readTabularCell(row, mapping.ssColumn)),
           infusionDuration: parseOptionalPositiveNumber(
-            getCell(row, mapping.infusionDurationColumn),
+            readTabularCell(row, mapping.infusionDurationColumn),
           ),
           rowLabel,
         });
@@ -266,12 +265,21 @@ export function buildProfileFromTable(
     ? {
         dosingMode: 'single' as const,
         steadyStateInterval: null,
+        steadyStateOffset: 0,
         dosingEvents: [{ id: 'dose-1', time: 0, amount: constantSingleDose ?? options.fallbackDose ?? null }],
         warnings: [] as readonly string[],
       }
     : resolveTabularDosingSchedule(rawDosingRecords, options.fallbackDose ?? null);
 
   warnings.push(...schedule.warnings);
+
+  const finalObservations =
+    schedule.dosingMode === 'steady-state-interval' && schedule.steadyStateOffset > 0
+      ? observations.map((obs) => ({
+          ...obs,
+          time: roundCleanTime(obs.time - schedule.steadyStateOffset),
+        }))
+      : observations;
 
   const subjectId = selectedSubjectId ?? options.fallbackSubjectId ?? 'SUBJ-01';
 
@@ -291,7 +299,7 @@ export function buildProfileFromTable(
       ? { steadyStateInterval: schedule.steadyStateInterval }
       : {}),
     dosingEvents: schedule.dosingEvents,
-    observations,
+    observations: finalObservations,
   });
 
   return {

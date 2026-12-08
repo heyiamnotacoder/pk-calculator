@@ -1,4 +1,8 @@
-import { buildProfileFromTable, type TabularColumnMapping } from '../../pk';
+import {
+  buildProfileFromTable,
+  resolveValidPositiveDose,
+  type TabularColumnMapping,
+} from '../../pk';
 import { type ActiveTabularImport } from './TabularImportPanel';
 import { hydrateInputsFromProfile, type WorkbenchState } from './workbenchState';
 
@@ -58,7 +62,7 @@ export function applyTabularBuild(
         : {
             detectedDosingMode: built.profile.dosingMode,
             importedDoseCount: built.profile.dosingEvents.filter(
-              (event) => event.amount !== null && Number.isFinite(event.amount) && event.amount > 0,
+              (event) => resolveValidPositiveDose(event.amount) !== null,
             ).length,
             steadyStateInterval: built.profile.steadyStateInterval ?? null,
           }),

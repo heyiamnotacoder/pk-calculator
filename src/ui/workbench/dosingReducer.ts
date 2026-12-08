@@ -114,7 +114,6 @@ export function applyDosingWorkbenchAction(
         ...state,
         meta: { ...state.meta, dosingMode: 'dosing-history' },
         dosingDrafts: nextDrafts,
-        doseInput: nextDrafts[0]?.amountInput ?? state.doseInput,
         selectedModelOverride: null,
       };
     }

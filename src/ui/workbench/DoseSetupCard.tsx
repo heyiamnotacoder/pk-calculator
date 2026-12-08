@@ -89,9 +89,11 @@ export function DoseSetupCard({ state, profile, dispatch }: DoseSetupCardProps) 
           />
         </label>
 
-        {dosingMode === 'single' && (
+        {dosingMode !== 'dosing-history' && (
           <label className="md-field">
-            <span className="md-field-label">Dose</span>
+            <span className="md-field-label">
+              {dosingMode === 'steady-state-interval' ? 'Maintenance Dose' : 'Dose'}
+            </span>
             <input
               type="text"
               inputMode="decimal"
@@ -104,35 +106,19 @@ export function DoseSetupCard({ state, profile, dispatch }: DoseSetupCardProps) 
         )}
 
         {dosingMode === 'steady-state-interval' && (
-          <>
-            <label className="md-field">
-              <span className="md-field-label">Maintenance Dose</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                className="md-input pk-mono-cell"
-                value={state.doseInput}
-                onChange={(event) =>
-                  dispatch({ type: 'SET_DOSE_INPUT', raw: event.target.value })
-                }
-                placeholder="e.g. 500"
-              />
-            </label>
-
-            <label className="md-field">
-              <span className="md-field-label">Dosing Interval τ ({profile.units.time})</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                className="md-input pk-mono-cell"
-                value={state.steadyStateIntervalInput}
-                onChange={(event) =>
-                  dispatch({ type: 'SET_STEADY_STATE_INTERVAL_INPUT', raw: event.target.value })
-                }
-                placeholder="e.g. 12"
-              />
-            </label>
-          </>
+          <label className="md-field">
+            <span className="md-field-label">Dosing Interval τ ({profile.units.time})</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              className="md-input pk-mono-cell"
+              value={state.steadyStateIntervalInput}
+              onChange={(event) =>
+                dispatch({ type: 'SET_STEADY_STATE_INTERVAL_INPUT', raw: event.target.value })
+              }
+              placeholder="e.g. 12"
+            />
+          </label>
         )}
 
         <label className="md-field">

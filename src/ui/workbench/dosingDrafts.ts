@@ -1,6 +1,8 @@
 import {
   MAX_QUICK_REPEAT_DOSES,
   MIN_DOSING_HISTORY_EVENTS,
+  resolveValidInfusionDuration,
+  resolveValidPositiveDose,
   sortDosingEventsByTime,
   type AdministrationRoute,
   type DosingEvent,
@@ -177,14 +179,11 @@ export function parseQuickRepeatDraft(
     readonly bioavailability?: number | null;
   },
 ): QuickRepeatScheduleSpec | null {
-  const maintenanceDose = Number(draft.maintenanceDoseInput.trim());
-  const interval = Number(draft.intervalInput.trim());
+  const maintenanceDose = resolveValidPositiveDose(Number(draft.maintenanceDoseInput.trim()));
+  const interval = resolveValidPositiveDose(Number(draft.intervalInput.trim()));
   const doseCount = Number(draft.doseCountInput.trim());
 
-  if (!Number.isFinite(maintenanceDose) || maintenanceDose <= 0) {
-    return null;
-  }
-  if (!Number.isFinite(interval) || interval <= 0) {
+  if (maintenanceDose === null || interval === null) {
     return null;
   }
   if (
@@ -197,20 +196,18 @@ export function parseQuickRepeatDraft(
 
   let loadingDose: number | null = null;
   if (draft.loadingDoseInput.trim() !== '') {
-    const parsedLoading = Number(draft.loadingDoseInput.trim());
-    if (!Number.isFinite(parsedLoading) || parsedLoading <= 0) {
+    loadingDose = resolveValidPositiveDose(Number(draft.loadingDoseInput.trim()));
+    if (loadingDose === null) {
       return null;
     }
-    loadingDose = parsedLoading;
   }
 
   let infusionDuration: number | null = null;
   if (draft.infusionDurationInput.trim() !== '') {
-    const parsedInf = Number(draft.infusionDurationInput.trim());
-    if (!Number.isFinite(parsedInf) || parsedInf <= 0) {
+    infusionDuration = resolveValidInfusionDuration(Number(draft.infusionDurationInput.trim()));
+    if (infusionDuration === null) {
       return null;
     }
-    infusionDuration = parsedInf;
   }
 
   return {

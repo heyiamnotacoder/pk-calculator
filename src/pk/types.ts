@@ -39,6 +39,13 @@ export function isAdministrationRoute(value: unknown): value is AdministrationRo
   );
 }
 
+/** Shared validator for positive finite administered doses (> 0). */
+export function resolveValidPositiveDose(value: number | null | undefined): number | null {
+  return value !== null && value !== undefined && Number.isFinite(value) && value > 0
+    ? value
+    : null;
+}
+
 /** Shared validator for positive finite infusion durations (> 0). */
 export function resolveValidInfusionDuration(value: number | undefined): number | null {
   return value !== undefined && Number.isFinite(value) && value > 0 ? value : null;

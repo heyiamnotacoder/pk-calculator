@@ -2,6 +2,8 @@ import { max } from 'd3-array';
 import { scaleLinear, type ScaleLinear } from 'd3-scale';
 import {
   DEFAULT_DOSING_MODE,
+  isValidDosingEvent,
+  resolveValidPositiveDose,
   sortDosingEventsByTime,
   type DosingEvent,
   type DosingMode,
@@ -62,25 +64,12 @@ export function computePlotXAxisAndDosingMarkers(args: {
     ? sortDosingEventsByTime(dosingContext.dosingEvents)
     : [];
   const steadyStateAnchorTau =
-    dosingMode === 'steady-state-interval' &&
-    dosingContext?.steadyStateInterval !== undefined &&
-    dosingContext.steadyStateInterval !== null &&
-    Number.isFinite(dosingContext.steadyStateInterval) &&
-    dosingContext.steadyStateInterval > 0
-      ? dosingContext.steadyStateInterval
+    dosingMode === 'steady-state-interval'
+      ? resolveValidPositiveDose(dosingContext?.steadyStateInterval)
       : null;
 
   const validHistoryDoses =
-    dosingMode === 'dosing-history'
-      ? sortedDosingEvents.filter(
-          (event) =>
-            Number.isFinite(event.time) &&
-            event.time >= 0 &&
-            event.amount !== null &&
-            Number.isFinite(event.amount) &&
-            event.amount > 0,
-        )
-      : [];
+    dosingMode === 'dosing-history' ? sortedDosingEvents.filter(isValidDosingEvent) : [];
 
   const maxDoseTime = max(validHistoryDoses, (event) => event.time) ?? 0;
   const maxTime =

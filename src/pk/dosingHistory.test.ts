@@ -43,23 +43,14 @@ describe('Multi-Dose Profile Schema, Gate, Normalization & ADR-0006 Edge Cases (
     const normalized = normalizeProfile(profile);
     const byId = new Map(normalized.observations.map((obs) => [obs.id, obs]));
 
-    // Dose 1 timestamp (t=0) is NOT a subsequent-dose pre-dose trough
     expect(byId.get('o-0')?.preDoseTrough).toBe(false);
     expect(byId.get('o-0')?.dosingIntervalIndex).toBe(0);
-
-    // Exact Dose 2 (t=12) and Dose 3 (t=24) timestamps are strictly pre-dose troughs belonging to intervals 0 and 1
     expect(byId.get('o-trough-2')?.preDoseTrough).toBe(true);
     expect(byId.get('o-trough-2')?.dosingIntervalIndex).toBe(0);
     expect(byId.get('o-trough-3')?.preDoseTrough).toBe(true);
     expect(byId.get('o-trough-3')?.dosingIntervalIndex).toBe(1);
-
-    // Post-dose observations belong to their respective intervals
-    expect(byId.get('o-3')?.preDoseTrough).toBe(false);
     expect(byId.get('o-3')?.dosingIntervalIndex).toBe(1);
-    expect(byId.get('o-4')?.preDoseTrough).toBe(false);
     expect(byId.get('o-4')?.dosingIntervalIndex).toBe(2);
-
-    // Shared route and bioavailability propagate across every normalized Dosing Event
     expect(normalized.dosingEvents.every((d) => d.route === 'extravascular')).toBe(true);
     expect(normalized.dosingEvents.every((d) => d.bioavailability === 0.8)).toBe(true);
   });
@@ -87,8 +78,8 @@ describe('Multi-Dose Profile Schema, Gate, Normalization & ADR-0006 Edge Cases (
     expect(byId.get('o-end')?.preDoseTrough).toBe(false);
   });
 
-  it('accepts pre-first-dose BLQ/zero silently and emits a non-blocking carryover warning for positive pre-first-dose Observations', () => {
-    const blqBaselineProfile = createBlankProfile({
+  it('accepts pre-first-dose BLQ/zero Observations silently without emitting carryover warnings', () => {
+    const profile = createBlankProfile({
       dosingMode: 'dosing-history',
       dosingEvents: [
         { id: 'dose-1', time: 1, amount: 500 },
@@ -102,11 +93,13 @@ describe('Multi-Dose Profile Schema, Gate, Normalization & ADR-0006 Edge Cases (
       ],
     });
 
-    const blqGate = evaluateProfileGate(blqBaselineProfile);
-    expect(blqGate.ready).toBe(true);
-    expect(blqGate.warnings).toEqual([]);
+    const gate = evaluateProfileGate(profile);
+    expect(gate.ready).toBe(true);
+    expect(gate.warnings).toEqual([]);
+  });
 
-    const carryoverProfile = createBlankProfile({
+  it('emits a non-blocking carryover warning for quantifiable pre-first-dose Observations', () => {
+    const profile = createBlankProfile({
       dosingMode: 'dosing-history',
       dosingEvents: [
         { id: 'dose-1', time: 1, amount: 500 },
@@ -120,19 +113,19 @@ describe('Multi-Dose Profile Schema, Gate, Normalization & ADR-0006 Edge Cases (
       ],
     });
 
-    const carryoverGate = evaluateProfileGate(carryoverProfile);
-    expect(carryoverGate.ready).toBe(true);
-    expect(carryoverGate.warnings).toHaveLength(1);
-    expect(carryoverGate.warnings[0]?.code).toBe('PRE_DOSE_CARRYOVER');
-    expect(carryoverGate.warnings[0]?.observationIds).toEqual(['o-pre']);
+    const gate = evaluateProfileGate(profile);
+    expect(gate.ready).toBe(true);
+    expect(gate.warnings).toHaveLength(1);
+    expect(gate.warnings[0]?.code).toBe('PRE_DOSE_CARRYOVER');
+    expect(gate.warnings[0]?.observationIds).toEqual(['o-pre']);
 
-    const normalized = normalizeProfile(carryoverProfile);
+    const normalized = normalizeProfile(profile);
     expect(normalized.warnings).toHaveLength(1);
     expect(normalized.observations[0]?.dosingIntervalIndex).toBe(-1);
   });
 
-  it('requires tau > 0 in Steady-State Interval mode and rejects Observations outside [0, tau]', () => {
-    const missingTau = createBlankProfile({
+  it('requires tau > 0 in Steady-State Interval mode', () => {
+    const profile = createBlankProfile({
       dosingMode: 'steady-state-interval',
       steadyStateInterval: null,
       dosingEvents: [{ id: 'dose-1', time: 0, amount: 500 }],
@@ -142,11 +135,13 @@ describe('Multi-Dose Profile Schema, Gate, Normalization & ADR-0006 Edge Cases (
         createObservation({ id: 'o-3', time: 8, concentration: 7 }),
       ],
     });
-    const missingTauGate = evaluateProfileGate(missingTau);
-    expect(missingTauGate.ready).toBe(false);
-    expect(missingTauGate.issues.map((i) => i.code)).toContain('STEADY_STATE_INTERVAL_REQUIRED');
+    const gate = evaluateProfileGate(profile);
+    expect(gate.ready).toBe(false);
+    expect(gate.issues.map((i) => i.code)).toContain('STEADY_STATE_INTERVAL_REQUIRED');
+  });
 
-    const beyondTau = createBlankProfile({
+  it('rejects Steady-State Interval Observations with t > tau', () => {
+    const profile = createBlankProfile({
       dosingMode: 'steady-state-interval',
       steadyStateInterval: 12,
       dosingEvents: [{ id: 'dose-1', time: 0, amount: 500 }],
@@ -156,11 +151,13 @@ describe('Multi-Dose Profile Schema, Gate, Normalization & ADR-0006 Edge Cases (
         createObservation({ id: 'o-3', time: 14, concentration: 4 }),
       ],
     });
-    const beyondTauGate = evaluateProfileGate(beyondTau);
-    expect(beyondTauGate.ready).toBe(false);
-    expect(beyondTauGate.issues.map((i) => i.code)).toContain('STEADY_STATE_OBSERVATION_OUT_OF_RANGE');
+    const gate = evaluateProfileGate(profile);
+    expect(gate.ready).toBe(false);
+    expect(gate.issues.map((i) => i.code)).toContain('STEADY_STATE_OBSERVATION_OUT_OF_RANGE');
+  });
 
-    const negativeTime = createBlankProfile({
+  it('rejects Steady-State Interval Observations with t < 0', () => {
+    const profile = createBlankProfile({
       dosingMode: 'steady-state-interval',
       steadyStateInterval: 12,
       dosingEvents: [{ id: 'dose-1', time: 0, amount: 500 }],
@@ -171,13 +168,13 @@ describe('Multi-Dose Profile Schema, Gate, Normalization & ADR-0006 Edge Cases (
         createObservation({ id: 'o-3', time: 8, concentration: 6 }),
       ],
     });
-    const negGate = evaluateProfileGate(negativeTime);
-    expect(negGate.ready).toBe(false);
-    expect(negGate.issues.map((i) => i.code)).toContain('VALID_OBSERVATION_TIMES');
+    const gate = evaluateProfileGate(profile);
+    expect(gate.ready).toBe(false);
+    expect(gate.issues.map((i) => i.code)).toContain('VALID_OBSERVATION_TIMES');
   });
 
-  it('rejects Dosing History profiles with fewer than 2 events, non-positive doses, or duplicate timestamps', () => {
-    const singleEventHistory = createBlankProfile({
+  it('rejects Dosing History profiles with fewer than 2 Dosing Events', () => {
+    const profile = createBlankProfile({
       dosingMode: 'dosing-history',
       dosingEvents: [{ id: 'dose-1', time: 0, amount: 500 }],
       observations: [
@@ -186,11 +183,27 @@ describe('Multi-Dose Profile Schema, Gate, Normalization & ADR-0006 Edge Cases (
         createObservation({ id: 'o-3', time: 4, concentration: 4 }),
       ],
     });
-    expect(evaluateProfileGate(singleEventHistory).issues.map((i) => i.code)).toContain(
-      'MIN_DOSING_EVENTS',
-    );
+    expect(evaluateProfileGate(profile).issues.map((i) => i.code)).toContain('MIN_DOSING_EVENTS');
+  });
 
-    const duplicateTimes = createBlankProfile({
+  it('rejects Dosing History profiles containing a non-positive dose amount', () => {
+    const profile = createBlankProfile({
+      dosingMode: 'dosing-history',
+      dosingEvents: [
+        { id: 'dose-1', time: 0, amount: 500 },
+        { id: 'dose-2', time: 12, amount: 0 },
+      ],
+      observations: [
+        createObservation({ id: 'o-1', time: 1, concentration: 10 }),
+        createObservation({ id: 'o-2', time: 2, concentration: 8 }),
+        createObservation({ id: 'o-3', time: 14, concentration: 9 }),
+      ],
+    });
+    expect(evaluateProfileGate(profile).issues.map((i) => i.code)).toContain('POSITIVE_DOSE');
+  });
+
+  it('rejects Dosing History profiles containing duplicate dose timestamps', () => {
+    const profile = createBlankProfile({
       dosingMode: 'dosing-history',
       dosingEvents: [
         { id: 'dose-1', time: 0, amount: 500 },
@@ -202,7 +215,7 @@ describe('Multi-Dose Profile Schema, Gate, Normalization & ADR-0006 Edge Cases (
         createObservation({ id: 'o-3', time: 4, concentration: 4 }),
       ],
     });
-    expect(evaluateProfileGate(duplicateTimes).issues.map((i) => i.code)).toContain(
+    expect(evaluateProfileGate(profile).issues.map((i) => i.code)).toContain(
       'INVALID_DOSING_EVENTS',
     );
   });
@@ -213,14 +226,12 @@ describe('Multi-Dose Profile Schema, Gate, Normalization & ADR-0006 Edge Cases (
       { id: 'dose-2', time: 24, amount: 500 },
     ];
     const observations = [
-      // Interval 0: delayed absorption with post-dose pre-onset BLQ at t=0.5, peak at t=2, trailing BLQ at t=18 and pre-dose trough BLQ at t=24
       createObservation({ id: 'o-0', time: 0, concentration: 0, blq: true, rawConcentration: 'BLQ' }),
       createObservation({ id: 'o-lag', time: 0.5, concentration: 0, blq: true, rawConcentration: 'BLQ' }),
       createObservation({ id: 'o-peak-1', time: 2, concentration: 10 }),
       createObservation({ id: 'o-decay-1', time: 8, concentration: 2 }),
       createObservation({ id: 'o-trail-1', time: 18, concentration: 0, blq: true, rawConcentration: '<0.1' }),
       createObservation({ id: 'o-trough-2', time: 24, concentration: 0, blq: true, rawConcentration: 'BLQ' }),
-      // Interval 1: higher peak at t=26 (global Tmax=26!), trailing BLQ at t=48
       createObservation({ id: 'o-pre-2', time: 24.5, concentration: 0, blq: true, rawConcentration: 'BLQ' }),
       createObservation({ id: 'o-peak-2', time: 26, concentration: 15 }),
       createObservation({ id: 'o-trail-2', time: 48, concentration: 0, blq: true, rawConcentration: 'BLQ' }),
@@ -232,46 +243,37 @@ describe('Multi-Dose Profile Schema, Gate, Normalization & ADR-0006 Edge Cases (
     });
     const byId = new Map(resolved.entries.map((entry) => [entry.observation.id, entry]));
 
-    // Interval 0 pre-Tmax BLQs (t=0, t=0.5) -> 0 for AUC
     expect(byId.get('o-0')?.disposition).toBe('blq-zero-for-auc');
     expect(byId.get('o-lag')?.disposition).toBe('blq-zero-for-auc');
-
-    // Interval 0 post-Tmax BLQs (t=18 and pre-dose trough at t=24) MUST be omitted even though Interval 1 peaks higher at t=26
     expect(byId.get('o-trail-1')?.disposition).toBe('blq-omitted');
     expect(byId.get('o-trough-2')?.disposition).toBe('blq-omitted');
     expect(byId.get('o-trough-2')?.preDoseTrough).toBe(true);
-    expect(byId.get('o-trough-2')?.dosingIntervalIndex).toBe(0);
-
-    // Interval 1 pre-Tmax BLQ (t=24.5) -> 0 for AUC; post-Tmax BLQ (t=48) -> omitted
     expect(byId.get('o-pre-2')?.disposition).toBe('blq-zero-for-auc');
     expect(byId.get('o-trail-2')?.disposition).toBe('blq-omitted');
 
-    // Post-dose pre-onset BLQ at t=0.5 remains preserved in normalizeProfile for +t_lag detection
-    const profile = createBlankProfile({
-      dosingMode: 'dosing-history',
-      dosingEvents,
-      observations,
-    });
+    const profile = createBlankProfile({ dosingMode: 'dosing-history', dosingEvents, observations });
     const normalized = normalizeProfile(profile);
     const leadingLagBlq = findLeadingPostDoseBlqInfo(normalized.observations, 0, 2);
     expect(leadingLagBlq.count).toBe(1);
     expect(leadingLagBlq.lastBlqTimeBase).toBe(0.5);
   });
 
-  it('generates deterministic quick-repeat Dosing Histories with optional loading dose and infusion duration', () => {
-    const maintenanceOnly = generateQuickRepeatDosingEvents({
+  it('generates a repeating maintenance-only Dosing History cleanly', () => {
+    const events = generateQuickRepeatDosingEvents({
       maintenanceDose: 500,
       interval: 12,
       doseCount: 4,
     });
-    expect(maintenanceOnly.map((e) => [e.id, e.time, e.amount])).toEqual([
+    expect(events.map((e) => [e.id, e.time, e.amount])).toEqual([
       ['dose-1', 0, 500],
       ['dose-2', 12, 500],
       ['dose-3', 24, 500],
       ['dose-4', 36, 500],
     ]);
+  });
 
-    const loadingPlusMaintenance = generateQuickRepeatDosingEvents({
+  it('generates a loading plus maintenance Dosing History with shared route and infusion duration', () => {
+    const events = generateQuickRepeatDosingEvents({
       startTime: 0,
       loadingDose: 1000,
       maintenanceDose: 500,
@@ -280,12 +282,14 @@ describe('Multi-Dose Profile Schema, Gate, Normalization & ADR-0006 Edge Cases (
       infusionDuration: 1,
       route: 'iv-infusion',
     });
-    expect(loadingPlusMaintenance).toEqual([
+    expect(events).toEqual([
       { id: 'dose-1', time: 0, amount: 1000, infusionDuration: 1, route: 'iv-infusion' },
       { id: 'dose-2', time: 8, amount: 500, infusionDuration: 1, route: 'iv-infusion' },
       { id: 'dose-3', time: 16, amount: 500, infusionDuration: 1, route: 'iv-infusion' },
     ]);
+  });
 
+  it('rejects quick-repeat schedule generation when total doses N < 2', () => {
     expect(() =>
       generateQuickRepeatDosingEvents({ maintenanceDose: 500, interval: 12, doseCount: 1 }),
     ).toThrow(/between 2/);

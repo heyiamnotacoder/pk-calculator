@@ -4,6 +4,7 @@ import {
   DEFAULT_DOSING_MODE,
   resolveValidBioavailability,
   resolveValidInfusionDuration,
+  resolveValidPositiveDose,
   type AdministrationRoute,
   type ConcentrationTimeProfile,
   type DosingEvent,
@@ -25,8 +26,16 @@ export function areTimesEqual(a: number, b: number, tolerance = TIME_COMPARISON_
   return Math.abs(a - b) <= tolerance * scale;
 }
 
-function roundCleanTime(value: number): number {
+export function roundCleanTime(value: number): number {
   return Number(value.toPrecision(12));
+}
+
+export function isValidDosingEvent(event: DosingEvent): boolean {
+  return (
+    Number.isFinite(event.time) &&
+    event.time >= 0 &&
+    resolveValidPositiveDose(event.amount) !== null
+  );
 }
 
 export function sortDosingEventsByTime(events: readonly DosingEvent[]): readonly DosingEvent[] {
@@ -109,8 +118,6 @@ export interface ObservationDosingContext {
    * Evaluated strictly as the pre-dose trough C(t^-) before the new dose is applied (ADR-0006).
    */
   readonly preDoseTrough: boolean;
-  /** 0-based index of the subsequent Dosing Event whose pre-dose trough this Observation represents. */
-  readonly matchedDoseIndex: number | null;
 }
 
 export function classifyObservationDosingContext(
@@ -119,15 +126,13 @@ export function classifyObservationDosingContext(
   sortedDosingEvents: readonly DosingEvent[],
 ): ObservationDosingContext {
   if (!Number.isFinite(time)) {
-    return { dosingIntervalIndex: 0, preDoseTrough: false, matchedDoseIndex: null };
+    return { dosingIntervalIndex: 0, preDoseTrough: false };
   }
 
   if (dosingMode === 'steady-state-interval') {
-    const isTrough = areTimesEqual(time, 0);
     return {
       dosingIntervalIndex: 0,
-      preDoseTrough: isTrough,
-      matchedDoseIndex: isTrough ? 0 : null,
+      preDoseTrough: areTimesEqual(time, 0),
     };
   }
 
@@ -136,16 +141,16 @@ export function classifyObservationDosingContext(
     .filter((t) => Number.isFinite(t));
 
   if (validDoseTimes.length === 0) {
-    return { dosingIntervalIndex: 0, preDoseTrough: false, matchedDoseIndex: null };
+    return { dosingIntervalIndex: 0, preDoseTrough: false };
   }
 
   const firstDoseTime = validDoseTimes[0]!;
   if (time < firstDoseTime && !areTimesEqual(time, firstDoseTime)) {
-    return { dosingIntervalIndex: -1, preDoseTrough: false, matchedDoseIndex: null };
+    return { dosingIntervalIndex: -1, preDoseTrough: false };
   }
 
   if (dosingMode !== 'dosing-history' || validDoseTimes.length === 1) {
-    return { dosingIntervalIndex: 0, preDoseTrough: false, matchedDoseIndex: null };
+    return { dosingIntervalIndex: 0, preDoseTrough: false };
   }
 
   // Exact match on a subsequent Dosing Event (i >= 1, i.e., D2, D3, ...) -> pre-dose trough C(t^-)
@@ -155,7 +160,6 @@ export function classifyObservationDosingContext(
       return {
         dosingIntervalIndex: i - 1,
         preDoseTrough: true,
-        matchedDoseIndex: i,
       };
     }
   }
@@ -173,7 +177,6 @@ export function classifyObservationDosingContext(
   return {
     dosingIntervalIndex: intervalIndex,
     preDoseTrough: false,
-    matchedDoseIndex: null,
   };
 }
 

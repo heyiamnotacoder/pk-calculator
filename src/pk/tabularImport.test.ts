@@ -353,6 +353,30 @@ describe('Tabular CSV & Spreadsheet Paste Ingestion (Seam 1)', () => {
     expect(evaluateProfileGate(result.profile).ready).toBe(true);
   });
 
+  it('normalizes NONMEM SS=1 tables recorded at nonzero study time (e.g. Day 5 t=96..108) onto [0, tau]', () => {
+    const day5SsCsv = [
+      'ID,TIME (h),DV (mg/L),AMT (mg),II (h),SS',
+      'SS05,96,4.5,500,12,1',
+      'SS05,98,16.2,.,.,.',
+      'SS05,102,9.8,.,.,.',
+      'SS05,108,4.5,.,.,.',
+    ].join('\n');
+
+    const result = importProfile(day5SsCsv);
+
+    expect(result.profile.dosingMode).toBe('steady-state-interval');
+    expect(result.profile.steadyStateInterval).toBe(12);
+    expect(result.profile.dosingEvents).toEqual([{ id: 'dose-1', time: 0, amount: 500 }]);
+    expect(result.profile.observations.map((o) => [o.time, o.concentration])).toEqual([
+      [0, 4.5],
+      [2, 16.2],
+      [6, 9.8],
+      [12, 4.5],
+    ]);
+    expect(result.warnings[0]).toMatch(/subtracting dose time t=96/i);
+    expect(evaluateProfileGate(result.profile).ready).toBe(true);
+  });
+
   it('handles quoted headers, quoted numeric cells, and embedded commas/newlines on NONMEM multi-dose dosing rows', () => {
     const quotedNonmemCsv = [
       '"ID","TIME (h)","DV (mg/L)","AMT (mg)","II (h)","ADDL","Notes"',

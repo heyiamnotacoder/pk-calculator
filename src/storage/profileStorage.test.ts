@@ -92,7 +92,7 @@ describe('Profile Persistence Adapter', () => {
     expect(isQuantifiableObservation(loaded!.observations[1]!)).toBe(false);
   });
 
-  it('persists and restores Dosing History and Steady-State Interval profiles losslessly', () => {
+  it('persists and restores a Dosing History profile losslessly with chronological dose sorting', () => {
     const adapter = createMemoryStorageAdapter();
     const historyProfile = createBlankProfile({
       subjectId: 'MD-01',
@@ -112,7 +112,10 @@ describe('Profile Persistence Adapter', () => {
     const restoredHistory = loadPersistedProfile(adapter);
     expect(restoredHistory).toEqual(historyProfile);
     expect(restoredHistory?.dosingEvents.map((e) => e.time)).toEqual([0, 12]);
+  });
 
+  it('persists and restores a Steady-State Interval profile losslessly', () => {
+    const adapter = createMemoryStorageAdapter();
     const ssProfile = createBlankProfile({
       subjectId: 'SS-01',
       dosingMode: 'steady-state-interval',
@@ -126,8 +129,30 @@ describe('Profile Persistence Adapter', () => {
     });
 
     savePersistedProfile(adapter, ssProfile);
-    const restoredSs = loadPersistedProfile(adapter);
-    expect(restoredSs).toEqual(ssProfile);
+    expect(loadPersistedProfile(adapter)).toEqual(ssProfile);
+  });
+
+  it('sanitizes incomplete mid-typing Dosing History events with NaN time or amount so persistence never corrupts reload', () => {
+    const adapter = createMemoryStorageAdapter();
+    const midTypingProfile = createBlankProfile({
+      subjectId: 'DRAFT-MD',
+      dosingMode: 'dosing-history',
+      dosingEvents: [
+        { id: 'dose-1', time: 0, amount: 500 },
+        { id: 'dose-2', time: Number.NaN, amount: 500 },
+        { id: 'dose-3', time: 12, amount: Number.NaN, infusionDuration: Number.NaN },
+      ],
+      observations: [createObservation({ id: 'o-1', time: 1, concentration: 12 })],
+    });
+
+    savePersistedProfile(adapter, midTypingProfile);
+    const restored = loadPersistedProfile(adapter);
+    expect(restored).not.toBeNull();
+    expect(restored?.subjectId).toBe('DRAFT-MD');
+    expect(restored?.dosingEvents).toEqual([
+      { id: 'dose-1', time: 0, amount: 500 },
+      { id: 'dose-3', time: 12, amount: null },
+    ]);
   });
 
   it('does not persist derived active flags on saved observations', () => {

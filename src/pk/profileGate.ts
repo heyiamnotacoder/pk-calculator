@@ -7,6 +7,8 @@ import {
 import { isQuantifiableObservation } from './observation';
 import {
   DEFAULT_DOSING_MODE,
+  resolveValidInfusionDuration,
+  resolveValidPositiveDose,
   type ConcentrationTimeProfile,
   type DosingEvent,
   type DosingMode,
@@ -32,13 +34,14 @@ function hasInvalidInfusionDuration(event: DosingEvent, maxDuration?: number): b
   if (event.infusionDuration === undefined) {
     return false;
   }
-  if (!Number.isFinite(event.infusionDuration) || event.infusionDuration <= 0) {
+  const validInf = resolveValidInfusionDuration(event.infusionDuration);
+  if (validInf === null) {
     return true;
   }
   if (
     maxDuration !== undefined &&
-    event.infusionDuration > maxDuration &&
-    !areTimesEqual(event.infusionDuration, maxDuration)
+    validInf > maxDuration &&
+    !areTimesEqual(validInf, maxDuration)
   ) {
     return true;
   }
@@ -71,9 +74,7 @@ export function evaluateProfileGate(profile: ConcentrationTimeProfile): ProfileG
     }
     const hasMissingOrNonPositiveAmount =
       effectiveDoses.length === 0 ||
-      effectiveDoses.some(
-        (event) => event.amount === null || !Number.isFinite(event.amount) || event.amount <= 0,
-      );
+      effectiveDoses.some((event) => resolveValidPositiveDose(event.amount) === null);
     if (hasMissingOrNonPositiveAmount) {
       issues.push({
         code: 'POSITIVE_DOSE',
@@ -93,25 +94,20 @@ export function evaluateProfileGate(profile: ConcentrationTimeProfile): ProfileG
       });
     }
   } else if (dosingMode === 'steady-state-interval') {
-    const maintenanceDose = effectiveDoses[0]?.amount ?? null;
-    if (maintenanceDose === null || !Number.isFinite(maintenanceDose) || maintenanceDose <= 0) {
+    if (resolveValidPositiveDose(effectiveDoses[0]?.amount) === null) {
       issues.push({
         code: 'POSITIVE_DOSE',
         message: 'Enter a positive repeating Maintenance Dose (> 0).',
       });
     }
-    const tau = profile.steadyStateInterval ?? null;
-    const validTau = tau !== null && Number.isFinite(tau) && tau > 0;
-    if (!validTau) {
+    const tau = resolveValidPositiveDose(profile.steadyStateInterval);
+    if (tau === null) {
       issues.push({
         code: 'STEADY_STATE_INTERVAL_REQUIRED',
         message: 'Enter a positive Dosing Interval (τ > 0) for Steady-State Interval mode.',
       });
     }
-    if (
-      effectiveDoses[0] &&
-      hasInvalidInfusionDuration(effectiveDoses[0], validTau ? tau : undefined)
-    ) {
+    if (effectiveDoses[0] && hasInvalidInfusionDuration(effectiveDoses[0], tau ?? undefined)) {
       issues.push({
         code: 'INVALID_DOSING_EVENTS',
         message:
@@ -119,7 +115,7 @@ export function evaluateProfileGate(profile: ConcentrationTimeProfile): ProfileG
       });
     }
     if (
-      validTau &&
+      tau !== null &&
       profile.observations.some(
         (obs) => Number.isFinite(obs.time) && obs.time > tau && !areTimesEqual(obs.time, tau),
       )
@@ -130,8 +126,7 @@ export function evaluateProfileGate(profile: ConcentrationTimeProfile): ProfileG
       });
     }
   } else {
-    const primaryDose = effectiveDoses[0]?.amount ?? null;
-    if (primaryDose === null || !Number.isFinite(primaryDose) || primaryDose <= 0) {
+    if (resolveValidPositiveDose(effectiveDoses[0]?.amount) === null) {
       issues.push({
         code: 'POSITIVE_DOSE',
         message: 'Enter a positive administered Dose (> 0).',
