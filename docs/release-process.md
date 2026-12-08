@@ -12,7 +12,7 @@
 
 1. Branch off `main` (`feat/...`, `fix/...`, `chore/...`).
 2. Open a Pull Request into `main`.
-3. CI (`Typecheck, Lint, Test & Build`) and Vercel Preview run automatically.
+3. CI (`Typecheck, Lint, Test & Build`, pinned to `ubuntu-24.04` with a version-keyed cache for the Playwright Chromium headless shell) and Vercel Preview run automatically.
 4. Review, fix, and squash-merge into `main`.
 5. Merging to `main` updates the staging Preview deployment without affecting live production.
 
