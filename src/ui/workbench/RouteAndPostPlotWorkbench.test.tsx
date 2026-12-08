@@ -169,28 +169,26 @@ describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€
     const user = userEvent.setup();
     render(<App storage={createMemoryStorageAdapter()} initialView="workbench" />);
 
-    await selectPreset(user, /2-comp iv infusion/i);
-    await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
-    expect(screen.getByTestId('post-plot-route-controls')).toHaveTextContent(
-      /auto-inferred: iv infusion/i,
-    );
-    expect(
-      within(screen.getByRole('table', { name: /model identification comparison/i })).getByTestId(
-        'model-row-2comp-iv-infusion',
-      ),
-    ).toHaveTextContent(/recommended/i);
+    const cases = [
+      { button: /2-comp iv infusion/i, tInfText: /1\s*h/i, rowTestId: 'model-row-2comp-iv-infusion' },
+      { button: /3-comp iv infusion/i, tInfText: /2\s*h/i, rowTestId: 'model-row-3comp-iv-infusion' },
+    ] as const;
 
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
-    await user.click(within(nav).getByRole('button', { name: /input & dose/i }));
-    await selectPreset(user, /3-comp iv infusion/i);
-    await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
-    expect(screen.getByTestId('post-plot-route-controls')).toHaveTextContent(
-      /auto-inferred: iv infusion/i,
-    );
-    expect(
-      within(screen.getByRole('table', { name: /model identification comparison/i })).getByTestId(
-        'model-row-3comp-iv-infusion',
-      ),
-    ).toHaveTextContent(/recommended/i);
+    for (const [index, entry] of cases.entries()) {
+      if (index > 0) {
+        await user.click(within(nav).getByRole('button', { name: /input & dose/i }));
+      }
+      await selectPreset(user, entry.button);
+      await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
+      const postPlotPanel = screen.getByTestId('post-plot-route-controls');
+      expect(postPlotPanel).toHaveTextContent(/auto-inferred: iv infusion/i);
+      expect(postPlotPanel).toHaveTextContent(entry.tInfText);
+      expect(
+        within(screen.getByRole('table', { name: /model identification comparison/i })).getByTestId(
+          entry.rowTestId,
+        ),
+      ).toHaveTextContent(/recommended/i);
+    }
   });
 });

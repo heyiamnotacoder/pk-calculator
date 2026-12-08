@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PRESET_IDS,
   TEXTBOOK_PRESETS,
+  deriveThreeCompMicroFromMacro,
   evaluateProfileGate,
   getPresetById,
   identifyModels,
@@ -106,6 +107,16 @@ describe('Built-In Textbook Verification Presets (Seam 1)', () => {
     expect(infBlq.tMax).toBe(2);
     expect(infBlq.summary.leadingBlqCount).toBe(1);
 
+    const inf2 = loadPresetProfile('2comp-iv-infusion');
+    const inf2Blq = resolveBlqPolicy(inf2.observations, inf2.blqPolicy);
+    expect(inf2Blq.tMax).toBe(1);
+    expect(inf2Blq.summary.leadingBlqCount).toBe(1);
+
+    const inf3 = loadPresetProfile('3comp-iv-infusion');
+    const inf3Blq = resolveBlqPolicy(inf3.observations, inf3.blqPolicy);
+    expect(inf3Blq.tMax).toBe(2);
+    expect(inf3Blq.summary.leadingBlqCount).toBe(1);
+
     const oral = loadPresetProfile('1comp-oral');
     const oralBlq = resolveBlqPolicy(oral.observations, oral.blqPolicy);
     expect(oralBlq.tMax).toBe(2);
@@ -125,12 +136,7 @@ describe('Built-In Textbook Verification Presets (Seam 1)', () => {
   });
 
   it('auto-identifies 2-Comp IV Infusion preset with T_inf = 1 h and recovers true parameters within 1%', () => {
-    const profile = loadPresetProfile('2comp-iv-infusion');
-    const blq = resolveBlqPolicy(profile.observations, profile.blqPolicy);
-    expect(blq.tMax).toBe(1);
-    expect(blq.summary.leadingBlqCount).toBe(1);
-
-    const result = identifyModels(profile);
+    const result = identifyModels(loadPresetProfile('2comp-iv-infusion'));
     expect(result.routeInference.resolvedRoute).toBe('iv-infusion');
     expect(result.routeInference.effectiveInfusionDurationBase).toBeCloseTo(1.0, 2);
     expect(result.recommendedModelId).toBe('2comp-iv-infusion');
@@ -139,22 +145,30 @@ describe('Built-In Textbook Verification Presets (Seam 1)', () => {
     const fitted = result.candidates.find((c) => c.modelId === '2comp-iv-infusion')!;
     expect(fitted.identifiable).toBe(true);
     const p = fitted.parameters!;
-    expect(relativeErrorPct(p.alpha.display, 1.5)).toBeLessThan(1);
-    expect(relativeErrorPct(p.beta.display, 0.1)).toBeLessThan(1);
-    expect(relativeErrorPct(p.cl.display, 1000 / 180)).toBeLessThan(1);
-    expect(relativeErrorPct(p.vc.display, 1000 / 60)).toBeLessThan(1);
-    expect(relativeErrorPct(p.v2.display, 30.24691358)).toBeLessThan(1);
-    expect(relativeErrorPct(p.q.display, 13.61111111)).toBeLessThan(1);
-    expect(relativeErrorPct(p.vss.display, 46.91358025)).toBeLessThan(1);
+    const a = 45;
+    const alpha = 1.5;
+    const b = 15;
+    const beta = 0.1;
+    const vc = 1000 / (a + b);
+    const cl = 1000 / (a / alpha + b / beta);
+    const k21 = (a * beta + b * alpha) / (a + b);
+    const k10 = (alpha * beta) / k21;
+    const k12 = alpha + beta - k21 - k10;
+    const v2 = vc * (k12 / k21);
+    const q = vc * k12;
+    const vss = vc + v2;
+
+    expect(relativeErrorPct(p.alpha.display, alpha)).toBeLessThan(1);
+    expect(relativeErrorPct(p.beta.display, beta)).toBeLessThan(1);
+    expect(relativeErrorPct(p.cl.display, cl)).toBeLessThan(1);
+    expect(relativeErrorPct(p.vc.display, vc)).toBeLessThan(1);
+    expect(relativeErrorPct(p.v2.display, v2)).toBeLessThan(1);
+    expect(relativeErrorPct(p.q.display, q)).toBeLessThan(1);
+    expect(relativeErrorPct(p.vss.display, vss)).toBeLessThan(1);
   });
 
   it('auto-identifies 3-Comp IV Infusion preset with T_inf = 2 h and recovers true parameters within 1%', () => {
-    const profile = loadPresetProfile('3comp-iv-infusion');
-    const blq = resolveBlqPolicy(profile.observations, profile.blqPolicy);
-    expect(blq.tMax).toBe(2);
-    expect(blq.summary.leadingBlqCount).toBe(1);
-
-    const result = identifyModels(profile);
+    const result = identifyModels(loadPresetProfile('3comp-iv-infusion'));
     expect(result.routeInference.resolvedRoute).toBe('iv-infusion');
     expect(result.routeInference.effectiveInfusionDurationBase).toBeCloseTo(2.0, 2);
     expect(result.recommendedModelId).toBe('3comp-iv-infusion');
@@ -163,11 +177,26 @@ describe('Built-In Textbook Verification Presets (Seam 1)', () => {
     const fitted = result.candidates.find((c) => c.modelId === '3comp-iv-infusion')!;
     expect(fitted.identifiable).toBe(true);
     const p = fitted.parameters!;
+    const micro = deriveThreeCompMicroFromMacro(60, 4.0, 16, 0.5, 4, 0.05)!;
+    const vc = 400 / (60 + 16 + 4);
+    const cl = 400 / (60 / 4.0 + 16 / 0.5 + 4 / 0.05);
+    const v2 = vc * (micro.k12 / micro.k21);
+    const q2 = vc * micro.k12;
+    const v3 = vc * (micro.k13 / micro.k31);
+    const q3 = vc * micro.k13;
+    const vss = vc + v2 + v3;
+    const vdGamma = cl / 0.05;
+
     expect(relativeErrorPct(p.alpha.display, 4.0)).toBeLessThan(1);
     expect(relativeErrorPct(p.beta.display, 0.5)).toBeLessThan(1);
     expect(relativeErrorPct(p.gamma.display, 0.05)).toBeLessThan(1);
-    expect(relativeErrorPct(p.cl.display, 400 / (60 / 4 + 16 / 0.5 + 4 / 0.05))).toBeLessThan(1);
-    expect(relativeErrorPct(p.vc.display, 5.0)).toBeLessThan(1);
-    expect(relativeErrorPct(p.vss.display, 41.39175258)).toBeLessThan(1);
+    expect(relativeErrorPct(p.cl.display, cl)).toBeLessThan(1);
+    expect(relativeErrorPct(p.vc.display, vc)).toBeLessThan(1);
+    expect(relativeErrorPct(p.v2.display, v2)).toBeLessThan(1);
+    expect(relativeErrorPct(p.q2.display, q2)).toBeLessThan(1);
+    expect(relativeErrorPct(p.v3.display, v3)).toBeLessThan(1);
+    expect(relativeErrorPct(p.q3.display, q3)).toBeLessThan(1);
+    expect(relativeErrorPct(p.vss.display, vss)).toBeLessThan(1);
+    expect(relativeErrorPct(p.vd.display, vdGamma)).toBeLessThan(1);
   });
 });
