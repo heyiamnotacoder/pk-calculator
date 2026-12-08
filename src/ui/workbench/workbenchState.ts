@@ -306,11 +306,16 @@ export function selectHasWorkspaceData(state: WorkbenchState): boolean {
   return hasPopulatedDrafts(state.drafts);
 }
 
+export type ActiveProfileInputs = Pick<
+  WorkbenchState,
+  'meta' | 'doseInput' | 'bodyWeightInput' | 'infusionDurationInput' | 'bioavailabilityInput' | 'drafts'
+>;
+
 /**
  * Pure selector deriving the single authoritative ConcentrationTimeProfile from WorkbenchState.
  * Each fact (dose text, body weight text, observation drafts, metadata) lives in exactly one place.
  */
-export function selectActiveProfile(state: WorkbenchState): ConcentrationTimeProfile {
+export function selectActiveProfile(state: ActiveProfileInputs): ConcentrationTimeProfile {
   const primaryAmount = parseOptionalFiniteNumber(state.doseInput);
   const parsedInfusionDuration = parseOptionalPositiveNumber(state.infusionDurationInput);
   const parsedBioavailability = parseOptionalBioavailability(state.bioavailabilityInput);
