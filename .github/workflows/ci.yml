@@ -14,10 +14,89 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/production' }}
 
 jobs:
-  verify:
-    name: Typecheck, Lint, Test & Build
+  changes:
+    name: Detect Changed Files
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - name: Classify changed files
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          GIT_REF: ${{ github.ref }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          # Always run full verification on production pushes and production promotion PRs.
+          if [ "$GIT_REF" = "refs/heads/production" ] || [ "$BASE_REF" = "production" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          FILES=""
+          TRUNCATED=false
+          API_OK=false
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_NUMBER" ]; then
+            if FILES="$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[] | .filename, (.previous_filename // empty)')"; then
+              API_OK=true
+              FILE_COUNT="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.changed_files' 2>/dev/null || echo 3000)"
+              if [ "$FILE_COUNT" -ge 3000 ]; then
+                TRUNCATED=true
+              fi
+            fi
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            if FILES="$(gh api "repos/${REPO}/compare/${BEFORE_SHA}...${AFTER_SHA}" --jq '.files[] | .filename, (.previous_filename // empty)')"; then
+              API_OK=true
+              RAW_COUNT="$(gh api "repos/${REPO}/compare/${BEFORE_SHA}...${AFTER_SHA}" --jq '.files | length' 2>/dev/null || echo 300)"
+              if [ "$RAW_COUNT" -ge 300 ]; then
+                TRUNCATED=true
+              fi
+            fi
+          fi
+
+          # Fail safe: if listing changed files failed or hit API truncation limits, run full CI.
+          if [ "$API_OK" != "true" ] || [ -z "$FILES" ] || [ "$TRUNCATED" = "true" ]; then
+            echo "File list unavailable or truncated; running full CI."
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CODE_CHANGED=false
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            case "$file" in
+              docs/*.ts|docs/*.tsx|docs/*.js|docs/*.mjs|docs/*.cjs)
+                CODE_CHANGED=true
+                break
+                ;;
+              docs/*|*.md|LICENSE|CITATION.cff|.github/ISSUE_TEMPLATE/*|.github/PULL_REQUEST_TEMPLATE|.github/PULL_REQUEST_TEMPLATE/*)
+                ;;
+              *)
+                CODE_CHANGED=true
+                break
+                ;;
+            esac
+          done <<< "$FILES"
+
+          echo "code=${CODE_CHANGED}" >> "$GITHUB_OUTPUT"
+
+  static:
+    name: Typecheck & Lint
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,16 +110,77 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
 
-      - name: Typecheck
-        run: npm run typecheck
+      - name: Typecheck and Lint
+        run: |
+          set -euo pipefail
+          lint_log="$(mktemp)"
+          trap 'rm -f "$lint_log"' EXIT
 
-      - name: Lint
-        run: npm run lint
+          npm run typecheck &
+          tsc_pid=$!
+          npm run lint >"$lint_log" 2>&1 &
+          lint_pid=$!
 
-      - name: Run unit and integration tests
-        run: npm test
+          tsc_status=0
+          wait "$tsc_pid" || tsc_status=$?
+          lint_status=0
+          wait "$lint_pid" || lint_status=$?
+
+          cat "$lint_log"
+          if [ "$tsc_status" -ne 0 ] || [ "$lint_status" -ne 0 ]; then
+            exit 1
+          fi
+
+  unit-tests:
+    name: Unit & Integration Tests (${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Run Vitest shard ${{ matrix.shard }}/4
+        run: npx vitest run --shard=${{ matrix.shard }}/4
+
+  e2e:
+    name: Build & Browser Smoke Tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit --no-fund
 
       - name: Build production bundle
         run: npm run build
@@ -48,7 +188,12 @@ jobs:
       - name: Resolve Playwright version
         id: playwright-version
         run: |
-          VERSION=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")
+          set -euo pipefail
+          VERSION="$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test']?.version ?? ''")"
+          if [ -z "$VERSION" ] || [ "$VERSION" = "undefined" ]; then
+            echo "::error::Could not resolve @playwright/test version from package-lock.json."
+            exit 1
+          fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Cache Playwright Chromium headless shell
@@ -60,11 +205,54 @@ jobs:
 
       - name: Install Playwright Chromium headless shell
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps --only-shell chromium
-
-      - name: Install Playwright system dependencies (cached browser)
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: npx playwright install --only-shell chromium
 
       - name: Run Playwright browser smoke tests
         run: npm run test:e2e
+
+  verify:
+    name: Typecheck, Lint, Test & Build
+    needs: [changes, static, unit-tests, e2e]
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate CI gate
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          CODE_CHANGED: ${{ needs.changes.outputs.code }}
+          STATIC_RESULT: ${{ needs.static.result }}
+          TESTS_RESULT: ${{ needs.unit-tests.result }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: |
+          set -euo pipefail
+
+          if [ "$CHANGES_RESULT" != "success" ]; then
+            echo "::error::Change detection failed (${CHANGES_RESULT})."
+            exit 1
+          fi
+
+          if [ "$CODE_CHANGED" = "false" ]; then
+            if [ "$STATIC_RESULT" != "skipped" ] || [ "$TESTS_RESULT" != "skipped" ] || [ "$E2E_RESULT" != "skipped" ]; then
+              echo "::error::Unexpected downstream states on docs-only fast path (static=${STATIC_RESULT}, unit-tests=${TESTS_RESULT}, e2e=${E2E_RESULT})."
+              exit 1
+            fi
+            echo "Docs-only change detected — skipped static, unit-tests, and e2e jobs."
+            {
+              echo "### CI Fast-Path Passed (Docs-Only)"
+              echo "Only documentation / repository metadata files changed; code, Vitest, and Playwright jobs were skipped."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ "$CODE_CHANGED" != "true" ]; then
+            echo "::error::Invalid changes output '${CODE_CHANGED}' (expected 'true' or 'false')."
+            exit 1
+          fi
+
+          if [ "$STATIC_RESULT" != "success" ] || [ "$TESTS_RESULT" != "success" ] || [ "$E2E_RESULT" != "success" ]; then
+            echo "::error::One or more CI jobs did not succeed (static=${STATIC_RESULT}, unit-tests=${TESTS_RESULT}, e2e=${E2E_RESULT})."
+            exit 1
+          fi
+
+          echo "All parallel CI jobs succeeded."
