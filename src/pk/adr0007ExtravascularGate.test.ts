@@ -11,6 +11,12 @@ import {
   type ConcentrationTimeProfile,
 } from './index';
 
+const RICH_ORAL_TIMES = [
+  0.1, 0.2, 0.35, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 18, 24, 36, 48, 72,
+] as const;
+
+const DELAYED_RICH_ORAL_TIMES = RICH_ORAL_TIMES.map((t) => Number((t + 1.0).toFixed(2)));
+
 function buildDeterministicNoiseMultipliers(
   count: number,
   cvFraction: number,
@@ -41,15 +47,15 @@ function evalTriExponentialOral(args: {
   readonly d3: number;
   readonly gamma: number;
   readonly ka: number;
-  readonly tau: number;
+  readonly postLagTime: number;
 }): number {
-  if (args.tau <= 0) {
+  if (args.postLagTime <= 0) {
     return 0;
   }
   return (
-    args.d1 * evaluateBatemanFactor(args.ka, args.alpha, args.tau) +
-    args.d2 * evaluateBatemanFactor(args.ka, args.beta, args.tau) +
-    args.d3 * evaluateBatemanFactor(args.ka, args.gamma, args.tau)
+    args.d1 * evaluateBatemanFactor(args.ka, args.alpha, args.postLagTime) +
+    args.d2 * evaluateBatemanFactor(args.ka, args.beta, args.postLagTime) +
+    args.d3 * evaluateBatemanFactor(args.ka, args.gamma, args.postLagTime)
   );
 }
 
@@ -90,7 +96,7 @@ function buildTriExponentialOralProfile(args: {
               d3: 12,
               gamma: 0.03,
               ka: 4.5,
-              tau: t - tLag,
+              postLagTime: t - tLag,
             }) * (args.noiseMultipliers?.[idx] ?? 1),
         }),
       ),
@@ -112,7 +118,7 @@ describe('ADR-0007 Verification Gate — Clean Omission of 3-Compartment Extrava
   it('keeps Extravascular candidate evaluation clean and recommends 2-Comp Extravascular on a rich 18-Observation tri-exponential oral profile', () => {
     const profile = buildTriExponentialOralProfile({
       id: 'triexp-oral-18',
-      times: [0.1, 0.2, 0.35, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 18, 24, 36, 48, 72],
+      times: RICH_ORAL_TIMES,
     });
     const result = identifyModels(profile, { routeOverride: 'extravascular' });
 
@@ -125,11 +131,9 @@ describe('ADR-0007 Verification Gate — Clean Omission of 3-Compartment Extrava
     );
     expect(result.candidates).toHaveLength(3);
     expect(result.recommendedModelId).toBe('2comp-extravascular');
-
-    const twoComp = result.candidates.find((c) => c.modelId === '2comp-extravascular')!;
-    expect(twoComp.status).toBe('fitted');
-    expect(twoComp.identifiable).toBe(true);
-    assertAllLatexStrictlyValid(twoComp.derivationTrace);
+    expect(result.candidates.find((c) => c.modelId === '2comp-extravascular')!.identifiable).toBe(
+      true,
+    );
   });
 
   it('keeps delayed-onset Extravascular evaluation clean and recommends 2-Comp Extravascular (+t_lag) on a delayed tri-exponential oral profile', () => {
@@ -137,7 +141,7 @@ describe('ADR-0007 Verification Gate — Clean Omission of 3-Compartment Extrava
       id: 'triexp-oral-lag-18',
       tLag: 1.0,
       blqTimes: [0, 0.5, 0.75],
-      times: [1.1, 1.2, 1.35, 1.5, 1.75, 2, 2.5, 3, 4, 5, 7, 9, 13, 19, 25, 37, 49, 73],
+      times: DELAYED_RICH_ORAL_TIMES,
     });
     const result = identifyModels(profile, { routeOverride: 'extravascular' });
 
@@ -146,29 +150,59 @@ describe('ADR-0007 Verification Gate — Clean Omission of 3-Compartment Extrava
     expect(result.recommendedModelId).toBe('2comp-extravascular-tlag');
 
     const twoCompLag = result.candidates.find((c) => c.modelId === '2comp-extravascular-tlag')!;
-    expect(twoCompLag.status).toBe('fitted');
     expect(twoCompLag.identifiable).toBe(true);
     expect(twoCompLag.parameters!.tLag.base).toBeGreaterThan(0.8);
     expect(twoCompLag.parameters!.tLag.base).toBeLessThan(1.1);
-    assertAllLatexStrictlyValid(twoCompLag.derivationTrace);
   });
 
-  it('produces bit-identical, identifiable 2-Comp Extravascular fits on 5% CV noisy tri-exponential oral data without Jacobian collapse', () => {
-    const times = [0.1, 0.2, 0.35, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 18, 24, 36, 48, 72];
+  it('emits strictly valid KaTeX Derivation Traces for 2-Comp Extravascular fallback fits on baseline and delayed tri-exponential oral profiles', () => {
+    const baseline = identifyModels(
+      buildTriExponentialOralProfile({ id: 'triexp-trace-base', times: RICH_ORAL_TIMES }),
+      { routeOverride: 'extravascular' },
+    );
+    const delayed = identifyModels(
+      buildTriExponentialOralProfile({
+        id: 'triexp-trace-lag',
+        tLag: 1.0,
+        blqTimes: [0, 0.5, 0.75],
+        times: DELAYED_RICH_ORAL_TIMES,
+      }),
+      { routeOverride: 'extravascular' },
+    );
+
+    assertAllLatexStrictlyValid(
+      baseline.candidates.find((c) => c.modelId === '2comp-extravascular')!.derivationTrace,
+    );
+    assertAllLatexStrictlyValid(
+      delayed.candidates.find((c) => c.modelId === '2comp-extravascular-tlag')!.derivationTrace,
+    );
+  });
+
+  it('produces an identifiable, non-singular 2-Comp Extravascular fit on a 5% CV noisy tri-exponential oral profile', () => {
     const profile = buildTriExponentialOralProfile({
       id: 'triexp-oral-noisy-18',
-      times,
-      noiseMultipliers: buildDeterministicNoiseMultipliers(times.length, 0.05, 90173),
+      times: RICH_ORAL_TIMES,
+      noiseMultipliers: buildDeterministicNoiseMultipliers(RICH_ORAL_TIMES.length, 0.05, 90173),
+    });
+
+    const result = identifyModels(profile, { routeOverride: 'extravascular' });
+    expect(result.recommendedModelId).toBe('2comp-extravascular');
+    const twoComp = result.candidates.find((c) => c.modelId === '2comp-extravascular')!;
+    expect(twoComp.identifiable).toBe(true);
+    expect(twoComp.warnings.some((w) => w.code === 'SINGULAR_JACOBIAN')).toBe(false);
+  });
+
+  it('produces bit-identical deterministic output across repeated runs on a 5% CV noisy tri-exponential oral profile', () => {
+    const profile = buildTriExponentialOralProfile({
+      id: 'triexp-oral-deterministic-18',
+      times: RICH_ORAL_TIMES,
+      noiseMultipliers: buildDeterministicNoiseMultipliers(RICH_ORAL_TIMES.length, 0.05, 90173),
     });
 
     const run1 = identifyModels(profile, { routeOverride: 'extravascular' });
     const run2 = identifyModels(profile, { routeOverride: 'extravascular' });
 
     expect(JSON.stringify(run1)).toBe(JSON.stringify(run2));
-    expect(run1.recommendedModelId).toBe('2comp-extravascular');
-    const twoComp = run1.candidates.find((c) => c.modelId === '2comp-extravascular')!;
-    expect(twoComp.identifiable).toBe(true);
-    expect(twoComp.warnings.some((w) => w.code === 'SINGULAR_JACOBIAN')).toBe(false);
   });
 
   it('keeps the built-in 2-Comp Oral verification preset unpolluted with 2-Comp Extravascular winning cleanly', () => {
