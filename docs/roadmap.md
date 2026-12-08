@@ -15,10 +15,10 @@
 - **2-Compartment Extravascular Structural Model (#38):** Double Feathering, weighted LM refinement, $V_2/Q$ micro/physiological parameters, Derivation Trace, and 2-Comp Oral preset.
 - **Absorption Lag Time ($t_{\text{lag}}$) for Extravascular models (#39):** Auto-detection on delayed-onset/pre-$T_{\max}$ BLQ profiles, post-plot `auto`/`include`/`exclude` toggle, and Delayed-Absorption Oral preset.
 - **3-Compartment Linear Structural Models for IV Bolus & IV Infusion (#40):** Tri-exponential Feathering, weighted LM, $C/\gamma/V_3/Q_3$ parameters, Derivation Trace, and 3-Comp IV Bolus preset (8 built-in verification presets total).
+- **ADR-0007 3-Compartment Extravascular Verification Gate (#41):** Empirical 14–18 Observation deterministic benchmark completed (with and without $t_{\text{lag}}$); 3-Compartment Extravascular cleanly dropped from the V2 single-profile catalog after failing noisy singular-Jacobian ($k_a \to \alpha$ boundary collapse) and $AIC_c$ criteria (deferred to V3 PopPK), with empirical evidence recorded in ADR-0007.
 - **Workbench UI & Diagnostics upgrades (#28, #30–#33, #48, #52):** Material 3 Expressive primitives (`ConnectedButtonGroup`) & motion tokens, `% Prediction Error` residuals, `ObservationsPane` pill switcher with live preset table preview, Compartmental Model Schematic diagram, collapsible Trapezoidal Audit, and centered-to-split Input & Clinical Dosing layouts.
 
 ### Remaining in V2
-- Provisional 3-Compartment Extravascular Structural Model subject to ADR-0007 empirical accept/drop gate (#41).
 - Multi-dose Concentration–Time Profile schema, 3-mode Input UX (Single Dose / Steady-State Interval / Dosing History), and NONMEM CSV/paste import (#42).
 - Multi-dose & Steady-State Interval NCA ($AUC_{0\to\tau}, C_{\min}, C_{\text{avg}}, \%PTF, \text{Swing}, CL_{ss}, R_{\text{ac}}$) (#43).
 - Multi-dose Linear Structural Modeling — superposition for Dosing History (#44) and closed-form Steady-State Interval fitting (#45).

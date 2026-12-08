@@ -151,7 +151,7 @@ docs/                # Architecture Decision Records (ADRs), roadmap, release pr
 PK Calculator is being built iteratively across five milestones (see [docs/roadmap.md](docs/roadmap.md) for full details):
 
 - **V1 — Deterministic Single-Profile PK Workbench** *(Complete)*: Single-dose ingestion, NCA, 1-/2-comp linear & Michaelis–Menten fitting, KaTeX proofs, clinical dosing, and reproducible exports.
-- **V2 — Higher-Order Compartments & Multi-Dose Curves** *(In Progress)*: 2-Compartment Extravascular, Absorption Lag Time ($t_{\text{lag}}$), and 3-Compartment IV models are implemented; provisional 3-Compartment Extravascular (ADR-0007 gate), multi-dose/steady-state NCA, linear superposition, and nonlinear multi-dose fitting are next.
+- **V2 — Higher-Order Compartments & Multi-Dose Curves** *(In Progress)*: 2-Compartment Extravascular, Absorption Lag Time ($t_{\text{lag}}$), and 3-Compartment IV models are implemented (provisional 3-Compartment Extravascular dropped per ADR-0007 empirical gate); multi-dose/steady-state NCA, linear superposition, and nonlinear multi-dose fitting are next.
 - **Post-V2 — Validation Benchmark & Research Publication** *(Planned)*: Stable `v2.0.0` release & Zenodo DOI archive, head-to-head numerical validation benchmark against reference PK engines (`PKNCA`, `nlmixr2`, Phoenix WinNonlin), and peer-reviewed software/validation publication.
 - **V3 — PopPK & Virtual Trial Simulation** *(Planned)*: Nonlinear mixed-effects modeling ($\theta, \omega^2, \sigma^2$, covariates) and Monte Carlo Virtual Trial / PTA simulation.
 - **V4 — Bayesian Precision Dosing (MAP-Bayesian TDM)** *(Planned)*: Individualized MAP estimation from population priors and sparse TDM observations.
