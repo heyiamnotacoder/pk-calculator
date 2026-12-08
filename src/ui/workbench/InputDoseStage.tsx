@@ -192,6 +192,7 @@ export function InputDoseStage({
         drafts={state.drafts}
         nca={nca}
         activePresetId={state.activePresetId}
+        presetLoadSeq={state.presetLoadSeq}
         tabularImport={tabularImport}
         dispatch={dispatch}
       />

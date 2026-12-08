@@ -9,7 +9,11 @@ import { ObservationInputTable } from './ObservationInputTable';
 import { type ObservationDraft } from './observationDrafts';
 import { PresetSelector } from './PresetSelector';
 import { TabularImportPanel, type TabularImportController } from './TabularImportPanel';
-import { type ObservationInputMode, type WorkbenchAction } from './workbenchReducer';
+import {
+  hasPopulatedDrafts,
+  type ObservationInputMode,
+  type WorkbenchAction,
+} from './workbenchReducer';
 
 const OBSERVATION_INPUT_OPTIONS: readonly ConnectedButtonGroupOption<ObservationInputMode>[] = [
   { value: 'manual', label: 'Manual Entry' },
@@ -24,14 +28,15 @@ export interface ObservationsPaneProps {
   readonly drafts: readonly ObservationDraft[];
   readonly nca: NcaResult | null;
   readonly activePresetId: PresetId | null;
+  readonly presetLoadSeq: number;
   readonly tabularImport: TabularImportController;
   readonly dispatch: Dispatch<WorkbenchAction>;
 }
 
 /**
  * Single Concentration–Time Observations pane combining the four entry methods (Manual Entry,
- * Upload CSV/TSV, Paste Data, and Presets) behind a pill switcher so only one input method is
- * shown at a time.
+ * Upload CSV/TSV, Paste Data, and Presets) behind a pill switcher. Selecting a preset populates
+ * and displays the live Concentration–Time table directly underneath the preset chips.
  */
 export function ObservationsPane({
   inputMode,
@@ -39,11 +44,15 @@ export function ObservationsPane({
   drafts,
   nca,
   activePresetId,
+  presetLoadSeq,
   tabularImport,
   dispatch,
 }: ObservationsPaneProps) {
   const headingId = useId();
   const [pasteText, setPasteText] = useState('');
+  const showObservationsTable =
+    inputMode === 'manual' ||
+    (inputMode === 'presets' && (activePresetId !== null || hasPopulatedDrafts(drafts)));
 
   return (
     <section className="md-surface-card pk-obs-pane" aria-labelledby={headingId}>
@@ -64,7 +73,7 @@ export function ObservationsPane({
           </p>
         </div>
 
-        {inputMode === 'manual' && (
+        {showObservationsTable && (
           <div className="pk-table-actions">
             <button
               type="button"
@@ -111,10 +120,27 @@ export function ObservationsPane({
         )}
 
         {inputMode === 'presets' && (
-          <PresetSelector
-            activePresetId={activePresetId}
-            onSelectPreset={(presetId) => dispatch({ type: 'SELECT_PRESET', presetId })}
-          />
+          <>
+            <PresetSelector
+              activePresetId={activePresetId}
+              onSelectPreset={(presetId) => dispatch({ type: 'SELECT_PRESET', presetId })}
+            />
+            {showObservationsTable && (
+              <div
+                key={`preset-table-${presetLoadSeq}`}
+                className="pk-preset-table-section"
+                data-testid="preset-observations-table"
+                data-preset-filled={presetLoadSeq > 0 ? 'true' : undefined}
+              >
+                <ObservationInputTable
+                  profile={profile}
+                  drafts={drafts}
+                  nca={nca}
+                  dispatch={dispatch}
+                />
+              </div>
+            )}
+          </>
         )}
       </div>
     </section>

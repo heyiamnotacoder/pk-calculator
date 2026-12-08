@@ -67,6 +67,7 @@ export interface WorkbenchState {
   readonly flipFlopMode: boolean;
   readonly drafts: readonly ObservationDraft[];
   readonly activePresetId: PresetId | null;
+  readonly presetLoadSeq: number;
   readonly activeImport: ActiveTabularImport | null;
   readonly selectedModelOverride: StructuralModelId | null;
   readonly showFeatheringOverlay: boolean;
@@ -232,6 +233,7 @@ export function createInitialWorkbenchState(
       ...hydrateInputsFromProfile(persisted),
       flipFlopMode: false,
       activePresetId: null,
+      presetLoadSeq: 0,
       activeImport: null,
       selectedModelOverride: null,
       showFeatheringOverlay: false,
@@ -253,6 +255,7 @@ export function createInitialWorkbenchState(
     flipFlopMode: false,
     drafts: createStarterDrafts(1),
     activePresetId: null,
+    presetLoadSeq: 0,
     activeImport: null,
     selectedModelOverride: null,
     showFeatheringOverlay: false,
@@ -271,6 +274,7 @@ export function createWorkbenchStateFromSnapshot(snapshot: WorkspaceSnapshot): W
     ...hydrateInputsFromProfile(profile),
     flipFlopMode: overrides.flipFlopMode,
     activePresetId: overrides.activePresetId,
+    presetLoadSeq: 0,
     activeImport: null,
     selectedModelOverride: overrides.selectedModelOverride,
     showFeatheringOverlay: overrides.showFeatheringOverlay,
@@ -281,6 +285,15 @@ export function createWorkbenchStateFromSnapshot(snapshot: WorkspaceSnapshot): W
       message: `Restored deterministic snapshot for ${profile.subjectId} (${profile.observations.length} Observations).`,
     },
   };
+}
+
+/**
+ * Pure selector reporting whether any observation draft row has a non-empty time or concentration.
+ */
+export function hasPopulatedDrafts(drafts: readonly ObservationDraft[]): boolean {
+  return drafts.some(
+    (draft) => draft.timeInput.trim() !== '' || draft.concentrationInput.trim() !== '',
+  );
 }
 
 /**
@@ -297,9 +310,7 @@ export function selectHasWorkspaceData(state: WorkbenchState): boolean {
   ) {
     return true;
   }
-  return state.drafts.some(
-    (draft) => draft.timeInput.trim() !== '' || draft.concentrationInput.trim() !== '',
-  );
+  return hasPopulatedDrafts(state.drafts);
 }
 
 /**

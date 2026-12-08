@@ -223,4 +223,49 @@ describe('Observations Input Methods & Pill Switcher (Seam 2 — Real PK Engine)
     expect(screen.queryByLabelText(/infusion duration|t_inf/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/bioavailability/i)).not.toBeInTheDocument();
   });
+
+  it('renders the populated Concentration–Time table directly below Presets on selection and preserves editing focus', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorageAdapter();
+    render(<App storage={storage} initialView="workbench" />);
+
+    const pane = screen.getByRole('region', { name: /concentration–time observations/i });
+    const modeGroup = within(pane).getByRole('group', { name: /observation input method/i });
+
+    // Switching to Presets on a blank workspace keeps the table hidden until a preset fills it
+    await user.click(within(modeGroup).getByRole('button', { name: /^presets$/i }));
+    expect(within(pane).queryByRole('table')).not.toBeInTheDocument();
+
+    // Selecting 2-Comp IV Bolus stays on Presets and reveals the populated form table below
+    await user.click(within(pane).getByRole('button', { name: /2-comp iv bolus/i }));
+    expect(within(modeGroup).getByRole('button', { name: /^presets$/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(pane).getByRole('button', { name: /sort by time/i })).toBeInTheDocument();
+    expect(within(pane).getByRole('button', { name: /add observation/i })).toBeInTheDocument();
+    expect(within(pane).getByRole('group', { name: /blq policy/i })).toBeInTheDocument();
+
+    const populatedSection = within(pane).getByTestId('preset-observations-table');
+    expect(populatedSection).toHaveAttribute('data-preset-filled', 'true');
+    const concInputsIv2 = within(populatedSection).getAllByLabelText(/observation concentration/i);
+    expect(concInputsIv2).toHaveLength(12);
+    expect(concInputsIv2[0]).toHaveValue('37.196');
+
+    // Switching presets in one click updates the table rows right below without leaving Presets
+    await user.click(within(pane).getByRole('button', { name: /1-comp iv bolus/i }));
+    const updatedSection = within(pane).getByTestId('preset-observations-table');
+    const concInputsIv1 = within(updatedSection).getAllByLabelText(/observation concentration/i);
+    expect(concInputsIv1).toHaveLength(10);
+    expect(concInputsIv1[0]).toHaveValue('19.264');
+
+    // Editing a populated cell clears the active preset summary without hiding or unmounting the table
+    const firstConc = concInputsIv1[0]!;
+    await user.click(firstConc);
+    await user.type(firstConc, '5');
+    expect(firstConc).toHaveFocus();
+    expect(firstConc).toHaveValue('19.2645');
+    expect(within(pane).queryByTestId('active-preset-summary')).not.toBeInTheDocument();
+    expect(within(pane).getByRole('table')).toBeInTheDocument();
+  });
 });
