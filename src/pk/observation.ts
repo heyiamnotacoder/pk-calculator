@@ -122,6 +122,32 @@ export interface QuantifiablePoint {
 }
 
 /**
+ * Single authoritative predicate determining whether a NormalizedObservation is quantifiable (active).
+ */
+export function isActiveNormalizedObservation(obs: NormalizedObservation): boolean {
+  return (
+    obs.blqDisposition === 'active' &&
+    obs.concentrationBase !== null &&
+    Number.isFinite(obs.concentrationBase) &&
+    obs.concentrationBase > 0
+  );
+}
+
+/**
+ * Converts a validated active NormalizedObservation into a QuantifiablePoint for regression/NCA.
+ */
+export function toQuantifiablePoint(obs: NormalizedObservation): QuantifiablePoint {
+  const conc = obs.concentrationBase as number;
+  return {
+    id: obs.id,
+    timeHours: obs.timeHours,
+    concentrationBase: conc,
+    lnConcBase: Math.log(conc),
+    terminalOverride: obs.flags.terminalOverride,
+  };
+}
+
+/**
  * Single authoritative filter extracting strictly positive active Observations from a
  * NormalizedProfile for Terminal Phase regression, NCA, Feathering, and compartmental fitting.
  */
@@ -130,19 +156,8 @@ export function extractQuantifiablePoints(
 ): QuantifiablePoint[] {
   const activePoints: QuantifiablePoint[] = [];
   for (const obs of observations) {
-    if (
-      obs.blqDisposition === 'active' &&
-      obs.concentrationBase !== null &&
-      Number.isFinite(obs.concentrationBase) &&
-      obs.concentrationBase > 0
-    ) {
-      activePoints.push({
-        id: obs.id,
-        timeHours: obs.timeHours,
-        concentrationBase: obs.concentrationBase,
-        lnConcBase: Math.log(obs.concentrationBase),
-        terminalOverride: obs.flags.terminalOverride,
-      });
+    if (isActiveNormalizedObservation(obs)) {
+      activePoints.push(toQuantifiablePoint(obs));
     }
   }
   return activePoints;

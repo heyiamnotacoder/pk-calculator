@@ -176,4 +176,26 @@ describe('Multi-Dose Workbench Reducer Actions (Seam 1)', () => {
     expect(state.selectedNcaIntervalIndex).toBeNull();
     expect(state.confirmNcaSteadyState).toBe(false);
   });
+
+  it('resets selectedNcaIntervalIndex and confirmNcaSteadyState when Dosing Event times are edited or sorted', () => {
+    let state = createInitialWorkbenchState(null);
+    state = workbenchReducer(state, { type: 'SET_DOSING_MODE', mode: 'dosing-history' });
+    state = workbenchReducer(state, { type: 'SET_NCA_INTERVAL_INDEX', intervalIndex: 1 });
+    state = workbenchReducer(state, { type: 'TOGGLE_NCA_STEADY_STATE_CONFIRMATION' });
+
+    const secondId = state.dosingDrafts[1]!.id;
+    state = workbenchReducer(state, {
+      type: 'UPDATE_DOSING_DRAFT',
+      id: secondId,
+      patch: { timeInput: '24' },
+    });
+    expect(state.selectedNcaIntervalIndex).toBeNull();
+    expect(state.confirmNcaSteadyState).toBe(false);
+
+    state = workbenchReducer(state, { type: 'SET_NCA_INTERVAL_INDEX', intervalIndex: 1 });
+    state = workbenchReducer(state, { type: 'TOGGLE_NCA_STEADY_STATE_CONFIRMATION' });
+    state = workbenchReducer(state, { type: 'SORT_DOSING_EVENTS' });
+    expect(state.selectedNcaIntervalIndex).toBeNull();
+    expect(state.confirmNcaSteadyState).toBe(false);
+  });
 });

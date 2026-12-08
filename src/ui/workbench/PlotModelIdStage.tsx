@@ -194,12 +194,13 @@ export function PlotModelIdStage({
                 profile={profile}
                 scale="linear"
                 nca={nca}
-                terminalPhase={nca.terminalPhase}
                 modelOverlay={modelOverlay}
-                interactionMode={clickMode}
-                syncedHoverId={syncedHoverId}
-                onHoverObservation={setSyncedHoverId}
-                onClickObservation={handlePlotObservationClick}
+                interaction={{
+                  mode: clickMode,
+                  syncedHoverId,
+                  onHoverObservation: setSyncedHoverId,
+                  onClickObservation: handlePlotObservationClick,
+                }}
               />
             )}
             {(layout === 'dual' || layout === 'semi-log') && (
@@ -207,12 +208,13 @@ export function PlotModelIdStage({
                 profile={profile}
                 scale="semi-log"
                 nca={nca}
-                terminalPhase={nca.terminalPhase}
                 modelOverlay={modelOverlay}
-                interactionMode={clickMode}
-                syncedHoverId={syncedHoverId}
-                onHoverObservation={setSyncedHoverId}
-                onClickObservation={handlePlotObservationClick}
+                interaction={{
+                  mode: clickMode,
+                  syncedHoverId,
+                  onHoverObservation: setSyncedHoverId,
+                  onClickObservation: handlePlotObservationClick,
+                }}
               />
             )}
           </div>

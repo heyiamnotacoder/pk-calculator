@@ -1,8 +1,9 @@
 import { buildNcaDerivationTrace } from './ncaDerivationTrace';
 import { computeMultiDoseNca } from './ncaMultiDose';
-import { integrateTrapezoidalSegment } from './ncaTrapezoidal';
+import { backExtrapolateIvBolusC0, integrateTrapezoidalSegment } from './ncaTrapezoidal';
 import {
   DEFAULT_TRAPEZOIDAL_RULE,
+  getPrimaryNcaExposure,
   HIGH_AUC_EXTRAP_THRESHOLD_PCT,
   isTrapezoidalRule,
   makeNcaMetric,
@@ -36,6 +37,7 @@ import {
 
 export {
   DEFAULT_TRAPEZOIDAL_RULE,
+  getPrimaryNcaExposure,
   HIGH_AUC_EXTRAP_THRESHOLD_PCT,
   isTrapezoidalRule,
   STEADY_STATE_HALF_LIFE_THRESHOLD,
@@ -121,14 +123,7 @@ export function computeNca(
       (effectiveRoute === undefined && !hasPreTmaxBlqZero && tMaxBase === firstActive.timeHours);
 
     if (isIvBolusShape) {
-      const p1 = activePoints[0]!;
-      const p2 = activePoints[1];
-      if (p2 && p2.timeHours > p1.timeHours && p2.concentrationBase < p1.concentrationBase) {
-        const slope0 = (p2.lnConcBase - p1.lnConcBase) / (p2.timeHours - p1.timeHours);
-        c0BackExtrapolatedBase = Math.exp(p1.lnConcBase - slope0 * p1.timeHours);
-      } else {
-        c0BackExtrapolatedBase = p1.concentrationBase;
-      }
+      c0BackExtrapolatedBase = backExtrapolateIvBolusC0(activePoints[0]!, activePoints[1], 0);
       trapPoints.unshift({ timeHours: 0, concentrationBase: c0BackExtrapolatedBase });
     } else {
       zeroAnchorInserted = true;

@@ -25,6 +25,13 @@ import {
   type PlotScaleMode,
 } from './plotScales';
 
+export interface PlotInteractionController {
+  readonly mode?: PlotInteractionMode;
+  readonly syncedHoverId?: string | null;
+  readonly onHoverObservation?: (observationId: string | null) => void;
+  readonly onClickObservation?: (observationId: string) => void;
+}
+
 export interface ConcentrationTimePlotProps {
   readonly profile: ConcentrationTimeProfile;
   readonly scale: PlotScaleMode;
@@ -32,10 +39,7 @@ export interface ConcentrationTimePlotProps {
   readonly nca?: NcaResult | null;
   readonly terminalPhase?: TerminalPhaseResult | null;
   readonly modelOverlay?: PlotModelOverlay | null;
-  readonly interactionMode?: PlotInteractionMode;
-  readonly syncedHoverId?: string | null;
-  readonly onHoverObservation?: (observationId: string | null) => void;
-  readonly onClickObservation?: (observationId: string) => void;
+  readonly interaction?: PlotInteractionController;
 }
 
 export function ConcentrationTimePlot({
@@ -45,11 +49,12 @@ export function ConcentrationTimePlot({
   nca = null,
   terminalPhase = null,
   modelOverlay = null,
-  interactionMode = 'outlier',
-  syncedHoverId = null,
-  onHoverObservation,
-  onClickObservation,
+  interaction,
 }: ConcentrationTimePlotProps) {
+  const interactionMode: PlotInteractionMode = interaction?.mode ?? 'outlier';
+  const syncedHoverId = interaction?.syncedHoverId ?? null;
+  const onHoverObservation = interaction?.onHoverObservation;
+  const onClickObservation = interaction?.onClickObservation;
   const effectiveTerminalPhase = terminalPhase ?? nca?.terminalPhase ?? null;
   const [localHovered, setLocalHovered] = useState<PlottedObservation | null>(null);
   const [hoveredDoseMarker, setHoveredDoseMarker] = useState<PlottedDosingEventMarker | null>(null);

@@ -54,7 +54,8 @@ export function computeMultiDoseNca(
   const elapsedTimeSinceFirstDoseDisplay = displayUnits.time.fromBase(elapsedTimeSinceFirstDoseBase);
 
   const allowPeriodicityInitially =
-    dosingMode === 'steady-state-interval' || Boolean(options?.confirmSteadyState);
+    dosingMode === 'steady-state-interval' ||
+    (activeSpec.index > 0 && Boolean(options?.confirmSteadyState));
   let evaluated = evaluateNcaInterval({
     normalized,
     spec: activeSpec,
@@ -71,7 +72,7 @@ export function computeMultiDoseNca(
   let steadyStateStatus: NcaSteadyStateStatus = 'unconfirmed';
   if (dosingMode === 'steady-state-interval') {
     steadyStateStatus = 'declared-mode';
-  } else if (options?.confirmSteadyState) {
+  } else if (activeSpec.index > 0 && options?.confirmSteadyState) {
     steadyStateStatus = 'user-confirmed';
   } else if (
     activeSpec.index > 0 &&
@@ -82,7 +83,15 @@ export function computeMultiDoseNca(
   }
   const steadyStateConfirmed = steadyStateStatus !== 'unconfirmed';
 
-  if (steadyStateConfirmed && !allowPeriodicityInitially && activeSpec.index > 0) {
+  const missingIntervalStartAnchor =
+    evaluated.segments.length > 0 &&
+    evaluated.segments[0]!.tStartBase > activeSpec.startTimeBase;
+  if (
+    steadyStateConfirmed &&
+    !allowPeriodicityInitially &&
+    activeSpec.index > 0 &&
+    missingIntervalStartAnchor
+  ) {
     evaluated = evaluateNcaInterval({
       normalized,
       spec: activeSpec,

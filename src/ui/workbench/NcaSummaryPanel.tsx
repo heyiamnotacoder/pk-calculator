@@ -4,6 +4,7 @@ import {
   type NcaResult,
   type TrapezoidalRule,
 } from '../../pk';
+import { ChipGroup } from '../components/ChipGroup';
 import { ConnectedButtonGroup, type ConnectedButtonGroupOption } from '../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../format';
 import {
@@ -88,6 +89,7 @@ export function NcaSummaryPanel({
     Boolean(onToggleSteadyStateConfirmation) &&
     multiDose !== null &&
     multiDose.mode === 'dosing-history' &&
+    multiDose.activeInterval.index > 0 &&
     (multiDose.steadyStateStatus === 'unconfirmed' ||
       multiDose.steadyStateStatus === 'user-confirmed');
 
@@ -161,26 +163,15 @@ export function NcaSummaryPanel({
                   onChange={(raw) => onSelectInterval(Number(raw))}
                 />
               ) : (
-                <div
-                  className="pk-preset-chips"
-                  role="group"
-                  aria-label="NCA Dosing Interval"
-                >
-                  {sampledIntervals.map((iv) => {
-                    const selected = iv.index === multiDose.activeIntervalIndex;
-                    return (
-                      <button
-                        key={iv.index}
-                        type="button"
-                        className={selected ? 'md-chip md-chip-selected' : 'md-chip'}
-                        aria-pressed={selected}
-                        onClick={() => onSelectInterval(iv.index)}
-                      >
-                        {iv.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                <ChipGroup
+                  label="NCA Dosing Interval"
+                  options={sampledIntervals.map((iv) => ({
+                    value: String(iv.index),
+                    label: iv.label,
+                  }))}
+                  value={String(multiDose.activeIntervalIndex)}
+                  onChange={(raw) => onSelectInterval(Number(raw))}
+                />
               )
             )}
 

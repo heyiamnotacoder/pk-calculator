@@ -206,8 +206,7 @@ describe('ConcentrationTimePlot (D3/SVG Linear & Semi-Log)', () => {
         profile={profile}
         scale="semi-log"
         terminalPhase={nca.terminalPhase}
-        interactionMode="outlier"
-        onClickObservation={onClickObservation}
+        interaction={{ mode: 'outlier', onClickObservation }}
       />,
     );
 
@@ -225,8 +224,7 @@ describe('ConcentrationTimePlot (D3/SVG Linear & Semi-Log)', () => {
         profile={profile}
         scale="semi-log"
         terminalPhase={nca.terminalPhase}
-        interactionMode="outlier"
-        onClickObservation={onClickObservation}
+        interaction={{ mode: 'outlier', onClickObservation }}
       />,
     );
 

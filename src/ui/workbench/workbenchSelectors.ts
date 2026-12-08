@@ -26,6 +26,7 @@ import {
   observationsToDrafts,
 } from './observationDrafts';
 import {
+  DEFAULT_NCA_UI_STATE,
   parseOptionalBioavailability,
   parseOptionalFiniteNumber,
   parseOptionalPositiveNumber,
@@ -99,8 +100,7 @@ export function createInitialWorkbenchState(
       activeImport: null,
       selectedModelOverride: null,
       showFeatheringOverlay: false,
-      selectedNcaIntervalIndex: null,
-      confirmNcaSteadyState: false,
+      ...DEFAULT_NCA_UI_STATE,
       clinicalDosing: createInitialClinicalDosingState(),
       printReportOpen: false,
       snapshotFeedback: null,
@@ -126,8 +126,7 @@ export function createInitialWorkbenchState(
     activeImport: null,
     selectedModelOverride: null,
     showFeatheringOverlay: false,
-    selectedNcaIntervalIndex: null,
-    confirmNcaSteadyState: false,
+    ...DEFAULT_NCA_UI_STATE,
     clinicalDosing: createInitialClinicalDosingState(),
     printReportOpen: false,
     snapshotFeedback: null,
@@ -147,8 +146,7 @@ export function createWorkbenchStateFromSnapshot(snapshot: WorkspaceSnapshot): W
     activeImport: null,
     selectedModelOverride: overrides.selectedModelOverride,
     showFeatheringOverlay: overrides.showFeatheringOverlay,
-    selectedNcaIntervalIndex: null,
-    confirmNcaSteadyState: false,
+    ...DEFAULT_NCA_UI_STATE,
     clinicalDosing,
     printReportOpen: false,
     snapshotFeedback: {

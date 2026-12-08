@@ -42,7 +42,8 @@ export type NcaWarningCode =
   | TerminalPhaseWarningCode
   | 'HIGH_AUC_EXTRAPOLATION'
   | 'TAU_EXTRAPOLATION_LAMBDA_Z_UNAVAILABLE'
-  | 'STEADY_STATE_UNCONFIRMED_CLSS';
+  | 'STEADY_STATE_UNCONFIRMED_CLSS'
+  | 'MISSING_INTERVAL_START_TROUGH';
 
 export interface NcaWarning {
   readonly code: NcaWarningCode;
@@ -198,4 +199,17 @@ export function makeNcaMetric(
     display: fromBase(base),
     unit,
   };
+}
+
+/**
+ * Selects the headline NCA exposure metric for summary surfaces (AUC₀→τ in multi-dose / steady-state,
+ * AUC₀→∞ in single-dose profiles).
+ */
+export function getPrimaryNcaExposure(nca: NcaResult): {
+  readonly label: 'AUC₀→τ' | 'AUC₀→∞';
+  readonly metric: NcaMetricValue;
+} {
+  return nca.multiDose
+    ? { label: 'AUC₀→τ', metric: nca.metrics.aucTau }
+    : { label: 'AUC₀→∞', metric: nca.metrics.aucInf };
 }

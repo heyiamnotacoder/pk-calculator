@@ -1,5 +1,38 @@
 import { type TrapezoidalSegment, type TrapezoidalSegmentMethod } from './ncaTypes';
+import { type QuantifiablePoint } from './observation';
 import { type DerivedDisplayUnits, type TrapezoidalRule } from './types';
+
+function isStrictlyDecliningPositive(
+  c1: number,
+  c2: number,
+  rule: TrapezoidalRule,
+): boolean {
+  return (
+    rule === 'linear-up-log-down' &&
+    c1 > 0 &&
+    c2 > 0 &&
+    c2 < c1 &&
+    (c1 - c2) / c1 > 1e-12
+  );
+}
+
+/**
+ * WinNonlin IV Bolus boundary convention: back-extrapolates post-dose concentration C(t_origin+)
+ * log-linearly from the first two declining post-dose Observations, falling back to C1 when
+ * non-declining or only one post-dose Observation is present.
+ */
+export function backExtrapolateIvBolusC0(
+  p1: QuantifiablePoint,
+  p2: QuantifiablePoint | undefined,
+  originTimeBase = 0,
+): number {
+  const dt1 = p1.timeHours - originTimeBase;
+  if (p2 && p2.timeHours > p1.timeHours && p2.concentrationBase < p1.concentrationBase) {
+    const slope0 = (p2.lnConcBase - p1.lnConcBase) / (p2.timeHours - p1.timeHours);
+    return Math.exp(p1.lnConcBase - slope0 * dt1);
+  }
+  return p1.concentrationBase;
+}
 
 /**
  * Integrates one trapezoidal segment [t1, t2] in canonical base units (h, mg/L or nmol/L).
@@ -24,14 +57,7 @@ export function integrateTrapezoidalSegment(
   let aumcBase = 0;
 
   if (dt > 0) {
-    const isStrictlyDecliningPositive =
-      rule === 'linear-up-log-down' &&
-      c1 > 0 &&
-      c2 > 0 &&
-      c2 < c1 &&
-      (c1 - c2) / c1 > 1e-12;
-
-    if (isStrictlyDecliningPositive) {
+    if (isStrictlyDecliningPositive(c1, c2, rule)) {
       const lnRatio = Math.log(c1 / c2);
       method = 'log-down';
       aucBase = ((c1 - c2) / lnRatio) * dt;
@@ -78,14 +104,7 @@ export function interpolateConcentrationAtTime(
     return c1;
   }
   const frac = (targetTime - t1) / span;
-  const isStrictlyDecliningPositive =
-    rule === 'linear-up-log-down' &&
-    c1 > 0 &&
-    c2 > 0 &&
-    c2 < c1 &&
-    (c1 - c2) / c1 > 1e-12;
-
-  if (isStrictlyDecliningPositive) {
+  if (isStrictlyDecliningPositive(c1, c2, rule)) {
     return Math.exp(Math.log(c1) + frac * (Math.log(c2) - Math.log(c1)));
   }
   return c1 + frac * (c2 - c1);

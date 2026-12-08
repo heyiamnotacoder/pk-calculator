@@ -116,6 +116,9 @@ describe('V2.6 Multi-Dose & Steady-State NCA Workbench (Seam 2 — Real PK Engin
     expect(within(ncaPanel).getByTestId('nca-warnings')).toHaveTextContent(
       /not equal to clss/i,
     );
+    expect(
+      within(ncaPanel).queryByRole('button', { name: /confirm steady state/i }),
+    ).not.toBeInTheDocument();
     expect(within(ncaPanel).queryByTestId('nca-accumulation-panel')).not.toBeInTheDocument();
 
     const aucFillD1 = within(linearPlot).getByTestId('active-nca-interval-auc-fill');

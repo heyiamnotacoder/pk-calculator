@@ -53,6 +53,11 @@ export interface SnapshotFeedback {
   readonly message: string;
 }
 
+export const DEFAULT_NCA_UI_STATE = {
+  selectedNcaIntervalIndex: null as number | null,
+  confirmNcaSteadyState: false,
+} as const;
+
 export interface WorkbenchState {
   readonly showLanding: boolean;
   readonly activeStage: WorkbenchStageId;

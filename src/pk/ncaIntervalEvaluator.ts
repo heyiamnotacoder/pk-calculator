@@ -1,10 +1,12 @@
 import { areTimesEqual } from './dosingHistory';
 import {
   collectIntervalObservations,
-  toQuantifiablePoint,
+  computeIntervalExtrema,
+  resolveIntervalTrough,
   type RawIntervalSpec,
 } from './ncaIntervalPartition';
 import {
+  backExtrapolateIvBolusC0,
   extrapolateConcentrationToTime,
   integrateTrapezoidalSegment,
   interpolateConcentrationAtTime,
@@ -16,7 +18,7 @@ import {
   type TrapezoidalSegment,
 } from './ncaTypes';
 import { formatDisplayNumber } from './numericFormat';
-import { type QuantifiablePoint } from './observation';
+import { toQuantifiablePoint, type QuantifiablePoint } from './observation';
 import { selectTerminalPhase, type TerminalPhaseResult } from './terminalPhase';
 import {
   type AdministrationRoute,
@@ -64,74 +66,16 @@ export function evaluateNcaInterval(args: {
 }): EvaluatedInterval {
   const { normalized, spec, rule, effectiveRoute, allowSteadyStatePeriodicityAnchor } = args;
   const { displayUnits, dosingMode } = normalized;
-  const {
-    startTroughObs,
-    postDoseInWindowObs,
-    endTroughObs,
-    washoutActiveObs,
-    windowBlqAndActiveObs,
-  } = collectIntervalObservations(normalized, spec);
-
-  const windowPointMap = new Map<string, QuantifiablePoint>();
-  if (startTroughObs) {
-    windowPointMap.set(startTroughObs.id, toQuantifiablePoint(startTroughObs));
-  }
-  for (const obs of postDoseInWindowObs) {
-    windowPointMap.set(obs.id, toQuantifiablePoint(obs));
-  }
-  const activeWindowPoints = [...windowPointMap.values()].sort(
-    (a, b) => a.timeHours - b.timeHours,
-  );
-
-  const strictlyPostDoseActive = activeWindowPoints.filter(
-    (pt) => pt.timeHours > spec.startTimeBase && !areTimesEqual(pt.timeHours, spec.startTimeBase),
-  );
-  const startPointActive =
-    activeWindowPoints.find((pt) => areTimesEqual(pt.timeHours, spec.startTimeBase)) ?? null;
-  const isStartPreDoseTrough =
-    startPointActive !== null &&
-    (dosingMode === 'steady-state-interval' || spec.index > 0) &&
-    strictlyPostDoseActive.length > 0 &&
-    (effectiveRoute === 'iv-bolus' ||
-      strictlyPostDoseActive.some(
-        (pt) => pt.concentrationBase > startPointActive.concentrationBase,
-      ));
-
-  const cMaxCandidates =
-    isStartPreDoseTrough && strictlyPostDoseActive.length > 0
-      ? strictlyPostDoseActive
-      : activeWindowPoints;
-
-  let cMaxBase: number | null = null;
-  let tMaxAbsBase: number | null = null;
-  for (const pt of cMaxCandidates) {
-    if (cMaxBase === null || pt.concentrationBase > cMaxBase) {
-      cMaxBase = pt.concentrationBase;
-      tMaxAbsBase = pt.timeHours;
-    }
-  }
-  const tMaxRelBase = tMaxAbsBase !== null ? tMaxAbsBase - spec.startTimeBase : null;
-
-  let cMinBase: number | null = null;
-  for (const pt of activeWindowPoints) {
-    if (cMinBase === null || pt.concentrationBase < cMinBase) {
-      cMinBase = pt.concentrationBase;
-    }
-  }
-
-  const lastWindowPoint =
-    activeWindowPoints.length > 0 ? activeWindowPoints[activeWindowPoints.length - 1]! : null;
-  const cLastBase = lastWindowPoint?.concentrationBase ?? null;
-  const tLastAbsBase = lastWindowPoint?.timeHours ?? null;
-  const tLastRelBase = tLastAbsBase !== null ? tLastAbsBase - spec.startTimeBase : null;
+  const partition = collectIntervalObservations(normalized, spec);
+  const extrema = computeIntervalExtrema(partition, spec, dosingMode, effectiveRoute);
 
   const terminalPoints: QuantifiablePoint[] = [
-    ...activeWindowPoints,
-    ...washoutActiveObs.map(toQuantifiablePoint),
+    ...extrema.activeWindowPoints,
+    ...partition.washoutActiveObs.map(toQuantifiablePoint),
   ];
   const { terminalPhase, warnings: termWarnings } = selectTerminalPhase(
     terminalPoints,
-    tMaxAbsBase ?? spec.startTimeBase,
+    extrema.tMaxAbsBase ?? spec.startTimeBase,
     displayUnits,
   );
   const warnings: NcaWarning[] = [...termWarnings];
@@ -145,21 +89,21 @@ export function evaluateNcaInterval(args: {
   // Build trapezoidal sequence strictly over [startTimeBase, endTimeBase]
   const trapPoints: Array<{ readonly timeHours: number; readonly concentrationBase: number }> = [];
   if (
-    startTroughObs &&
+    partition.startTroughObs &&
     dosingMode === 'dosing-history' &&
     spec.index > 0 &&
     effectiveRoute !== 'iv-bolus'
   ) {
     trapPoints.push({
-      timeHours: startTroughObs.timeHours,
-      concentrationBase: startTroughObs.concentrationBase as number,
+      timeHours: partition.startTroughObs.timeHours,
+      concentrationBase: partition.startTroughObs.concentrationBase as number,
     });
   }
-  for (const obs of windowBlqAndActiveObs) {
+  for (const obs of partition.windowBlqAndActiveObs) {
     if (
       effectiveRoute === 'iv-bolus' &&
       areTimesEqual(obs.timeHours, spec.startTimeBase) &&
-      isStartPreDoseTrough
+      extrema.isStartPreDoseTrough
     ) {
       continue;
     }
@@ -170,6 +114,7 @@ export function evaluateNcaInterval(args: {
   const hasExplicitOmittedStart = normalized.observations.some(
     (obs) =>
       areTimesEqual(obs.timeHours, spec.startTimeBase) &&
+      !partition.startTroughBlqZero &&
       (obs.blqDisposition === 'blq-omitted' || obs.blqDisposition === 'excluded'),
   );
 
@@ -178,37 +123,31 @@ export function evaluateNcaInterval(args: {
   let zeroAnchorInserted = false;
   let steadyStatePeriodicityAnchorBase: number | null = null;
 
-  const startsAfterIntervalOrigin =
+  const startsAfterOrigin =
     trapPoints.length > 0 &&
     trapPoints[0]!.timeHours > spec.startTimeBase &&
     !areTimesEqual(trapPoints[0]!.timeHours, spec.startTimeBase);
 
-  if (startsAfterIntervalOrigin && !hasExplicitOmittedStart) {
-    const firstPostDose = strictlyPostDoseActive[0];
+  if (startsAfterOrigin && !hasExplicitOmittedStart) {
+    const firstPostDose = extrema.strictlyPostDoseActive[0];
     const hasPreTmaxBlqZero = trapPoints[0]!.concentrationBase === 0;
     const isIvBolusShape =
       effectiveRoute === 'iv-bolus' ||
       (effectiveRoute === undefined &&
         !hasPreTmaxBlqZero &&
-        startTroughObs === null &&
+        partition.startTroughObs === null &&
+        !partition.startTroughBlqZero &&
         firstPostDose !== undefined &&
-        tMaxAbsBase !== null &&
-        areTimesEqual(tMaxAbsBase, firstPostDose.timeHours));
+        extrema.tMaxAbsBase !== null &&
+        areTimesEqual(extrema.tMaxAbsBase, firstPostDose.timeHours));
 
     if (isIvBolusShape && firstPostDose) {
-      const p1 = firstPostDose;
-      const p2 = strictlyPostDoseActive[1];
-      const dt1 = p1.timeHours - spec.startTimeBase;
-      if (p2 && p2.timeHours > p1.timeHours && p2.concentrationBase < p1.concentrationBase) {
-        const slope0 = (p2.lnConcBase - p1.lnConcBase) / (p2.timeHours - p1.timeHours);
-        c0BackExtrapolatedBase = Math.exp(p1.lnConcBase - slope0 * dt1);
-      } else {
-        c0BackExtrapolatedBase = p1.concentrationBase;
-      }
+      const p2 = extrema.strictlyPostDoseActive[1];
+      c0BackExtrapolatedBase = backExtrapolateIvBolusC0(firstPostDose, p2, spec.startTimeBase);
       firstTwoActiveForC0 = [
         {
-          tDisplay: displayUnits.time.fromBase(p1.timeHours),
-          cDisplay: displayUnits.concentration.fromBase(p1.concentrationBase),
+          tDisplay: displayUnits.time.fromBase(firstPostDose.timeHours),
+          cDisplay: displayUnits.concentration.fromBase(firstPostDose.concentrationBase),
         },
         p2
           ? {
@@ -221,7 +160,10 @@ export function evaluateNcaInterval(args: {
         timeHours: spec.startTimeBase,
         concentrationBase: c0BackExtrapolatedBase,
       });
-    } else if (dosingMode === 'dosing-history' && spec.index === 0) {
+    } else if (
+      (dosingMode === 'dosing-history' && spec.index === 0) ||
+      partition.startTroughBlqZero
+    ) {
       zeroAnchorInserted = true;
       trapPoints.unshift({ timeHours: spec.startTimeBase, concentrationBase: 0 });
     }
@@ -235,8 +177,8 @@ export function evaluateNcaInterval(args: {
   if (lastTrap && areTimesEqual(lastTrap.timeHours, spec.endTimeBase)) {
     tauBoundaryMethod = 'observed';
     cTauBase = lastTrap.concentrationBase;
-  } else if (lastTrap && washoutActiveObs.length > 0) {
-    const nextWashout = washoutActiveObs[0]!;
+  } else if (lastTrap && partition.washoutActiveObs.length > 0) {
+    const nextWashout = partition.washoutActiveObs[0]!;
     cTauBase = interpolateConcentrationAtTime(
       lastTrap.timeHours,
       lastTrap.concentrationBase,
@@ -262,7 +204,9 @@ export function evaluateNcaInterval(args: {
     } else {
       tauBoundaryMethod = 'unavailable';
       const tLastDisp =
-        tLastRelBase !== null ? formatDisplayNumber(displayUnits.time.fromBase(tLastRelBase)) : '—';
+        extrema.tLastRelBase !== null
+          ? formatDisplayNumber(displayUnits.time.fromBase(extrema.tLastRelBase))
+          : '—';
       const tauDisp = formatDisplayNumber(displayUnits.time.fromBase(spec.tauBase));
       warnings.push({
         code: 'TAU_EXTRAPOLATION_LAMBDA_Z_UNAVAILABLE',
@@ -272,19 +216,43 @@ export function evaluateNcaInterval(args: {
     }
   }
 
+  // Non-bolus start boundary when t = t_start is still missing:
+  // 1) Confirmed steady state: periodicity C(t_start) = C(t_end)
+  // 2) Non-steady-state later interval with prior-interval observation & λz: extrapolate C(t_start^-)
+  // 3) Otherwise warn explicitly instead of silently understating AUC0->tau
   const stillStartsAfterOrigin =
     trapPoints.length > 0 &&
     trapPoints[0]!.timeHours > spec.startTimeBase &&
     !areTimesEqual(trapPoints[0]!.timeHours, spec.startTimeBase);
-  if (
-    stillStartsAfterOrigin &&
-    !hasExplicitOmittedStart &&
-    allowSteadyStatePeriodicityAnchor &&
-    cTauBase !== null &&
-    cTauBase > 0
-  ) {
-    steadyStatePeriodicityAnchorBase = cTauBase;
-    trapPoints.unshift({ timeHours: spec.startTimeBase, concentrationBase: cTauBase });
+
+  if (stillStartsAfterOrigin && !hasExplicitOmittedStart) {
+    if (allowSteadyStatePeriodicityAnchor && cTauBase !== null && cTauBase > 0) {
+      steadyStatePeriodicityAnchorBase = cTauBase;
+      trapPoints.unshift({ timeHours: spec.startTimeBase, concentrationBase: cTauBase });
+    } else if (
+      dosingMode === 'dosing-history' &&
+      spec.index > 0 &&
+      partition.previousIntervalLastActive &&
+      partition.previousIntervalLastActive.concentrationBase !== null &&
+      lambdaZBase !== null &&
+      lambdaZBase > 0
+    ) {
+      const extrapolatedStart = extrapolateConcentrationToTime(
+        partition.previousIntervalLastActive.timeHours,
+        partition.previousIntervalLastActive.concentrationBase,
+        spec.startTimeBase,
+        lambdaZBase,
+      );
+      trapPoints.unshift({ timeHours: spec.startTimeBase, concentrationBase: extrapolatedStart });
+    } else if (dosingMode === 'dosing-history' && spec.index > 0) {
+      const tStartDisp = formatDisplayNumber(displayUnits.time.fromBase(spec.startTimeBase));
+      const tFirstDisp = formatDisplayNumber(displayUnits.time.fromBase(trapPoints[0]!.timeHours));
+      warnings.push({
+        code: 'MISSING_INTERVAL_START_TROUGH',
+        severity: 'warning',
+        message: `No pre-dose trough Observation recorded at ${spec.label} start (t = ${tStartDisp} ${displayUnits.time.label}); trapezoidal integration starts at t = ${tFirstDisp} ${displayUnits.time.label} and may understate AUC₀→τ unless steady state is confirmed or a pre-dose trough is added.`,
+      });
+    }
   }
 
   const segments: TrapezoidalSegment[] = [];
@@ -318,32 +286,21 @@ export function evaluateNcaInterval(args: {
   const hasValidAucTau = tauBoundaryMethod !== 'unavailable' && segments.length > 0;
   const aucTauBase = hasValidAucTau ? aucTotalBase : null;
   const aumcTauBase = hasValidAucTau ? aumcTotalBase : null;
-
-  let cTroughBase: number | null = null;
-  let troughSource: NcaTroughSource = 'unavailable';
-  if (endTroughObs && endTroughObs.concentrationBase !== null) {
-    cTroughBase = endTroughObs.concentrationBase;
-    troughSource = 'observed-end';
-  } else if (startTroughObs && startTroughObs.concentrationBase !== null) {
-    cTroughBase = startTroughObs.concentrationBase;
-    troughSource = 'observed-start';
-  } else if (tauBoundaryMethod === 'interpolated' && cTauBase !== null) {
-    cTroughBase = cTauBase;
-    troughSource = 'interpolated-end';
-  } else if (tauBoundaryMethod === 'extrapolated' && cTauBase !== null) {
-    cTroughBase = cTauBase;
-    troughSource = 'extrapolated-end';
-  }
+  const { cTroughBase, troughSource } = resolveIntervalTrough(
+    partition,
+    tauBoundaryMethod,
+    cTauBase,
+  );
 
   return {
     spec,
-    activeWindowPoints,
-    cMaxBase,
-    tMaxAbsBase,
-    tMaxRelBase,
-    cMinBase,
-    cLastBase,
-    tLastRelBase,
+    activeWindowPoints: extrema.activeWindowPoints,
+    cMaxBase: extrema.cMaxBase,
+    tMaxAbsBase: extrema.tMaxAbsBase,
+    tMaxRelBase: extrema.tMaxRelBase,
+    cMinBase: extrema.cMinBase,
+    cLastBase: extrema.cLastBase,
+    tLastRelBase: extrema.tLastRelBase,
     cTroughBase,
     troughSource,
     c0BackExtrapolatedBase,

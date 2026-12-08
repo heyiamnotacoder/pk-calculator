@@ -2,13 +2,22 @@ import { areTimesEqual } from './dosingHistory';
 import {
   WELL_SAMPLED_INTERVAL_MIN_OBS,
   type NcaIntervalSummary,
+  type NcaTauBoundaryMethod,
+  type NcaTroughSource,
 } from './ncaTypes';
-import { type QuantifiablePoint } from './observation';
 import {
+  isActiveNormalizedObservation,
+  toQuantifiablePoint,
+  type QuantifiablePoint,
+} from './observation';
+import {
+  type AdministrationRoute,
   type NormalizedDosingEvent,
   type NormalizedObservation,
   type NormalizedProfile,
 } from './types';
+
+export { isActiveNormalizedObservation, toQuantifiablePoint };
 
 export interface RawIntervalSpec {
   readonly index: number;
@@ -23,30 +32,12 @@ export interface RawIntervalSpec {
 
 export interface IntervalObservationPartition {
   readonly startTroughObs: NormalizedObservation | null;
+  readonly startTroughBlqZero: boolean;
+  readonly previousIntervalLastActive: NormalizedObservation | null;
   readonly postDoseInWindowObs: readonly NormalizedObservation[];
   readonly endTroughObs: NormalizedObservation | null;
   readonly washoutActiveObs: readonly NormalizedObservation[];
   readonly windowBlqAndActiveObs: readonly NormalizedObservation[];
-}
-
-export function isActiveNormalizedObservation(obs: NormalizedObservation): boolean {
-  return (
-    obs.blqDisposition === 'active' &&
-    obs.concentrationBase !== null &&
-    Number.isFinite(obs.concentrationBase) &&
-    obs.concentrationBase > 0
-  );
-}
-
-export function toQuantifiablePoint(obs: NormalizedObservation): QuantifiablePoint {
-  const conc = obs.concentrationBase as number;
-  return {
-    id: obs.id,
-    timeHours: obs.timeHours,
-    concentrationBase: conc,
-    lnConcBase: Math.log(conc),
-    terminalOverride: obs.flags.terminalOverride,
-  };
 }
 
 export function buildRawIntervalSpecs(normalized: NormalizedProfile): readonly RawIntervalSpec[] {
@@ -90,7 +81,7 @@ export function collectIntervalObservations(
   normalized: NormalizedProfile,
   spec: RawIntervalSpec,
 ): IntervalObservationPartition {
-  const { dosingMode, observations } = normalized;
+  const { dosingMode, observations, blqPolicy } = normalized;
   const startTroughObs =
     dosingMode === 'steady-state-interval'
       ? (observations.find(
@@ -105,6 +96,33 @@ export function collectIntervalObservations(
               areTimesEqual(obs.timeHours, spec.startTimeBase),
           ) ?? null)
         : null;
+
+  const startTroughBlqZero =
+    startTroughObs === null &&
+    dosingMode === 'dosing-history' &&
+    spec.index > 0 &&
+    blqPolicy === 'regulatory' &&
+    observations.some(
+      (obs) =>
+        obs.dosingIntervalIndex === spec.index - 1 &&
+        obs.preDoseTrough &&
+        areTimesEqual(obs.timeHours, spec.startTimeBase) &&
+        obs.flags.blq &&
+        !obs.flags.excluded,
+    );
+
+  const prevIntervalActive =
+    dosingMode === 'dosing-history' && spec.index > 0
+      ? observations.filter(
+          (obs) =>
+            isActiveNormalizedObservation(obs) &&
+            obs.dosingIntervalIndex === spec.index - 1 &&
+            obs.timeHours < spec.startTimeBase &&
+            !areTimesEqual(obs.timeHours, spec.startTimeBase),
+        )
+      : [];
+  const previousIntervalLastActive =
+    prevIntervalActive.length > 0 ? prevIntervalActive[prevIntervalActive.length - 1]! : null;
 
   const inIntervalObs = observations.filter((obs) => obs.dosingIntervalIndex === spec.index);
   const windowBlqAndActiveObs = inIntervalObs.filter(
@@ -131,6 +149,8 @@ export function collectIntervalObservations(
 
   return {
     startTroughObs,
+    startTroughBlqZero,
+    previousIntervalLastActive,
     postDoseInWindowObs,
     endTroughObs,
     washoutActiveObs,
@@ -218,4 +238,111 @@ export function summarizeIntervals(
     })),
     defaultIntervalIndex,
   };
+}
+
+export interface IntervalExtrema {
+  readonly activeWindowPoints: readonly QuantifiablePoint[];
+  readonly strictlyPostDoseActive: readonly QuantifiablePoint[];
+  readonly isStartPreDoseTrough: boolean;
+  readonly cMaxBase: number | null;
+  readonly tMaxAbsBase: number | null;
+  readonly tMaxRelBase: number | null;
+  readonly cMinBase: number | null;
+  readonly cLastBase: number | null;
+  readonly tLastRelBase: number | null;
+}
+
+export function computeIntervalExtrema(
+  partition: IntervalObservationPartition,
+  spec: RawIntervalSpec,
+  dosingMode: NormalizedProfile['dosingMode'],
+  effectiveRoute: AdministrationRoute | undefined,
+): IntervalExtrema {
+  const windowPointMap = new Map<string, QuantifiablePoint>();
+  if (partition.startTroughObs) {
+    windowPointMap.set(partition.startTroughObs.id, toQuantifiablePoint(partition.startTroughObs));
+  }
+  for (const obs of partition.postDoseInWindowObs) {
+    windowPointMap.set(obs.id, toQuantifiablePoint(obs));
+  }
+  const activeWindowPoints = [...windowPointMap.values()].sort(
+    (a, b) => a.timeHours - b.timeHours,
+  );
+
+  const strictlyPostDoseActive = activeWindowPoints.filter(
+    (pt) => pt.timeHours > spec.startTimeBase && !areTimesEqual(pt.timeHours, spec.startTimeBase),
+  );
+  const startPointActive =
+    activeWindowPoints.find((pt) => areTimesEqual(pt.timeHours, spec.startTimeBase)) ?? null;
+  const isStartPreDoseTrough =
+    startPointActive !== null &&
+    (dosingMode === 'steady-state-interval' || spec.index > 0) &&
+    strictlyPostDoseActive.length > 0 &&
+    (effectiveRoute === 'iv-bolus' ||
+      strictlyPostDoseActive.some(
+        (pt) => pt.concentrationBase > startPointActive.concentrationBase,
+      ));
+
+  const cMaxCandidates =
+    isStartPreDoseTrough && strictlyPostDoseActive.length > 0
+      ? strictlyPostDoseActive
+      : activeWindowPoints;
+
+  let cMaxBase: number | null = null;
+  let tMaxAbsBase: number | null = null;
+  for (const pt of cMaxCandidates) {
+    if (cMaxBase === null || pt.concentrationBase > cMaxBase) {
+      cMaxBase = pt.concentrationBase;
+      tMaxAbsBase = pt.timeHours;
+    }
+  }
+  const tMaxRelBase = tMaxAbsBase !== null ? tMaxAbsBase - spec.startTimeBase : null;
+
+  let cMinBase: number | null = null;
+  for (const pt of activeWindowPoints) {
+    if (cMinBase === null || pt.concentrationBase < cMinBase) {
+      cMinBase = pt.concentrationBase;
+    }
+  }
+
+  const lastWindowPoint =
+    activeWindowPoints.length > 0 ? activeWindowPoints[activeWindowPoints.length - 1]! : null;
+  const cLastBase = lastWindowPoint?.concentrationBase ?? null;
+  const tLastAbsBase = lastWindowPoint?.timeHours ?? null;
+  const tLastRelBase = tLastAbsBase !== null ? tLastAbsBase - spec.startTimeBase : null;
+
+  return {
+    activeWindowPoints,
+    strictlyPostDoseActive,
+    isStartPreDoseTrough,
+    cMaxBase,
+    tMaxAbsBase,
+    tMaxRelBase,
+    cMinBase,
+    cLastBase,
+    tLastRelBase,
+  };
+}
+
+export function resolveIntervalTrough(
+  partition: IntervalObservationPartition,
+  tauBoundaryMethod: NcaTauBoundaryMethod,
+  cTauBase: number | null,
+): { readonly cTroughBase: number | null; readonly troughSource: NcaTroughSource } {
+  if (partition.endTroughObs && partition.endTroughObs.concentrationBase !== null) {
+    return { cTroughBase: partition.endTroughObs.concentrationBase, troughSource: 'observed-end' };
+  }
+  if (partition.startTroughObs && partition.startTroughObs.concentrationBase !== null) {
+    return {
+      cTroughBase: partition.startTroughObs.concentrationBase,
+      troughSource: 'observed-start',
+    };
+  }
+  if (tauBoundaryMethod === 'interpolated' && cTauBase !== null) {
+    return { cTroughBase: cTauBase, troughSource: 'interpolated-end' };
+  }
+  if (tauBoundaryMethod === 'extrapolated' && cTauBase !== null) {
+    return { cTroughBase: cTauBase, troughSource: 'extrapolated-end' };
+  }
+  return { cTroughBase: null, troughSource: 'unavailable' };
 }

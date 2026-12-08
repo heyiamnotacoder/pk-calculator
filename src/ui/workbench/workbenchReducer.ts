@@ -13,6 +13,7 @@ import {
   CLEARS_ACTIVE_PRESET,
   createInitialWorkbenchState,
   createWorkbenchStateFromSnapshot,
+  DEFAULT_NCA_UI_STATE,
   hydrateInputsFromProfile,
   parseOptionalFiniteNumber,
   parseOptionalPositiveNumber,
@@ -114,8 +115,7 @@ function applyWorkbenchTransition(
         presetFillRevision: state.presetFillRevision + 1,
         activeImport: null,
         selectedModelOverride: null,
-        selectedNcaIntervalIndex: null,
-        confirmNcaSteadyState: false,
+        ...DEFAULT_NCA_UI_STATE,
         clinicalDosing: {
           ...state.clinicalDosing,
           sourcePreference: null,
