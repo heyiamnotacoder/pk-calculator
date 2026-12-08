@@ -132,8 +132,15 @@ export function computeExtravascularDoubleFeathering(
   terminalPhase: TerminalPhaseResult,
   tMaxBase: number,
   displayUnits: DerivedDisplayUnits,
+  steadyStateIntervalHours?: number | null,
 ): FeatheringResult {
-  const fallback = () => computeExtravascularFeathering(activePoints, terminalPhase, displayUnits);
+  const fallback = () =>
+    computeExtravascularFeathering(
+      activePoints,
+      terminalPhase,
+      displayUnits,
+      steadyStateIntervalHours,
+    );
 
   if (
     activePoints.length < MIN_TWO_COMP_EXTRAVASCULAR_OBSERVATIONS ||
@@ -326,6 +333,7 @@ export function computeExtravascularDoubleFeathering(
     absorptionLineDisplay,
     peeledPoints,
     oneCompInitialBase,
+    ...(steadyStateIntervalHours !== undefined ? { steadyStateIntervalHours } : {}),
     derivationTrace: buildFeatheringDerivationTrace({
       status: 'valid-2comp-absorption',
       phaseKind: 'double',
@@ -335,6 +343,7 @@ export function computeExtravascularDoubleFeathering(
       distributionLineDisplay,
       absorptionLineDisplay,
       peeledPoints,
+      steadyStateIntervalHours,
       displayUnits,
     }),
   };

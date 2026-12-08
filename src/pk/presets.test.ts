@@ -20,7 +20,7 @@ function relativeErrorPct(actual: number | null | undefined, expected: number): 
 }
 
 describe('Built-In Textbook Verification Presets (Seam 1)', () => {
-  it('exposes the ten required textbook verification presets with unique IDs', () => {
+  it('exposes the eleven required textbook verification presets with unique IDs', () => {
     expect(PRESET_IDS).toEqual([
       '1comp-iv-bolus',
       '2comp-iv-bolus',
@@ -31,9 +31,10 @@ describe('Built-In Textbook Verification Presets (Seam 1)', () => {
       '1comp-oral',
       '2comp-oral',
       '1comp-oral-tlag',
+      'steady-state-oral',
       '1comp-michaelis-menten',
     ]);
-    expect(TEXTBOOK_PRESETS).toHaveLength(10);
+    expect(TEXTBOOK_PRESETS).toHaveLength(11);
     expect(TEXTBOOK_PRESETS.map((p) => p.id)).toEqual(PRESET_IDS);
   });
 
@@ -198,5 +199,25 @@ describe('Built-In Textbook Verification Presets (Seam 1)', () => {
     expect(relativeErrorPct(p.q3.display, q3)).toBeLessThan(1);
     expect(relativeErrorPct(p.vss.display, vss)).toBeLessThan(1);
     expect(relativeErrorPct(p.vd.display, vdGamma)).toBeLessThan(1);
+  });
+
+  it('auto-identifies Steady-State Interval ([0, τ] Oral) preset and recovers exact single-dose PK parameters within 0.5%', () => {
+    const profile = loadPresetProfile('steady-state-oral');
+    expect(profile.dosingMode).toBe('steady-state-interval');
+    expect(profile.steadyStateInterval).toBe(12);
+
+    const result = identifyModels(profile);
+    expect(result.routeInference.resolvedRoute).toBe('extravascular');
+    expect(result.recommendedModelId).toBe('1comp-extravascular');
+    expect(result.feathering.status).toBe('valid-absorption');
+    expect(result.feathering.steadyStateIntervalHours).toBe(12);
+
+    const fitted = result.candidates.find((c) => c.modelId === '1comp-extravascular')!;
+    expect(fitted.identifiable).toBe(true);
+    const p = fitted.parameters!;
+    expect(relativeErrorPct(p.ka.display, 1.5)).toBeLessThan(0.5);
+    expect(relativeErrorPct(p.k10.display, 0.12)).toBeLessThan(0.5);
+    expect(relativeErrorPct(p.vd.display, 30)).toBeLessThan(0.5);
+    expect(relativeErrorPct(p.cl.display, 3.6)).toBeLessThan(0.5);
   });
 });

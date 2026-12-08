@@ -107,12 +107,21 @@ export function selectDelayedOnsetProbeBaseline(args: {
   readonly peak: PeakSummary;
   readonly sqrtWeights: readonly number[];
   readonly baselineCandidates: readonly ModelCandidateResult[];
+  readonly steadyStateIntervalHours?: number | null;
 }): ModelCandidateResult | null {
-  const { activePoints, peak, sqrtWeights, baselineCandidates } = args;
+  const {
+    activePoints,
+    peak,
+    sqrtWeights,
+    baselineCandidates,
+    steadyStateIntervalHours = null,
+  } = args;
+  const isSteadyState = steadyStateIntervalHours !== null && steadyStateIntervalHours > 0;
+  const hasPositiveWindow = isSteadyState ? peak.tMaxBase > 0 : peak.tFirstBase > 0;
   if (
     activePoints.length < MIN_EXTRAVASCULAR_TLAG_OBSERVATIONS ||
     peak.peakIndex < 1 ||
-    !(peak.tFirstBase > 0)
+    !hasPositiveWindow
   ) {
     return null;
   }
@@ -142,8 +151,9 @@ export function hasDelayedRisingOnsetEvidence(args: {
   readonly probeCandidate: ModelCandidateResult;
   readonly matchedBaseline: ModelCandidateResult;
   readonly peak: PeakSummary;
+  readonly steadyStateIntervalHours?: number | null;
 }): boolean {
-  const { probeCandidate, matchedBaseline, peak } = args;
+  const { probeCandidate, matchedBaseline, peak, steadyStateIntervalHours = null } = args;
 
   if (
     probeCandidate.status !== 'fitted' ||
@@ -154,14 +164,17 @@ export function hasDelayedRisingOnsetEvidence(args: {
     return false;
   }
 
+  const isSteadyState = steadyStateIntervalHours !== null && steadyStateIntervalHours > 0;
   const tLag = getCandidateLagTimeBase(probeCandidate);
-  const tFirst = peak.tFirstBase;
+  const tBoundRef = isSteadyState
+    ? Math.min(peak.tMaxBase, steadyStateIntervalHours)
+    : peak.tFirstBase;
   if (
     tLag === null ||
-    !(tFirst > 0) ||
+    !(tBoundRef > 0) ||
     !(peak.tMaxBase > 0) ||
-    tLag < 0.05 * tFirst ||
-    tLag > 0.995 * tFirst ||
+    tLag < 0.05 * tBoundRef ||
+    tLag > 0.995 * tBoundRef ||
     tLag < MIN_DELAYED_ONSET_TMAX_FRACTION * peak.tMaxBase
   ) {
     return false;

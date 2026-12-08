@@ -5,6 +5,10 @@ import {
 import { type FeatheringResult } from './feathering';
 import { estimateWeightedLinearScale } from './levenbergMarquardt';
 import { summarizeTrajectoryPeak } from './routeInference';
+import {
+  backScaleSteadyStateIntercept,
+  evaluateSteadyStateTwoCompExtravascularUnit,
+} from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
 
 export type TwoCompExtravascularMicroSeed = readonly [number, number, number, number, number];
@@ -14,8 +18,13 @@ export function buildExtravascularTwoCompSeeds(args: {
   readonly feathering: FeatheringResult;
   readonly sqrtWeights: readonly number[];
   readonly flipFlop: boolean;
+  readonly steadyStateIntervalHours?: number | null;
 }): readonly TwoCompExtravascularMicroSeed[] {
-  const { activePoints, feathering, sqrtWeights, flipFlop } = args;
+  const { activePoints, feathering, sqrtWeights, flipFlop, steadyStateIntervalHours = null } = args;
+  const tau =
+    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
+      ? steadyStateIntervalHours
+      : null;
   const seeds: TwoCompExtravascularMicroSeed[] = [];
 
   const pushMicroSeed = (k10: number, k12: number, k21: number, ka: number) => {
@@ -33,7 +42,10 @@ export function buildExtravascularTwoCompSeeds(args: {
     }
     const s0 = estimateWeightedLinearScale(
       activePoints,
-      (t) => evaluateTwoCompExtravascularUnit(cK10, cK12, cK21, cKa, t),
+      (t) =>
+        tau !== null
+          ? evaluateSteadyStateTwoCompExtravascularUnit(cK10, cK12, cK21, cKa, t, tau)
+          : evaluateTwoCompExtravascularUnit(cK10, cK12, cK21, cKa, t),
       sqrtWeights,
     );
     if (Number.isFinite(s0) && s0 > 0) {
@@ -53,18 +65,24 @@ export function buildExtravascularTwoCompSeeds(args: {
     }
   };
 
-  // Seed 1: Stage 1 double Feathering algebraic micro-parameter inversion
+  // Seed 1: Stage 1 double Feathering algebraic micro-parameter inversion (back-scaled at steady state)
   if (
     feathering.status === 'valid-2comp-absorption' &&
     feathering.terminalLineBase &&
     feathering.distributionLineBase &&
     feathering.absorptionLineBase
   ) {
-    const A = feathering.distributionLineBase.intercept;
     const alpha = feathering.distributionLineBase.rate;
-    const B = feathering.terminalLineBase.intercept;
     const beta = feathering.terminalLineBase.rate;
     const ka = feathering.absorptionLineBase.rate;
+    const A =
+      tau !== null
+        ? backScaleSteadyStateIntercept(feathering.distributionLineBase.intercept, alpha, tau)
+        : feathering.distributionLineBase.intercept;
+    const B =
+      tau !== null
+        ? backScaleSteadyStateIntercept(feathering.terminalLineBase.intercept, beta, tau)
+        : feathering.terminalLineBase.intercept;
     const denom = A * (ka - alpha) + B * (ka - beta);
     const numer = A * beta * (ka - alpha) + B * alpha * (ka - beta);
     if (denom > 0 && numer > 0) {

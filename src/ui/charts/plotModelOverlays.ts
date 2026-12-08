@@ -5,6 +5,7 @@ import {
   getCandidateInfusionDurationDisplay,
   getCandidateLagTimeDisplay,
   getCandidatePeakHintDisplay,
+  getCandidateSteadyStateIntervalDisplay,
   hasPeeledFeathering,
   type FeatheringLineDisplay,
   type FeatheringResult,
@@ -138,6 +139,13 @@ function buildSampleTimes(maxTime: number, candidate: ModelCandidateResult): rea
     times.push((i / (sampleCount - 1)) * maxTime);
   }
   let needsSort = false;
+  // For steady-state IV Bolus, sample immediately after t = 0 so the fitted curve renders the exact
+  // vertical bolus step from pre-dose trough C_ss(0^-) to post-bolus peak C_ss(0^+) on [0, tau].
+  const ssTau = getCandidateSteadyStateIntervalDisplay(candidate);
+  if (ssTau !== null && candidate.route === 'iv-bolus' && maxTime > 0) {
+    times.push(Math.min(1e-6 * maxTime, 1e-6));
+    needsSort = true;
+  }
   // Ensure the sharp IV infusion cusp at t = T_inf is sampled explicitly
   const tInf = getCandidateInfusionDurationDisplay(candidate);
   if (tInf !== null && Number.isFinite(tInf) && tInf > 0 && tInf < maxTime) {

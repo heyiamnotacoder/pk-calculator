@@ -18,6 +18,7 @@ import { formatDisplayNumber } from './numericFormat';
 import {
   ADMINISTRATION_ROUTE_LABELS,
   type DerivedDisplayUnits,
+  type DosingMode,
   type StructuralModelId,
   type WeightingScheme,
 } from './types';
@@ -25,6 +26,8 @@ import {
 export interface BuildModelIdTraceInput {
   readonly weightingScheme: WeightingScheme;
   readonly observationCount: number;
+  readonly dosingMode?: DosingMode;
+  readonly steadyStateIntervalDisplay?: number | null;
   readonly routeInference: RouteInferenceSummary;
   readonly lagTime: LagTimeEvaluationSummary;
   readonly curvature: SemiLogCurvatureDiagnostic;
@@ -39,6 +42,8 @@ export function buildModelIdentificationDerivationTrace(
   const {
     weightingScheme,
     observationCount,
+    dosingMode = 'single',
+    steadyStateIntervalDisplay = null,
     routeInference,
     lagTime,
     curvature,
@@ -91,12 +96,16 @@ export function buildModelIdentificationDerivationTrace(
     routeNotes.push('Flip-Flop kinetics mode (ka < ke) is active for Extravascular fitting.');
   }
 
+  const isMultiDose = dosingMode !== 'single';
   const steps: DerivationStep[] = [
     {
       id: 'model-id-route',
-      title: 'Administration Route & T_inf Inference',
-      symbolicLatex:
-        'T_{\\max} = t_{\\text{first}} \\Rightarrow \\text{IV Bolus}; \\quad T_{\\max} > t_{\\text{first}} \\Rightarrow \\text{Compete IV Infusion vs. Extravascular}',
+      title: isMultiDose
+        ? 'Within-Interval Administration Route & T_inf Inference'
+        : 'Administration Route & T_inf Inference',
+      symbolicLatex: isMultiDose
+        ? 't_{\\text{post}} = t - t_{\\text{dose}}: \\quad t_{\\text{post},\\max} = t_{\\text{post},1} \\;\\forall\\,\\text{intervals} \\Rightarrow \\text{IV Bolus}; \\quad \\exists\\,t_{\\text{post},\\max} > t_{\\text{post},1} \\Rightarrow \\text{IV Infusion vs. Extravascular}'
+        : 'T_{\\max} = t_{\\text{first}} \\Rightarrow \\text{IV Bolus}; \\quad T_{\\max} > t_{\\text{first}} \\Rightarrow \\text{Compete IV Infusion vs. Extravascular}',
       substitutedLatex: routeSubstituted,
       resultValue: routeInference.effectiveInfusionDurationDisplay,
       resultFormatted:
@@ -277,6 +286,9 @@ export function buildModelIdentificationDerivationTrace(
   });
 
   const badges: string[] = [routeLabel, `Weighting: ${weightingScheme}`];
+  if (steadyStateIntervalDisplay !== null && steadyStateIntervalDisplay > 0) {
+    badges.push(`Steady-State [0, τ = ${formatDisplayNumber(steadyStateIntervalDisplay)} ${tUnit}]`);
+  }
   if (recommended) {
     badges.push(`Winner: ${recommended.shortLabel}`);
   }

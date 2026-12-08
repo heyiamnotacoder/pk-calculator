@@ -17,6 +17,11 @@ import {
   computeRunsTest,
 } from './modelDiagnostics';
 import { computeParameterCovariance, toParameterMap } from './parameterUncertainty';
+import {
+  backScaleSteadyStateIntercept,
+  steadyStateExpBasis,
+  steadyStateExpBasisDerivative,
+} from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
 import { type DerivedDisplayUnits, type WeightingScheme } from './types';
 
@@ -25,11 +30,23 @@ export function fitIvBolusOneCompartment(args: {
   readonly effectiveDoseMg: number;
   readonly weightingScheme: WeightingScheme;
   readonly feathering: FeatheringResult;
+  readonly steadyStateIntervalHours?: number | null;
   readonly displayUnits: DerivedDisplayUnits;
 }): ModelCandidateResult {
-  const { activePoints, effectiveDoseMg, weightingScheme, feathering, displayUnits } = args;
+  const {
+    activePoints,
+    effectiveDoseMg,
+    weightingScheme,
+    feathering,
+    steadyStateIntervalHours = null,
+    displayUnits,
+  } = args;
   const label = '1-Compartment Linear (IV Bolus)';
   const shortLabel = '1-Comp IV Bolus';
+  const tau =
+    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
+      ? steadyStateIntervalHours
+      : null;
 
   if (activePoints.length < MIN_ONE_COMP_OBSERVATIONS) {
     return buildSkippedCandidate({
@@ -42,10 +59,17 @@ export function fitIvBolusOneCompartment(args: {
     });
   }
 
-  const init = feathering.oneCompInitialBase ?? {
+  const rawInit = feathering.oneCompInitialBase ?? {
     A: activePoints[0]!.concentrationBase,
     alpha: 0.1,
   };
+  const init =
+    tau !== null
+      ? {
+          A: backScaleSteadyStateIntercept(rawInit.A, rawInit.alpha, tau),
+          alpha: rawInit.alpha,
+        }
+      : rawInit;
   const sqrtWeights = activePoints.map((pt) =>
     Math.sqrt(computeObservationWeight(pt.concentrationBase, weightingScheme)),
   );
@@ -58,16 +82,24 @@ export function fitIvBolusOneCompartment(args: {
       const A = Math.exp(lnA!);
       const alpha = Math.exp(lnAlpha!);
       return activePoints.map((pt, i) => {
-        const pred = A * Math.exp(-alpha * pt.timeHours);
-        return sqrtWeights[i]! * (pt.concentrationBase - pred);
+        const basis =
+          tau !== null
+            ? steadyStateExpBasis(alpha, pt.timeHours, tau, true)
+            : Math.exp(-alpha * pt.timeHours);
+        return sqrtWeights[i]! * (pt.concentrationBase - A * basis);
       });
     },
     evaluateJacobian: ([lnA, lnAlpha]) => {
       const A = Math.exp(lnA!);
       const alpha = Math.exp(lnAlpha!);
       return activePoints.map((pt, i) => {
-        const pred = A * Math.exp(-alpha * pt.timeHours);
         const sw = sqrtWeights[i]!;
+        if (tau !== null) {
+          const basis = steadyStateExpBasis(alpha, pt.timeHours, tau, true);
+          const dBasis = steadyStateExpBasisDerivative(alpha, pt.timeHours, tau, true);
+          return [-sw * A * basis, -sw * A * alpha * dBasis];
+        }
+        const pred = A * Math.exp(-alpha * pt.timeHours);
         return [-sw * pred, sw * pred * alpha * pt.timeHours];
       });
     },
@@ -75,13 +107,21 @@ export function fitIvBolusOneCompartment(args: {
 
   const A = Math.exp(lm.params[0]!);
   const alpha = Math.exp(lm.params[1]!);
-  const curveBase: ModelCurveParameters = { kind: 'iv-bolus', A, alpha, B: null, beta: null };
+  const curveBase: ModelCurveParameters = {
+    kind: 'iv-bolus',
+    A,
+    alpha,
+    B: null,
+    beta: null,
+    ...(tau !== null ? { steadyStateInterval: tau } : {}),
+  };
   const curveDisplay: ModelCurveParameters = {
     kind: 'iv-bolus',
     A: displayUnits.concentration.fromBase(A),
     alpha: displayUnits.rateConstant.fromBase(alpha),
     B: null,
     beta: null,
+    ...(tau !== null ? { steadyStateInterval: displayUnits.time.fromBase(tau) } : {}),
   };
 
   const predictionsBase = activePoints.map((pt) => evaluateCurveParameters(curveBase, pt.timeHours));
@@ -90,8 +130,13 @@ export function fitIvBolusOneCompartment(args: {
   const metrics = computeFitMetrics(residuals, 2, lm.iterations, lm.converged);
 
   const weightedNaturalJacobian = activePoints.map((pt, i) => {
-    const expTerm = Math.exp(-alpha * pt.timeHours);
     const sw = sqrtWeights[i]!;
+    if (tau !== null) {
+      const basis = steadyStateExpBasis(alpha, pt.timeHours, tau, true);
+      const dBasis = steadyStateExpBasisDerivative(alpha, pt.timeHours, tau, true);
+      return [sw * basis, sw * A * dBasis];
+    }
+    const expTerm = Math.exp(-alpha * pt.timeHours);
     return [sw * expTerm, -sw * A * pt.timeHours * expTerm];
   });
   const covAnalysis = computeParameterCovariance(

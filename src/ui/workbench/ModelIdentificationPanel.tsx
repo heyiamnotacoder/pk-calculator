@@ -174,7 +174,7 @@ export function ModelIdentificationPanel({
                 : 'pk-meta-pill pk-meta-pill-manual'
             }
           >
-            Stage 1 Feathering:{' '}
+            Stage 1 {feathering.steadyStateIntervalHours ? 'Steady-State ' : ''}Feathering:{' '}
             {feathering.status === 'valid-3comp'
               ? 'Double Peeled (γ → β → α)'
               : feathering.status === 'valid-2comp-absorption'

@@ -11,6 +11,7 @@ import {
   type CompartmentalParameterKey,
   type ParameterEstimate,
 } from './parameterUncertainty';
+import { steadyStateAccumulationFactor } from './steadyStateMath';
 import { type DerivedDisplayUnits } from './types';
 
 function formatOptionalLatexQuantity(value: number | null, unit: string): string {
@@ -86,18 +87,41 @@ export function buildIvThreeCompCompartmentalSteps(args: {
   const a1 = (A * (beta + gamma) + B * (alpha + gamma) + C * (alpha + beta)) / c0;
   const a0 = (A * beta * gamma + B * alpha * gamma + C * alpha * beta) / c0;
 
-  const badges: string[] = [];
+  const tau = curveDisplay.steadyStateInterval;
+  const isSteadyState = tau !== undefined && tau > 0;
+  const badges: string[] = isSteadyState
+    ? [`Steady-State (τ = ${formatDisplayNumber(tau)} ${tUnit})`]
+    : [];
   const steps: DerivationStep[] = [];
+  const ssIntermediates: DerivationIntermediateValue[] = isSteadyState
+    ? [
+        makeNumericIntermediate('Dosing Interval (τ)', tau, { symbolLatex: '\\tau', unit: tUnit }),
+        makeNumericIntermediate('Accumulation Factor (R_α)', steadyStateAccumulationFactor(alpha, tau), {
+          symbolLatex: 'R_\\alpha',
+        }),
+        makeNumericIntermediate('Accumulation Factor (R_β)', steadyStateAccumulationFactor(beta, tau), {
+          symbolLatex: 'R_\\beta',
+        }),
+        makeNumericIntermediate('Accumulation Factor (R_γ)', steadyStateAccumulationFactor(gamma, tau), {
+          symbolLatex: 'R_\\gamma',
+        }),
+      ]
+    : [];
 
   if (isInfusion) {
     const tInf = curveDisplay.infusionDuration;
     badges.push(`T_inf = ${formatDisplayNumber(tInf)} ${tUnit}`);
     steps.push({
       id: 'comp-model-equation',
-      title: '3-Compartment Zero-Order IV Infusion Tri-Exponential Equation',
-      symbolicLatex:
-        'C(t) = A\\,g(\\alpha, t, T_{\\text{inf}}) + B\\,g(\\beta, t, T_{\\text{inf}}) + C\\,g(\\gamma, t, T_{\\text{inf}}), \\quad g(r, t, T_{\\text{inf}}) = \\frac{1 - e^{-r\\min(t, T_{\\text{inf}})}}{r T_{\\text{inf}}}e^{-r\\max(0, t - T_{\\text{inf}})}',
-      substitutedLatex: `C(t) = ${formatLatexNumber(A)}\\,g(${formatLatexNumber(alpha)}, t, ${formatLatexNumber(tInf)}) + ${formatLatexNumber(B)}\\,g(${formatLatexNumber(beta)}, t, ${formatLatexNumber(tInf)}) + ${formatLatexNumber(C)}\\,g(${formatLatexNumber(gamma)}, t, ${formatLatexNumber(tInf)})`,
+      title: isSteadyState
+        ? '3-Compartment Steady-State Zero-Order IV Infusion Equation'
+        : '3-Compartment Zero-Order IV Infusion Tri-Exponential Equation',
+      symbolicLatex: isSteadyState
+        ? 'C_{ss}(t) = A\\,g_{ss}(\\alpha, t, T_{\\text{inf}}, \\tau) + B\\,g_{ss}(\\beta, t, T_{\\text{inf}}, \\tau) + C\\,g_{ss}(\\gamma, t, T_{\\text{inf}}, \\tau), \\quad R(\\lambda_i, \\tau) = \\frac{1}{1 - e^{-\\lambda_i \\tau}}'
+        : 'C(t) = A\\,g(\\alpha, t, T_{\\text{inf}}) + B\\,g(\\beta, t, T_{\\text{inf}}) + C\\,g(\\gamma, t, T_{\\text{inf}}), \\quad g(r, t, T_{\\text{inf}}) = \\frac{1 - e^{-r\\min(t, T_{\\text{inf}})}}{r T_{\\text{inf}}}e^{-r\\max(0, t - T_{\\text{inf}})}',
+      substitutedLatex: isSteadyState
+        ? `C_{ss}(t) = ${formatLatexNumber(A)}\\,g_{ss}(${formatLatexNumber(alpha)}, t, ${formatLatexNumber(tInf)}, ${formatLatexNumber(tau)}) + ${formatLatexNumber(B)}\\,g_{ss}(${formatLatexNumber(beta)}, t, ${formatLatexNumber(tInf)}, ${formatLatexNumber(tau)}) + ${formatLatexNumber(C)}\\,g_{ss}(${formatLatexNumber(gamma)}, t, ${formatLatexNumber(tInf)}, ${formatLatexNumber(tau)})`
+        : `C(t) = ${formatLatexNumber(A)}\\,g(${formatLatexNumber(alpha)}, t, ${formatLatexNumber(tInf)}) + ${formatLatexNumber(B)}\\,g(${formatLatexNumber(beta)}, t, ${formatLatexNumber(tInf)}) + ${formatLatexNumber(C)}\\,g(${formatLatexNumber(gamma)}, t, ${formatLatexNumber(tInf)})`,
       resultValue: c0,
       resultFormatted: formatDisplayNumber(c0),
       resultUnit: cUnit,
@@ -109,6 +133,7 @@ export function buildIvThreeCompCompartmentalSteps(args: {
         makeNumericIntermediate('C (bolus-equiv.)', C, { symbolLatex: 'C', unit: cUnit }),
         makeNumericIntermediate('γ', gamma, { symbolLatex: '\\gamma', unit: rUnit }),
         makeNumericIntermediate('T_inf', tInf, { symbolLatex: 'T_{\\text{inf}}', unit: tUnit }),
+        ...ssIntermediates,
       ],
       notes: [
         tInfAutoEstimated
@@ -119,10 +144,15 @@ export function buildIvThreeCompCompartmentalSteps(args: {
   } else {
     steps.push({
       id: 'comp-model-equation',
-      title: '3-Compartment IV Bolus Tri-Exponential Equation',
-      symbolicLatex:
-        'C(t) = A\\,e^{-\\alpha t} + B\\,e^{-\\beta t} + C\\,e^{-\\gamma t} \\quad (\\alpha > \\beta > \\gamma)',
-      substitutedLatex: `C(t) = ${formatLatexNumber(A)}\\,e^{-${formatLatexNumber(alpha)}\\,t} + ${formatLatexNumber(B)}\\,e^{-${formatLatexNumber(beta)}\\,t} + ${formatLatexNumber(C)}\\,e^{-${formatLatexNumber(gamma)}\\,t}`,
+      title: isSteadyState
+        ? '3-Compartment Steady-State IV Bolus Tri-Exponential Equation'
+        : '3-Compartment IV Bolus Tri-Exponential Equation',
+      symbolicLatex: isSteadyState
+        ? 'C_{ss}(t) = \\frac{A}{1 - e^{-\\alpha\\tau}}\\,e^{-\\alpha t} + \\frac{B}{1 - e^{-\\beta\\tau}}\\,e^{-\\beta t} + \\frac{C}{1 - e^{-\\gamma\\tau}}\\,e^{-\\gamma t} \\quad (\\alpha > \\beta > \\gamma)'
+        : 'C(t) = A\\,e^{-\\alpha t} + B\\,e^{-\\beta t} + C\\,e^{-\\gamma t} \\quad (\\alpha > \\beta > \\gamma)',
+      substitutedLatex: isSteadyState
+        ? `C_{ss}(t) = \\frac{${formatLatexNumber(A)}}{1 - e^{-${formatLatexNumber(alpha)}\\cdot ${formatLatexNumber(tau)}}}\\,e^{-${formatLatexNumber(alpha)}\\,t} + \\frac{${formatLatexNumber(B)}}{1 - e^{-${formatLatexNumber(beta)}\\cdot ${formatLatexNumber(tau)}}}\\,e^{-${formatLatexNumber(beta)}\\,t} + \\frac{${formatLatexNumber(C)}}{1 - e^{-${formatLatexNumber(gamma)}\\cdot ${formatLatexNumber(tau)}}}\\,e^{-${formatLatexNumber(gamma)}\\,t}`
+        : `C(t) = ${formatLatexNumber(A)}\\,e^{-${formatLatexNumber(alpha)}\\,t} + ${formatLatexNumber(B)}\\,e^{-${formatLatexNumber(beta)}\\,t} + ${formatLatexNumber(C)}\\,e^{-${formatLatexNumber(gamma)}\\,t}`,
       resultValue: c0,
       resultFormatted: formatDisplayNumber(c0),
       resultUnit: cUnit,
@@ -133,6 +163,7 @@ export function buildIvThreeCompCompartmentalSteps(args: {
         makeNumericIntermediate('Intermediate Rate (β)', beta, { symbolLatex: '\\beta', unit: rUnit }),
         makeNumericIntermediate('Terminal Intercept (C)', C, { symbolLatex: 'C', unit: cUnit }),
         makeNumericIntermediate('Terminal Rate (γ)', gamma, { symbolLatex: '\\gamma', unit: rUnit }),
+        ...ssIntermediates,
       ],
       notes: [
         'Fitted by Stage 1 double Feathering (γ → β → α) + deterministic micro-parameter fallback seeds → Stage 2 weighted Levenberg–Marquardt with α > β > γ ordering.',

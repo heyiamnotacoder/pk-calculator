@@ -1,5 +1,6 @@
 import { type ModelWarning } from './compartmentalTypes';
 import { formatDisplayNumber } from './numericFormat';
+import { wrapSteadyStateLagTime } from './steadyStateMath';
 import { type QuantifiablePoint, type TerminalPhaseResult } from './terminalPhase';
 import { type DerivedDisplayUnits } from './types';
 
@@ -85,6 +86,89 @@ export function shiftTerminalPhaseByLag(
 }
 
 /**
+ * Wrap steady-state observations by (t - t_lag) mod tau and sort by wrapped time,
+ * transforming a lagged steady-state profile into an exact unlagged steady-state profile on [0, tau].
+ */
+export function wrapPointsBySteadyStateLag(
+  activePoints: readonly QuantifiablePoint[],
+  tLagBase: number,
+  tauBase: number,
+): readonly QuantifiablePoint[] {
+  if (!(tLagBase > 0) || !(tauBase > 0)) {
+    return activePoints;
+  }
+  return [...activePoints]
+    .map((pt) => ({
+      ...pt,
+      timeHours: wrapSteadyStateLagTime(pt.timeHours, tauBase, tLagBase),
+    }))
+    .sort((a, b) => a.timeHours - b.timeHours);
+}
+
+/**
+ * Deterministic starting seeds for steady-state Absorption Lag Time in (0, tMax):
+ * detects any pre-peak carryover nadir (where concentration declines during [0, t_lag] before rising)
+ * and combines it with deterministic fractions of Tmax.
+ */
+export function buildSteadyStateLagTimeSeeds(args: {
+  readonly activePoints: readonly QuantifiablePoint[];
+  readonly tMaxBase: number;
+  readonly tauBase: number;
+  readonly hintTLagBase?: number | null;
+  readonly maxSeeds?: number;
+}): readonly number[] {
+  const { activePoints, tMaxBase, tauBase, hintTLagBase = null, maxSeeds = 5 } = args;
+  const boundRef = Math.min(tMaxBase, tauBase);
+  const upper = getLagTimeUpperBound(boundRef);
+  if (!(upper > 0)) {
+    return [];
+  }
+
+  const minSeed = Math.max(1e-4 * boundRef, 1e-6);
+  const maxSeed = upper * 0.985;
+  const raw: number[] = [];
+
+  const pushClamped = (val: number | null | undefined) => {
+    if (val === null || val === undefined || !Number.isFinite(val)) {
+      return;
+    }
+    const clamped = Math.min(maxSeed, Math.max(minSeed, val));
+    if (raw.every((existing) => Math.abs(existing - clamped) > 1e-3 * boundRef)) {
+      raw.push(clamped);
+    }
+  };
+
+  if (hintTLagBase !== null && hintTLagBase > minSeed && hintTLagBase < upper) {
+    pushClamped(hintTLagBase);
+  }
+
+  // Locate pre-peak nadir (minimum concentration before Tmax) where carryover ends and absorption starts
+  const prePeak = activePoints.filter((pt) => pt.timeHours < boundRef - 1e-9);
+  if (prePeak.length >= 2) {
+    let nadirIdx = 0;
+    for (let i = 1; i < prePeak.length; i += 1) {
+      if (prePeak[i]!.concentrationBase < prePeak[nadirIdx]!.concentrationBase) {
+        nadirIdx = i;
+      }
+    }
+    const tNadir = prePeak[nadirIdx]!.timeHours;
+    const tNext = prePeak[nadirIdx + 1]?.timeHours ?? boundRef;
+    if (tNadir > 0) {
+      pushClamped(tNadir);
+      pushClamped(0.5 * (tNadir + tNext));
+      pushClamped(tNadir * 0.75);
+    }
+  }
+
+  pushClamped(0.35 * boundRef);
+  pushClamped(0.6 * boundRef);
+  pushClamped(0.15 * boundRef);
+  pushClamped(0.8 * boundRef);
+
+  return raw.slice(0, maxSeeds);
+}
+
+/**
  * Build deterministic starting seeds for t_lag strictly inside (0, t_first,quant).
  * Prioritizes optional hint (e.g., 1-Comp +t_lag fit) and post-dose BLQ window when available.
  */
@@ -140,33 +224,34 @@ export function buildLagTimeSeeds(args: {
 /** Check ADR-0007 boundary-collapse / pinning guardrails for fitted t_lag in [0, t_first,quant). */
 export function detectLagTimeBoundaryWarning(
   tLagBase: number,
-  tFirstQuantBase: number,
+  tBoundRefBase: number,
   displayUnits: DerivedDisplayUnits,
+  boundLabel = 't_first,quant',
 ): ModelWarning | null {
-  if (!(tFirstQuantBase > 0)) {
+  if (!(tBoundRefBase > 0)) {
     return {
       code: 'LAG_TIME_BOUNDARY',
       severity: 'warning',
       message:
-        'Absorption lag time is unidentifiable because the first quantifiable Observation occurs at t = 0.',
+        'Absorption lag time is unidentifiable because no positive-time pre-peak onset window exists.',
     };
   }
   const tUnit = displayUnits.time.label;
   const tLagDisp = formatDisplayNumber(displayUnits.time.fromBase(tLagBase));
-  const tFirstDisp = formatDisplayNumber(displayUnits.time.fromBase(tFirstQuantBase));
+  const tRefDisp = formatDisplayNumber(displayUnits.time.fromBase(tBoundRefBase));
 
-  if (tLagBase <= tFirstQuantBase * LAG_TIME_ZERO_COLLAPSE_FRACTION) {
+  if (tLagBase <= tBoundRefBase * LAG_TIME_ZERO_COLLAPSE_FRACTION) {
     return {
       code: 'LAG_TIME_BOUNDARY',
       severity: 'warning',
       message: `Estimated t_lag (${tLagDisp} ${tUnit}) collapsed to the lower boundary (0 ${tUnit}); Absorption Lag Time is not identifiable and reduces to the baseline t_lag = 0 model.`,
     };
   }
-  if (tLagBase >= tFirstQuantBase * LAG_TIME_UPPER_PIN_FRACTION) {
+  if (tLagBase >= tBoundRefBase * LAG_TIME_UPPER_PIN_FRACTION) {
     return {
       code: 'LAG_TIME_BOUNDARY',
       severity: 'warning',
-      message: `Estimated t_lag (${tLagDisp} ${tUnit}) hit the upper bound t_first,quant = ${tFirstDisp} ${tUnit}; earlier pre-peak sampling is required to resolve onset delay.`,
+      message: `Estimated t_lag (${tLagDisp} ${tUnit}) hit the upper bound ${boundLabel} = ${tRefDisp} ${tUnit}; earlier pre-peak sampling is required to resolve onset delay.`,
     };
   }
   return null;

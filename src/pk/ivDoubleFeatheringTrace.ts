@@ -8,6 +8,7 @@ import {
 } from './derivationTraceTypes';
 import { type FeatheringLineDisplay, type PeeledResidualPoint } from './feathering';
 import { formatDisplayNumber } from './numericFormat';
+import { buildSteadyStateFeatheringBackScaleStep } from './steadyStateFeatheringTrace';
 import { type DerivedDisplayUnits } from './types';
 
 export interface BuildIvDoubleFeatheringTraceInput {
@@ -16,6 +17,7 @@ export interface BuildIvDoubleFeatheringTraceInput {
   readonly intermediateLineDisplay: FeatheringLineDisplay;
   readonly distributionLineDisplay: FeatheringLineDisplay;
   readonly peeledPoints: readonly PeeledResidualPoint[];
+  readonly steadyStateIntervalHours?: number | null;
   readonly displayUnits: DerivedDisplayUnits;
 }
 
@@ -160,6 +162,21 @@ export function buildIvDoubleFeatheringTrace(
     },
   ];
 
+  const badges: string[] = ['Double Peeled (γ → β → α)'];
+  if (input.steadyStateIntervalHours !== undefined && input.steadyStateIntervalHours !== null && input.steadyStateIntervalHours > 0) {
+    const backScale = buildSteadyStateFeatheringBackScaleStep({
+      steadyStateIntervalHours: input.steadyStateIntervalHours,
+      phases: [
+        { label: 'Terminal (γ)', interceptSymbol: 'C', rateSymbol: '\\gamma', line: term },
+        { label: 'Intermediate (β)', interceptSymbol: 'B', rateSymbol: '\\beta', line: inter },
+        { label: 'Rapid (α)', interceptSymbol: 'A', rateSymbol: '\\alpha', line: rapid },
+      ],
+      displayUnits,
+    });
+    badges.push(backScale.badge);
+    steps.push(backScale.step);
+  }
+
   return {
     sections: [
       {
@@ -167,7 +184,7 @@ export function buildIvDoubleFeatheringTrace(
         stage: 'feathering',
         title: 'Stage 1 Double Feathering — Tri-Exponential Peeling (γ → β → α)',
         subtitle: `Double peeling (${interPoints.length} intermediate β, ${rapidPoints.length} rapid α residuals)`,
-        badges: ['Double Peeled (γ → β → α)'],
+        badges,
         steps,
       },
     ],

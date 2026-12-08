@@ -25,34 +25,66 @@ import {
   computeRunsTest,
 } from './modelDiagnostics';
 import { computeParameterCovariance, toParameterMap } from './parameterUncertainty';
+import {
+  backScaleSteadyStateIntercept,
+  steadyStateExpBasis,
+  steadyStateExpBasisDerivative,
+} from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
 import { type DerivedDisplayUnits, type WeightingScheme } from './types';
 
 function buildTwoCompInitialSeeds(
   feathering: FeatheringResult,
   oneCompBase: ModelMacroParameters | null,
+  tau: number | null,
 ): readonly (readonly [number, number, number, number])[] {
   if (
     feathering.status === 'valid-2comp' &&
     feathering.distributionLineBase &&
     feathering.terminalLineBase
   ) {
+    const aDist =
+      tau !== null
+        ? backScaleSteadyStateIntercept(
+            feathering.distributionLineBase.intercept,
+            feathering.distributionLineBase.rate,
+            tau,
+          )
+        : feathering.distributionLineBase.intercept;
+    const bTerm =
+      tau !== null
+        ? backScaleSteadyStateIntercept(
+            feathering.terminalLineBase.intercept,
+            feathering.terminalLineBase.rate,
+            tau,
+          )
+        : feathering.terminalLineBase.intercept;
     return [
       [
-        feathering.distributionLineBase.intercept,
+        aDist,
         feathering.distributionLineBase.rate,
-        feathering.terminalLineBase.intercept,
+        bTerm,
         feathering.terminalLineBase.rate,
       ],
     ];
   }
 
-  const baseA = oneCompBase?.A ?? feathering.oneCompInitialBase?.A ?? 10;
+  const rawA =
+    oneCompBase?.A ??
+    (feathering.oneCompInitialBase
+      ? tau !== null
+        ? backScaleSteadyStateIntercept(
+            feathering.oneCompInitialBase.A,
+            feathering.oneCompInitialBase.alpha,
+            tau,
+          )
+        : feathering.oneCompInitialBase.A
+      : 10);
   const baseK = oneCompBase?.alpha ?? feathering.oneCompInitialBase?.alpha ?? 0.1;
 
   return [
-    [0.65 * baseA, 4.0 * baseK, 0.35 * baseA, 0.65 * baseK],
-    [0.8 * baseA, 10.0 * baseK, 0.2 * baseA, 0.45 * baseK],
+    [0.65 * rawA, 4.0 * baseK, 0.35 * rawA, 0.65 * baseK],
+    [0.8 * rawA, 10.0 * baseK, 0.2 * rawA, 0.45 * baseK],
   ];
 }
 
@@ -60,6 +92,7 @@ function runTwoCompLm(
   seed: readonly [number, number, number, number],
   activePoints: readonly QuantifiablePoint[],
   sqrtWeights: readonly number[],
+  tau: number | null,
 ): LevenbergMarquardtResult {
   return solveLevenbergMarquardt({
     initialParams: seed.map((v) => Math.log(Math.max(v, 1e-10))),
@@ -71,7 +104,11 @@ function runTwoCompLm(
       const B = Math.exp(lnB!);
       const beta = Math.exp(lnBeta!);
       return activePoints.map((pt, i) => {
-        const pred = A * Math.exp(-alpha * pt.timeHours) + B * Math.exp(-beta * pt.timeHours);
+        const pred =
+          tau !== null
+            ? A * steadyStateExpBasis(alpha, pt.timeHours, tau, true) +
+              B * steadyStateExpBasis(beta, pt.timeHours, tau, true)
+            : A * Math.exp(-alpha * pt.timeHours) + B * Math.exp(-beta * pt.timeHours);
         return sqrtWeights[i]! * (pt.concentrationBase - pred);
       });
     },
@@ -81,9 +118,16 @@ function runTwoCompLm(
       const B = Math.exp(lnB!);
       const beta = Math.exp(lnBeta!);
       return activePoints.map((pt, i) => {
+        const sw = sqrtWeights[i]!;
+        if (tau !== null) {
+          const bA = steadyStateExpBasis(alpha, pt.timeHours, tau, true);
+          const dbA = steadyStateExpBasisDerivative(alpha, pt.timeHours, tau, true);
+          const bB = steadyStateExpBasis(beta, pt.timeHours, tau, true);
+          const dbB = steadyStateExpBasisDerivative(beta, pt.timeHours, tau, true);
+          return [-sw * A * bA, -sw * A * alpha * dbA, -sw * B * bB, -sw * B * beta * dbB];
+        }
         const termA = A * Math.exp(-alpha * pt.timeHours);
         const termB = B * Math.exp(-beta * pt.timeHours);
-        const sw = sqrtWeights[i]!;
         return [
           -sw * termA,
           sw * termA * alpha * pt.timeHours,
@@ -101,12 +145,24 @@ export function fitIvBolusTwoCompartment(args: {
   readonly weightingScheme: WeightingScheme;
   readonly feathering: FeatheringResult;
   readonly oneCompBase: ModelMacroParameters | null;
+  readonly steadyStateIntervalHours?: number | null;
   readonly displayUnits: DerivedDisplayUnits;
 }): ModelCandidateResult {
-  const { activePoints, effectiveDoseMg, weightingScheme, feathering, oneCompBase, displayUnits } =
-    args;
+  const {
+    activePoints,
+    effectiveDoseMg,
+    weightingScheme,
+    feathering,
+    oneCompBase,
+    steadyStateIntervalHours = null,
+    displayUnits,
+  } = args;
   const label = '2-Compartment Linear (IV Bolus)';
   const shortLabel = '2-Comp IV Bolus';
+  const tau =
+    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
+      ? steadyStateIntervalHours
+      : null;
 
   if (activePoints.length < MIN_TWO_COMP_OBSERVATIONS) {
     return buildSkippedCandidate({
@@ -122,9 +178,9 @@ export function fitIvBolusTwoCompartment(args: {
   const sqrtWeights = activePoints.map((pt) =>
     Math.sqrt(computeObservationWeight(pt.concentrationBase, weightingScheme)),
   );
-  const seeds = buildTwoCompInitialSeeds(feathering, oneCompBase);
+  const seeds = buildTwoCompInitialSeeds(feathering, oneCompBase, tau);
   const bestLm = runMultiSeedLevenbergMarquardt(seeds, (seed) =>
-    runTwoCompLm(seed, activePoints, sqrtWeights),
+    runTwoCompLm(seed, activePoints, sqrtWeights, tau),
   );
 
   let A = Math.exp(bestLm.params[0]!);
@@ -137,13 +193,21 @@ export function fitIvBolusTwoCompartment(args: {
     [alpha, beta] = [beta, alpha];
   }
 
-  const curveBase: ModelCurveParameters = { kind: 'iv-bolus', A, alpha, B, beta };
+  const curveBase: ModelCurveParameters = {
+    kind: 'iv-bolus',
+    A,
+    alpha,
+    B,
+    beta,
+    ...(tau !== null ? { steadyStateInterval: tau } : {}),
+  };
   const curveDisplay: ModelCurveParameters = {
     kind: 'iv-bolus',
     A: displayUnits.concentration.fromBase(A),
     alpha: displayUnits.rateConstant.fromBase(alpha),
     B: displayUnits.concentration.fromBase(B),
     beta: displayUnits.rateConstant.fromBase(beta),
+    ...(tau !== null ? { steadyStateInterval: displayUnits.time.fromBase(tau) } : {}),
   };
 
   const predictionsBase = activePoints.map((pt) => evaluateCurveParameters(curveBase, pt.timeHours));
@@ -152,9 +216,17 @@ export function fitIvBolusTwoCompartment(args: {
   const metrics = computeFitMetrics(residuals, 4, bestLm.iterations, bestLm.converged);
 
   const weightedNaturalJacobian = activePoints.map((pt, i) => {
+    const sw = sqrtWeights[i]!;
+    if (tau !== null) {
+      return [
+        sw * steadyStateExpBasis(alpha, pt.timeHours, tau, true),
+        sw * A * steadyStateExpBasisDerivative(alpha, pt.timeHours, tau, true),
+        sw * steadyStateExpBasis(beta, pt.timeHours, tau, true),
+        sw * B * steadyStateExpBasisDerivative(beta, pt.timeHours, tau, true),
+      ];
+    }
     const expA = Math.exp(-alpha * pt.timeHours);
     const expB = Math.exp(-beta * pt.timeHours);
-    const sw = sqrtWeights[i]!;
     return [
       sw * expA,
       -sw * A * pt.timeHours * expA,
