@@ -12,7 +12,9 @@
 
 1. Branch off `main` (`feat/...`, `fix/...`, `chore/...`).
 2. Open a Pull Request into `main`.
-3. CI (`Typecheck, Lint, Test & Build`, pinned to `ubuntu-24.04` with a version-keyed cache for the Playwright Chromium headless shell) and Vercel Preview run automatically.
+3. CI (`Typecheck, Lint, Test & Build`, pinned to `ubuntu-24.04`) and Vercel Preview run automatically:
+   - Docs-only PRs into `main` (Markdown, `LICENSE`, `CITATION.cff`, and `.github/` templates) take the fast path and pass without running build, Vitest, or Playwright.
+   - Code PRs (and all `production` pushes/PRs) run **Typecheck & Lint**, **4-way sharded Vitest** (`node` + `ui` projects), and **Build & Browser Smoke Tests** (with version-keyed Playwright Chromium headless shell caching) in parallel before the required `Typecheck, Lint, Test & Build` gate aggregates results.
 4. Review, fix, and squash-merge into `main`.
 5. Merging to `main` updates the staging Preview deployment without affecting live production.
 
