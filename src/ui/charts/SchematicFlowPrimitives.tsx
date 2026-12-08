@@ -76,27 +76,27 @@ export function AbsorptionArrow({
   );
 }
 
-export function BidirectionalExchangeArrows({
-  leftX,
-  rightX,
-  topY = 70,
-  bottomY = 98,
-  topRate,
-  bottomRate,
-  clearance,
-  reverse = false,
-  markerId,
-}: {
-  readonly leftX: number;
-  readonly rightX: number;
-  readonly topY?: number;
-  readonly bottomY?: number;
+export interface ExchangeArrowLabels {
   readonly topRate: SchematicParamAnnotation;
   readonly bottomRate: SchematicParamAnnotation;
   readonly clearance: SchematicParamAnnotation;
+}
+
+export function BidirectionalExchangeArrows({
+  xRange,
+  yRange = [70, 98],
+  exchange,
+  reverse = false,
+  markerId,
+}: {
+  readonly xRange: readonly [number, number];
+  readonly yRange?: readonly [number, number];
+  readonly exchange: ExchangeArrowLabels;
   readonly reverse?: boolean;
   readonly markerId: string;
 }) {
+  const [leftX, rightX] = xRange;
+  const [topY, bottomY] = yRange;
   const midX = (leftX + rightX) / 2;
   const topStart = reverse ? rightX : leftX;
   const topEnd = reverse ? leftX + 8 : rightX - 8;
@@ -117,9 +117,9 @@ export function BidirectionalExchangeArrows({
         x={midX}
         y={topY - 14}
         textAnchor="middle"
-        className={schematicValueClass(topRate, 'pk-schematic-rate-value')}
+        className={schematicValueClass(exchange.topRate, 'pk-schematic-rate-value')}
       >
-        {topRate.text}
+        {exchange.topRate.text}
       </text>
 
       <line
@@ -134,17 +134,17 @@ export function BidirectionalExchangeArrows({
         x={midX}
         y={bottomY + 18}
         textAnchor="middle"
-        className={schematicValueClass(bottomRate, 'pk-schematic-rate-value')}
+        className={schematicValueClass(exchange.bottomRate, 'pk-schematic-rate-value')}
       >
-        {bottomRate.text}
+        {exchange.bottomRate.text}
       </text>
       <text
         x={midX}
         y={bottomY + 36}
         textAnchor="middle"
-        className={schematicValueClass(clearance, 'pk-schematic-mono-muted')}
+        className={schematicValueClass(exchange.clearance, 'pk-schematic-mono-muted')}
       >
-        {clearance.text}
+        {exchange.clearance.text}
       </text>
     </g>
   );
@@ -163,11 +163,12 @@ export function PeripheralExchangeArrows({
 }) {
   return (
     <BidirectionalExchangeArrows
-      leftX={leftX}
-      rightX={rightX}
-      topRate={peripheral.k12}
-      bottomRate={peripheral.k21}
-      clearance={peripheral.clearance}
+      xRange={[leftX, rightX]}
+      exchange={{
+        topRate: peripheral.k12,
+        bottomRate: peripheral.k21,
+        clearance: peripheral.clearance,
+      }}
       markerId={markerId}
     />
   );

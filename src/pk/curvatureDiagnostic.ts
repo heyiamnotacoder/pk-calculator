@@ -225,7 +225,7 @@ export function analyzeSemiLogCurvature(args: {
     classification === 'convex'
       ? `Convex semi-log decay detected (c₂ = ${c2.toFixed(3)}, ΔR² = +${(deltaR2 * 100).toFixed(2)}%): elimination slope steepens as concentration falls${slopeNote}, characteristic of saturable Non-Linear Elimination (Michaelis–Menten).`
       : classification === 'concave'
-        ? `Concave semi-log decay detected (c₂ = +${c2.toFixed(3)}, ΔR² = +${(deltaR2 * 100).toFixed(2)}%): rapid early decline flattens into a slower terminal phase${slopeNote}, characteristic of 2-Compartment distribution kinetics.`
+        ? `Concave semi-log decay detected (c₂ = +${c2.toFixed(3)}, ΔR² = +${(deltaR2 * 100).toFixed(2)}%): rapid early decline flattens into a slower terminal phase${slopeNote}, characteristic of Multi-Compartment distribution kinetics.`
         : `Post-peak semi-log decay is consistent with straight-line monoexponential elimination (c₂ = ${c2.toFixed(3)}, linear R² = ${linearR2.toFixed(4)})${slopeNote}.`;
 
   return {

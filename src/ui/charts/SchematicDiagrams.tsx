@@ -9,7 +9,7 @@ import {
   CompartmentBox,
   HorizontalElimination,
   IvInputArrow,
-  TwoCompSummaryFooter,
+  MultiCompSummaryFooter,
   type SchematicMarkerIds,
 } from './SchematicPrimitives';
 import { type ModelSchematicSpec } from './modelSchematic';
@@ -167,7 +167,7 @@ export function TwoCompIvDiagram({
         markerId={markers.elim}
       />
 
-      <TwoCompSummaryFooter summary={spec.systemSummary} />
+      <MultiCompSummaryFooter summary={spec.systemSummary} />
     </>
   );
 }
@@ -244,7 +244,7 @@ export function TwoCompExtravascularDiagram({
         markerId={markers.elim}
       />
 
-      <TwoCompSummaryFooter summary={spec.systemSummary} />
+      <MultiCompSummaryFooter summary={spec.systemSummary} />
     </>
   );
 }
@@ -293,13 +293,13 @@ export function ThreeCompIvDiagram({
       />
 
       <BidirectionalExchangeArrows
-        leftX={186}
-        rightX={292}
-        topY={108}
-        bottomY={136}
-        topRate={shallow.k12}
-        bottomRate={shallow.k21}
-        clearance={shallow.clearance}
+        xRange={[186, 292]}
+        yRange={[108, 136]}
+        exchange={{
+          topRate: shallow.k12,
+          bottomRate: shallow.k21,
+          clearance: shallow.clearance,
+        }}
         reverse
         markerId={markers.exchange}
       />
@@ -318,13 +318,13 @@ export function ThreeCompIvDiagram({
       />
 
       <BidirectionalExchangeArrows
-        leftX={468}
-        rightX={574}
-        topY={108}
-        bottomY={136}
-        topRate={deep.k13}
-        bottomRate={deep.k31}
-        clearance={deep.clearance}
+        xRange={[468, 574]}
+        yRange={[108, 136]}
+        exchange={{
+          topRate: deep.k13,
+          bottomRate: deep.k31,
+          clearance: deep.clearance,
+        }}
         markerId={markers.exchange}
       />
 
@@ -348,7 +348,7 @@ export function ThreeCompIvDiagram({
         markerId={markers.elim}
       />
 
-      <TwoCompSummaryFooter summary={spec.systemSummary} y={284} />
+      <MultiCompSummaryFooter summary={spec.systemSummary} y={284} />
     </>
   );
 }

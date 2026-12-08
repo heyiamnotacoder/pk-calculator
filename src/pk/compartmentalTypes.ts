@@ -125,16 +125,6 @@ export function isThreeCompIvModelId(modelId: StructuralModelId | null | undefin
   return modelId === '3comp-iv-bolus' || modelId === '3comp-iv-infusion';
 }
 
-/** Pure selector returning whether a Structural Model ID represents a 2- or 3-Compartment Linear model. */
-export function isMultiCompLinearModelId(modelId: StructuralModelId | null | undefined): boolean {
-  return (
-    modelId === '2comp-iv-bolus' ||
-    modelId === '2comp-iv-infusion' ||
-    isTwoCompExtravascularModelId(modelId) ||
-    isThreeCompIvModelId(modelId)
-  );
-}
-
 /** Pure selector returning whether a Structural Model ID fits an Absorption Lag Time (t_lag). */
 export function isLagTimeModelId(modelId: StructuralModelId | null | undefined): boolean {
   return (

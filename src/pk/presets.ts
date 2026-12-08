@@ -96,7 +96,7 @@ export const TEXTBOOK_PRESETS: readonly TextbookPreset[] = [
     dose: 400,
     units: { time: 'h', concentration: 'mg/L', dose: 'mg' },
     referenceNote:
-      'Exact 3-compartment IV bolus: C(t) = 60·e^(-4.0t) + 16·e^(-0.5t) + 4·e^(-0.05t), Vc = 5.0 L, CL = 3.15 L/h, Vss = 33.0 L, Vd,γ = 63.0 L.',
+      'Exact 3-compartment IV bolus: C(t) = 60·e^(-4.0t) + 16·e^(-0.5t) + 4·e^(-0.05t), Vc = 5.0 L, CL = 3.15 L/h, Vss = 41.4 L, Vd,γ = 63.0 L.',
     observations: [
       { time: 0.05, value: 68.719 },
       { time: 0.1, value: 59.419 },

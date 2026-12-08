@@ -27,6 +27,7 @@ interface ResolvedPlotPalette {
   readonly linear: string;
   readonly semiLog: string;
   readonly fitted: string;
+  readonly featherInter: string;
   readonly featherDist: string;
   readonly terminal: string;
   readonly blq: string;
@@ -46,6 +47,7 @@ const LIGHT_PALETTE: ResolvedPlotPalette = {
   linear: '#6750a4',
   semiLog: '#4f46e5',
   fitted: '#0f766e',
+  featherInter: '#2563eb',
   featherDist: '#c26a0a',
   terminal: '#b3265e',
   blq: '#9a5b00',
@@ -65,6 +67,7 @@ const DARK_PALETTE: ResolvedPlotPalette = {
   linear: '#d0bcff',
   semiLog: '#a5b4fc',
   fitted: '#7ee2b8',
+  featherInter: '#93c5fd',
   featherDist: '#fcd34d',
   terminal: '#f48fb1',
   blq: '#fcd34d',
@@ -109,6 +112,7 @@ function resolvePlotPalette(svg: SVGSVGElement, theme: PlotExportTheme): Resolve
     linear: readTokenOrFallback(style, '--pk-plot-linear', base.linear),
     semiLog: readTokenOrFallback(style, '--pk-plot-semilog', base.semiLog),
     fitted: readTokenOrFallback(style, '--pk-plot-fitted', base.fitted),
+    featherInter: readTokenOrFallback(style, '--pk-plot-feather-inter', base.featherInter),
     featherDist: readTokenOrFallback(style, '--pk-plot-feather-dist', base.featherDist),
     terminal: readTokenOrFallback(style, '--pk-plot-terminal', base.terminal),
     blq: readTokenOrFallback(style, '--pk-plot-blq', base.blq),
@@ -136,6 +140,7 @@ function buildStandalonePlotCss(p: ResolvedPlotPalette): string {
     `.pk-plot-terminal-line { stroke: ${p.terminal}; stroke-width: 2.25; stroke-dasharray: 6 4; stroke-linecap: round; fill: none; }`,
     `.pk-plot-terminal-label { fill: ${p.terminal}; font-family: ${p.fontMono}; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: ${p.plotBg}; stroke-width: 3px; stroke-linejoin: round; }`,
     `.pk-plot-feathering-terminal { stroke: ${p.terminal}; stroke-width: 2; stroke-dasharray: 7 4; stroke-linecap: round; fill: none; }`,
+    `.pk-plot-feathering-intermediate { stroke: ${p.featherInter}; stroke-width: 2; stroke-dasharray: 6 3; stroke-linecap: round; fill: none; }`,
     `.pk-plot-feathering-distribution, .pk-plot-feathering-absorption { stroke: ${p.featherDist}; stroke-width: 2; stroke-dasharray: 4 3; stroke-linecap: round; fill: none; }`,
     `.pk-plot-peeled-point { fill: ${p.cardBg}; stroke: ${p.featherDist}; stroke-width: 1.75; }`,
     `.pk-plot-point-active { fill: ${p.linear}; stroke: ${p.cardBg}; stroke-width: 1.75; }`,

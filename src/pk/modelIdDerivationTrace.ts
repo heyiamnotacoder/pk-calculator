@@ -161,7 +161,7 @@ export function buildModelIdentificationDerivationTrace(
       curvature.classification === 'convex'
         ? 'Convex (Non-Linear MM Signal)'
         : curvature.classification === 'concave'
-          ? 'Concave (2-Comp Distribution Signal)'
+          ? 'Concave (Multi-Comp Distribution Signal)'
           : 'Linear (Monoexponential)';
 
     const curvIntermediates: DerivationIntermediateValue[] = [

@@ -68,7 +68,7 @@ function getCurvatureBadgeLabel(curvature: SemiLogCurvatureDiagnostic): string {
     case 'convex':
       return 'Convex (Non-Linear Elimination)';
     case 'concave':
-      return 'Concave (2-Compartment Signal)';
+      return 'Concave (Multi-Compartment Signal)';
     case 'linear':
       return 'Linear (Monoexponential)';
     case 'insufficient':

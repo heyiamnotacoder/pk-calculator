@@ -3,6 +3,7 @@ import {
   formatLatexNumber,
   formatLatexQuantity,
   makeNumericIntermediate,
+  type DerivationIntermediateValue,
   type DerivationStep,
 } from './derivationTraceTypes';
 import { formatDisplayNumber } from './numericFormat';
@@ -11,6 +12,23 @@ import {
   type ParameterEstimate,
 } from './parameterUncertainty';
 import { type DerivedDisplayUnits } from './types';
+
+function formatOptionalLatexQuantity(value: number | null, unit: string): string {
+  return value !== null && Number.isFinite(value)
+    ? formatLatexQuantity(value, unit)
+    : '\\text{N/A}';
+}
+
+function pushIfFinite(
+  list: DerivationIntermediateValue[],
+  label: string,
+  value: number | null,
+  options: { readonly symbolLatex?: string; readonly unit?: string },
+): void {
+  if (value !== null && Number.isFinite(value)) {
+    list.push(makeNumericIntermediate(label, value, options));
+  }
+}
 
 export function buildIvThreeCompCompartmentalSteps(args: {
   readonly modelId: '3comp-iv-bolus' | '3comp-iv-infusion';
@@ -47,22 +65,22 @@ export function buildIvThreeCompCompartmentalSteps(args: {
   const beta = p.beta.display!;
   const C = p.C.display!;
   const gamma = p.gamma.display!;
-  const k10 = p.k10.display!;
-  const k12 = p.k12.display!;
-  const k21 = p.k21.display!;
-  const k13 = p.k13.display!;
-  const k31 = p.k31.display!;
-  const vc = p.vc.display!;
-  const v2 = p.v2.display!;
-  const v3 = p.v3.display!;
-  const cl = p.cl.display!;
-  const q2 = p.q2.display!;
-  const q3 = p.q3.display!;
-  const vd = p.vd.display!;
-  const vss = p.vss.display!;
-  const tHalfAlpha = p.tHalfAlpha.display!;
-  const tHalfBeta = p.tHalfBeta.display!;
-  const tHalfGamma = p.tHalfGamma.display!;
+  const k10 = p.k10.display;
+  const k12 = p.k12.display;
+  const k21 = p.k21.display;
+  const k13 = p.k13.display;
+  const k31 = p.k31.display;
+  const vc = p.vc.display;
+  const v2 = p.v2.display;
+  const v3 = p.v3.display;
+  const cl = p.cl.display;
+  const q2 = p.q2.display;
+  const q3 = p.q3.display;
+  const vd = p.vd.display;
+  const vss = p.vss.display;
+  const tHalfAlpha = p.tHalfAlpha.display;
+  const tHalfBeta = p.tHalfBeta.display;
+  const tHalfGamma = p.tHalfGamma.display;
 
   const c0 = A + B + C;
   const a1 = (A * (beta + gamma) + B * (alpha + gamma) + C * (alpha + beta)) / c0;
@@ -122,49 +140,53 @@ export function buildIvThreeCompCompartmentalSteps(args: {
     });
   }
 
+  const microIntermediates: DerivationIntermediateValue[] = [];
+  pushIfFinite(microIntermediates, 'k₂₁ (shallow return)', k21, { symbolLatex: 'k_{21}', unit: rUnit });
+  pushIfFinite(microIntermediates, 'k₃₁ (deep return)', k31, { symbolLatex: 'k_{31}', unit: rUnit });
+  pushIfFinite(microIntermediates, 'k₁₀ (elimination)', k10, { symbolLatex: 'k_{10}', unit: rUnit });
+  pushIfFinite(microIntermediates, 'k₁₂ (central → shallow)', k12, { symbolLatex: 'k_{12}', unit: rUnit });
+  pushIfFinite(microIntermediates, 'k₁₃ (central → deep)', k13, { symbolLatex: 'k_{13}', unit: rUnit });
+
   steps.push({
     id: 'comp-micro-rates',
     title: 'Mammillary Macro-to-Micro Rate Constant Derivation (k₂₁, k₃₁, k₁₀, k₁₂, k₁₃)',
     symbolicLatex:
       'a_1 = \\frac{A(\\beta+\\gamma) + B(\\alpha+\\gamma) + C(\\alpha+\\beta)}{A+B+C}, \\quad a_0 = \\frac{A\\beta\\gamma + B\\alpha\\gamma + C\\alpha\\beta}{A+B+C}, \\quad k_{21}, k_{31} = \\frac{a_1 \\pm \\sqrt{a_1^2 - 4a_0}}{2}, \\quad k_{10} = \\frac{\\alpha\\beta\\gamma}{k_{21}k_{31}}, \\quad k_{12} = \\frac{(\\alpha - k_{21})(k_{21} - \\beta)(k_{21} - \\gamma)}{k_{21}(k_{21} - k_{31})}, \\quad k_{13} = \\frac{(\\alpha - k_{31})(\\beta - k_{31})(k_{31} - \\gamma)}{k_{31}(k_{21} - k_{31})}',
-    substitutedLatex: `a_1 = ${formatLatexQuantity(a1, rUnit)}, \\quad a_0 = ${formatLatexNumber(a0)}, \\quad k_{21} = ${formatLatexQuantity(k21, rUnit)}, \\quad k_{31} = ${formatLatexQuantity(k31, rUnit)}, \\quad k_{10} = ${formatLatexQuantity(k10, rUnit)}, \\quad k_{12} = ${formatLatexQuantity(k12, rUnit)}, \\quad k_{13} = ${formatLatexQuantity(k13, rUnit)}`,
+    substitutedLatex: `a_1 = ${formatOptionalLatexQuantity(a1, rUnit)}, \\quad a_0 = ${formatLatexNumber(a0)}, \\quad k_{21} = ${formatOptionalLatexQuantity(k21, rUnit)}, \\quad k_{31} = ${formatOptionalLatexQuantity(k31, rUnit)}, \\quad k_{10} = ${formatOptionalLatexQuantity(k10, rUnit)}, \\quad k_{12} = ${formatOptionalLatexQuantity(k12, rUnit)}, \\quad k_{13} = ${formatOptionalLatexQuantity(k13, rUnit)}`,
     resultValue: k10,
-    resultFormatted: formatDisplayNumber(k10),
-    resultUnit: rUnit,
-    intermediates: [
-      makeNumericIntermediate('k₂₁ (shallow return)', k21, { symbolLatex: 'k_{21}', unit: rUnit }),
-      makeNumericIntermediate('k₃₁ (deep return)', k31, { symbolLatex: 'k_{31}', unit: rUnit }),
-      makeNumericIntermediate('k₁₀ (elimination)', k10, { symbolLatex: 'k_{10}', unit: rUnit }),
-      makeNumericIntermediate('k₁₂ (central → shallow)', k12, { symbolLatex: 'k_{12}', unit: rUnit }),
-      makeNumericIntermediate('k₁₃ (central → deep)', k13, { symbolLatex: 'k_{13}', unit: rUnit }),
-    ],
+    resultFormatted: k10 !== null ? formatDisplayNumber(k10) : null,
+    resultUnit: k10 !== null ? rUnit : undefined,
+    intermediates: microIntermediates,
     notes: [
-      'Exact Laplace-domain algebraic inversion of the 3-compartment mammillary system with canonical peripheral ordering k₂₁ > k₃₁ (shallow vs. deep tissue).',
+      k10 !== null
+        ? 'Exact Laplace-domain algebraic inversion of the 3-compartment mammillary system with canonical peripheral ordering k₂₁ > k₃₁ (shallow vs. deep tissue).'
+        : 'Mammillary micro-rate inversion is degenerate because fitted exponential phases collapsed.',
     ],
   });
+
+  const physioIntermediates: DerivationIntermediateValue[] = [];
+  pushIfFinite(physioIntermediates, 'Vc', vc, { symbolLatex: 'V_c', unit: vUnit });
+  pushIfFinite(physioIntermediates, 'V₂', v2, { symbolLatex: 'V_2', unit: vUnit });
+  pushIfFinite(physioIntermediates, 'V₃', v3, { symbolLatex: 'V_3', unit: vUnit });
+  pushIfFinite(physioIntermediates, 'CL', cl, { symbolLatex: 'CL', unit: clUnit });
+  pushIfFinite(physioIntermediates, 'Q₂', q2, { symbolLatex: 'Q_2', unit: clUnit });
+  pushIfFinite(physioIntermediates, 'Q₃', q3, { symbolLatex: 'Q_3', unit: clUnit });
+  pushIfFinite(physioIntermediates, 'Vd,γ', vd, { symbolLatex: 'V_{d,\\gamma}', unit: vUnit });
+  pushIfFinite(physioIntermediates, 'Vss', vss, { symbolLatex: 'V_{ss}', unit: vUnit });
+  pushIfFinite(physioIntermediates, 't½,α', tHalfAlpha, { symbolLatex: 't_{1/2,\\alpha}', unit: hlUnit });
+  pushIfFinite(physioIntermediates, 't½,β', tHalfBeta, { symbolLatex: 't_{1/2,\\beta}', unit: hlUnit });
+  pushIfFinite(physioIntermediates, 't½,γ', tHalfGamma, { symbolLatex: 't_{1/2,\\gamma}', unit: hlUnit });
 
   steps.push({
     id: 'comp-physiological-params',
     title: 'Physiological Clearances, Volumes & Tri-Exponential Half-Lives',
     symbolicLatex:
       'V_c = \\frac{D}{A + B + C}, \\quad CL = \\frac{D}{A/\\alpha + B/\\beta + C/\\gamma}, \\quad Q_2 = V_c k_{12}, \\quad V_2 = V_c\\frac{k_{12}}{k_{21}}, \\quad Q_3 = V_c k_{13}, \\quad V_3 = V_c\\frac{k_{13}}{k_{31}}, \\quad V_{d,\\gamma} = \\frac{CL}{\\gamma}, \\quad V_{ss} = V_c + V_2 + V_3, \\quad t_{1/2,i} = \\frac{\\ln 2}{\\lambda_i}',
-    substitutedLatex: `V_c = \\frac{${numeratorLatex}}{${formatLatexNumber(c0)}${scaleTerm}} = ${formatLatexQuantity(vc, vUnit)}, \\quad CL = ${formatLatexQuantity(cl, clUnit)}, \\quad Q_2 = ${formatLatexQuantity(q2, clUnit)}, \\quad V_2 = ${formatLatexQuantity(v2, vUnit)}, \\quad Q_3 = ${formatLatexQuantity(q3, clUnit)}, \\quad V_3 = ${formatLatexQuantity(v3, vUnit)}, \\quad V_{d,\\gamma} = ${formatLatexQuantity(vd, vUnit)}, \\quad V_{ss} = ${formatLatexQuantity(vss, vUnit)}, \\quad t_{1/2,\\alpha} = ${formatLatexQuantity(tHalfAlpha, hlUnit)}, \\quad t_{1/2,\\beta} = ${formatLatexQuantity(tHalfBeta, hlUnit)}, \\quad t_{1/2,\\gamma} = ${formatLatexQuantity(tHalfGamma, hlUnit)}`,
+    substitutedLatex: `V_c = \\frac{${numeratorLatex}}{${formatLatexNumber(c0)}${scaleTerm}} = ${formatOptionalLatexQuantity(vc, vUnit)}, \\quad CL = ${formatOptionalLatexQuantity(cl, clUnit)}, \\quad Q_2 = ${formatOptionalLatexQuantity(q2, clUnit)}, \\quad V_2 = ${formatOptionalLatexQuantity(v2, vUnit)}, \\quad Q_3 = ${formatOptionalLatexQuantity(q3, clUnit)}, \\quad V_3 = ${formatOptionalLatexQuantity(v3, vUnit)}, \\quad V_{d,\\gamma} = ${formatOptionalLatexQuantity(vd, vUnit)}, \\quad V_{ss} = ${formatOptionalLatexQuantity(vss, vUnit)}, \\quad t_{1/2,\\alpha} = ${formatOptionalLatexQuantity(tHalfAlpha, hlUnit)}, \\quad t_{1/2,\\beta} = ${formatOptionalLatexQuantity(tHalfBeta, hlUnit)}, \\quad t_{1/2,\\gamma} = ${formatOptionalLatexQuantity(tHalfGamma, hlUnit)}`,
     resultValue: cl,
-    resultFormatted: formatDisplayNumber(cl),
-    resultUnit: clUnit,
-    intermediates: [
-      makeNumericIntermediate('Vc', vc, { symbolLatex: 'V_c', unit: vUnit }),
-      makeNumericIntermediate('V₂', v2, { symbolLatex: 'V_2', unit: vUnit }),
-      makeNumericIntermediate('V₃', v3, { symbolLatex: 'V_3', unit: vUnit }),
-      makeNumericIntermediate('CL', cl, { symbolLatex: 'CL', unit: clUnit }),
-      makeNumericIntermediate('Q₂', q2, { symbolLatex: 'Q_2', unit: clUnit }),
-      makeNumericIntermediate('Q₃', q3, { symbolLatex: 'Q_3', unit: clUnit }),
-      makeNumericIntermediate('Vd,γ', vd, { symbolLatex: 'V_{d,\\gamma}', unit: vUnit }),
-      makeNumericIntermediate('Vss', vss, { symbolLatex: 'V_{ss}', unit: vUnit }),
-      makeNumericIntermediate('t½,α', tHalfAlpha, { symbolLatex: 't_{1/2,\\alpha}', unit: hlUnit }),
-      makeNumericIntermediate('t½,β', tHalfBeta, { symbolLatex: 't_{1/2,\\beta}', unit: hlUnit }),
-      makeNumericIntermediate('t½,γ', tHalfGamma, { symbolLatex: 't_{1/2,\\gamma}', unit: hlUnit }),
-    ],
+    resultFormatted: cl !== null ? formatDisplayNumber(cl) : null,
+    resultUnit: cl !== null ? clUnit : undefined,
+    intermediates: physioIntermediates,
     notes: [
       'Total analytical area equals A/α + B/β + C/γ, giving model-based systemic clearance CL = D / (A/α + B/β + C/γ) and steady-state volume Vss = Vc + V₂ + V₃.',
     ],

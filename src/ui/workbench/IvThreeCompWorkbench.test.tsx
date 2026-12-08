@@ -87,9 +87,19 @@ describe('V2.3 3-Compartment Linear Structural Models (Seam 2 — Real PK Engine
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
 
     const paramsPanel = screen.getByTestId('compartmental-parameters-panel');
-    for (const key of ['C', 'gamma', 'k13', 'k31', 'q2', 'q3', 'v3', 'tHalfGamma']) {
+    const threeCompKeys = ['C', 'gamma', 'k13', 'k31', 'q2', 'q3', 'v3', 'tHalfGamma'] as const;
+    for (const key of threeCompKeys) {
       expect(within(paramsPanel).queryByTestId(`comp-param-${key}`)).not.toBeInTheDocument();
     }
     expect(within(paramsPanel).getByTestId('comp-param-q')).toHaveTextContent('Q');
+
+    // Switch active model to 1-Comp IV Bolus -> 3-Comp and 2-Comp peripheral rows are all hidden
+    const modelTable = screen.getByRole('table', { name: /model identification comparison/i });
+    const oneCompRow = within(modelTable).getByTestId('model-row-1comp-iv-bolus');
+    await user.click(within(oneCompRow).getByRole('button', { name: /^select$/i }));
+
+    for (const key of [...threeCompKeys, 'q', 'v2']) {
+      expect(within(paramsPanel).queryByTestId(`comp-param-${key}`)).not.toBeInTheDocument();
+    }
   });
 });

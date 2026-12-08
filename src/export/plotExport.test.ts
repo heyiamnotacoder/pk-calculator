@@ -48,6 +48,7 @@ describe('plotExport (Seam 1 — Standalone Vector SVG & High-DPI PNG)', () => {
     expect(result.markup).not.toContain('var(--');
     expect(result.markup).toContain('#6750a4');
     expect(result.markup).toContain('.pk-plot-terminal-label');
+    expect(result.markup).toContain('.pk-plot-feathering-intermediate');
     expect(result.markup).toContain('.pk-residual-point-label');
   });
 

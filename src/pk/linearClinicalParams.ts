@@ -141,7 +141,6 @@ export function extractLinkedLinearParameters(
     activeCandidate.modelId === '2comp-iv-infusion' ||
     isTwoCompExtravascularModelId(activeCandidate.modelId);
   const approximatedFromThreeComp = isThreeCompIvModelId(activeCandidate.modelId);
-  const approximatedFromMultiComp = approximatedFromTwoComp || approximatedFromThreeComp;
 
   const notes: LinearDosingWarning[] = [];
   if (apparentParameters) {
@@ -194,7 +193,6 @@ export function extractLinkedLinearParameters(
       kaBase,
       infusionDurationBase,
       approximatedFromTwoComp,
-      approximatedFromMultiComp,
       notes,
     },
     message: null,
@@ -368,7 +366,6 @@ export function resolveStandaloneLinearParameters(
       kaBase,
       infusionDurationBase,
       approximatedFromTwoComp: false,
-      approximatedFromMultiComp: false,
       notes: [],
     },
     errors: [],

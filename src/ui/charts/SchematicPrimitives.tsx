@@ -294,7 +294,7 @@ export function HorizontalElimination({
   );
 }
 
-export function TwoCompSummaryFooter({
+export function MultiCompSummaryFooter({
   summary,
   y = 246,
 }: {

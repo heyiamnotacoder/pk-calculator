@@ -41,25 +41,21 @@ export function buildIvDoubleFeatheringTrace(
   const interPoints = peeledPoints.filter((pt) => pt.phase === 'intermediate');
   const rapidPoints = peeledPoints.filter((pt) => pt.phase === 'distribution');
 
-  const interIntermediates: DerivationIntermediateValue[] = interPoints.map((pt) => {
-    const obsDisp = displayUnits.concentration.fromBase(pt.observedBase);
-    const termDisp = displayUnits.concentration.fromBase(pt.extrapolatedTerminalBase);
-    return makeNumericIntermediate(
-      `t = ${formatDisplayNumber(pt.timeDisplay)} ${tUnit}: ${formatDisplayNumber(obsDisp)} − ${formatDisplayNumber(termDisp)}`,
-      pt.residualDisplay,
-      { unit: cUnit },
-    );
-  });
+  const mapPeeledIntermediates = (
+    points: readonly PeeledResidualPoint[],
+  ): DerivationIntermediateValue[] =>
+    points.map((pt) => {
+      const obsDisp = displayUnits.concentration.fromBase(pt.observedBase);
+      const subDisp = displayUnits.concentration.fromBase(pt.extrapolatedTerminalBase);
+      return makeNumericIntermediate(
+        `t = ${formatDisplayNumber(pt.timeDisplay)} ${tUnit}: ${formatDisplayNumber(obsDisp)} − ${formatDisplayNumber(subDisp)}`,
+        pt.residualDisplay,
+        { unit: cUnit },
+      );
+    });
 
-  const rapidIntermediates: DerivationIntermediateValue[] = rapidPoints.map((pt) => {
-    const obsDisp = displayUnits.concentration.fromBase(pt.observedBase);
-    const subDisp = displayUnits.concentration.fromBase(pt.extrapolatedTerminalBase);
-    return makeNumericIntermediate(
-      `t = ${formatDisplayNumber(pt.timeDisplay)} ${tUnit}: ${formatDisplayNumber(obsDisp)} − ${formatDisplayNumber(subDisp)}`,
-      pt.residualDisplay,
-      { unit: cUnit },
-    );
-  });
+  const interIntermediates = mapPeeledIntermediates(interPoints);
+  const rapidIntermediates = mapPeeledIntermediates(rapidPoints);
 
   const sampleInter = interPoints[0] ?? null;
   const sampleRapid = rapidPoints[0] ?? null;
