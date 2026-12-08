@@ -7,6 +7,7 @@ import {
 } from './observation';
 import {
   DEFAULT_BLQ_POLICY,
+  DEFAULT_LAG_TIME_MODE,
   DEFAULT_TRAPEZOIDAL_RULE,
   DEFAULT_WEIGHTING_SCHEME,
   PROFILE_SCHEMA_VERSION,
@@ -15,6 +16,7 @@ import {
   type Covariates,
   type DosingEvent,
   type GateIssue,
+  type LagTimeMode,
   type NormalizedDosingEvent,
   type NormalizedObservation,
   type NormalizedProfile,
@@ -56,6 +58,7 @@ export function createBlankProfile(
     readonly blqPolicy: BlqPolicy;
     readonly trapezoidalRule: TrapezoidalRule;
     readonly weightingScheme: WeightingScheme;
+    readonly lagTimeMode: LagTimeMode;
     readonly dosingEvents: readonly DosingEvent[];
     readonly bodyWeightKg: number | null;
     readonly molecularWeightGPerMol: number | null;
@@ -72,6 +75,7 @@ export function createBlankProfile(
     blqPolicy: overrides?.blqPolicy ?? DEFAULT_BLQ_POLICY,
     trapezoidalRule: overrides?.trapezoidalRule ?? DEFAULT_TRAPEZOIDAL_RULE,
     weightingScheme: overrides?.weightingScheme ?? DEFAULT_WEIGHTING_SCHEME,
+    lagTimeMode: overrides?.lagTimeMode ?? DEFAULT_LAG_TIME_MODE,
     dosingEvents: overrides?.dosingEvents ?? [{ id: 'dose-1', time: 0, amount: null }],
     bodyWeightKg: overrides?.bodyWeightKg ?? null,
     ...(overrides?.molecularWeightGPerMol !== undefined

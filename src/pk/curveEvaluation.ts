@@ -28,6 +28,7 @@ export type ModelCurveParameters =
       readonly doseOverVd: number;
       readonly ka: number;
       readonly ke: number;
+      readonly tLag?: number;
     }
   | {
       readonly kind: 'extravascular-2comp';
@@ -36,6 +37,7 @@ export type ModelCurveParameters =
       readonly k12: number;
       readonly k21: number;
       readonly ka: number;
+      readonly tLag?: number;
     }
   | {
       readonly kind: 'mm-iv-bolus';
@@ -56,6 +58,7 @@ export type ModelCurveParameters =
       readonly vm: number;
       readonly km: number;
       readonly ka: number;
+      readonly tLag?: number;
     };
 
 /**
@@ -116,6 +119,25 @@ export function evaluateBatemanFactor(ka: number, ke: number, time: number): num
     return (ka / delta) * Math.exp(-ke * time) * -Math.expm1(-deltaT);
   }
   return (ka / -delta) * Math.exp(-ka * time) * -Math.expm1(deltaT);
+}
+
+/**
+ * Exact time derivative d/dt of evaluateBatemanFactor(ka, ke, time) for t > 0 (0 for t <= 0).
+ * Used for analytical lag-time sensitivity dC/d(t_lag) = -dC/dt.
+ */
+export function evaluateBatemanTimeDerivative(ka: number, ke: number, time: number): number {
+  if (time <= 0) {
+    return 0;
+  }
+  const delta = ka - ke;
+  const deltaT = delta * time;
+  if (Math.abs(deltaT) < 1e-6) {
+    const expKe = Math.exp(-ke * time);
+    const g = 1 - 0.5 * deltaT + (deltaT * deltaT) / 6 - (deltaT * deltaT * deltaT) / 24;
+    const gPrime = -0.5 + deltaT / 3 - (deltaT * deltaT) / 8;
+    return ka * expKe * ((1 - ke * time) * g + deltaT * gPrime);
+  }
+  return (ka / delta) * (ka * Math.exp(-ka * time) - ke * Math.exp(-ke * time));
 }
 
 export interface TwoCompExtravascularMicroParams {
@@ -191,25 +213,50 @@ export function evaluateTwoCompExtravascularUnit(
   return c1 * evaluateBatemanFactor(ka, alpha, time) + c2 * evaluateBatemanFactor(ka, beta, time);
 }
 
+/** Exact time derivative d/dt of evaluateTwoCompExtravascularUnit for t > 0 (0 for t <= 0). */
+export function evaluateTwoCompExtravascularTimeDerivative(
+  k10: number,
+  k12: number,
+  k21: number,
+  ka: number,
+  time: number,
+): number {
+  if (time <= 0) {
+    return 0;
+  }
+  const { alpha, beta, c1, c2 } = deriveTwoCompExtravascularMacro({
+    doseOverVc: 1,
+    k10,
+    k12,
+    k21,
+    ka,
+  });
+  return (
+    c1 * evaluateBatemanTimeDerivative(ka, alpha, time) +
+    c2 * evaluateBatemanTimeDerivative(ka, beta, time)
+  );
+}
+
 function estimateTwoCompExtravascularPeak(
   curve: Extract<ModelCurveParameters, { readonly kind: 'extravascular-2comp' }>,
 ): number | null {
-  const { alpha, beta } = deriveTwoCompExtravascularMacro(curve);
-  const slowRate = Math.min(curve.ka, beta);
-  const fastRate = Math.max(curve.ka, alpha);
+  const unshiftedCurve = curve.tLag ? { ...curve, tLag: 0 } : curve;
+  const { alpha, beta } = deriveTwoCompExtravascularMacro(unshiftedCurve);
+  const slowRate = Math.min(unshiftedCurve.ka, beta);
+  const fastRate = Math.max(unshiftedCurve.ka, alpha);
   if (!(slowRate > 0) || !(fastRate > 0) || !Number.isFinite(slowRate) || !Number.isFinite(fastRate)) {
     return null;
   }
 
   // Deterministic coarse grid + golden-section refinement around peak
-  const tUpper = Math.min(1e6, Math.max(12 / slowRate, 24 / Math.min(curve.ka, alpha)));
+  const tUpper = Math.min(1e6, Math.max(12 / slowRate, 24 / Math.min(unshiftedCurve.ka, alpha)));
   const gridSteps = 64;
   let bestT = 0;
   let bestC = 0;
   for (let i = 1; i <= gridSteps; i += 1) {
     const frac = i / gridSteps;
     const t = tUpper * frac * frac;
-    const c = evaluateCurveParameters(curve, t);
+    const c = evaluateCurveParameters(unshiftedCurve, t);
     if (c > bestC) {
       bestC = c;
       bestT = t;
@@ -224,8 +271,8 @@ function estimateTwoCompExtravascularPeak(
   const phi = 0.5 * (Math.sqrt(5) - 1);
   let x1 = hi - phi * (hi - lo);
   let x2 = lo + phi * (hi - lo);
-  let f1 = evaluateCurveParameters(curve, x1);
-  let f2 = evaluateCurveParameters(curve, x2);
+  let f1 = evaluateCurveParameters(unshiftedCurve, x1);
+  let f2 = evaluateCurveParameters(unshiftedCurve, x2);
 
   for (let iter = 0; iter < 36; iter += 1) {
     if (f1 < f2) {
@@ -233,13 +280,13 @@ function estimateTwoCompExtravascularPeak(
       x1 = x2;
       f1 = f2;
       x2 = lo + phi * (hi - lo);
-      f2 = evaluateCurveParameters(curve, x2);
+      f2 = evaluateCurveParameters(unshiftedCurve, x2);
     } else {
       hi = x2;
       x2 = x1;
       f2 = f1;
       x1 = hi - phi * (hi - lo);
-      f1 = evaluateCurveParameters(curve, x1);
+      f1 = evaluateCurveParameters(unshiftedCurve, x1);
     }
   }
 
@@ -288,13 +335,19 @@ export function evaluateCurveParameters(curve: ModelCurveParameters, time: numbe
       }
       return first;
     }
-    case 'extravascular-1comp':
-      return curve.doseOverVd * evaluateBatemanFactor(curve.ka, curve.ke, time);
-    case 'extravascular-2comp':
-      return (
-        curve.doseOverVc *
-        evaluateTwoCompExtravascularUnit(curve.k10, curve.k12, curve.k21, curve.ka, time)
-      );
+    case 'extravascular-1comp': {
+      const shiftedTime = time - (curve.tLag ?? 0);
+      return shiftedTime <= 0
+        ? 0
+        : curve.doseOverVd * evaluateBatemanFactor(curve.ka, curve.ke, shiftedTime);
+    }
+    case 'extravascular-2comp': {
+      const shiftedTime = time - (curve.tLag ?? 0);
+      return shiftedTime <= 0
+        ? 0
+        : curve.doseOverVc *
+            evaluateTwoCompExtravascularUnit(curve.k10, curve.k12, curve.k21, curve.ka, shiftedTime);
+    }
     case 'mm-iv-bolus':
       return solveMichaelisMentenIvBolus(curve, [time])[0]!;
     case 'mm-iv-infusion':
@@ -312,11 +365,12 @@ export function evaluateCurvePeakHint(curve: ModelCurveParameters): number | nul
       return evaluateCurveParameters(curve, curve.infusionDuration);
     case 'extravascular-1comp': {
       const delta = curve.ka - curve.ke;
-      const tPeak =
+      const tPeakRel =
         Math.abs(delta) > 1e-6
           ? Math.log(curve.ka / curve.ke) / delta
           : 1 / Math.max(curve.ke, 1e-6);
-      return tPeak > 0 && Number.isFinite(tPeak) ? evaluateCurveParameters(curve, tPeak) : null;
+      const tPeak = tPeakRel + (curve.tLag ?? 0);
+      return tPeakRel > 0 && Number.isFinite(tPeak) ? evaluateCurveParameters(curve, tPeak) : null;
     }
     case 'extravascular-2comp':
       return estimateTwoCompExtravascularPeak(curve);

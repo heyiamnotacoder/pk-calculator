@@ -39,6 +39,7 @@ export interface SchematicInputSpec {
 export interface SchematicAbsorptionSpec {
   readonly rate: SchematicParamAnnotation;
   readonly halfLife: SchematicParamAnnotation | null;
+  readonly lagTime: SchematicParamAnnotation | null;
   readonly flipFlop: boolean;
 }
 
@@ -129,9 +130,12 @@ function resolveTopology(modelId: StructuralModelId): {
     case '2comp-iv-infusion':
       return { topology: 'two-comp-iv', inputKind: 'iv-infusion' };
     case '1comp-extravascular':
+    case '1comp-extravascular-tlag':
     case '1comp-mm-extravascular':
+    case '1comp-mm-extravascular-tlag':
       return { topology: 'one-comp-extravascular', inputKind: 'extravascular' };
     case '2comp-extravascular':
+    case '2comp-extravascular-tlag':
       return { topology: 'two-comp-extravascular', inputKind: 'extravascular' };
   }
 }
@@ -190,6 +194,7 @@ export function buildModelSchematic(
     ? {
         rate: toAnnotation(params.ka),
         halfLife: params.tHalfKa.display !== null ? toAnnotation(params.tHalfKa) : null,
+        lagTime: params.tLag.display !== null ? toAnnotation(params.tLag) : null,
         flipFlop: isCandidateFlipFlop(candidate),
       }
     : null;

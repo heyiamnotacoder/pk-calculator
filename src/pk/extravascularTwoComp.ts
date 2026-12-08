@@ -33,9 +33,170 @@ import {
 } from './modelDiagnostics';
 import { computeParameterCovariance, toParameterMap } from './parameterUncertainty';
 import { type QuantifiablePoint } from './terminalPhase';
-import { type DerivedDisplayUnits, type WeightingScheme } from './types';
+import { type DerivedDisplayUnits, type StructuralModelId, type WeightingScheme } from './types';
 
-function evaluateMicroNaturalDerivatives(
+export interface AssembleTwoCompEvCandidateArgs {
+  readonly modelId: Extract<StructuralModelId, '2comp-extravascular' | '2comp-extravascular-tlag'>;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly parameterCount: number;
+  readonly activePoints: readonly QuantifiablePoint[];
+  readonly doseMg: number;
+  readonly bioavailability: number | null;
+  readonly weightingScheme: WeightingScheme;
+  readonly doseOverVc: number;
+  readonly k10: number;
+  readonly k12: number;
+  readonly k21: number;
+  readonly ka: number;
+  readonly tLag?: number;
+  readonly lm: LevenbergMarquardtResult;
+  readonly weightedNaturalJacobian: readonly (readonly number[])[];
+  readonly extraWarnings?: readonly ModelWarning[];
+  readonly lagTimeRationale?: string;
+  readonly displayUnits: DerivedDisplayUnits;
+}
+
+/** Shared post-LM candidate assembly for 2-Comp Extravascular (baseline & +t_lag). */
+export function assembleExtravascularTwoCompCandidate(
+  args: AssembleTwoCompEvCandidateArgs,
+): ModelCandidateResult {
+  const {
+    modelId,
+    label,
+    shortLabel,
+    parameterCount,
+    activePoints,
+    doseMg,
+    bioavailability,
+    weightingScheme,
+    doseOverVc,
+    k10,
+    k12,
+    k21,
+    ka,
+    tLag,
+    lm,
+    weightedNaturalJacobian,
+    extraWarnings = [],
+    lagTimeRationale,
+    displayUnits,
+  } = args;
+
+  const apparentParameters = bioavailability === null;
+  const effectiveDoseMg = doseMg * (bioavailability ?? 1);
+
+  const curveBase: ModelCurveParameters = {
+    kind: 'extravascular-2comp',
+    doseOverVc,
+    k10,
+    k12,
+    k21,
+    ka,
+    ...(tLag !== undefined ? { tLag } : {}),
+  };
+  const curveDisplay: ModelCurveParameters = {
+    kind: 'extravascular-2comp',
+    doseOverVc: displayUnits.concentration.fromBase(doseOverVc),
+    k10: displayUnits.rateConstant.fromBase(k10),
+    k12: displayUnits.rateConstant.fromBase(k12),
+    k21: displayUnits.rateConstant.fromBase(k21),
+    ka: displayUnits.rateConstant.fromBase(ka),
+    ...(tLag !== undefined ? { tLag: displayUnits.time.fromBase(tLag) } : {}),
+  };
+
+  const predictionsBase = activePoints.map((pt) => evaluateCurveParameters(curveBase, pt.timeHours));
+  const residuals = buildResiduals(activePoints, predictionsBase, weightingScheme, displayUnits);
+  const runsTest = computeRunsTest(residuals);
+  const metrics = computeFitMetrics(residuals, parameterCount, lm.iterations, lm.converged);
+
+  const covAnalysis = computeParameterCovariance(
+    weightedNaturalJacobian,
+    metrics.weightedSse,
+    metrics.degreesOfFreedom,
+  );
+
+  const parameterList = buildExtravascularTwoCompParameterList({
+    doseOverVc,
+    k10,
+    k12,
+    k21,
+    ka,
+    tLag,
+    effectiveDoseMg,
+    apparentParameters,
+    displayUnits,
+    covAnalysis,
+  });
+
+  const macro = deriveTwoCompExtravascularMacro({ doseOverVc, k10, k12, k21, ka });
+  const combinedWarnings: ModelWarning[] = [...extraWarnings];
+  if (ka < macro.beta) {
+    const kaDisp = displayUnits.rateConstant.fromBase(ka);
+    const betaDisp = displayUnits.rateConstant.fromBase(macro.beta);
+    combinedWarnings.push({
+      code: 'FLIP_FLOP_KINETICS',
+      severity: 'warning',
+      message: `Flip-flop kinetics warning (ka = ${kaDisp.toPrecision(3)} < β = ${betaDisp.toPrecision(3)} ${displayUnits.rateConstant.label}): the Terminal Phase slope reflects slow absorption (ka) rather than systemic elimination (β).`,
+    });
+  }
+
+  const collapsedPhaseReason = detectTwoCompExtravascularCollapsedPhase({
+    doseOverVc,
+    k10,
+    k12,
+    k21,
+    ka,
+  });
+
+  const { warnings, identifiable } = buildDiagnosticWarnings(
+    parameterList,
+    covAnalysis.singularJacobian,
+    collapsedPhaseReason,
+    metrics,
+    runsTest,
+    combinedWarnings,
+  );
+
+  const parameters = toParameterMap(parameterList);
+  const derivationTrace = buildCompartmentalDerivationTrace({
+    modelId,
+    label,
+    apparentParameters,
+    rawDoseMg: doseMg,
+    effectiveDoseMg,
+    bioavailability,
+    lagTimeRationale,
+    weightingScheme,
+    curveDisplay,
+    parameters,
+    metrics,
+    displayUnits,
+  });
+
+  return {
+    modelId,
+    route: 'extravascular',
+    label,
+    shortLabel,
+    status: 'fitted',
+    skipReason: null,
+    parameterCount,
+    rank: null,
+    identifiable,
+    apparentParameters,
+    curveBase,
+    curveDisplay,
+    parameters,
+    metrics,
+    residuals,
+    runsTest,
+    warnings,
+    derivationTrace,
+  };
+}
+
+export function evaluateMicroNaturalDerivatives(
   s0: number,
   k10: number,
   k12: number,
@@ -147,7 +308,6 @@ export function fitExtravascularTwoCompartment(args: {
   const label = '2-Compartment Linear (Extravascular)';
   const shortLabel = '2-Comp Extravascular';
   const apparentParameters = bioavailability === null;
-  const effectiveDoseMg = doseMg * (bioavailability ?? 1);
 
   if (activePoints.length < MIN_TWO_COMP_EXTRAVASCULAR_OBSERVATIONS) {
     return buildSkippedCandidate({
@@ -197,28 +357,6 @@ export function fitExtravascularTwoCompartment(args: {
     }
   }
 
-  const curveBase: ModelCurveParameters = {
-    kind: 'extravascular-2comp',
-    doseOverVc,
-    k10,
-    k12,
-    k21,
-    ka,
-  };
-  const curveDisplay: ModelCurveParameters = {
-    kind: 'extravascular-2comp',
-    doseOverVc: displayUnits.concentration.fromBase(doseOverVc),
-    k10: displayUnits.rateConstant.fromBase(k10),
-    k12: displayUnits.rateConstant.fromBase(k12),
-    k21: displayUnits.rateConstant.fromBase(k21),
-    ka: displayUnits.rateConstant.fromBase(ka),
-  };
-
-  const predictionsBase = activePoints.map((pt) => evaluateCurveParameters(curveBase, pt.timeHours));
-  const residuals = buildResiduals(activePoints, predictionsBase, weightingScheme, displayUnits);
-  const runsTest = computeRunsTest(residuals);
-  const metrics = computeFitMetrics(residuals, 5, bestLm.iterations, bestLm.converged);
-
   const weightedNaturalJacobian = activePoints.map((pt, i) => {
     const sw = sqrtWeights[i]!;
     const [dS0, dK10, dK12, dK21, dKa] = evaluateMicroNaturalDerivatives(
@@ -231,86 +369,23 @@ export function fitExtravascularTwoCompartment(args: {
     );
     return [sw * dS0, sw * dK10, sw * dK12, sw * dK21, sw * dKa];
   });
-  const covAnalysis = computeParameterCovariance(
-    weightedNaturalJacobian,
-    metrics.weightedSse,
-    metrics.degreesOfFreedom,
-  );
 
-  const parameterList = buildExtravascularTwoCompParameterList({
-    doseOverVc,
-    k10,
-    k12,
-    k21,
-    ka,
-    effectiveDoseMg,
-    apparentParameters,
-    displayUnits,
-    covAnalysis,
-  });
-
-  const macro = deriveTwoCompExtravascularMacro({ doseOverVc, k10, k12, k21, ka });
-  const extraWarnings: ModelWarning[] = [];
-  if (ka < macro.beta) {
-    const kaDisp = displayUnits.rateConstant.fromBase(ka);
-    const betaDisp = displayUnits.rateConstant.fromBase(macro.beta);
-    extraWarnings.push({
-      code: 'FLIP_FLOP_KINETICS',
-      severity: 'warning',
-      message: `Flip-flop kinetics warning (ka = ${kaDisp.toPrecision(3)} < β = ${betaDisp.toPrecision(3)} ${displayUnits.rateConstant.label}): the Terminal Phase slope reflects slow absorption (ka) rather than systemic elimination (β).`,
-    });
-  }
-
-  const collapsedPhaseReason = detectTwoCompExtravascularCollapsedPhase({
-    doseOverVc,
-    k10,
-    k12,
-    k21,
-    ka,
-  });
-
-  const { warnings, identifiable } = buildDiagnosticWarnings(
-    parameterList,
-    covAnalysis.singularJacobian,
-    collapsedPhaseReason,
-    metrics,
-    runsTest,
-    extraWarnings,
-  );
-
-  const parameters = toParameterMap(parameterList);
-  const derivationTrace = buildCompartmentalDerivationTrace({
+  return assembleExtravascularTwoCompCandidate({
     modelId: '2comp-extravascular',
-    label,
-    apparentParameters,
-    rawDoseMg: doseMg,
-    effectiveDoseMg,
-    bioavailability,
-    weightingScheme,
-    curveDisplay,
-    parameters,
-    metrics,
-    displayUnits,
-  });
-
-  return {
-    modelId: '2comp-extravascular',
-    route: 'extravascular',
     label,
     shortLabel,
-    status: 'fitted',
-    skipReason: null,
     parameterCount: 5,
-    rank: null,
-    identifiable,
-    apparentParameters,
-    curveBase,
-    curveDisplay,
-    parameters,
-    metrics,
-    residuals,
-    runsTest,
-    warnings,
-    derivationTrace,
-  };
+    activePoints,
+    doseMg,
+    bioavailability,
+    weightingScheme,
+    doseOverVc,
+    k10,
+    k12,
+    k21,
+    ka,
+    lm: bestLm,
+    weightedNaturalJacobian,
+    displayUnits,
+  });
 }

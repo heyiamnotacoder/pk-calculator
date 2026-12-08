@@ -61,6 +61,16 @@ export function AbsorptionArrow({
           {absorption.halfLife.text}
         </text>
       )}
+      {absorption.lagTime && (
+        <text
+          x={midX}
+          y={y + (absorption.halfLife ? 40 : 24)}
+          textAnchor="middle"
+          className={schematicValueClass(absorption.lagTime, 'pk-schematic-mono-muted')}
+        >
+          {absorption.lagTime.text}
+        </text>
+      )}
     </g>
   );
 }

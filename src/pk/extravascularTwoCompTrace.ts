@@ -17,6 +17,7 @@ export function buildExtravascularTwoCompSteps(args: {
   readonly parameters: Readonly<Record<CompartmentalParameterKey, ParameterEstimate>>;
   readonly apparentParameters: boolean;
   readonly bioavailability?: number | null;
+  readonly lagTimeRationale?: string;
   readonly numeratorLatex: string;
   readonly scaleTerm: string;
   readonly displayUnits: DerivedDisplayUnits;
@@ -26,11 +27,13 @@ export function buildExtravascularTwoCompSteps(args: {
     parameters: p,
     apparentParameters,
     bioavailability,
+    lagTimeRationale,
     numeratorLatex,
     scaleTerm,
     displayUnits,
   } = args;
 
+  const tUnit = displayUnits.time.label;
   const cUnit = displayUnits.concentration.label;
   const rUnit = displayUnits.rateConstant.label;
   const clUnit = displayUnits.clearance.label;
@@ -55,17 +58,24 @@ export function buildExtravascularTwoCompSteps(args: {
   const tHalfAlpha = p.tHalfAlpha.display!;
   const tHalfBeta = p.tHalfBeta.display!;
   const s0 = curveDisplay.doseOverVc;
+  const tLag = curveDisplay.tLag;
   const flipFlop = ka < beta;
 
   const badges = [
     apparentParameters ? 'Apparent (F unknown)' : `F = ${formatDisplayNumber(bioavailability ?? 1)}`,
+    ...(tLag !== undefined ? [`t_lag = ${formatDisplayNumber(tLag)} ${tUnit}`] : []),
   ];
 
   const sumAB = A !== null && B !== null ? A + B : null;
-  const eqSubLatex =
+  const tauSub = tLag !== undefined ? `(t - ${formatLatexNumber(tLag)})` : '\\,t';
+  const eqSubBase =
     A !== null && B !== null && sumAB !== null
-      ? `C(t) = ${formatLatexNumber(A)}\\,e^{-${formatLatexNumber(alpha)}\\,t} + ${formatLatexNumber(B)}\\,e^{-${formatLatexNumber(beta)}\\,t} - (${formatLatexNumber(sumAB)})\\,e^{-${formatLatexNumber(ka)}\\,t}`
-      : `C(t) = ${formatLatexNumber(s0)}\\left[c_1\\,\\text{Bateman}(${formatLatexNumber(ka)}, ${formatLatexNumber(alpha)}, t) + c_2\\,\\text{Bateman}(${formatLatexNumber(ka)}, ${formatLatexNumber(beta)}, t)\\right]`;
+      ? `C(t) = ${formatLatexNumber(A)}\\,e^{-${formatLatexNumber(alpha)}${tauSub}} + ${formatLatexNumber(B)}\\,e^{-${formatLatexNumber(beta)}${tauSub}} - (${formatLatexNumber(sumAB)})\\,e^{-${formatLatexNumber(ka)}${tauSub}}`
+      : `C(t) = ${formatLatexNumber(s0)}\\left[c_1\\,\\text{Bateman}(${formatLatexNumber(ka)}, ${formatLatexNumber(alpha)}, ${tLag !== undefined ? `t - ${formatLatexNumber(tLag)}` : 't'}) + c_2\\,\\text{Bateman}(${formatLatexNumber(ka)}, ${formatLatexNumber(beta)}, ${tLag !== undefined ? `t - ${formatLatexNumber(tLag)}` : 't'})\\right]`;
+  const eqSubLatex =
+    tLag !== undefined
+      ? `${eqSubBase} \\; (t > ${formatLatexQuantity(tLag, tUnit)}), \\quad C(t) = 0 \\; (t \\le ${formatLatexQuantity(tLag, tUnit)})`
+      : eqSubBase;
 
   const suffix = apparentParameters ? '/F' : '';
   const clSym = `CL${suffix}`;
@@ -78,15 +88,33 @@ export function buildExtravascularTwoCompSteps(args: {
   const s0SymLatex = apparentParameters ? 'S_0 = \\frac{D}{V_c/F}' : 'S_0 = \\frac{F\\cdot D}{V_c}';
   const s0Label = apparentParameters ? 'Scale S₀ = D / (Vc/F)' : 'Scale S₀ = F·D / Vc';
 
+  const eqNotes: string[] = [
+    flipFlop
+      ? 'Flip-flop kinetics active (ka < β): slow first-order absorption governs the terminal phase.'
+      : 'Fitted via Stage 1 double Feathering + deterministic micro-parameter multi-seed weighted Levenberg–Marquardt regression enforcing C(t) = 0 during pre-absorption and positive physiological micro-constants.',
+  ];
+  if (tLag !== undefined) {
+    eqNotes.push(
+      lagTimeRationale ??
+        `Absorption Lag Time t_lag = ${formatDisplayNumber(tLag)} ${tUnit} enforces C(t) = 0 for t ≤ t_lag and time-shifted triexponential absorption (t − t_lag) for t > t_lag.`,
+    );
+  }
+
   const steps: DerivationStep[] = [
     {
       id: 'comp-model-equation',
-      title: '2-Compartment Extravascular Triexponential Equation',
-      symbolicLatex: `C(t) = A\\,e^{-\\alpha t} + B\\,e^{-\\beta t} - (A + B)\\,e^{-k_a t}, \\quad ${s0SymLatex}`,
+      title:
+        tLag !== undefined
+          ? '2-Compartment Extravascular Time-Shifted Triexponential Equation (+t_lag)'
+          : '2-Compartment Extravascular Triexponential Equation',
+      symbolicLatex:
+        tLag !== undefined
+          ? `C(t) = \\begin{cases} 0, & t \\le t_{\\text{lag}} \\\\ A\\,e^{-\\alpha(t - t_{\\text{lag}})} + B\\,e^{-\\beta(t - t_{\\text{lag}})} - (A + B)\\,e^{-k_a(t - t_{\\text{lag}})}, & t > t_{\\text{lag}} \\end{cases}, \\quad ${s0SymLatex}`
+          : `C(t) = A\\,e^{-\\alpha t} + B\\,e^{-\\beta t} - (A + B)\\,e^{-k_a t}, \\quad ${s0SymLatex}`,
       substitutedLatex: eqSubLatex,
-      resultValue: s0,
-      resultFormatted: formatDisplayNumber(s0),
-      resultUnit: cUnit,
+      resultValue: tLag !== undefined ? tLag : s0,
+      resultFormatted: formatDisplayNumber(tLag !== undefined ? tLag : s0),
+      resultUnit: tLag !== undefined ? tUnit : cUnit,
       intermediates: [
         makeNumericIntermediate(s0Label, s0, { symbolLatex: 'S_0', unit: cUnit }),
         ...(A !== null
@@ -98,12 +126,16 @@ export function buildExtravascularTwoCompSteps(args: {
           : []),
         makeNumericIntermediate('Terminal Rate (β)', beta, { symbolLatex: '\\beta', unit: rUnit }),
         makeNumericIntermediate('Absorption Rate (ka)', ka, { symbolLatex: 'k_a', unit: rUnit }),
+        ...(tLag !== undefined
+          ? [
+              makeNumericIntermediate('Absorption Lag Time (t_lag)', tLag, {
+                symbolLatex: 't_{\\text{lag}}',
+                unit: tUnit,
+              }),
+            ]
+          : []),
       ],
-      notes: [
-        flipFlop
-          ? 'Flip-flop kinetics active (ka < β): slow first-order absorption governs the terminal phase.'
-          : 'Fitted via Stage 1 double Feathering + deterministic micro-parameter multi-seed weighted Levenberg–Marquardt regression enforcing C(0) = 0 and positive physiological micro-constants.',
-      ],
+      notes: eqNotes,
     },
     {
       id: 'comp-micro-rates',

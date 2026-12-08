@@ -131,4 +131,42 @@ describe('workbenchReducer post-plot Route, T_inf, Bioavailability & Flip-Flop t
     expect(state.bioavailabilityInput).toBe('');
     expect(state.infusionDurationInput).toBe('');
   });
+
+  it('updates lagTimeMode via SET_LAG_TIME_MODE while preserving activePresetId and clearing selectedModelOverride', () => {
+    let state = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'SELECT_PRESET',
+      presetId: '1comp-oral-tlag',
+    });
+    expect(selectActiveProfile(state).lagTimeMode).toBe('auto');
+
+    state = workbenchReducer(state, {
+      type: 'SET_MODEL_OVERRIDE',
+      modelId: '1comp-extravascular-tlag',
+    });
+    state = workbenchReducer(state, { type: 'SET_LAG_TIME_MODE', lagTimeMode: 'exclude' });
+
+    expect(selectActiveProfile(state).lagTimeMode).toBe('exclude');
+    expect(state.activePresetId).toBe('1comp-oral-tlag');
+    expect(state.selectedModelOverride).toBeNull();
+  });
+
+  it('resets lagTimeMode to auto when overriding Administration Route to an IV route', () => {
+    let state = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'SELECT_PRESET',
+      presetId: '1comp-oral',
+    });
+    state = workbenchReducer(state, { type: 'SET_LAG_TIME_MODE', lagTimeMode: 'include' });
+    state = workbenchReducer(state, { type: 'SET_ROUTE_OVERRIDE', route: 'iv-bolus' });
+    expect(selectActiveProfile(state).lagTimeMode).toBe('auto');
+  });
+
+  it('resets lagTimeMode to auto when selecting a new preset', () => {
+    let state = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'SELECT_PRESET',
+      presetId: '1comp-oral',
+    });
+    state = workbenchReducer(state, { type: 'SET_LAG_TIME_MODE', lagTimeMode: 'exclude' });
+    state = workbenchReducer(state, { type: 'SELECT_PRESET', presetId: '1comp-oral-tlag' });
+    expect(selectActiveProfile(state).lagTimeMode).toBe('auto');
+  });
 });

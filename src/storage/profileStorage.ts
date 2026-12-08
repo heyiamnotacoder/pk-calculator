@@ -1,5 +1,6 @@
 import {
   DEFAULT_BLQ_POLICY,
+  DEFAULT_LAG_TIME_MODE,
   DEFAULT_TRAPEZOIDAL_RULE,
   DEFAULT_WEIGHTING_SCHEME,
   PROFILE_SCHEMA_VERSION,
@@ -8,6 +9,7 @@ import {
   isBlqPolicy,
   isConcentrationUnit,
   isDoseUnit,
+  isLagTimeMode,
   isTimeUnit,
   isTrapezoidalRule,
   isWeightingScheme,
@@ -221,6 +223,9 @@ export function parseProfilePayload(parsed: unknown): ConcentrationTimeProfile |
     weightingScheme: isWeightingScheme(parsed.weightingScheme)
       ? parsed.weightingScheme
       : DEFAULT_WEIGHTING_SCHEME,
+    lagTimeMode: isLagTimeMode(parsed.lagTimeMode)
+      ? parsed.lagTimeMode
+      : DEFAULT_LAG_TIME_MODE,
     dosingEvents,
     bodyWeightKg,
     ...(parsed.molecularWeightGPerMol === null || typeof parsed.molecularWeightGPerMol === 'number'

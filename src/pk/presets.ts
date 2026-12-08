@@ -12,6 +12,7 @@ export const PRESET_IDS = [
   'iv-infusion',
   '1comp-oral',
   '2comp-oral',
+  '1comp-oral-tlag',
   '1comp-michaelis-menten',
 ] as const;
 
@@ -160,6 +161,33 @@ export const TEXTBOOK_PRESETS: readonly TextbookPreset[] = [
       { time: 16, value: 3.8447 },
       { time: 24, value: 2.2066 },
       { time: 36, value: 0.95943 },
+    ],
+  },
+  {
+    id: '1comp-oral-tlag',
+    name: 'Delayed-Absorption Oral (+t_lag)',
+    shortLabel: 'Delayed Oral (+t_lag)',
+    summary: '500 mg · Enteric-coated delayed onset (t_lag = 1.25 h, ka = 1.4 h⁻¹, ke = 0.12 h⁻¹)',
+    subjectId: 'PRESET-ORAL-LAG',
+    dose: 500,
+    units: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+    referenceNote:
+      'Exact 1-compartment extravascular delayed-absorption profile: D = 500 mg, t_lag = 1.25 h, ka = 1.4 h⁻¹, ke = 0.12 h⁻¹, Vd/F = 25 L, CL/F = 3.0 L/h.',
+    observations: [
+      { time: 0, value: 'BLQ' },
+      { time: 0.5, value: 'BLQ' },
+      { time: 1, value: 'BLQ' },
+      { time: 1.5, value: 5.8134 },
+      { time: 1.75, value: 9.7383 },
+      { time: 2, value: 12.337 },
+      { time: 2.5, value: 15.027 },
+      { time: 3, value: 15.844 },
+      { time: 4, value: 15.261 },
+      { time: 6, value: 12.343 },
+      { time: 8, value: 9.7295 },
+      { time: 12, value: 6.0215 },
+      { time: 16, value: 3.726 },
+      { time: 24, value: 1.4267 },
     ],
   },
   {

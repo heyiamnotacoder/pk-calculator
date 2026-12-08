@@ -1,0 +1,235 @@
+import {
+  getCandidateLagTimeBase,
+  type ModelCandidateResult,
+} from './compartmentalTypes';
+import { computeExtravascularDoubleFeathering } from './doubleFeathering';
+import { fitExtravascularOneCompartment } from './extravascularOneComp';
+import { fitExtravascularOneCompartmentWithLag } from './extravascularOneCompLag';
+import { fitExtravascularTwoCompartment } from './extravascularTwoComp';
+import { fitExtravascularTwoCompartmentWithLag } from './extravascularTwoCompLag';
+import { type FeatheringResult } from './feathering';
+import {
+  buildExtravascularLagSummary,
+  findLeadingPostDoseBlqInfo,
+  hasDelayedRisingOnsetEvidence,
+  selectDelayedOnsetProbeBaseline,
+  type LagTimeEvaluationSummary,
+} from './lagTimeDetection';
+import { fitExtravascularMichaelisMenten } from './michaelisMentenExtravascularFitter';
+import { fitExtravascularMichaelisMentenWithLag } from './michaelisMentenExtravascularLagFitter';
+import { computeObservationWeight } from './modelDiagnostics';
+import { type PeakSummary } from './routeInference';
+import { type QuantifiablePoint, type TerminalPhaseResult } from './terminalPhase';
+import {
+  type DerivedDisplayUnits,
+  type LagTimeMode,
+  type NormalizedObservation,
+  type StructuralModelId,
+  type WeightingScheme,
+} from './types';
+
+export interface EvaluateExtravascularResult {
+  readonly feathering: FeatheringResult;
+  readonly candidates: readonly ModelCandidateResult[];
+  readonly lagTime: LagTimeEvaluationSummary;
+}
+
+type LagVariantId =
+  | '1comp-extravascular-tlag'
+  | '2comp-extravascular-tlag'
+  | '1comp-mm-extravascular-tlag';
+
+const BASELINE_TO_LAG_ID: Readonly<Partial<Record<StructuralModelId, LagVariantId>>> = {
+  '1comp-extravascular': '1comp-extravascular-tlag',
+  '2comp-extravascular': '2comp-extravascular-tlag',
+  '1comp-mm-extravascular': '1comp-mm-extravascular-tlag',
+};
+
+/**
+ * Evaluate baseline (t_lag = 0) Extravascular candidates and conditionally activate
+ * +t_lag variants per ADR-0007 (auto onset-delay screening or manual include/exclude override).
+ */
+export function evaluateExtravascularCandidates(args: {
+  readonly normalizedObservations: readonly NormalizedObservation[];
+  readonly doseTimeHours: number;
+  readonly doseMg: number;
+  readonly bioavailability: number | null;
+  readonly flipFlopMode: boolean;
+  readonly lagTimeMode: LagTimeMode;
+  readonly weightingScheme: WeightingScheme;
+  readonly activePoints: readonly QuantifiablePoint[];
+  readonly peak: PeakSummary;
+  readonly terminalPhase: TerminalPhaseResult;
+  readonly displayUnits: DerivedDisplayUnits;
+}): EvaluateExtravascularResult {
+  const {
+    normalizedObservations,
+    doseTimeHours,
+    doseMg,
+    bioavailability,
+    flipFlopMode,
+    lagTimeMode,
+    weightingScheme,
+    activePoints,
+    peak,
+    terminalPhase,
+    displayUnits,
+  } = args;
+
+  const feathering = computeExtravascularDoubleFeathering(
+    activePoints,
+    terminalPhase,
+    peak.tMaxBase,
+    displayUnits,
+  );
+
+  const oneCompEv = fitExtravascularOneCompartment({
+    activePoints,
+    doseMg,
+    bioavailability,
+    flipFlop: flipFlopMode,
+    weightingScheme,
+    feathering,
+    displayUnits,
+  });
+  const twoCompEv = fitExtravascularTwoCompartment({
+    activePoints,
+    doseMg,
+    bioavailability,
+    flipFlop: flipFlopMode,
+    weightingScheme,
+    feathering,
+    displayUnits,
+  });
+  const mmEv = fitExtravascularMichaelisMenten({
+    activePoints,
+    doseMg,
+    bioavailability,
+    peak,
+    weightingScheme,
+    feathering,
+    displayUnits,
+  });
+
+  const baselineCandidates: readonly ModelCandidateResult[] = [oneCompEv, twoCompEv, mmEv];
+  const tFirstQuantBase = peak.tFirstBase;
+  const leadingBlq = findLeadingPostDoseBlqInfo(
+    normalizedObservations,
+    doseTimeHours,
+    tFirstQuantBase,
+  );
+
+  const fitLagCandidate = (
+    lagId: LagVariantId,
+    lagTimeRationale: string,
+    hintTLagBase: number | null,
+  ): ModelCandidateResult => {
+    const shared = {
+      activePoints,
+      doseMg,
+      bioavailability,
+      weightingScheme,
+      lastLeadingBlqTimeBase: leadingBlq.lastBlqTimeBase,
+      lagTimeRationale,
+      displayUnits,
+    };
+    if (lagId === '1comp-extravascular-tlag') {
+      return fitExtravascularOneCompartmentWithLag({
+        ...shared,
+        flipFlop: flipFlopMode,
+        feathering,
+      });
+    }
+    if (lagId === '2comp-extravascular-tlag') {
+      return fitExtravascularTwoCompartmentWithLag({
+        ...shared,
+        flipFlop: flipFlopMode,
+        terminalPhase,
+        hintTLagBase,
+      });
+    }
+    return fitExtravascularMichaelisMentenWithLag({
+      ...shared,
+      peak,
+      feathering,
+      hintTLagBase,
+    });
+  };
+
+  let delayedRisingDetected = false;
+  const cachedLagFits = new Map<LagVariantId, ModelCandidateResult>();
+
+  if (lagTimeMode === 'auto' && leadingBlq.count === 0) {
+    const sqrtWeights = activePoints.map((pt) =>
+      Math.sqrt(computeObservationWeight(pt.concentrationBase, weightingScheme)),
+    );
+    const probeBaseline = selectDelayedOnsetProbeBaseline({
+      activePoints,
+      peak,
+      sqrtWeights,
+      baselineCandidates,
+    });
+    if (probeBaseline) {
+      const previewRationale = buildExtravascularLagSummary({
+        mode: 'auto',
+        leadingBlq,
+        delayedRisingDetected: true,
+        tFirstQuantBase,
+        displayUnits,
+      }).rationale;
+
+      const primaryLagId = BASELINE_TO_LAG_ID[probeBaseline.modelId] ?? '1comp-extravascular-tlag';
+      const primaryProbe = fitLagCandidate(primaryLagId, previewRationale, null);
+      if (hasDelayedRisingOnsetEvidence({ probeCandidate: primaryProbe, matchedBaseline: probeBaseline, peak })) {
+        delayedRisingDetected = true;
+        cachedLagFits.set(primaryLagId, primaryProbe);
+      } else if (primaryLagId !== '1comp-extravascular-tlag') {
+        // Fallback to parsimonious 1-Comp +t_lag probe when a higher-order baseline did not trigger
+        const fallbackProbe = fitLagCandidate('1comp-extravascular-tlag', previewRationale, null);
+        if (hasDelayedRisingOnsetEvidence({ probeCandidate: fallbackProbe, matchedBaseline: oneCompEv, peak })) {
+          delayedRisingDetected = true;
+          cachedLagFits.set('1comp-extravascular-tlag', fallbackProbe);
+        }
+      }
+    }
+  }
+
+  const lagTime = buildExtravascularLagSummary({
+    mode: lagTimeMode,
+    leadingBlq,
+    delayedRisingDetected,
+    tFirstQuantBase,
+    displayUnits,
+  });
+
+  if (!lagTime.candidatesActivated) {
+    return {
+      feathering,
+      candidates: baselineCandidates,
+      lagTime,
+    };
+  }
+
+  const oneCompEvLag =
+    cachedLagFits.get('1comp-extravascular-tlag') ??
+    fitLagCandidate('1comp-extravascular-tlag', lagTime.rationale, null);
+
+  const hintTLagBase =
+    getCandidateLagTimeBase(cachedLagFits.get('2comp-extravascular-tlag') ?? null) ??
+    getCandidateLagTimeBase(cachedLagFits.get('1comp-mm-extravascular-tlag') ?? null) ??
+    getCandidateLagTimeBase(oneCompEvLag);
+
+  const twoCompEvLag =
+    cachedLagFits.get('2comp-extravascular-tlag') ??
+    fitLagCandidate('2comp-extravascular-tlag', lagTime.rationale, hintTLagBase);
+
+  const mmEvLag =
+    cachedLagFits.get('1comp-mm-extravascular-tlag') ??
+    fitLagCandidate('1comp-mm-extravascular-tlag', lagTime.rationale, hintTLagBase);
+
+  return {
+    feathering,
+    candidates: [...baselineCandidates, oneCompEvLag, twoCompEvLag, mmEvLag],
+    lagTime,
+  };
+}

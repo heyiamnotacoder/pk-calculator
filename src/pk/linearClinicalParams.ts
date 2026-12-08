@@ -8,6 +8,7 @@ import {
 import {
   getCandidateInfusionDurationBase,
   isCandidateMichaelisMenten,
+  isTwoCompExtravascularModelId,
   type ModelCandidateResult,
 } from './compartmentalTypes';
 import {
@@ -137,7 +138,7 @@ export function extractLinkedLinearParameters(
   const approximatedFromTwoComp =
     activeCandidate.modelId === '2comp-iv-bolus' ||
     activeCandidate.modelId === '2comp-iv-infusion' ||
-    activeCandidate.modelId === '2comp-extravascular';
+    isTwoCompExtravascularModelId(activeCandidate.modelId);
 
   const notes: LinearDosingWarning[] = [];
   if (apparentParameters) {

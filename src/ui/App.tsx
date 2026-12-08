@@ -9,6 +9,7 @@ import {
 } from '../export';
 import {
   computeNca,
+  DEFAULT_LAG_TIME_MODE,
   evaluateProfileGate,
   getCandidateInfusionDurationBase,
   identifyModels,
@@ -127,6 +128,7 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
         infusionDurationInput: state.infusionDurationInput,
         bioavailabilityInput: state.bioavailabilityInput,
         flipFlopMode: state.flipFlopMode,
+        lagTimeMode: profile.lagTimeMode ?? DEFAULT_LAG_TIME_MODE,
       },
     }),
     [
@@ -135,6 +137,7 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
       state.selectedModelOverride,
       state.showFeatheringOverlay,
       profile.dosingEvents,
+      profile.lagTimeMode,
       state.infusionDurationInput,
       state.bioavailabilityInput,
       state.flipFlopMode,

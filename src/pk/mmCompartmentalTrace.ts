@@ -23,6 +23,7 @@ export function buildMmCompartmentalSteps(args: {
   readonly apparentParameters: boolean;
   readonly bioavailability?: number | null;
   readonly tInfAutoEstimated?: boolean;
+  readonly lagTimeRationale?: string;
   readonly numeratorLatex: string;
   readonly scaleTerm: string;
   readonly displayUnits: DerivedDisplayUnits;
@@ -33,6 +34,7 @@ export function buildMmCompartmentalSteps(args: {
     apparentParameters,
     bioavailability,
     tInfAutoEstimated,
+    lagTimeRationale,
     numeratorLatex,
     scaleTerm,
     displayUnits,
@@ -74,21 +76,33 @@ export function buildMmCompartmentalSteps(args: {
         ? 'Apparent (F unknown)'
         : `F = ${formatDisplayNumber(bioavailability ?? 1)}`,
     );
+    if (curveDisplay.tLag !== undefined) {
+      badges.push(`t_lag = ${formatDisplayNumber(curveDisplay.tLag)} ${tUnit}`);
+      eqNotes.push(
+        lagTimeRationale ??
+          `Absorption Lag Time t_lag = ${formatDisplayNumber(curveDisplay.tLag)} ${tUnit} enforces C(t) = 0 for t ≤ t_lag with time-shifted absorption (t − t_lag) for t > t_lag.`,
+      );
+    }
   }
 
+  const mmTLag = isExtravascular ? curveDisplay.tLag : undefined;
   const eqSymbolic =
     curveDisplay.kind === 'mm-iv-bolus'
       ? '\\frac{dC}{dt} = -\\frac{v_m\\,C}{K_m + C}, \\quad C(0) = C_0, \\quad v_m = \\frac{V_{\\max}}{V_d}'
       : curveDisplay.kind === 'mm-iv-infusion'
         ? '\\frac{dC}{dt} = \\frac{k_0(t)}{V_d} - \\frac{v_m\\,C}{K_m + C}, \\quad k_0(t) = \\frac{D}{T_{\\text{inf}}}\\;\\mathbf{1}_{t \\le T_{\\text{inf}}}'
-        : '\\frac{dA_g}{dt} = -k_a A_g, \\quad \\frac{dC}{dt} = \\frac{k_a A_g}{V_d} - \\frac{v_m\\,C}{K_m + C}';
+        : mmTLag !== undefined
+          ? 'C(t) = 0 \\; (t \\le t_{\\text{lag}}); \\quad \\frac{dC}{dt} = k_a S_0 e^{-k_a(t - t_{\\text{lag}})} - \\frac{v_m\\,C}{K_m + C} \\; (t > t_{\\text{lag}})'
+          : '\\frac{dA_g}{dt} = -k_a A_g, \\quad \\frac{dC}{dt} = \\frac{k_a A_g}{V_d} - \\frac{v_m\\,C}{K_m + C}';
 
   const eqSub =
     curveDisplay.kind === 'mm-iv-bolus'
       ? `\\frac{dC}{dt} = -\\frac{${formatLatexNumber(vmDisp)}\\,C}{${formatLatexNumber(km)} + C}, \\quad C(0) = ${formatLatexQuantity(scaleDisp, cUnit)}`
       : curveDisplay.kind === 'mm-iv-infusion'
         ? `\\frac{dC}{dt} = \\frac{${formatLatexNumber(scaleDisp)}}{${formatLatexNumber(curveDisplay.infusionDuration)}}\\,\\mathbf{1}_{t \\le ${formatLatexNumber(curveDisplay.infusionDuration)}} - \\frac{${formatLatexNumber(vmDisp)}\\,C}{${formatLatexNumber(km)} + C}`
-        : `\\frac{dC}{dt} = ${formatLatexNumber(curveDisplay.ka)}\\cdot ${formatLatexNumber(scaleDisp)}\\,e^{-${formatLatexNumber(curveDisplay.ka)}\\,t} - \\frac{${formatLatexNumber(vmDisp)}\\,C}{${formatLatexNumber(km)} + C}`;
+        : mmTLag !== undefined
+          ? `\\frac{dC}{dt} = ${formatLatexNumber(curveDisplay.ka)}\\cdot ${formatLatexNumber(scaleDisp)}\\,e^{-${formatLatexNumber(curveDisplay.ka)}(t - ${formatLatexNumber(mmTLag)})} - \\frac{${formatLatexNumber(vmDisp)}\\,C}{${formatLatexNumber(km)} + C} \\; (t > ${formatLatexQuantity(mmTLag, tUnit)}), \\quad C(t) = 0 \\; (t \\le ${formatLatexQuantity(mmTLag, tUnit)})`
+          : `\\frac{dC}{dt} = ${formatLatexNumber(curveDisplay.ka)}\\cdot ${formatLatexNumber(scaleDisp)}\\,e^{-${formatLatexNumber(curveDisplay.ka)}\\,t} - \\frac{${formatLatexNumber(vmDisp)}\\,C}{${formatLatexNumber(km)} + C}`;
 
   const mmIntermediates: DerivationIntermediateValue[] = [
     makeNumericIntermediate(apparentParameters ? 'Vd/F' : 'Vd', vd, { unit: vUnit }),
@@ -100,17 +114,29 @@ export function buildMmCompartmentalSteps(args: {
       makeNumericIntermediate('ka', p.ka.display, { symbolLatex: 'k_a', unit: rUnit }),
     );
   }
+  if (isExtravascular && mmTLag !== undefined) {
+    mmIntermediates.push(
+      makeNumericIntermediate('Absorption Lag Time (t_lag)', mmTLag, {
+        symbolLatex: 't_{\\text{lag}}',
+        unit: tUnit,
+      }),
+    );
+  }
 
   return {
     badges,
     steps: [
       {
         id: 'comp-model-equation',
-        title: 'Capacity-Limited Michaelis–Menten Differential Equation (RK4)',
+        title:
+          mmTLag !== undefined
+            ? 'Capacity-Limited Michaelis–Menten Time-Shifted Differential Equation (+t_lag, RK4)'
+            : 'Capacity-Limited Michaelis–Menten Differential Equation (RK4)',
         symbolicLatex: eqSymbolic,
         substitutedLatex: eqSub,
-        resultValue: vmDisp,
-        resultFormatted: formatDisplayNumber(vmDisp),
+        resultValue: mmTLag !== undefined ? mmTLag : vmDisp,
+        resultFormatted: formatDisplayNumber(mmTLag !== undefined ? mmTLag : vmDisp),
+        resultUnit: mmTLag !== undefined ? tUnit : undefined,
         intermediates: [
           makeNumericIntermediate('Concentration-Scaled Vmax/Vd (vm)', vmDisp, {
             symbolLatex: 'v_m',
@@ -120,6 +146,14 @@ export function buildMmCompartmentalSteps(args: {
             symbolLatex: 'K_m',
             unit: cUnit,
           }),
+          ...(mmTLag !== undefined
+            ? [
+                makeNumericIntermediate('Absorption Lag Time (t_lag)', mmTLag, {
+                  symbolLatex: 't_{\\text{lag}}',
+                  unit: tUnit,
+                }),
+              ]
+            : []),
         ],
         notes: eqNotes,
       },

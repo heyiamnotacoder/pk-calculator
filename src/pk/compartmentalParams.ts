@@ -57,6 +57,7 @@ export function buildOneCompIvParameterList(args: {
   const est = createEstimateBuilder([A, k], covAnalysis);
   const cU = du.concentration.label;
   const rU = du.rateConstant.label;
+  const tU = du.time.label;
   const clU = du.clearance.label;
   const vU = du.volume.label;
   const vmU = du.vmax.label;
@@ -68,6 +69,7 @@ export function buildOneCompIvParameterList(args: {
     nullParam('alpha', 'α', 'Distribution rate constant', rU, du.rateConstant.fromBase),
     nullParam('beta', 'β', 'Terminal rate constant', rU, du.rateConstant.fromBase),
     nullParam('ka', 'ka', 'Absorption rate constant', rU, du.rateConstant.fromBase),
+    nullParam('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase),
     est('k10', 'k₁₀', 'Elimination rate constant', rU, du.rateConstant.fromBase, ([, pK]) => pK!),
     nullParam('k12', 'k₁₂', 'Central-to-peripheral rate', rU, du.rateConstant.fromBase),
     nullParam('k21', 'k₂₁', 'Peripheral-to-central rate', rU, du.rateConstant.fromBase),
@@ -113,6 +115,7 @@ export function buildTwoCompIvParameterList(args: {
 
   const cU = du.concentration.label;
   const rU = du.rateConstant.label;
+  const tU = du.time.label;
   const clU = du.clearance.label;
   const vU = du.volume.label;
   const vmU = du.vmax.label;
@@ -124,6 +127,7 @@ export function buildTwoCompIvParameterList(args: {
     est('alpha', 'α', 'Distribution rate constant', rU, du.rateConstant.fromBase, ([, pAlpha]) => pAlpha!),
     est('beta', 'β', 'Terminal rate constant', rU, du.rateConstant.fromBase, ([, , , pBeta]) => pBeta!),
     nullParam('ka', 'ka', 'Absorption rate constant', rU, du.rateConstant.fromBase),
+    nullParam('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase),
     est('k10', 'k₁₀', 'Elimination rate constant', rU, du.rateConstant.fromBase, calcK10),
     est('k12', 'k₁₂', 'Central-to-peripheral rate', rU, du.rateConstant.fromBase, calcK12),
     est('k21', 'k₂₁', 'Peripheral-to-central rate', rU, du.rateConstant.fromBase, calcK21),
@@ -145,6 +149,7 @@ export function buildExtravascularOneCompParameterList(args: {
   readonly doseOverVd: number;
   readonly ka: number;
   readonly ke: number;
+  readonly tLag?: number;
   readonly effectiveDoseMg: number;
   readonly apparentParameters: boolean;
   readonly displayUnits: DerivedDisplayUnits;
@@ -154,17 +159,20 @@ export function buildExtravascularOneCompParameterList(args: {
     doseOverVd,
     ka,
     ke,
+    tLag,
     effectiveDoseMg,
     apparentParameters,
     displayUnits: du,
     covAnalysis,
   } = args;
-  const est = createEstimateBuilder([doseOverVd, ka, ke], covAnalysis);
+  const naturalParams = tLag !== undefined ? [doseOverVd, ka, ke, tLag] : [doseOverVd, ka, ke];
+  const est = createEstimateBuilder(naturalParams, covAnalysis);
   const calcVd = ([pScale]: readonly number[]) => effectiveDoseMg / pScale!;
   const calcCl = ([pScale, , pKe]: readonly number[]) => (effectiveDoseMg * pKe!) / pScale!;
 
   const cU = du.concentration.label;
   const rU = du.rateConstant.label;
+  const tU = du.time.label;
   const clU = du.clearance.label;
   const vU = du.volume.label;
   const vmU = du.vmax.label;
@@ -176,6 +184,9 @@ export function buildExtravascularOneCompParameterList(args: {
     nullParam('alpha', 'α', 'Distribution rate constant', rU, du.rateConstant.fromBase),
     nullParam('beta', 'β', 'Terminal rate constant', rU, du.rateConstant.fromBase),
     est('ka', 'ka', 'Absorption rate constant', rU, du.rateConstant.fromBase, ([, pKa]) => pKa!),
+    tLag !== undefined
+      ? est('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase, (p) => p[3]!)
+      : nullParam('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase),
     est('k10', 'ke', 'Elimination rate constant', rU, du.rateConstant.fromBase, ([, , pKe]) => pKe!),
     nullParam('k12', 'k₁₂', 'Central-to-peripheral rate', rU, du.rateConstant.fromBase),
     nullParam('k21', 'k₂₁', 'Peripheral-to-central rate', rU, du.rateConstant.fromBase),
@@ -212,6 +223,7 @@ export function buildMichaelisMentenParameterList(args: {
   readonly vm: number; // Vmax / Vd in baseConc / h
   readonly km: number; // Km in base concentration units
   readonly ka?: number; // Absorption rate constant (h^-1) for Extravascular MM
+  readonly tLag?: number; // Absorption lag time (h) for Extravascular MM + t_lag
   readonly effectiveDoseMg: number;
   readonly apparentParameters: boolean;
   readonly displayUnits: DerivedDisplayUnits;
@@ -222,13 +234,19 @@ export function buildMichaelisMentenParameterList(args: {
     vm,
     km,
     ka,
+    tLag,
     effectiveDoseMg,
     apparentParameters,
     displayUnits: du,
     covAnalysis,
   } = args;
 
-  const naturalParams = ka !== undefined ? [scale, vm, km, ka] : [scale, vm, km];
+  const naturalParams =
+    ka !== undefined
+      ? tLag !== undefined
+        ? [scale, vm, km, ka, tLag]
+        : [scale, vm, km, ka]
+      : [scale, vm, km];
   const est = createEstimateBuilder(naturalParams, covAnalysis);
 
   const calcVd = ([pScale]: readonly number[]) => effectiveDoseMg / pScale!;
@@ -237,6 +255,7 @@ export function buildMichaelisMentenParameterList(args: {
 
   const cU = du.concentration.label;
   const rU = du.rateConstant.label;
+  const tU = du.time.label;
   const clU = du.clearance.label;
   const vU = du.volume.label;
   const vmU = du.vmax.label;
@@ -250,6 +269,9 @@ export function buildMichaelisMentenParameterList(args: {
     ka !== undefined
       ? est('ka', 'ka', 'Absorption rate constant', rU, du.rateConstant.fromBase, ([, , , pKa]) => pKa!)
       : nullParam('ka', 'ka', 'Absorption rate constant', rU, du.rateConstant.fromBase),
+    ka !== undefined && tLag !== undefined
+      ? est('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase, (p) => p[4]!)
+      : nullParam('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase),
     nullParam('k10', 'k₁₀', 'Elimination rate constant', rU, du.rateConstant.fromBase),
     nullParam('k12', 'k₁₂', 'Central-to-peripheral rate', rU, du.rateConstant.fromBase),
     nullParam('k21', 'k₂₁', 'Peripheral-to-central rate', rU, du.rateConstant.fromBase),

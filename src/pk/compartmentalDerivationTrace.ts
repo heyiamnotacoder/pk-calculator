@@ -1,10 +1,14 @@
-import { type ModelCurveParameters } from './compartmentalTypes';
+import {
+  isTwoCompExtravascularModelId,
+  type ModelCurveParameters,
+} from './compartmentalTypes';
 import {
   buildDoseDenominatorScale,
   formatLatexNumber,
   formatLatexQuantity,
   formatWeightingLatex,
   makeNumericIntermediate,
+  makeTextIntermediate,
   type DerivationIntermediateValue,
   type DerivationStep,
   type DerivationTrace,
@@ -32,6 +36,7 @@ export interface BuildCompartmentalTraceInput {
   readonly effectiveDoseMg: number;
   readonly bioavailability?: number | null;
   readonly tInfAutoEstimated?: boolean;
+  readonly lagTimeRationale?: string;
   readonly weightingScheme: WeightingScheme;
   readonly curveDisplay: ModelCurveParameters;
   readonly parameters: Readonly<Record<CompartmentalParameterKey, ParameterEstimate>>;
@@ -53,19 +58,44 @@ function buildPrecisionStep(
     }),
   );
 
+  const tLag = parameters.tLag;
+  let substitutedPrecision = `n = ${metrics.observationCount}, \\quad df = ${df}, \\quad WRSS = ${formatLatexNumber(metrics.weightedSse)}, \\quad \\text{RMSE} = ${metrics.rmse !== null ? formatLatexNumber(metrics.rmse) : '\\text{N/A}'}`;
+  const precisionNotes: string[] = [
+    `Stage 2 weighted Levenberg–Marquardt (${weightingInfo.label}) ${metrics.converged ? 'converged' : 'reached iteration cap'} in ${metrics.iterations} iterations.`,
+    'Derived physiological and micro-rate parameter SEs are propagated via the multivariate Delta Method.',
+  ];
+
+  if (tLag.display !== null) {
+    const seText = tLag.seDisplay !== null ? `${formatDisplayNumber(tLag.seDisplay)} ${tLag.unit}` : 'N/A';
+    const cvText = formatCvPercent(tLag.cvPercent);
+    const ciText =
+      tLag.ci95Display !== null
+        ? `[${formatDisplayNumber(tLag.ci95Display[0])}, ${formatDisplayNumber(tLag.ci95Display[1])}] ${tLag.unit}`
+        : 'N/A';
+    intermediates.push(
+      makeTextIntermediate(
+        't_lag Precision (SE / %CV / 95% CI)',
+        `SE = ${seText}, %CV = ${cvText}, 95% CI = ${ciText}`,
+      ),
+    );
+    if (tLag.seDisplay !== null && tLag.ci95Display !== null) {
+      substitutedPrecision += `, \\quad t_{\\text{lag}} = ${formatLatexNumber(tLag.display)} \\pm ${formatLatexNumber(tLag.seDisplay)}\\;\\text{${tLag.unit}}\\;(95\\%\\;\\text{CI}\\;[${formatLatexNumber(tLag.ci95Display[0])},\\,${formatLatexNumber(tLag.ci95Display[1])}])`;
+    }
+    precisionNotes.push(
+      `Absorption Lag Time precision: t_lag = ${formatDisplayNumber(tLag.display)} ${tLag.unit}, SE = ${seText}, %CV = ${cvText}, 95% CI ${ciText}.`,
+    );
+  }
+
   return {
     id: 'comp-precision',
     title: 'Parameter Uncertainty (Jacobian Covariance, %CV & Student-t 95% CI)',
     symbolicLatex:
       '\\widehat{\\text{Cov}}(\\hat{\\theta}) = \\hat{\\sigma}^2 (J^T W J)^{-1}, \\quad \\hat{\\sigma}^2 = \\frac{WRSS}{n - p}, \\quad \\%CV = \\frac{\\text{SE}(\\hat{\\theta})}{|\\hat{\\theta}|}\\times 100\\%, \\quad \\text{CI}_{95\\%} = \\hat{\\theta} \\pm t_{0.975,\\,df}\\cdot \\text{SE}',
-    substitutedLatex: `n = ${metrics.observationCount}, \\quad df = ${df}, \\quad WRSS = ${formatLatexNumber(metrics.weightedSse)}, \\quad \\text{RMSE} = ${metrics.rmse !== null ? formatLatexNumber(metrics.rmse) : '\\text{N/A}'}`,
+    substitutedLatex: substitutedPrecision,
     resultValue: metrics.rmse,
     resultFormatted: metrics.rmse !== null ? formatDisplayNumber(metrics.rmse) : null,
     intermediates,
-    notes: [
-      `Stage 2 weighted Levenberg–Marquardt (${weightingInfo.label}) ${metrics.converged ? 'converged' : 'reached iteration cap'} in ${metrics.iterations} iterations.`,
-      'Derived physiological and micro-rate parameter SEs are propagated via the multivariate Delta Method.',
-    ],
+    notes: precisionNotes,
   };
 }
 
@@ -80,6 +110,7 @@ export function buildCompartmentalDerivationTrace(
     effectiveDoseMg,
     bioavailability,
     tInfAutoEstimated,
+    lagTimeRationale,
     weightingScheme,
     curveDisplay,
     parameters: p,
@@ -232,7 +263,10 @@ export function buildCompartmentalDerivationTrace(
     });
     badges.push(...infTrace.badges);
     steps.push(...infTrace.steps);
-  } else if (modelId === '1comp-extravascular' && curveDisplay.kind === 'extravascular-1comp') {
+  } else if (
+    (modelId === '1comp-extravascular' || modelId === '1comp-extravascular-tlag') &&
+    curveDisplay.kind === 'extravascular-1comp'
+  ) {
     const scale = curveDisplay.doseOverVd;
     const ka = p.ka.display!;
     const ke = p.k10.display!;
@@ -240,28 +274,57 @@ export function buildCompartmentalDerivationTrace(
     const vd = p.vd.display!;
     const tHalfKa = p.tHalfKa.display!;
     const tHalfKe = p.tHalfBeta.display!;
+    const tLag = curveDisplay.tLag;
+    const tUnit = displayUnits.time.label;
     const flipFlop = ka < ke;
     badges.push(apparentParameters ? 'Apparent (F unknown)' : `F = ${formatDisplayNumber(bioavailability ?? 1)}`);
+    if (tLag !== undefined) {
+      badges.push(`t_lag = ${formatDisplayNumber(tLag)} ${tUnit}`);
+    }
+
+    const eqNotes: string[] = [
+      flipFlop
+        ? 'Flip-flop kinetics active (ka < ke): the slower terminal phase is governed by absorption rate ka rather than systemic elimination ke.'
+        : 'Standard absorption-faster-than-elimination branch (ka > ke).',
+    ];
+    if (tLag !== undefined) {
+      eqNotes.push(
+        lagTimeRationale ??
+          `Absorption Lag Time t_lag = ${formatDisplayNumber(tLag)} ${tUnit} enforces C(t) = 0 for t ≤ t_lag and time-shifted absorption (t − t_lag) for t > t_lag.`,
+      );
+    }
 
     steps.push({
       id: 'comp-model-equation',
-      title: '1-Compartment Extravascular Bateman Equation',
+      title:
+        tLag !== undefined
+          ? '1-Compartment Extravascular Time-Shifted Bateman Equation (+t_lag)'
+          : '1-Compartment Extravascular Bateman Equation',
       symbolicLatex:
-        'C(t) = \\frac{F \\cdot D}{V_d}\\cdot \\frac{k_a}{k_a - k_e}\\left(e^{-k_e t} - e^{-k_a t}\\right)',
-      substitutedLatex: `C(t) = ${formatLatexNumber(scale)} \\cdot \\frac{${formatLatexNumber(ka)}}{${formatLatexNumber(ka)} - ${formatLatexNumber(ke)}}\\left(e^{-${formatLatexNumber(ke)}\\,t} - e^{-${formatLatexNumber(ka)}\\,t}\\right)`,
-      resultValue: scale,
-      resultFormatted: formatDisplayNumber(scale),
-      resultUnit: cUnit,
+        tLag !== undefined
+          ? 'C(t) = \\begin{cases} 0, & t \\le t_{\\text{lag}} \\\\ \\dfrac{F \\cdot D}{V_d}\\cdot \\dfrac{k_a}{k_a - k_e}\\left(e^{-k_e (t - t_{\\text{lag}})} - e^{-k_a (t - t_{\\text{lag}})}\\right), & t > t_{\\text{lag}} \\end{cases}'
+          : 'C(t) = \\frac{F \\cdot D}{V_d}\\cdot \\frac{k_a}{k_a - k_e}\\left(e^{-k_e t} - e^{-k_a t}\\right)',
+      substitutedLatex:
+        tLag !== undefined
+          ? `C(t) = ${formatLatexNumber(scale)} \\cdot \\frac{${formatLatexNumber(ka)}}{${formatLatexNumber(ka)} - ${formatLatexNumber(ke)}}\\left(e^{-${formatLatexNumber(ke)}(t - ${formatLatexNumber(tLag)})} - e^{-${formatLatexNumber(ka)}(t - ${formatLatexNumber(tLag)})}\\right) \\; (t > ${formatLatexQuantity(tLag, tUnit)}), \\quad C(t) = 0 \\; (t \\le ${formatLatexQuantity(tLag, tUnit)})`
+          : `C(t) = ${formatLatexNumber(scale)} \\cdot \\frac{${formatLatexNumber(ka)}}{${formatLatexNumber(ka)} - ${formatLatexNumber(ke)}}\\left(e^{-${formatLatexNumber(ke)}\\,t} - e^{-${formatLatexNumber(ka)}\\,t}\\right)`,
+      resultValue: tLag !== undefined ? tLag : scale,
+      resultFormatted: formatDisplayNumber(tLag !== undefined ? tLag : scale),
+      resultUnit: tLag !== undefined ? tUnit : cUnit,
       intermediates: [
         makeNumericIntermediate('Scale (F·D / Vd)', scale, { symbolLatex: 'S_0', unit: cUnit }),
         makeNumericIntermediate('Absorption Rate (ka)', ka, { symbolLatex: 'k_a', unit: rUnit }),
         makeNumericIntermediate('Elimination Rate (ke)', ke, { symbolLatex: 'k_e', unit: rUnit }),
+        ...(tLag !== undefined
+          ? [
+              makeNumericIntermediate('Absorption Lag Time (t_lag)', tLag, {
+                symbolLatex: 't_{\\text{lag}}',
+                unit: tUnit,
+              }),
+            ]
+          : []),
       ],
-      notes: [
-        flipFlop
-          ? 'Flip-flop kinetics active (ka < ke): the slower terminal phase is governed by absorption rate ka rather than systemic elimination ke.'
-          : 'Standard absorption-faster-than-elimination branch (ka > ke).',
-      ],
+      notes: eqNotes,
     });
 
     const vdSym = apparentParameters ? 'V_d/F' : 'V_d';
@@ -290,12 +353,16 @@ export function buildCompartmentalDerivationTrace(
           : `True systemic clearance and volume computed using user-supplied bioavailability F = ${formatDisplayNumber(bioavailability ?? 1)}.`,
       ],
     });
-  } else if (modelId === '2comp-extravascular' && curveDisplay.kind === 'extravascular-2comp') {
+  } else if (
+    isTwoCompExtravascularModelId(modelId) &&
+    curveDisplay.kind === 'extravascular-2comp'
+  ) {
     const ev2Trace = buildExtravascularTwoCompSteps({
       curveDisplay,
       parameters: p,
       apparentParameters,
       bioavailability,
+      lagTimeRationale,
       numeratorLatex,
       scaleTerm,
       displayUnits,
@@ -313,6 +380,7 @@ export function buildCompartmentalDerivationTrace(
       apparentParameters,
       bioavailability,
       tInfAutoEstimated,
+      lagTimeRationale,
       numeratorLatex,
       scaleTerm,
       displayUnits,

@@ -9,6 +9,7 @@ export const COMPARTMENTAL_PARAMETER_ORDER = [
   'alpha',
   'beta',
   'ka',
+  'tLag',
   'k10',
   'k12',
   'k21',
