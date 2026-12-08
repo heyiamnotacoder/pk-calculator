@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -19,6 +18,9 @@ jobs:
     name: Detect Changed Files
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       code: ${{ steps.filter.outputs.code }}
     steps:
@@ -44,20 +46,27 @@ jobs:
 
           FILES=""
           TRUNCATED=false
+          API_OK=false
           if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_NUMBER" ]; then
-            FILES="$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[].filename' || true)"
-            if [ "$(printf '%s\n' "$FILES" | wc -l)" -ge 3000 ]; then
-              TRUNCATED=true
+            if FILES="$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[] | .filename, (.previous_filename // empty)')"; then
+              API_OK=true
+              FILE_COUNT="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.changed_files' 2>/dev/null || echo 3000)"
+              if [ "$FILE_COUNT" -ge 3000 ]; then
+                TRUNCATED=true
+              fi
             fi
           elif [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
-            FILES="$(gh api "repos/${REPO}/compare/${BEFORE_SHA}...${AFTER_SHA}" --jq '.files[].filename' || true)"
-            if [ "$(printf '%s\n' "$FILES" | wc -l)" -ge 300 ]; then
-              TRUNCATED=true
+            if FILES="$(gh api "repos/${REPO}/compare/${BEFORE_SHA}...${AFTER_SHA}" --jq '.files[] | .filename, (.previous_filename // empty)')"; then
+              API_OK=true
+              RAW_COUNT="$(gh api "repos/${REPO}/compare/${BEFORE_SHA}...${AFTER_SHA}" --jq '.files | length' 2>/dev/null || echo 300)"
+              if [ "$RAW_COUNT" -ge 300 ]; then
+                TRUNCATED=true
+              fi
             fi
           fi
 
-          # Fail safe: if we could not list changed files (or the API response hit its truncation limit), run full CI.
-          if [ -z "$FILES" ] || [ "$TRUNCATED" = "true" ]; then
+          # Fail safe: if listing changed files failed or hit API truncation limits, run full CI.
+          if [ "$API_OK" != "true" ] || [ -z "$FILES" ] || [ "$TRUNCATED" = "true" ]; then
             echo "File list unavailable or truncated; running full CI."
             echo "code=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -67,7 +76,11 @@ jobs:
           while IFS= read -r file; do
             [ -z "$file" ] && continue
             case "$file" in
-              *.md|LICENSE|CITATION.cff|.github/ISSUE_TEMPLATE/*|.github/PULL_REQUEST_TEMPLATE|.github/PULL_REQUEST_TEMPLATE/*)
+              docs/*.ts|docs/*.tsx|docs/*.js|docs/*.mjs|docs/*.cjs)
+                CODE_CHANGED=true
+                break
+                ;;
+              docs/*|*.md|LICENSE|CITATION.cff|.github/ISSUE_TEMPLATE/*|.github/PULL_REQUEST_TEMPLATE|.github/PULL_REQUEST_TEMPLATE/*)
                 ;;
               *)
                 CODE_CHANGED=true
@@ -101,9 +114,13 @@ jobs:
 
       - name: Typecheck and Lint
         run: |
+          set -euo pipefail
+          lint_log="$(mktemp)"
+          trap 'rm -f "$lint_log"' EXIT
+
           npm run typecheck &
           tsc_pid=$!
-          npm run lint &
+          npm run lint >"$lint_log" 2>&1 &
           lint_pid=$!
 
           tsc_status=0
@@ -111,6 +128,7 @@ jobs:
           lint_status=0
           wait "$lint_pid" || lint_status=$?
 
+          cat "$lint_log"
           if [ "$tsc_status" -ne 0 ] || [ "$lint_status" -ne 0 ]; then
             exit 1
           fi
@@ -170,7 +188,12 @@ jobs:
       - name: Resolve Playwright version
         id: playwright-version
         run: |
-          VERSION=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")
+          set -euo pipefail
+          VERSION="$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test']?.version ?? ''")"
+          if [ -z "$VERSION" ] || [ "$VERSION" = "undefined" ]; then
+            echo "::error::Could not resolve @playwright/test version from package-lock.json."
+            exit 1
+          fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Cache Playwright Chromium headless shell
@@ -190,7 +213,7 @@ jobs:
   verify:
     name: Typecheck, Lint, Test & Build
     needs: [changes, static, unit-tests, e2e]
-    if: always()
+    if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -209,13 +232,22 @@ jobs:
             exit 1
           fi
 
-          if [ "$CODE_CHANGED" != "true" ]; then
+          if [ "$CODE_CHANGED" = "false" ]; then
+            if [ "$STATIC_RESULT" != "skipped" ] || [ "$TESTS_RESULT" != "skipped" ] || [ "$E2E_RESULT" != "skipped" ]; then
+              echo "::error::Unexpected downstream states on docs-only fast path (static=${STATIC_RESULT}, unit-tests=${TESTS_RESULT}, e2e=${E2E_RESULT})."
+              exit 1
+            fi
             echo "Docs-only change detected — skipped static, unit-tests, and e2e jobs."
             {
               echo "### CI Fast-Path Passed (Docs-Only)"
-              echo "Only Markdown / repository documentation files changed; code, Vitest, and Playwright jobs were skipped."
+              echo "Only documentation / repository metadata files changed; code, Vitest, and Playwright jobs were skipped."
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
+          fi
+
+          if [ "$CODE_CHANGED" != "true" ]; then
+            echo "::error::Invalid changes output '${CODE_CHANGED}' (expected 'true' or 'false')."
+            exit 1
           fi
 
           if [ "$STATIC_RESULT" != "success" ] || [ "$TESTS_RESULT" != "success" ] || [ "$E2E_RESULT" != "success" ]; then
