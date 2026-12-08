@@ -57,6 +57,7 @@ function applyWorkbenchTransition(
         {
           ...state,
           showLanding: false,
+          presetFillRevision: 0,
           clinicalDosing: {
             ...state.clinicalDosing,
             sourcePreference: null,
@@ -116,6 +117,7 @@ function applyWorkbenchTransition(
         flipFlopMode: false,
         drafts: observationsToDrafts(presetProfile.observations),
         activePresetId: action.presetId,
+        presetFillRevision: state.presetFillRevision + 1,
         activeImport: null,
         selectedModelOverride: null,
         clinicalDosing: {

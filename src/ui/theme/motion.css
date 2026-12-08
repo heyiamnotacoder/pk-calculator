@@ -87,6 +87,12 @@ body,
   }
 }
 
+@keyframes md-field-fill {
+  from {
+    background-color: var(--md-sys-color-primary-container);
+  }
+}
+
 /* Input & Dose and Clinical Dosing glide their input column from centered to left when output is ready */
 .pk-input-layout,
 .pk-dosing-layout {
@@ -120,9 +126,14 @@ body,
 .pk-nca-warnings,
 .pk-dosing-notice,
 .pk-preset-summary,
+.pk-preset-table-section,
 .pk-obs-mode-panel {
   animation: md-fade-in var(--md-sys-motion-expressive-fast-effects) both,
     md-rise var(--md-sys-motion-expressive-fast-spatial) both;
+}
+
+.pk-preset-table-section[data-preset-filled='true'] .pk-table-input {
+  animation: md-field-fill var(--md-sys-motion-expressive-slow-effects) both;
 }
 
 /* Dosing results arrive one tile after another */

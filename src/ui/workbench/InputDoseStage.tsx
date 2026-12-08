@@ -187,11 +187,9 @@ export function InputDoseStage({
       </div>
 
       <ObservationsPane
-        inputMode={state.observationInputMode}
+        state={state}
         profile={profile}
-        drafts={state.drafts}
         nca={nca}
-        activePresetId={state.activePresetId}
         tabularImport={tabularImport}
         dispatch={dispatch}
       />

@@ -30,6 +30,7 @@ import { type WorkbenchStageId } from './WorkbenchShell';
 import {
   createStarterDrafts,
   draftsToObservations,
+  hasPopulatedDrafts,
   observationsToDrafts,
   type ObservationDraft,
 } from './observationDrafts';
@@ -67,6 +68,8 @@ export interface WorkbenchState {
   readonly flipFlopMode: boolean;
   readonly drafts: readonly ObservationDraft[];
   readonly activePresetId: PresetId | null;
+  /** Monotonic count of SELECT_PRESET loads; keys the Presets-tab table arrival & fill highlight without remounting on edits. */
+  readonly presetFillRevision: number;
   readonly activeImport: ActiveTabularImport | null;
   readonly selectedModelOverride: StructuralModelId | null;
   readonly showFeatheringOverlay: boolean;
@@ -232,6 +235,7 @@ export function createInitialWorkbenchState(
       ...hydrateInputsFromProfile(persisted),
       flipFlopMode: false,
       activePresetId: null,
+      presetFillRevision: 0,
       activeImport: null,
       selectedModelOverride: null,
       showFeatheringOverlay: false,
@@ -253,6 +257,7 @@ export function createInitialWorkbenchState(
     flipFlopMode: false,
     drafts: createStarterDrafts(1),
     activePresetId: null,
+    presetFillRevision: 0,
     activeImport: null,
     selectedModelOverride: null,
     showFeatheringOverlay: false,
@@ -271,6 +276,7 @@ export function createWorkbenchStateFromSnapshot(snapshot: WorkspaceSnapshot): W
     ...hydrateInputsFromProfile(profile),
     flipFlopMode: overrides.flipFlopMode,
     activePresetId: overrides.activePresetId,
+    presetFillRevision: 0,
     activeImport: null,
     selectedModelOverride: overrides.selectedModelOverride,
     showFeatheringOverlay: overrides.showFeatheringOverlay,
@@ -297,16 +303,19 @@ export function selectHasWorkspaceData(state: WorkbenchState): boolean {
   ) {
     return true;
   }
-  return state.drafts.some(
-    (draft) => draft.timeInput.trim() !== '' || draft.concentrationInput.trim() !== '',
-  );
+  return hasPopulatedDrafts(state.drafts);
 }
+
+export type ActiveProfileInputs = Pick<
+  WorkbenchState,
+  'meta' | 'doseInput' | 'bodyWeightInput' | 'infusionDurationInput' | 'bioavailabilityInput' | 'drafts'
+>;
 
 /**
  * Pure selector deriving the single authoritative ConcentrationTimeProfile from WorkbenchState.
  * Each fact (dose text, body weight text, observation drafts, metadata) lives in exactly one place.
  */
-export function selectActiveProfile(state: WorkbenchState): ConcentrationTimeProfile {
+export function selectActiveProfile(state: ActiveProfileInputs): ConcentrationTimeProfile {
   const primaryAmount = parseOptionalFiniteNumber(state.doseInput);
   const parsedInfusionDuration = parseOptionalPositiveNumber(state.infusionDurationInput);
   const parsedBioavailability = parseOptionalBioavailability(state.bioavailabilityInput);

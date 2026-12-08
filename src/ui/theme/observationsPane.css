@@ -38,6 +38,11 @@
   color: var(--md-sys-color-on-surface-variant);
 }
 
+.pk-preset-table-section {
+  padding-top: 14px;
+  border-top: 1px solid var(--pk-hairline);
+}
+
 .pk-mapping-clear {
   margin-left: auto;
 }

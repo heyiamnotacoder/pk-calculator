@@ -90,7 +90,25 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
     [activeStorage],
   );
 
-  const profile = useMemo(() => selectActiveProfile(state), [state]);
+  const profile = useMemo(
+    () =>
+      selectActiveProfile({
+        meta: state.meta,
+        doseInput: state.doseInput,
+        bodyWeightInput: state.bodyWeightInput,
+        infusionDurationInput: state.infusionDurationInput,
+        bioavailabilityInput: state.bioavailabilityInput,
+        drafts: state.drafts,
+      }),
+    [
+      state.meta,
+      state.doseInput,
+      state.bodyWeightInput,
+      state.infusionDurationInput,
+      state.bioavailabilityInput,
+      state.drafts,
+    ],
+  );
   const gate = useMemo(() => evaluateProfileGate(profile), [profile]);
   const modeling = useMemo(
     () => (gate.ready ? identifyModels(profile, { flipFlop: state.flipFlopMode }) : null),
