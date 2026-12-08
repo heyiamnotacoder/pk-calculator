@@ -1,0 +1,253 @@
+/* Compartmental Model Schematic Diagram — Publication-Grade M3 Scientific Styling */
+
+.pk-schematic-figure {
+  margin: 0 0 18px;
+  padding: 14px 16px 16px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--pk-surface-well);
+  border: 1px solid var(--pk-hairline);
+}
+
+.pk-schematic-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.pk-schematic-caption {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pk-schematic-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface);
+  letter-spacing: -0.01em;
+}
+
+.pk-schematic-model-name {
+  font-size: 0.77rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-schematic-canvas {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.pk-schematic-svg {
+  display: block;
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  height: auto;
+}
+
+.pk-schematic-bg {
+  fill: var(--md-sys-color-surface-container-lowest);
+  stroke: var(--pk-hairline);
+  stroke-width: 1;
+}
+
+.pk-schematic-box {
+  stroke-width: 2;
+}
+
+.pk-schematic-box-central {
+  fill: color-mix(in srgb, var(--md-sys-color-primary-container) 55%, var(--md-sys-color-surface-container-lowest));
+  stroke: var(--md-sys-color-primary);
+}
+
+.pk-schematic-box-peripheral {
+  fill: var(--md-sys-color-surface-container-low);
+  stroke: var(--md-sys-color-outline);
+  stroke-dasharray: 5 3;
+}
+
+.pk-schematic-box-depot {
+  fill: color-mix(in srgb, var(--pk-kinetic-container) 55%, var(--md-sys-color-surface-container-lowest));
+  stroke: var(--pk-kinetic);
+}
+
+.pk-schematic-badge-central {
+  fill: var(--md-sys-color-primary);
+}
+
+.pk-schematic-badge-peripheral {
+  fill: var(--md-sys-color-secondary);
+}
+
+.pk-schematic-badge-depot {
+  fill: var(--pk-kinetic);
+}
+
+.pk-schematic-badge-text {
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pk-schematic-badge-text-central {
+  fill: var(--md-sys-color-on-primary);
+}
+
+.pk-schematic-badge-text-peripheral {
+  fill: var(--md-sys-color-on-secondary);
+}
+
+.pk-schematic-badge-text-depot {
+  fill: var(--pk-on-kinetic);
+}
+
+.pk-schematic-box-title {
+  font-family: var(--md-sys-typescale-font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--md-sys-color-on-surface);
+}
+
+.pk-schematic-box-divider {
+  stroke: var(--pk-hairline-strong);
+  stroke-width: 1;
+}
+
+.pk-schematic-box-value {
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  fill: var(--md-sys-color-on-surface);
+}
+
+.pk-schematic-box-secondary-title {
+  font-family: var(--md-sys-typescale-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--md-sys-color-on-surface);
+}
+
+.pk-schematic-input-title {
+  font-family: var(--md-sys-typescale-font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--pk-kinetic);
+}
+
+.pk-schematic-rate-value {
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  fill: var(--md-sys-color-on-surface);
+}
+
+.pk-schematic-mono-strong {
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  fill: var(--md-sys-color-on-surface);
+}
+
+.pk-schematic-mono-muted {
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  fill: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-schematic-subtitle {
+  font-family: var(--md-sys-typescale-font-sans);
+  font-size: 10.5px;
+  font-weight: 500;
+  fill: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-schematic-arrow {
+  stroke-width: 2;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.pk-schematic-arrow-input {
+  stroke: var(--pk-kinetic);
+}
+
+.pk-schematic-arrow-exchange {
+  stroke: var(--md-sys-color-primary);
+}
+
+.pk-schematic-arrow-elim {
+  stroke: var(--pk-plot-terminal);
+}
+
+.pk-schematic-arrow-mm {
+  stroke: var(--pk-caution);
+}
+
+.pk-schematic-head-input {
+  fill: var(--pk-kinetic);
+}
+
+.pk-schematic-head-exchange {
+  fill: var(--md-sys-color-primary);
+}
+
+.pk-schematic-head-elim {
+  fill: var(--pk-plot-terminal);
+}
+
+.pk-schematic-head-mm {
+  fill: var(--pk-caution);
+}
+
+.pk-schematic-mm-pill {
+  fill: var(--pk-caution-container);
+  stroke: var(--pk-caution);
+  stroke-width: 1.75;
+}
+
+.pk-schematic-mm-law {
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--pk-on-caution-container);
+}
+
+.pk-schematic-sink-label {
+  font-family: var(--md-sys-typescale-font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--pk-plot-terminal);
+}
+
+.pk-schematic-sink-mm {
+  fill: var(--pk-caution);
+}
+
+.pk-schematic-summary-text {
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  fill: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-schematic-value-warn {
+  fill: var(--pk-caution);
+}
+
+.pk-param-table-subheading {
+  margin: 0 0 10px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface);
+  letter-spacing: -0.01em;
+}

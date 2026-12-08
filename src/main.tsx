@@ -18,6 +18,7 @@ import './ui/theme/observationsPane.css';
 import './ui/theme/plots.css';
 import './ui/theme/nca.css';
 import './ui/theme/modeling.css';
+import './ui/theme/schematic.css';
 import './ui/theme/clinicalDosing.css';
 import './ui/theme/mmClinicalDosing.css';
 import './ui/theme/derivationTrace.css';

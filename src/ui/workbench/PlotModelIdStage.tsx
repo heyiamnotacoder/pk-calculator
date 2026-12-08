@@ -241,6 +241,7 @@ export function PlotModelIdStage({
             candidate={activeCandidate}
             weightingScheme={modeling.weightingScheme}
             isManualOverride={isManualOverride}
+            timeUnit={profile.units.time}
           />
         )}
 
