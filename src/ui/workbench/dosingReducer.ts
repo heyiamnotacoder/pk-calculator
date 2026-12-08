@@ -9,6 +9,7 @@ import {
   type QuickRepeatDraft,
 } from './dosingDrafts';
 import {
+  DEFAULT_NCA_UI_STATE,
   parseOptionalBioavailability,
   parseOptionalFiniteNumber,
   type WorkbenchState,
@@ -69,6 +70,7 @@ export function applyDosingWorkbenchAction(
           dosingDrafts: nextDrafts,
           quickRepeat: nextQuickRepeat,
           selectedModelOverride: null,
+          ...DEFAULT_NCA_UI_STATE,
         };
       }
 
@@ -85,6 +87,7 @@ export function applyDosingWorkbenchAction(
         meta: { ...state.meta, dosingMode: action.mode },
         doseInput: nextDoseInput,
         selectedModelOverride: null,
+        ...DEFAULT_NCA_UI_STATE,
       };
     }
 
@@ -115,6 +118,7 @@ export function applyDosingWorkbenchAction(
         meta: { ...state.meta, dosingMode: 'dosing-history' },
         dosingDrafts: nextDrafts,
         selectedModelOverride: null,
+        ...DEFAULT_NCA_UI_STATE,
       };
     }
 
@@ -124,6 +128,7 @@ export function applyDosingWorkbenchAction(
         dosingDrafts: state.dosingDrafts.map((draft) =>
           draft.id === action.id ? { ...draft, ...action.patch } : draft,
         ),
+        ...(action.patch.timeInput !== undefined ? DEFAULT_NCA_UI_STATE : {}),
       };
 
     case 'ADD_DOSING_EVENT': {
@@ -154,6 +159,7 @@ export function applyDosingWorkbenchAction(
       return {
         ...state,
         dosingDrafts: remaining.length > 0 ? remaining : [createEmptyDosingDraft('dose-1', '0', '')],
+        ...DEFAULT_NCA_UI_STATE,
       };
     }
 
@@ -166,7 +172,7 @@ export function applyDosingWorkbenchAction(
         if (bNum === null) return -1;
         return aNum - bNum;
       });
-      return { ...state, dosingDrafts: sorted };
+      return { ...state, dosingDrafts: sorted, ...DEFAULT_NCA_UI_STATE };
     }
   }
 }

@@ -50,17 +50,25 @@
   gap: 8px;
 }
 
-.pk-terminal-bar {
+.pk-terminal-bar,
+.pk-nca-interval-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
   padding: 10px 14px;
-  margin-bottom: 16px;
   border-radius: 14px;
   background-color: var(--pk-surface-well);
   border: 1px solid var(--pk-hairline);
+}
+
+.pk-terminal-bar {
+  margin-bottom: 16px;
+}
+
+.pk-nca-interval-bar {
+  margin-bottom: 12px;
 }
 
 .pk-terminal-bar-meta {
@@ -78,6 +86,41 @@
 .pk-meta-pill-manual {
   background-color: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
+}
+
+.pk-meta-pill-caution {
+  background-color: var(--pk-caution-container);
+  color: var(--pk-on-caution-container);
+}
+
+.pk-nca-interval-meta,
+.pk-nca-interval-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pk-nca-accumulation-section {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pk-hairline);
+}
+
+.pk-nca-accumulation-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.pk-nca-accumulation-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface);
+  letter-spacing: -0.01em;
 }
 
 .pk-terminal-stats {

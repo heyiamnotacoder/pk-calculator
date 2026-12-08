@@ -7,6 +7,8 @@ export interface TrapezoidalAuditTableProps {
 }
 
 export function TrapezoidalAuditTable({ nca, units }: TrapezoidalAuditTableProps) {
+  const aucUnit = nca.multiDose ? nca.metrics.aucTau.unit : nca.metrics.aucLast.unit;
+  const aumcUnit = nca.multiDose ? nca.metrics.aumcTau.unit : nca.metrics.aumcInf.unit;
   return (
     <div className="pk-table-wrap">
       <table className="pk-obs-table" aria-label="Trapezoidal Integration Audit">
@@ -15,8 +17,8 @@ export function TrapezoidalAuditTable({ nca, units }: TrapezoidalAuditTableProps
             <th scope="col">Interval ({units.time})</th>
             <th scope="col">C₁ → C₂ ({units.concentration})</th>
             <th scope="col">Method</th>
-            <th scope="col">ΔAUC ({nca.metrics.aucLast.unit})</th>
-            <th scope="col">ΔAUMC ({nca.metrics.aumcInf.unit})</th>
+            <th scope="col">ΔAUC ({aucUnit})</th>
+            <th scope="col">ΔAUMC ({aumcUnit})</th>
           </tr>
         </thead>
         <tbody>

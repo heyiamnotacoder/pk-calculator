@@ -4,11 +4,12 @@ import { sanitizeFilenamePart } from '../../export';
 import {
   isCandidateFlipFlop,
   type ConcentrationTimeProfile,
+  type NcaResult,
   type TerminalPhaseResult,
 } from '../../pk';
 import { formatNumericValue } from '../format';
 import { PlotAxesAndGrid } from './PlotAxesAndGrid';
-import { PlotCurveOverlays } from './PlotCurveOverlays';
+import { PlotCurveOverlays, type ActiveNcaAreaMeta } from './PlotCurveOverlays';
 import { PlotDosingMarkers } from './PlotDosingMarkers';
 import { PlotExportActions } from './PlotExportActions';
 import { PlotMarkers } from './PlotMarkers';
@@ -24,29 +25,37 @@ import {
   type PlotScaleMode,
 } from './plotScales';
 
+export interface PlotInteractionController {
+  readonly mode?: PlotInteractionMode;
+  readonly syncedHoverId?: string | null;
+  readonly onHoverObservation?: (observationId: string | null) => void;
+  readonly onClickObservation?: (observationId: string) => void;
+}
+
 export interface ConcentrationTimePlotProps {
   readonly profile: ConcentrationTimeProfile;
   readonly scale: PlotScaleMode;
   readonly compact?: boolean;
+  readonly nca?: NcaResult | null;
   readonly terminalPhase?: TerminalPhaseResult | null;
   readonly modelOverlay?: PlotModelOverlay | null;
-  readonly interactionMode?: PlotInteractionMode;
-  readonly syncedHoverId?: string | null;
-  readonly onHoverObservation?: (observationId: string | null) => void;
-  readonly onClickObservation?: (observationId: string) => void;
+  readonly interaction?: PlotInteractionController;
 }
 
 export function ConcentrationTimePlot({
   profile,
   scale,
   compact = false,
+  nca = null,
   terminalPhase = null,
   modelOverlay = null,
-  interactionMode = 'outlier',
-  syncedHoverId = null,
-  onHoverObservation,
-  onClickObservation,
+  interaction,
 }: ConcentrationTimePlotProps) {
+  const interactionMode: PlotInteractionMode = interaction?.mode ?? 'outlier';
+  const syncedHoverId = interaction?.syncedHoverId ?? null;
+  const onHoverObservation = interaction?.onHoverObservation;
+  const onClickObservation = interaction?.onClickObservation;
+  const effectiveTerminalPhase = terminalPhase ?? nca?.terminalPhase ?? null;
   const [localHovered, setLocalHovered] = useState<PlottedObservation | null>(null);
   const [hoveredDoseMarker, setHoveredDoseMarker] = useState<PlottedDosingEventMarker | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -66,7 +75,7 @@ export function ConcentrationTimePlot({
         width,
         height,
         profile.blqPolicy,
-        terminalPhase,
+        effectiveTerminalPhase,
         modelOverlay,
         {
           dosingMode: profile.dosingMode,
@@ -83,20 +92,22 @@ export function ConcentrationTimePlot({
       scale,
       width,
       height,
-      terminalPhase,
+      effectiveTerminalPhase,
       modelOverlay,
     ],
   );
 
   const {
     dimensions,
+    xScale,
+    yScale,
     modelOverlayGeometry,
     points,
     dosingMarkers,
     steadyStateAnchorTau,
   } = geometry;
   const { margin, innerWidth, innerHeight } = dimensions;
-  const terminalWindowText = formatTerminalWindow(terminalPhase, profile.units.time);
+  const terminalWindowText = formatTerminalWindow(effectiveTerminalPhase, profile.units.time);
   const terminalLabel =
     geometry.terminalLabelAnchor && terminalWindowText
       ? { anchor: geometry.terminalLabelAnchor, text: terminalWindowText }
@@ -137,11 +148,52 @@ export function ConcentrationTimePlot({
     }
   };
 
-  // Subtle AUC gradient area fill under linear trajectory (visualizes AUC directly)
+  const activeNcaAreaMeta: ActiveNcaAreaMeta | null =
+    !isSemiLog && nca?.multiDose
+      ? {
+          label: nca.multiDose.activeInterval.label,
+          startDisplay: nca.multiDose.activeInterval.startTimeDisplay,
+          endDisplay: nca.multiDose.activeInterval.endTimeDisplay,
+        }
+      : null;
+
+  // Subtle AUC gradient area fill under linear trajectory:
+  // On multi-dose / steady-state profiles, shade strictly over the active NCA interval's segments.
   const linearAreaPath = useMemo(() => {
     if (isSemiLog) {
       return null;
     }
+    if (nca?.multiDose) {
+      if (nca.segments.length === 0) {
+        return null;
+      }
+      const vertices: Array<{ readonly cx: number; readonly cy: number }> = [];
+      for (let i = 0; i < nca.segments.length; i += 1) {
+        const seg = nca.segments[i]!;
+        if (i === 0) {
+          const sx = xScale(seg.tStartDisplay);
+          const sy = yScale(Math.max(0, seg.cStartDisplay));
+          if (Number.isFinite(sx) && Number.isFinite(sy)) {
+            vertices.push({ cx: sx, cy: sy });
+          }
+        }
+        const ex = xScale(seg.tEndDisplay);
+        const ey = yScale(Math.max(0, seg.cEndDisplay));
+        if (Number.isFinite(ex) && Number.isFinite(ey)) {
+          vertices.push({ cx: ex, cy: ey });
+        }
+      }
+      if (vertices.length < 2) {
+        return null;
+      }
+      return (
+        area<{ readonly cx: number; readonly cy: number }>()
+          .x((pt) => pt.cx)
+          .y0(innerHeight)
+          .y1((pt) => pt.cy)(vertices) ?? null
+      );
+    }
+
     const connected = points.filter(
       (pt) =>
         pt.kind === 'active' ||
@@ -156,7 +208,7 @@ export function ConcentrationTimePlot({
         .y0(innerHeight)
         .y1((pt) => pt.cy)(connected) ?? null
     );
-  }, [isSemiLog, points, innerHeight]);
+  }, [isSemiLog, nca, xScale, yScale, points, innerHeight]);
   const hasFittedCurve = Boolean(modelOverlayGeometry.fittedCurvePath);
 
   const tooltipPosition = localHovered
@@ -176,7 +228,9 @@ export function ConcentrationTimePlot({
   const steadyStateSubtitle =
     steadyStateAnchorTau !== null
       ? ` · SS [0, ${formatNumericValue(steadyStateAnchorTau)} ${profile.units.time}]`
-      : '';
+      : nca?.multiDose?.mode === 'dosing-history'
+        ? ` · NCA ${nca.multiDose.activeInterval.label} [${formatNumericValue(nca.multiDose.activeInterval.startTimeDisplay)}–${formatNumericValue(nca.multiDose.activeInterval.endTimeDisplay)} ${profile.units.time}]`
+        : '';
 
   return (
     <figure className="pk-plot-card" aria-label={plotTitle}>
@@ -263,6 +317,7 @@ export function ConcentrationTimePlot({
               areaGradId={areaGradId}
               isSemiLog={isSemiLog}
               linearAreaPath={linearAreaPath}
+              activeNcaAreaMeta={activeNcaAreaMeta}
               geometry={geometry}
               terminalLabel={terminalLabel}
             />
@@ -287,7 +342,7 @@ export function ConcentrationTimePlot({
             position={tooltipPosition}
             profile={profile}
             isSemiLog={isSemiLog}
-            terminalPhase={terminalPhase}
+            terminalPhase={effectiveTerminalPhase}
             clickActionHint={getObservationClickHint(
               localHovered,
               interactionMode,
@@ -308,7 +363,7 @@ export function ConcentrationTimePlot({
 
       <PlotLegend
         isSemiLog={isSemiLog}
-        showTerminalPhase={terminalPhase !== null}
+        showTerminalPhase={effectiveTerminalPhase !== null}
         showDosingMarkers={dosingMarkers.length > 0}
         fittedModelLabel={
           modelOverlayGeometry.fittedCurvePath

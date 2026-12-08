@@ -4,7 +4,11 @@ import {
   type TabularColumnMapping,
 } from '../../pk';
 import { type ActiveTabularImport } from './TabularImportPanel';
-import { hydrateInputsFromProfile, type WorkbenchState } from './workbenchState';
+import {
+  DEFAULT_NCA_UI_STATE,
+  hydrateInputsFromProfile,
+  type WorkbenchState,
+} from './workbenchState';
 
 export function applyTabularBuild(
   state: WorkbenchState,
@@ -49,6 +53,7 @@ export function applyTabularBuild(
     quickRepeat: preserveManualDosing ? state.quickRepeat : hydrated.quickRepeat,
     flipFlopMode: false,
     selectedModelOverride: null,
+    ...DEFAULT_NCA_UI_STATE,
     activeImport: {
       table: built.table,
       mapping,

@@ -1,6 +1,7 @@
 import { useState, type Dispatch } from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2 } from 'lucide-react';
 import {
+  getPrimaryNcaExposure,
   type ConcentrationTimeProfile,
   type NcaResult,
   type ProfileGateResult,
@@ -165,20 +166,25 @@ export function InputDoseStage({
                   </div>
                 </div>
 
-                <div className="pk-open-metric">
-                  <span className="pk-open-metric-label-row">
-                    <span className="pk-metric-dot" aria-hidden="true" />
-                    AUC₀→∞
-                  </span>
-                  <div className="pk-open-metric-value-row">
-                    <span className="pk-open-metric-value">
-                      {nca.metrics.aucInf.display !== null
-                        ? formatNumericValue(nca.metrics.aucInf.display)
-                        : '—'}
-                    </span>
-                    <span className="pk-open-metric-unit">{nca.metrics.aucInf.unit}</span>
-                  </div>
-                </div>
+                {(() => {
+                  const exposure = getPrimaryNcaExposure(nca);
+                  return (
+                    <div className="pk-open-metric">
+                      <span className="pk-open-metric-label-row">
+                        <span className="pk-metric-dot" aria-hidden="true" />
+                        {exposure.label}
+                      </span>
+                      <div className="pk-open-metric-value-row">
+                        <span className="pk-open-metric-value">
+                          {exposure.metric.display !== null
+                            ? formatNumericValue(exposure.metric.display)
+                            : '—'}
+                        </span>
+                        <span className="pk-open-metric-unit">{exposure.metric.unit}</span>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           )}
@@ -188,21 +194,25 @@ export function InputDoseStage({
               profile={profile}
               scale="linear"
               compact
-              terminalPhase={nca?.terminalPhase}
-              interactionMode="outlier"
-              syncedHoverId={syncedHoverId}
-              onHoverObservation={setSyncedHoverId}
-              onClickObservation={(id) => dispatch({ type: 'TOGGLE_OBSERVATION_EXCLUSION', id })}
+              nca={nca}
+              interaction={{
+                mode: 'outlier',
+                syncedHoverId,
+                onHoverObservation: setSyncedHoverId,
+                onClickObservation: (id) => dispatch({ type: 'TOGGLE_OBSERVATION_EXCLUSION', id }),
+              }}
             />
             <ConcentrationTimePlot
               profile={profile}
               scale="semi-log"
               compact
-              terminalPhase={nca?.terminalPhase}
-              interactionMode="outlier"
-              syncedHoverId={syncedHoverId}
-              onHoverObservation={setSyncedHoverId}
-              onClickObservation={(id) => dispatch({ type: 'TOGGLE_OBSERVATION_EXCLUSION', id })}
+              nca={nca}
+              interaction={{
+                mode: 'outlier',
+                syncedHoverId,
+                onHoverObservation: setSyncedHoverId,
+                onClickObservation: (id) => dispatch({ type: 'TOGGLE_OBSERVATION_EXCLUSION', id }),
+              }}
             />
           </div>
         </div>

@@ -150,4 +150,52 @@ describe('Multi-Dose Workbench Reducer Actions (Seam 1)', () => {
       createWorkspaceSnapshot(state).profile,
     );
   });
+
+  it('switches active NCA dosing interval via SET_NCA_INTERVAL_INDEX and resets steady-state confirmation', () => {
+    let state = createInitialWorkbenchState(null);
+    state = workbenchReducer(state, { type: 'SET_NCA_INTERVAL_INDEX', intervalIndex: 2 });
+    expect(state.selectedNcaIntervalIndex).toBe(2);
+    expect(state.confirmNcaSteadyState).toBe(false);
+
+    state = workbenchReducer(state, { type: 'TOGGLE_NCA_STEADY_STATE_CONFIRMATION' });
+    expect(state.confirmNcaSteadyState).toBe(true);
+
+    // Switching to another interval clears user steady-state confirmation so Dose 1 is never misconfirmed
+    state = workbenchReducer(state, { type: 'SET_NCA_INTERVAL_INDEX', intervalIndex: 0 });
+    expect(state.selectedNcaIntervalIndex).toBe(0);
+    expect(state.confirmNcaSteadyState).toBe(false);
+  });
+
+  it('resets selectedNcaIntervalIndex and confirmNcaSteadyState when switching dosing modes', () => {
+    let state = createInitialWorkbenchState(null);
+    state = workbenchReducer(state, { type: 'SET_DOSING_MODE', mode: 'dosing-history' });
+    state = workbenchReducer(state, { type: 'SET_NCA_INTERVAL_INDEX', intervalIndex: 1 });
+    state = workbenchReducer(state, { type: 'TOGGLE_NCA_STEADY_STATE_CONFIRMATION' });
+
+    state = workbenchReducer(state, { type: 'SET_DOSING_MODE', mode: 'steady-state-interval' });
+    expect(state.selectedNcaIntervalIndex).toBeNull();
+    expect(state.confirmNcaSteadyState).toBe(false);
+  });
+
+  it('resets selectedNcaIntervalIndex and confirmNcaSteadyState when Dosing Event times are edited or sorted', () => {
+    let state = createInitialWorkbenchState(null);
+    state = workbenchReducer(state, { type: 'SET_DOSING_MODE', mode: 'dosing-history' });
+    state = workbenchReducer(state, { type: 'SET_NCA_INTERVAL_INDEX', intervalIndex: 1 });
+    state = workbenchReducer(state, { type: 'TOGGLE_NCA_STEADY_STATE_CONFIRMATION' });
+
+    const secondId = state.dosingDrafts[1]!.id;
+    state = workbenchReducer(state, {
+      type: 'UPDATE_DOSING_DRAFT',
+      id: secondId,
+      patch: { timeInput: '24' },
+    });
+    expect(state.selectedNcaIntervalIndex).toBeNull();
+    expect(state.confirmNcaSteadyState).toBe(false);
+
+    state = workbenchReducer(state, { type: 'SET_NCA_INTERVAL_INDEX', intervalIndex: 1 });
+    state = workbenchReducer(state, { type: 'TOGGLE_NCA_STEADY_STATE_CONFIRMATION' });
+    state = workbenchReducer(state, { type: 'SORT_DOSING_EVENTS' });
+    expect(state.selectedNcaIntervalIndex).toBeNull();
+    expect(state.confirmNcaSteadyState).toBe(false);
+  });
 });

@@ -5,11 +5,18 @@ export interface TerminalWindowOverlayLabel {
   readonly text: string;
 }
 
+export interface ActiveNcaAreaMeta {
+  readonly label: string;
+  readonly startDisplay: number;
+  readonly endDisplay: number;
+}
+
 export interface PlotCurveOverlaysProps {
   readonly clipId: string;
   readonly areaGradId: string;
   readonly isSemiLog: boolean;
   readonly linearAreaPath: string | null;
+  readonly activeNcaAreaMeta?: ActiveNcaAreaMeta | null;
   readonly geometry: Pick<PlotGeometry, 'activeLinePath' | 'terminalLinePath' | 'modelOverlayGeometry'>;
   readonly terminalLabel: TerminalWindowOverlayLabel | null;
 }
@@ -19,6 +26,7 @@ export function PlotCurveOverlays({
   areaGradId,
   isSemiLog,
   linearAreaPath,
+  activeNcaAreaMeta = null,
   geometry,
   terminalLabel,
 }: PlotCurveOverlaysProps) {
@@ -28,6 +36,12 @@ export function PlotCurveOverlays({
       {linearAreaPath && (
         <path
           className="pk-plot-area-fill"
+          data-testid={activeNcaAreaMeta ? 'active-nca-interval-auc-fill' : 'single-dose-auc-fill'}
+          data-interval-label={activeNcaAreaMeta?.label}
+          data-interval-start={
+            activeNcaAreaMeta ? String(activeNcaAreaMeta.startDisplay) : undefined
+          }
+          data-interval-end={activeNcaAreaMeta ? String(activeNcaAreaMeta.endDisplay) : undefined}
           d={linearAreaPath}
           fill={`url(#${areaGradId})`}
           pointerEvents="none"

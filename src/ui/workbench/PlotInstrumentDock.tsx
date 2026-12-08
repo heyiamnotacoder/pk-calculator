@@ -1,6 +1,7 @@
 import { type Dispatch } from 'react';
 import { ArrowRight } from 'lucide-react';
 import {
+  getPrimaryNcaExposure,
   isCandidateMichaelisMenten,
   type ConcentrationTimeProfile,
   type ModelCandidateResult,
@@ -84,6 +85,8 @@ function buildDockMetrics(
       ? params.tHalfGamma
       : params?.tHalfBeta;
 
+  const primaryExposure = getPrimaryNcaExposure(nca);
+
   return [
     {
       label: clParam?.symbol ?? (nca.apparentParameters ? 'CL/F' : 'CL'),
@@ -121,12 +124,12 @@ function buildDockMetrics(
       dotClass: 'pk-metric-dot pk-metric-dot-terminal',
     },
     {
-      label: 'AUC₀→∞',
+      label: primaryExposure.label,
       value:
-        nca.metrics.aucInf.display !== null
-          ? formatNumericValue(nca.metrics.aucInf.display)
+        primaryExposure.metric.display !== null
+          ? formatNumericValue(primaryExposure.metric.display)
           : '—',
-      unit: nca.metrics.aucInf.unit,
+      unit: primaryExposure.metric.unit,
       dotClass: 'pk-metric-dot pk-metric-dot-secondary',
     },
   ];

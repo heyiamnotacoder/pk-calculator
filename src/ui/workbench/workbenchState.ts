@@ -53,6 +53,11 @@ export interface SnapshotFeedback {
   readonly message: string;
 }
 
+export const DEFAULT_NCA_UI_STATE = {
+  selectedNcaIntervalIndex: null as number | null,
+  confirmNcaSteadyState: false,
+} as const;
+
 export interface WorkbenchState {
   readonly showLanding: boolean;
   readonly activeStage: WorkbenchStageId;
@@ -73,6 +78,8 @@ export interface WorkbenchState {
   readonly activeImport: ActiveTabularImport | null;
   readonly selectedModelOverride: StructuralModelId | null;
   readonly showFeatheringOverlay: boolean;
+  readonly selectedNcaIntervalIndex: number | null;
+  readonly confirmNcaSteadyState: boolean;
   readonly clinicalDosing: ClinicalDosingState;
   readonly printReportOpen: boolean;
   readonly snapshotFeedback: SnapshotFeedback | null;
@@ -90,6 +97,8 @@ export type WorkbenchAction =
   | { readonly type: 'SELECT_PRESET'; readonly presetId: PresetId }
   | { readonly type: 'SET_BLQ_POLICY'; readonly blqPolicy: BlqPolicy }
   | { readonly type: 'SET_TRAPEZOIDAL_RULE'; readonly trapezoidalRule: TrapezoidalRule }
+  | { readonly type: 'SET_NCA_INTERVAL_INDEX'; readonly intervalIndex: number | null }
+  | { readonly type: 'TOGGLE_NCA_STEADY_STATE_CONFIRMATION' }
   | { readonly type: 'SET_WEIGHTING_SCHEME'; readonly weightingScheme: WeightingScheme }
   | { readonly type: 'SET_LAG_TIME_MODE'; readonly lagTimeMode: LagTimeMode }
   | { readonly type: 'SET_MODEL_OVERRIDE'; readonly modelId: StructuralModelId | null }
@@ -142,6 +151,8 @@ export const CLEARS_ACTIVE_PRESET: Readonly<Record<WorkbenchAction['type'], bool
   SELECT_PRESET: false,
   SET_BLQ_POLICY: false,
   SET_TRAPEZOIDAL_RULE: false,
+  SET_NCA_INTERVAL_INDEX: false,
+  TOGGLE_NCA_STEADY_STATE_CONFIRMATION: false,
   SET_WEIGHTING_SCHEME: false,
   SET_LAG_TIME_MODE: false,
   SET_MODEL_OVERRIDE: false,
