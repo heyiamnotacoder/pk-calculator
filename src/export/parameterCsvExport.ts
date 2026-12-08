@@ -68,11 +68,82 @@ function formatCsvNumber(value: number | null | undefined): string {
 }
 
 function buildNcaRows(nca: NcaResult): readonly CsvRow[] {
-  const { metrics, apparentParameters, extravascularRoute, infusionMrtAdjusted, terminalPhase } = nca;
+  const {
+    metrics,
+    apparentParameters,
+    extravascularRoute,
+    infusionMrtAdjusted,
+    terminalPhase,
+    multiDose,
+  } = nca;
   const terminalNote =
     terminalPhase.status === 'valid' && terminalPhase.rSquared !== null
       ? `${terminalPhase.mode} (${terminalPhase.pointCount} pts, R2=${terminalPhase.rSquared.toFixed(4)})`
       : 'Terminal phase unavailable';
+
+  if (multiDose) {
+    const ivLabel = `${multiDose.activeInterval.label} [${multiDose.activeInterval.startTimeDisplay}-${multiDose.activeInterval.endTimeDisplay}]`;
+    const ssNote = multiDose.steadyStateConfirmed
+      ? `Steady state confirmed (${multiDose.steadyStateStatus})`
+      : 'Withheld: steady state unconfirmed';
+    const specs: {
+      readonly name: string;
+      readonly symbol: string;
+      readonly metric: NcaMetricValue;
+      readonly note: string;
+    }[] = [
+      {
+        name: 'Dosing-interval area under curve',
+        symbol: 'AUC0-tau',
+        metric: metrics.aucTau,
+        note: `${ivLabel}; Trapezoidal Rule: ${nca.trapezoidalRule}; tau boundary: ${multiDose.tauBoundaryMethod}`,
+      },
+      { name: 'Interval peak concentration', symbol: 'Cmax', metric: metrics.cMax, note: ivLabel },
+      { name: 'Relative time of peak', symbol: 'Tmax', metric: metrics.tMax, note: `${ivLabel} (relative to dose time)` },
+      { name: 'Interval minimum observed concentration', symbol: 'Cmin', metric: metrics.cMin, note: ivLabel },
+      { name: 'Trough concentration', symbol: 'Ctrough', metric: metrics.cTrough, note: `Source: ${multiDose.troughSource}` },
+      { name: 'Average interval concentration', symbol: 'Cavg', metric: metrics.cAvg, note: 'AUC0-tau / tau' },
+      { name: 'Peak-to-trough fluctuation', symbol: '%PTF', metric: metrics.ptf, note: '100 * (Cmax - Cmin) / Cavg' },
+      { name: 'Peak-to-trough swing', symbol: 'Swing', metric: metrics.swing, note: '100 * (Cmax - Cmin) / Cmin' },
+      { name: 'Terminal elimination rate constant', symbol: 'lambda_z', metric: metrics.lambdaZ, note: terminalNote },
+      { name: 'Terminal elimination half-life', symbol: 't1/2', metric: metrics.halfLife, note: terminalNote },
+      {
+        name: apparentParameters ? 'Apparent steady-state clearance' : 'Steady-state clearance',
+        symbol: apparentParameters ? 'CLss/F' : 'CLss',
+        metric: metrics.clSs,
+        note: ssNote,
+      },
+      {
+        name: apparentParameters ? 'Apparent steady-state terminal volume' : 'Steady-state terminal volume',
+        symbol: apparentParameters ? 'Vz,ss/F' : 'Vz,ss',
+        metric: metrics.vzSs,
+        note: ssNote,
+      },
+    ];
+    if (multiDose.accumulation) {
+      const accNote = multiDose.accumulation.doseMismatch
+        ? `${multiDose.activeInterval.label} vs D1 (dose mismatch)`
+        : `${multiDose.activeInterval.label} vs D1`;
+      specs.push(
+        { name: 'Observed accumulation ratio (AUC)', symbol: 'Rac_AUC', metric: metrics.racAuc, note: accNote },
+        { name: 'Observed accumulation ratio (Cmax)', symbol: 'Rac_Cmax', metric: metrics.racCMax, note: accNote },
+      );
+    }
+
+    return specs.map((spec) => [
+      'NCA',
+      `NCA Multi-Dose (${nca.trapezoidalRule})`,
+      spec.name,
+      spec.symbol,
+      formatCsvNumber(spec.metric.display),
+      spec.metric.unit,
+      '',
+      '',
+      '',
+      '',
+      spec.note,
+    ]);
+  }
 
   const specs: readonly {
     readonly name: string;

@@ -193,6 +193,7 @@ export function PlotModelIdStage({
               <ConcentrationTimePlot
                 profile={profile}
                 scale="linear"
+                nca={nca}
                 terminalPhase={nca.terminalPhase}
                 modelOverlay={modelOverlay}
                 interactionMode={clickMode}
@@ -205,6 +206,7 @@ export function PlotModelIdStage({
               <ConcentrationTimePlot
                 profile={profile}
                 scale="semi-log"
+                nca={nca}
                 terminalPhase={nca.terminalPhase}
                 modelOverlay={modelOverlay}
                 interactionMode={clickMode}
@@ -251,6 +253,12 @@ export function PlotModelIdStage({
             dispatch({ type: 'SET_TRAPEZOIDAL_RULE', trapezoidalRule })
           }
           onResetTerminalPhase={() => dispatch({ type: 'RESET_TERMINAL_PHASE' })}
+          onSelectInterval={(intervalIndex) =>
+            dispatch({ type: 'SET_NCA_INTERVAL_INDEX', intervalIndex })
+          }
+          onToggleSteadyStateConfirmation={() =>
+            dispatch({ type: 'TOGGLE_NCA_STEADY_STATE_CONFIRMATION' })
+          }
         />
 
         <ObservationControlsTable

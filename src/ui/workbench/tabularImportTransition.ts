@@ -49,6 +49,8 @@ export function applyTabularBuild(
     quickRepeat: preserveManualDosing ? state.quickRepeat : hydrated.quickRepeat,
     flipFlopMode: false,
     selectedModelOverride: null,
+    selectedNcaIntervalIndex: null,
+    confirmNcaSteadyState: false,
     activeImport: {
       table: built.table,
       mapping,

@@ -1,169 +1,62 @@
-import { type DerivationTrace } from './derivationTraceTypes';
 import { buildNcaDerivationTrace } from './ncaDerivationTrace';
-import { normalizeProfile } from './profile';
-import {
-  extractQuantifiablePoints,
-  selectTerminalPhase,
-  type TerminalPhaseResult,
-  type TerminalPhaseWarningCode,
-} from './terminalPhase';
+import { computeMultiDoseNca } from './ncaMultiDose';
+import { integrateTrapezoidalSegment } from './ncaTrapezoidal';
 import {
   DEFAULT_TRAPEZOIDAL_RULE,
+  HIGH_AUC_EXTRAP_THRESHOLD_PCT,
+  isTrapezoidalRule,
+  makeNcaMetric,
+  STEADY_STATE_HALF_LIFE_THRESHOLD,
+  TRAPEZOIDAL_RULES,
+  WELL_SAMPLED_INTERVAL_MIN_OBS,
+  type ComputeNcaOptions,
+  type NcaAccumulationMetrics,
+  type NcaAnalysisMode,
+  type NcaIntervalSummary,
+  type NcaMetrics,
+  type NcaMetricValue,
+  type NcaMultiDoseContext,
+  type NcaResult,
+  type NcaSteadyStateStatus,
+  type NcaTauBoundaryMethod,
+  type NcaTroughSource,
+  type NcaWarning,
+  type NcaWarningCode,
+  type TrapezoidalSegment,
+  type TrapezoidalSegmentMethod,
+} from './ncaTypes';
+import { normalizeProfile } from './profile';
+import { extractQuantifiablePoints, selectTerminalPhase } from './terminalPhase';
+import {
   resolveValidBioavailability,
   resolveValidInfusionDuration,
-  TRAPEZOIDAL_RULES,
-  type AdministrationRoute,
   type ConcentrationTimeProfile,
-  type DerivedDisplayUnits,
   type TrapezoidalRule,
 } from './types';
 
-export { DEFAULT_TRAPEZOIDAL_RULE, TRAPEZOIDAL_RULES };
-
-export const HIGH_AUC_EXTRAP_THRESHOLD_PCT = 20;
-
-export function isTrapezoidalRule(value: unknown): value is TrapezoidalRule {
-  return typeof value === 'string' && (TRAPEZOIDAL_RULES as readonly string[]).includes(value);
-}
-
-export type NcaWarningCode = TerminalPhaseWarningCode | 'HIGH_AUC_EXTRAPOLATION';
-
-export interface NcaWarning {
-  readonly code: NcaWarningCode;
-  readonly severity: 'warning' | 'error';
-  readonly message: string;
-}
-
-export interface NcaMetricValue {
-  readonly base: number | null;
-  readonly display: number | null;
-  readonly unit: string;
-}
-
-export type TrapezoidalSegmentMethod = 'linear' | 'log-down';
-
-export interface TrapezoidalSegment {
-  readonly tStartBase: number;
-  readonly tEndBase: number;
-  readonly cStartBase: number;
-  readonly cEndBase: number;
-  readonly method: TrapezoidalSegmentMethod;
-  readonly aucBase: number;
-  readonly aumcBase: number;
-  readonly tStartDisplay: number;
-  readonly tEndDisplay: number;
-  readonly cStartDisplay: number;
-  readonly cEndDisplay: number;
-  readonly aucDisplay: number;
-  readonly aumcDisplay: number;
-}
-
-export interface NcaMetrics {
-  readonly cMax: NcaMetricValue;
-  readonly tMax: NcaMetricValue;
-  readonly cLast: NcaMetricValue;
-  readonly tLast: NcaMetricValue;
-  readonly aucLast: NcaMetricValue;
-  readonly aucInf: NcaMetricValue;
-  readonly percentAucExtrap: NcaMetricValue;
-  readonly aumcLast: NcaMetricValue;
-  readonly aumcInf: NcaMetricValue;
-  readonly mrt: NcaMetricValue;
-  readonly lambdaZ: NcaMetricValue;
-  readonly halfLife: NcaMetricValue;
-  readonly cl: NcaMetricValue;
-  readonly vz: NcaMetricValue;
-  readonly vss: NcaMetricValue;
-}
-
-export interface NcaResult {
-  readonly trapezoidalRule: TrapezoidalRule;
-  readonly apparentParameters: boolean;
-  readonly extravascularRoute: boolean;
-  readonly infusionMrtAdjusted: boolean;
-  readonly c0BackExtrapolatedBase: number | null;
-  readonly c0BackExtrapolatedDisplay: number | null;
-  readonly zeroAnchorInserted: boolean;
-  readonly terminalPhase: TerminalPhaseResult;
-  readonly segments: readonly TrapezoidalSegment[];
-  readonly metrics: NcaMetrics;
-  readonly warnings: readonly NcaWarning[];
-  readonly derivationTrace: DerivationTrace;
-}
-
-export interface ComputeNcaOptions {
-  readonly trapezoidalRule?: TrapezoidalRule;
-  /** Inferred Administration Route used when profile.dosingEvents[0].route is omitted. */
-  readonly inferredRoute?: AdministrationRoute;
-  /** Inferred IV Infusion duration (hours) used when route is iv-infusion and infusionDuration is omitted. */
-  readonly inferredInfusionDurationHours?: number;
-}
-
-function integrateTrapezoidalSegment(
-  t1: number,
-  c1: number,
-  t2: number,
-  c2: number,
-  rule: TrapezoidalRule,
-  displayUnits: DerivedDisplayUnits,
-): TrapezoidalSegment {
-  const dt = t2 - t1;
-  let method: TrapezoidalSegmentMethod = 'linear';
-  let aucBase = 0;
-  let aumcBase = 0;
-
-  if (dt > 0) {
-    const isStrictlyDecliningPositive =
-      rule === 'linear-up-log-down' &&
-      c1 > 0 &&
-      c2 > 0 &&
-      c2 < c1 &&
-      (c1 - c2) / c1 > 1e-12;
-
-    if (isStrictlyDecliningPositive) {
-      const lnRatio = Math.log(c1 / c2);
-      method = 'log-down';
-      aucBase = ((c1 - c2) / lnRatio) * dt;
-      aumcBase =
-        ((t1 * c1 - t2 * c2) / lnRatio) * dt +
-        ((c1 - c2) / (lnRatio * lnRatio)) * dt * dt;
-    } else {
-      aucBase = ((c1 + c2) / 2) * dt;
-      aumcBase = ((t1 * c1 + t2 * c2) / 2) * dt;
-    }
-  }
-
-  return {
-    tStartBase: t1,
-    tEndBase: t2,
-    cStartBase: c1,
-    cEndBase: c2,
-    method,
-    aucBase,
-    aumcBase,
-    tStartDisplay: displayUnits.time.fromBase(t1),
-    tEndDisplay: displayUnits.time.fromBase(t2),
-    cStartDisplay: displayUnits.concentration.fromBase(c1),
-    cEndDisplay: displayUnits.concentration.fromBase(c2),
-    aucDisplay: displayUnits.auc.fromBase(aucBase),
-    aumcDisplay: displayUnits.aumc.fromBase(aumcBase),
-  };
-}
-
-function makeMetric(
-  base: number | null,
-  fromBase: (value: number) => number,
-  unit: string,
-): NcaMetricValue {
-  if (base === null || !Number.isFinite(base)) {
-    return { base: null, display: null, unit };
-  }
-  return {
-    base,
-    display: fromBase(base),
-    unit,
-  };
-}
+export {
+  DEFAULT_TRAPEZOIDAL_RULE,
+  HIGH_AUC_EXTRAP_THRESHOLD_PCT,
+  isTrapezoidalRule,
+  STEADY_STATE_HALF_LIFE_THRESHOLD,
+  TRAPEZOIDAL_RULES,
+  WELL_SAMPLED_INTERVAL_MIN_OBS,
+  type ComputeNcaOptions,
+  type NcaAccumulationMetrics,
+  type NcaAnalysisMode,
+  type NcaIntervalSummary,
+  type NcaMetrics,
+  type NcaMetricValue,
+  type NcaMultiDoseContext,
+  type NcaResult,
+  type NcaSteadyStateStatus,
+  type NcaTauBoundaryMethod,
+  type NcaTroughSource,
+  type NcaWarning,
+  type NcaWarningCode,
+  type TrapezoidalSegment,
+  type TrapezoidalSegmentMethod,
+};
 
 export function computeNca(
   profile: ConcentrationTimeProfile,
@@ -172,9 +65,16 @@ export function computeNca(
   const normalized = normalizeProfile(profile);
   const rule: TrapezoidalRule =
     options?.trapezoidalRule ?? profile.trapezoidalRule ?? DEFAULT_TRAPEZOIDAL_RULE;
+
+  if (
+    normalized.dosingMode === 'steady-state-interval' ||
+    normalized.dosingMode === 'dosing-history'
+  ) {
+    return computeMultiDoseNca(normalized, rule, options);
+  }
+
   const { displayUnits } = normalized;
   const primaryDose = normalized.dosingEvents[0]!;
-
   const activePoints = extractQuantifiablePoints(normalized.observations);
 
   let cMaxBase = activePoints[0]!.concentrationBase;
@@ -337,21 +237,32 @@ export function computeNca(
       : null;
 
   const metrics: NcaMetrics = {
-    cMax: makeMetric(cMaxBase, displayUnits.concentration.fromBase, displayUnits.concentration.label),
-    tMax: makeMetric(tMaxBase, displayUnits.time.fromBase, displayUnits.time.label),
-    cLast: makeMetric(cLastBase, displayUnits.concentration.fromBase, displayUnits.concentration.label),
-    tLast: makeMetric(tLastBase, displayUnits.time.fromBase, displayUnits.time.label),
-    aucLast: makeMetric(aucLastBase, displayUnits.auc.fromBase, displayUnits.auc.label),
-    aucInf: makeMetric(aucInfBase, displayUnits.auc.fromBase, displayUnits.auc.label),
-    percentAucExtrap: makeMetric(percentAucExtrap, (v) => v, '%'),
-    aumcLast: makeMetric(aumcLastBase, displayUnits.aumc.fromBase, displayUnits.aumc.label),
-    aumcInf: makeMetric(aumcInfBase, displayUnits.aumc.fromBase, displayUnits.aumc.label),
-    mrt: makeMetric(mrtBase, displayUnits.time.fromBase, displayUnits.time.label),
-    lambdaZ: makeMetric(lambdaZBase, displayUnits.rateConstant.fromBase, displayUnits.rateConstant.label),
-    halfLife: makeMetric(halfLifeBase, displayUnits.halfLife.fromBase, displayUnits.halfLife.label),
-    cl: makeMetric(clBase, displayUnits.clearance.fromBase, displayUnits.clearance.label),
-    vz: makeMetric(vzBase, displayUnits.volume.fromBase, displayUnits.volume.label),
-    vss: makeMetric(vssBase, displayUnits.volume.fromBase, displayUnits.volume.label),
+    cMax: makeNcaMetric(cMaxBase, displayUnits.concentration.fromBase, displayUnits.concentration.label),
+    tMax: makeNcaMetric(tMaxBase, displayUnits.time.fromBase, displayUnits.time.label),
+    cLast: makeNcaMetric(cLastBase, displayUnits.concentration.fromBase, displayUnits.concentration.label),
+    tLast: makeNcaMetric(tLastBase, displayUnits.time.fromBase, displayUnits.time.label),
+    aucLast: makeNcaMetric(aucLastBase, displayUnits.auc.fromBase, displayUnits.auc.label),
+    aucInf: makeNcaMetric(aucInfBase, displayUnits.auc.fromBase, displayUnits.auc.label),
+    percentAucExtrap: makeNcaMetric(percentAucExtrap, (v) => v, '%'),
+    aumcLast: makeNcaMetric(aumcLastBase, displayUnits.aumc.fromBase, displayUnits.aumc.label),
+    aumcInf: makeNcaMetric(aumcInfBase, displayUnits.aumc.fromBase, displayUnits.aumc.label),
+    mrt: makeNcaMetric(mrtBase, displayUnits.time.fromBase, displayUnits.time.label),
+    lambdaZ: makeNcaMetric(lambdaZBase, displayUnits.rateConstant.fromBase, displayUnits.rateConstant.label),
+    halfLife: makeNcaMetric(halfLifeBase, displayUnits.halfLife.fromBase, displayUnits.halfLife.label),
+    cl: makeNcaMetric(clBase, displayUnits.clearance.fromBase, displayUnits.clearance.label),
+    vz: makeNcaMetric(vzBase, displayUnits.volume.fromBase, displayUnits.volume.label),
+    vss: makeNcaMetric(vssBase, displayUnits.volume.fromBase, displayUnits.volume.label),
+    aucTau: makeNcaMetric(null, displayUnits.auc.fromBase, displayUnits.auc.label),
+    aumcTau: makeNcaMetric(null, displayUnits.aumc.fromBase, displayUnits.aumc.label),
+    cMin: makeNcaMetric(null, displayUnits.concentration.fromBase, displayUnits.concentration.label),
+    cTrough: makeNcaMetric(null, displayUnits.concentration.fromBase, displayUnits.concentration.label),
+    cAvg: makeNcaMetric(null, displayUnits.concentration.fromBase, displayUnits.concentration.label),
+    ptf: makeNcaMetric(null, (v) => v, '%'),
+    swing: makeNcaMetric(null, (v) => v, '%'),
+    clSs: makeNcaMetric(null, displayUnits.clearance.fromBase, displayUnits.clearance.label),
+    vzSs: makeNcaMetric(null, displayUnits.volume.fromBase, displayUnits.volume.label),
+    racAuc: makeNcaMetric(null, (v) => v, ''),
+    racCMax: makeNcaMetric(null, (v) => v, ''),
   };
 
   const derivationTrace = buildNcaDerivationTrace({
@@ -380,6 +291,8 @@ export function computeNca(
   });
 
   return {
+    analysisMode: 'single-dose',
+    multiDose: null,
     trapezoidalRule: rule,
     apparentParameters,
     extravascularRoute,

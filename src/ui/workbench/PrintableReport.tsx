@@ -187,12 +187,14 @@ export function PrintableReport({
           <ConcentrationTimePlot
             profile={profile}
             scale="linear"
+            nca={nca}
             terminalPhase={nca.terminalPhase}
             modelOverlay={modelOverlay}
           />
           <ConcentrationTimePlot
             profile={profile}
             scale="semi-log"
+            nca={nca}
             terminalPhase={nca.terminalPhase}
             modelOverlay={modelOverlay}
           />

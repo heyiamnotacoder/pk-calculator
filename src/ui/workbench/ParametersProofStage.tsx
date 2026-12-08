@@ -146,6 +146,12 @@ export function ParametersProofStage({
           dispatch({ type: 'SET_TRAPEZOIDAL_RULE', trapezoidalRule })
         }
         onResetTerminalPhase={() => dispatch({ type: 'RESET_TERMINAL_PHASE' })}
+        onSelectInterval={(intervalIndex) =>
+          dispatch({ type: 'SET_NCA_INTERVAL_INDEX', intervalIndex })
+        }
+        onToggleSteadyStateConfirmation={() =>
+          dispatch({ type: 'TOGGLE_NCA_STEADY_STATE_CONFIRMATION' })
+        }
       />
 
       <DerivationTracePanel
@@ -155,8 +161,12 @@ export function ParametersProofStage({
         extraTiles={[
           {
             id: 'trapezoidal-integration-audit',
-            title: `Trapezoidal Integration Audit (${nca.segments.length} Segments)`,
-            subtitle: 'Segment-by-segment AUC and AUMC breakdown under the active Trapezoidal Rule',
+            title: nca.multiDose
+              ? `Trapezoidal Integration Audit (${nca.multiDose.activeInterval.label} · ${nca.segments.length} Segments)`
+              : `Trapezoidal Integration Audit (${nca.segments.length} Segments)`,
+            subtitle: nca.multiDose
+              ? `Segment-by-segment AUC₀→τ and AUMC₀→τ breakdown over ${nca.multiDose.activeInterval.label}`
+              : 'Segment-by-segment AUC and AUMC breakdown under the active Trapezoidal Rule',
             badges: [
               nca.trapezoidalRule === 'linear-up-log-down'
                 ? 'Linear-Up / Log-Down'

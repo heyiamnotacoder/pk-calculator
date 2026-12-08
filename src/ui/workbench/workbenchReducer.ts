@@ -114,6 +114,8 @@ function applyWorkbenchTransition(
         presetFillRevision: state.presetFillRevision + 1,
         activeImport: null,
         selectedModelOverride: null,
+        selectedNcaIntervalIndex: null,
+        confirmNcaSteadyState: false,
         clinicalDosing: {
           ...state.clinicalDosing,
           sourcePreference: null,
@@ -132,6 +134,19 @@ function applyWorkbenchTransition(
       return {
         ...state,
         meta: { ...state.meta, trapezoidalRule: action.trapezoidalRule },
+      };
+
+    case 'SET_NCA_INTERVAL_INDEX':
+      return {
+        ...state,
+        selectedNcaIntervalIndex: action.intervalIndex,
+        confirmNcaSteadyState: false,
+      };
+
+    case 'TOGGLE_NCA_STEADY_STATE_CONFIRMATION':
+      return {
+        ...state,
+        confirmNcaSteadyState: !state.confirmNcaSteadyState,
       };
 
     case 'SET_WEIGHTING_SCHEME':

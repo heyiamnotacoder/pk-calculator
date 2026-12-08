@@ -76,6 +76,8 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
         action.type !== 'SET_OBSERVATION_INPUT_MODE' &&
         action.type !== 'DISMISS_IMPORT' &&
         action.type !== 'SET_MODEL_OVERRIDE' &&
+        action.type !== 'SET_NCA_INTERVAL_INDEX' &&
+        action.type !== 'TOGGLE_NCA_STEADY_STATE_CONFIRMATION' &&
         action.type !== 'TOGGLE_FEATHERING_OVERLAY' &&
         action.type !== 'TOGGLE_FLIP_FLOP_MODE' &&
         action.type !== 'UPDATE_QUICK_REPEAT_DRAFT' &&
@@ -137,8 +139,17 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
     return computeNca(profile, {
       inferredRoute: effectiveRoute,
       inferredInfusionDurationHours: effectiveInfusionDurationHours,
+      intervalIndex: state.selectedNcaIntervalIndex,
+      confirmSteadyState: state.confirmNcaSteadyState,
     });
-  }, [gate.ready, modeling, activeCandidate, profile]);
+  }, [
+    gate.ready,
+    modeling,
+    activeCandidate,
+    profile,
+    state.selectedNcaIntervalIndex,
+    state.confirmNcaSteadyState,
+  ]);
 
   const modelingContext: ModelingViewContext = useMemo(
     () => ({

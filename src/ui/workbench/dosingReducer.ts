@@ -69,6 +69,8 @@ export function applyDosingWorkbenchAction(
           dosingDrafts: nextDrafts,
           quickRepeat: nextQuickRepeat,
           selectedModelOverride: null,
+          selectedNcaIntervalIndex: null,
+          confirmNcaSteadyState: false,
         };
       }
 
@@ -85,6 +87,8 @@ export function applyDosingWorkbenchAction(
         meta: { ...state.meta, dosingMode: action.mode },
         doseInput: nextDoseInput,
         selectedModelOverride: null,
+        selectedNcaIntervalIndex: null,
+        confirmNcaSteadyState: false,
       };
     }
 
@@ -115,6 +119,8 @@ export function applyDosingWorkbenchAction(
         meta: { ...state.meta, dosingMode: 'dosing-history' },
         dosingDrafts: nextDrafts,
         selectedModelOverride: null,
+        selectedNcaIntervalIndex: null,
+        confirmNcaSteadyState: false,
       };
     }
 
@@ -154,6 +160,8 @@ export function applyDosingWorkbenchAction(
       return {
         ...state,
         dosingDrafts: remaining.length > 0 ? remaining : [createEmptyDosingDraft('dose-1', '0', '')],
+        selectedNcaIntervalIndex: null,
+        confirmNcaSteadyState: false,
       };
     }
 

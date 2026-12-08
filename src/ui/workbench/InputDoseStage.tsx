@@ -168,15 +168,22 @@ export function InputDoseStage({
                 <div className="pk-open-metric">
                   <span className="pk-open-metric-label-row">
                     <span className="pk-metric-dot" aria-hidden="true" />
-                    AUC₀→∞
+                    {nca.multiDose ? 'AUC₀→τ' : 'AUC₀→∞'}
                   </span>
                   <div className="pk-open-metric-value-row">
                     <span className="pk-open-metric-value">
-                      {nca.metrics.aucInf.display !== null
-                        ? formatNumericValue(nca.metrics.aucInf.display)
+                      {(nca.multiDose ? nca.metrics.aucTau.display : nca.metrics.aucInf.display) !==
+                      null
+                        ? formatNumericValue(
+                            (nca.multiDose
+                              ? nca.metrics.aucTau.display
+                              : nca.metrics.aucInf.display)!,
+                          )
                         : '—'}
                     </span>
-                    <span className="pk-open-metric-unit">{nca.metrics.aucInf.unit}</span>
+                    <span className="pk-open-metric-unit">
+                      {nca.multiDose ? nca.metrics.aucTau.unit : nca.metrics.aucInf.unit}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -188,6 +195,7 @@ export function InputDoseStage({
               profile={profile}
               scale="linear"
               compact
+              nca={nca}
               terminalPhase={nca?.terminalPhase}
               interactionMode="outlier"
               syncedHoverId={syncedHoverId}
@@ -198,6 +206,7 @@ export function InputDoseStage({
               profile={profile}
               scale="semi-log"
               compact
+              nca={nca}
               terminalPhase={nca?.terminalPhase}
               interactionMode="outlier"
               syncedHoverId={syncedHoverId}

@@ -121,12 +121,14 @@ function buildDockMetrics(
       dotClass: 'pk-metric-dot pk-metric-dot-terminal',
     },
     {
-      label: 'AUC₀→∞',
+      label: nca.multiDose ? 'AUC₀→τ' : 'AUC₀→∞',
       value:
-        nca.metrics.aucInf.display !== null
-          ? formatNumericValue(nca.metrics.aucInf.display)
+        (nca.multiDose ? nca.metrics.aucTau.display : nca.metrics.aucInf.display) !== null
+          ? formatNumericValue(
+              (nca.multiDose ? nca.metrics.aucTau.display : nca.metrics.aucInf.display)!,
+            )
           : '—',
-      unit: nca.metrics.aucInf.unit,
+      unit: nca.multiDose ? nca.metrics.aucTau.unit : nca.metrics.aucInf.unit,
       dotClass: 'pk-metric-dot pk-metric-dot-secondary',
     },
   ];
