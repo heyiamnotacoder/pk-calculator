@@ -68,7 +68,7 @@ function getCurvatureBadgeLabel(curvature: SemiLogCurvatureDiagnostic): string {
     case 'convex':
       return 'Convex (Non-Linear Elimination)';
     case 'concave':
-      return 'Concave (2-Compartment Signal)';
+      return 'Concave (Multi-Compartment Signal)';
     case 'linear':
       return 'Linear (Monoexponential)';
     case 'insufficient':
@@ -100,6 +100,7 @@ export function ModelIdentificationPanel({
   const feathering = selectActiveFeathering(modeling, activeCandidate) ?? modeling.feathering;
   const isAbsorptionFeathering = feathering.status === 'valid-absorption';
   const isDoubleFeathering = feathering.status === 'valid-2comp-absorption';
+  const isTriExpFeathering = feathering.status === 'valid-3comp';
   const isFlipFlop = isCandidateFlipFlop(activeCandidate);
   const nonLinearAlert = deriveNonLinearEliminationAlert(modeling);
 
@@ -174,26 +175,41 @@ export function ModelIdentificationPanel({
             }
           >
             Stage 1 Feathering:{' '}
-            {feathering.status === 'valid-2comp-absorption'
-              ? 'Double Peeled (α & ka)'
-              : feathering.status === 'valid-2comp'
-                ? 'Biexponential Peeled'
-                : feathering.status === 'valid-absorption'
-                  ? 'Absorption Peeled'
-                  : feathering.status === 'terminal-only'
-                    ? 'Terminal Line Only'
-                    : 'Unavailable'}
+            {feathering.status === 'valid-3comp'
+              ? 'Double Peeled (γ → β → α)'
+              : feathering.status === 'valid-2comp-absorption'
+                ? 'Double Peeled (α & ka)'
+                : feathering.status === 'valid-2comp'
+                  ? 'Biexponential Peeled'
+                  : feathering.status === 'valid-absorption'
+                    ? 'Absorption Peeled'
+                    : feathering.status === 'terminal-only'
+                      ? 'Terminal Line Only'
+                      : 'Unavailable'}
           </span>
 
           {feathering.terminalLineDisplay && (
             <span className="pk-terminal-stats">
-              {isAbsorptionFeathering
-                ? `Terminal (${isFlipFlop ? 'ka' : 'ke'}): I = ${formatNumericValue(feathering.terminalLineDisplay.interceptDisplay)} ${concUnit}, ${isFlipFlop ? 'ka' : 'ke'} = ${formatNumericValue(feathering.terminalLineDisplay.rateDisplay)} ${rateUnit}`
-                : `Terminal: B = ${formatNumericValue(feathering.terminalLineDisplay.interceptDisplay)} ${concUnit}, β = ${formatNumericValue(feathering.terminalLineDisplay.rateDisplay)} ${rateUnit}`}
+              {isTriExpFeathering
+                ? `Terminal (γ): C = ${formatNumericValue(feathering.terminalLineDisplay.interceptDisplay)} ${concUnit}, γ = ${formatNumericValue(feathering.terminalLineDisplay.rateDisplay)} ${rateUnit}`
+                : isAbsorptionFeathering
+                  ? `Terminal (${isFlipFlop ? 'ka' : 'ke'}): I = ${formatNumericValue(feathering.terminalLineDisplay.interceptDisplay)} ${concUnit}, ${isFlipFlop ? 'ka' : 'ke'} = ${formatNumericValue(feathering.terminalLineDisplay.rateDisplay)} ${rateUnit}`
+                  : `Terminal: B = ${formatNumericValue(feathering.terminalLineDisplay.interceptDisplay)} ${concUnit}, β = ${formatNumericValue(feathering.terminalLineDisplay.rateDisplay)} ${rateUnit}`}
             </span>
           )}
 
-          {isDoubleFeathering &&
+          {isTriExpFeathering &&
+          feathering.intermediateLineDisplay &&
+          feathering.distributionLineDisplay ? (
+            <span className="pk-terminal-stats">
+              · Peeled Intermediate (β): B ={' '}
+              {formatNumericValue(feathering.intermediateLineDisplay.interceptDisplay)} {concUnit},
+              β = {formatNumericValue(feathering.intermediateLineDisplay.rateDisplay)} {rateUnit} ·
+              Peeled Rapid (α): A ={' '}
+              {formatNumericValue(feathering.distributionLineDisplay.interceptDisplay)} {concUnit},
+              α = {formatNumericValue(feathering.distributionLineDisplay.rateDisplay)} {rateUnit}
+            </span>
+          ) : isDoubleFeathering &&
           feathering.distributionLineDisplay &&
           feathering.absorptionLineDisplay ? (
             <span className="pk-terminal-stats">

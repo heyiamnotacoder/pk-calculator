@@ -79,7 +79,10 @@ function buildDockMetrics(
 
   const clParam = params?.cl;
   const volParam = params?.vss ?? params?.vd ?? params?.vc;
-  const tHalfParam = params?.tHalfBeta;
+  const tHalfParam =
+    params?.tHalfGamma?.display !== null && params?.tHalfGamma?.display !== undefined
+      ? params.tHalfGamma
+      : params?.tHalfBeta;
 
   return [
     {

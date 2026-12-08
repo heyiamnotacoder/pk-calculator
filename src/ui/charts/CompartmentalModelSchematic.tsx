@@ -4,6 +4,7 @@ import { PlotExportActions } from './PlotExportActions';
 import {
   OneCompExtravascularDiagram,
   OneCompIvDiagram,
+  ThreeCompIvDiagram,
   TwoCompExtravascularDiagram,
   TwoCompIvDiagram,
 } from './SchematicDiagrams';
@@ -40,11 +41,13 @@ export function CompartmentalModelSchematic({
   };
 
   const viewBoxHeight =
-    spec.topology === 'two-comp-iv' || spec.topology === 'two-comp-extravascular'
-      ? 286
-      : spec.topology === 'one-comp-extravascular'
-        ? 210
-        : 198;
+    spec.topology === 'three-comp-iv'
+      ? 324
+      : spec.topology === 'two-comp-iv' || spec.topology === 'two-comp-extravascular'
+        ? 286
+        : spec.topology === 'one-comp-extravascular'
+          ? 210
+          : 198;
 
   return (
     <figure
@@ -133,6 +136,7 @@ export function CompartmentalModelSchematic({
             <OneCompExtravascularDiagram spec={spec} markers={markers} />
           )}
           {spec.topology === 'two-comp-iv' && <TwoCompIvDiagram spec={spec} markers={markers} />}
+          {spec.topology === 'three-comp-iv' && <ThreeCompIvDiagram spec={spec} markers={markers} />}
           {spec.topology === 'two-comp-extravascular' && (
             <TwoCompExtravascularDiagram spec={spec} markers={markers} />
           )}

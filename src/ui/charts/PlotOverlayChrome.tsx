@@ -78,6 +78,7 @@ export interface PlotLegendProps {
   readonly showTerminalPhase: boolean;
   readonly fittedModelLabel?: string | null;
   readonly showFeathering?: boolean;
+  readonly hasPeeledIntermediate?: boolean;
   readonly hasPeeledDistribution?: boolean;
   readonly hasPeeledAbsorption?: boolean;
   readonly isFlipFlop?: boolean;
@@ -88,6 +89,7 @@ export function PlotLegend({
   showTerminalPhase,
   fittedModelLabel = null,
   showFeathering = false,
+  hasPeeledIntermediate = false,
   hasPeeledDistribution = false,
   hasPeeledAbsorption = false,
   isFlipFlop = false,
@@ -119,17 +121,25 @@ export function PlotLegend({
       {showFeathering && (
         <span className="pk-legend-item">
           <span className="pk-legend-swatch pk-legend-swatch-feather-term" />
-          {hasPeeledAbsorption && !hasPeeledDistribution
-            ? isFlipFlop
-              ? 'Extrapolated Terminal (I·e⁻ᵏᵃᵗ)'
-              : 'Extrapolated Terminal (I·e⁻ᵏᵉᵗ)'
-            : 'Extrapolated Terminal (B·e⁻ᵝᵗ)'}
+          {hasPeeledIntermediate
+            ? 'Extrapolated Terminal (C·e⁻ᵞᵗ)'
+            : hasPeeledAbsorption && !hasPeeledDistribution
+              ? isFlipFlop
+                ? 'Extrapolated Terminal (I·e⁻ᵏᵃᵗ)'
+                : 'Extrapolated Terminal (I·e⁻ᵏᵉᵗ)'
+              : 'Extrapolated Terminal (B·e⁻ᵝᵗ)'}
+        </span>
+      )}
+      {showFeathering && hasPeeledIntermediate && (
+        <span className="pk-legend-item">
+          <span className="pk-legend-swatch pk-legend-swatch-feather-inter" />
+          Peeled Intermediate (B·e⁻ᵝᵗ)
         </span>
       )}
       {showFeathering && hasPeeledDistribution && (
         <span className="pk-legend-item">
           <span className="pk-legend-swatch pk-legend-swatch-feather-dist" />
-          Peeled Distribution (A·e⁻ᵅᵗ)
+          {hasPeeledIntermediate ? 'Peeled Rapid (A·e⁻ᵅᵗ)' : 'Peeled Distribution (A·e⁻ᵅᵗ)'}
         </span>
       )}
       {showFeathering && hasPeeledAbsorption && (

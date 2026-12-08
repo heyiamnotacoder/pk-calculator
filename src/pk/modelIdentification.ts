@@ -8,12 +8,17 @@ import { evaluateExtravascularCandidates } from './extravascularEvaluation';
 import { buildModelIdentificationDerivationTrace } from './modelIdDerivationTrace';
 import {
   computeIvBolusFeathering,
-  computeIvInfusionFeathering,
   type FeatheringResult,
 } from './feathering';
 import { fitIvBolusOneCompartment } from './ivBolusOneComp';
+import { fitIvBolusThreeCompartment } from './ivBolusThreeComp';
 import { fitIvBolusTwoCompartment } from './ivBolusTwoComp';
+import {
+  computeIvBolusDoubleFeathering,
+  computeIvInfusionDoubleFeathering,
+} from './ivDoubleFeathering';
 import { fitIvInfusionOneCompartment } from './ivInfusionOneComp';
+import { fitIvInfusionThreeCompartment } from './ivInfusionThreeComp';
 import { fitIvInfusionTwoCompartment } from './ivInfusionTwoComp';
 import {
   buildNotApplicableLagSummary,
@@ -159,7 +164,11 @@ export function identifyModels(
   const rawCandidates: ModelCandidateResult[] = [];
 
   if (candidateRoutes.includes('iv-bolus')) {
-    const ivBolusFeathering = computeIvBolusFeathering(activePoints, terminalPhase, displayUnits);
+    const ivBolusFeathering = computeIvBolusDoubleFeathering(
+      activePoints,
+      terminalPhase,
+      displayUnits,
+    );
     featheringByRoute['iv-bolus'] = ivBolusFeathering;
 
     const oneComp = fitIvBolusOneCompartment({
@@ -169,12 +178,22 @@ export function identifyModels(
       feathering: ivBolusFeathering,
       displayUnits,
     });
+    const oneCompBase = getCandidateMacroBase(oneComp);
     const twoComp = fitIvBolusTwoCompartment({
       activePoints,
       effectiveDoseMg: primaryDose.amountMg,
       weightingScheme,
       feathering: ivBolusFeathering,
-      oneCompBase: getCandidateMacroBase(oneComp),
+      oneCompBase,
+      displayUnits,
+    });
+    const threeComp = fitIvBolusThreeCompartment({
+      activePoints,
+      effectiveDoseMg: primaryDose.amountMg,
+      weightingScheme,
+      feathering: ivBolusFeathering,
+      oneCompBase,
+      twoCompBase: getCandidateMacroBase(twoComp),
       displayUnits,
     });
     const mmBolus = fitIvBolusMichaelisMenten({
@@ -184,11 +203,11 @@ export function identifyModels(
       feathering: ivBolusFeathering,
       displayUnits,
     });
-    rawCandidates.push(oneComp, twoComp, mmBolus);
+    rawCandidates.push(oneComp, twoComp, threeComp, mmBolus);
   }
 
   if (evaluatesInfusion && effectiveInfusionDurationBase !== null) {
-    const ivInfusionFeathering = computeIvInfusionFeathering(
+    const ivInfusionFeathering = computeIvInfusionDoubleFeathering(
       activePoints,
       terminalPhase,
       effectiveInfusionDurationBase,
@@ -206,6 +225,7 @@ export function identifyModels(
       feathering: ivInfusionFeathering,
       displayUnits,
     });
+    const oneCompInfBase = getCandidateMacroBase(oneCompInf);
     const twoCompInf = fitIvInfusionTwoCompartment({
       activePoints,
       effectiveDoseMg: primaryDose.amountMg,
@@ -213,7 +233,18 @@ export function identifyModels(
       tInfAutoEstimated,
       weightingScheme,
       feathering: ivInfusionFeathering,
-      oneCompBase: getCandidateMacroBase(oneCompInf),
+      oneCompBase: oneCompInfBase,
+      displayUnits,
+    });
+    const threeCompInf = fitIvInfusionThreeCompartment({
+      activePoints,
+      effectiveDoseMg: primaryDose.amountMg,
+      tInfBase: effectiveInfusionDurationBase,
+      tInfAutoEstimated,
+      weightingScheme,
+      feathering: ivInfusionFeathering,
+      oneCompBase: oneCompInfBase,
+      twoCompBase: getCandidateMacroBase(twoCompInf),
       displayUnits,
     });
     const mmInf = fitIvInfusionMichaelisMenten({
@@ -225,7 +256,7 @@ export function identifyModels(
       feathering: ivInfusionFeathering,
       displayUnits,
     });
-    rawCandidates.push(oneCompInf, twoCompInf, mmInf);
+    rawCandidates.push(oneCompInf, twoCompInf, threeCompInf, mmInf);
   }
 
   let lagTime: LagTimeEvaluationSummary = buildNotApplicableLagSummary(lagTimeMode);

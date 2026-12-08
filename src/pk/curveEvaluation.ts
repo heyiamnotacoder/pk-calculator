@@ -14,6 +14,8 @@ export type ModelCurveParameters =
       readonly alpha: number;
       readonly B: number | null;
       readonly beta: number | null;
+      readonly C?: number | null;
+      readonly gamma?: number | null;
     }
   | {
       readonly kind: 'iv-infusion';
@@ -21,6 +23,8 @@ export type ModelCurveParameters =
       readonly alpha: number;
       readonly B: number | null;
       readonly beta: number | null;
+      readonly C?: number | null;
+      readonly gamma?: number | null;
       readonly infusionDuration: number;
     }
   | {
@@ -322,18 +326,34 @@ export function evaluateCurveParameters(curve: ModelCurveParameters, time: numbe
   }
   switch (curve.kind) {
     case 'iv-bolus': {
-      const first = curve.A * Math.exp(-curve.alpha * time);
+      let val = curve.A * Math.exp(-curve.alpha * time);
       if (curve.B !== null && curve.beta !== null) {
-        return first + curve.B * Math.exp(-curve.beta * time);
+        val += curve.B * Math.exp(-curve.beta * time);
       }
-      return first;
+      if (
+        curve.C !== undefined &&
+        curve.C !== null &&
+        curve.gamma !== undefined &&
+        curve.gamma !== null
+      ) {
+        val += curve.C * Math.exp(-curve.gamma * time);
+      }
+      return val;
     }
     case 'iv-infusion': {
-      const first = curve.A * evaluateInfusionBasis(curve.alpha, time, curve.infusionDuration);
+      let val = curve.A * evaluateInfusionBasis(curve.alpha, time, curve.infusionDuration);
       if (curve.B !== null && curve.beta !== null) {
-        return first + curve.B * evaluateInfusionBasis(curve.beta, time, curve.infusionDuration);
+        val += curve.B * evaluateInfusionBasis(curve.beta, time, curve.infusionDuration);
       }
-      return first;
+      if (
+        curve.C !== undefined &&
+        curve.C !== null &&
+        curve.gamma !== undefined &&
+        curve.gamma !== null
+      ) {
+        val += curve.C * evaluateInfusionBasis(curve.gamma, time, curve.infusionDuration);
+      }
+      return val;
     }
     case 'extravascular-1comp': {
       const shiftedTime = time - (curve.tLag ?? 0);

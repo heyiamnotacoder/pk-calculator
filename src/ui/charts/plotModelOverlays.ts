@@ -20,7 +20,7 @@ export interface PlotModelOverlay {
 
 export interface PlottedPeeledPoint {
   readonly observationId: string;
-  readonly phase?: 'distribution' | 'absorption';
+  readonly phase?: 'distribution' | 'intermediate' | 'absorption';
   readonly timeDisplay: number;
   readonly residualDisplay: number;
   readonly cx: number;
@@ -30,6 +30,7 @@ export interface PlottedPeeledPoint {
 export interface PlotModelOverlayGeometry {
   readonly fittedCurvePath: string | null;
   readonly featheringTerminalPath: string | null;
+  readonly featheringIntermediatePath: string | null;
   readonly featheringDistributionPath: string | null;
   readonly featheringAbsorptionPath: string | null;
   readonly featheringPeeledPoints: readonly PlottedPeeledPoint[];
@@ -174,6 +175,7 @@ export function computePlotModelOverlayGeometry(args: {
     return {
       fittedCurvePath: null,
       featheringTerminalPath: null,
+      featheringIntermediatePath: null,
       featheringDistributionPath: null,
       featheringAbsorptionPath: null,
       featheringPeeledPoints: [],
@@ -204,6 +206,7 @@ export function computePlotModelOverlayGeometry(args: {
   }
 
   let featheringTerminalPath: string | null = null;
+  let featheringIntermediatePath: string | null = null;
   let featheringDistributionPath: string | null = null;
   let featheringAbsorptionPath: string | null = null;
   const featheringPeeledPoints: PlottedPeeledPoint[] = [];
@@ -211,6 +214,11 @@ export function computePlotModelOverlayGeometry(args: {
   if (scale === 'semi-log' && modelOverlay.showFeathering && modelOverlay.feathering) {
     featheringTerminalPath = buildExponentialSemiLogPath(
       modelOverlay.feathering.terminalLineDisplay,
+      xScale,
+      yScale,
+    );
+    featheringIntermediatePath = buildExponentialSemiLogPath(
+      modelOverlay.feathering.intermediateLineDisplay,
       xScale,
       yScale,
     );
@@ -249,6 +257,7 @@ export function computePlotModelOverlayGeometry(args: {
   return {
     fittedCurvePath,
     featheringTerminalPath,
+    featheringIntermediatePath,
     featheringDistributionPath,
     featheringAbsorptionPath,
     featheringPeeledPoints,

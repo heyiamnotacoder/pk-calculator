@@ -70,7 +70,7 @@ describe('V1.6 Non-Linear Elimination (Michaelis–Menten) Workbench (Seam 2 —
 
     const curvatureBar = screen.getByTestId('curvature-diagnostic-bar');
     expect(curvatureBar).toHaveTextContent(/concave/i);
-    expect(curvatureBar).toHaveTextContent(/2-compartment/i);
+    expect(curvatureBar).toHaveTextContent(/multi-compartment/i);
     expect(screen.queryByTestId('nonlinear-elimination-banner')).not.toBeInTheDocument();
 
     // Manually inspecting MM on a linear profile must not fire the Non-Linear Elimination alert

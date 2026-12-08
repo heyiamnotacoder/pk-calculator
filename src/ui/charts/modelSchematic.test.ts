@@ -90,6 +90,35 @@ describe('buildModelSchematic (Seam 1)', () => {
     ]);
   });
 
+  it('maps 3-Comp IV Bolus candidate to three-comp-iv mammillary topology with Vc, V2, V3, Q2, Q3, k13, k31, and tHalfGamma', () => {
+    const candidate = getFittedCandidate('3comp-iv-bolus', '3comp-iv-bolus');
+    const spec = buildModelSchematic(candidate, { timeUnit: 'h' });
+
+    expect(spec).not.toBeNull();
+    expect(spec!.topology).toBe('three-comp-iv');
+    expect(spec!.input.kind).toBe('iv-bolus');
+    expect(spec!.central.volume.key).toBe('vc');
+    expect(spec!.peripheral).not.toBeNull();
+    expect(spec!.peripheral!.volume.key).toBe('v2');
+    expect(spec!.peripheral!.clearance.key).toBe('q2');
+    expect(spec!.deepPeripheral).not.toBeNull();
+    expect(spec!.deepPeripheral!.volume.key).toBe('v3');
+    expect(spec!.deepPeripheral!.clearance.key).toBe('q3');
+    expect(spec!.deepPeripheral!.k13.key).toBe('k13');
+    expect(spec!.deepPeripheral!.k31.key).toBe('k31');
+    expect(spec!.elimination.kind).toBe('linear');
+    if (spec!.elimination.kind === 'linear') {
+      expect(spec!.elimination.halfLife?.key).toBe('tHalfGamma');
+    }
+    expect(spec!.systemSummary.map((item) => item.key)).toEqual([
+      'vss',
+      'vd',
+      'tHalfAlpha',
+      'tHalfBeta',
+      'tHalfGamma',
+    ]);
+  });
+
   it('includes infusion duration Tinf on IV Infusion models', () => {
     const candidate = getFittedCandidate('iv-infusion', '1comp-iv-infusion');
     const spec = buildModelSchematic(candidate, { timeUnit: 'h' });

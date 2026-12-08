@@ -70,6 +70,17 @@ export function PlotCurveOverlays({
         </g>
       )}
 
+      {modelOverlayGeometry.featheringIntermediatePath && (
+        <g clipPath={`url(#${clipId})`}>
+          <path
+            data-testid="feathering-intermediate-line"
+            className="pk-plot-feathering-intermediate"
+            d={modelOverlayGeometry.featheringIntermediatePath}
+            fill="none"
+          />
+        </g>
+      )}
+
       {modelOverlayGeometry.featheringDistributionPath && (
         <g clipPath={`url(#${clipId})`}>
           <path

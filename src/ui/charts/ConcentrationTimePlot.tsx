@@ -367,9 +367,11 @@ export function ConcentrationTimePlot({
         }
         showFeathering={Boolean(
           modelOverlayGeometry.featheringTerminalPath ||
+            modelOverlayGeometry.featheringIntermediatePath ||
             modelOverlayGeometry.featheringDistributionPath ||
             modelOverlayGeometry.featheringAbsorptionPath,
         )}
+        hasPeeledIntermediate={Boolean(modelOverlayGeometry.featheringIntermediatePath)}
         hasPeeledDistribution={Boolean(modelOverlayGeometry.featheringDistributionPath)}
         hasPeeledAbsorption={Boolean(modelOverlayGeometry.featheringAbsorptionPath)}
         isFlipFlop={isCandidateFlipFlop(modelOverlay?.activeCandidate ?? null)}

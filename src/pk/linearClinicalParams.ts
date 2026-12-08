@@ -8,6 +8,7 @@ import {
 import {
   getCandidateInfusionDurationBase,
   isCandidateMichaelisMenten,
+  isThreeCompIvModelId,
   isTwoCompExtravascularModelId,
   type ModelCandidateResult,
 } from './compartmentalTypes';
@@ -139,6 +140,7 @@ export function extractLinkedLinearParameters(
     activeCandidate.modelId === '2comp-iv-bolus' ||
     activeCandidate.modelId === '2comp-iv-infusion' ||
     isTwoCompExtravascularModelId(activeCandidate.modelId);
+  const approximatedFromThreeComp = isThreeCompIvModelId(activeCandidate.modelId);
 
   const notes: LinearDosingWarning[] = [];
   if (apparentParameters) {
@@ -155,6 +157,14 @@ export function extractLinkedLinearParameters(
       severity: 'info',
       message:
         'Linked from a 2-Compartment Structural Model. Target-to-Dose calculations use systemic CL with terminal volume (Vd,β) and terminal half-life (t½,β) under a 1-compartment linear dosing approximation.',
+    });
+  }
+  if (approximatedFromThreeComp) {
+    notes.push({
+      code: 'THREE_COMP_APPROXIMATION',
+      severity: 'info',
+      message:
+        'Linked from a 3-Compartment Structural Model. Target-to-Dose calculations use systemic CL with terminal volume (Vd,γ) and terminal half-life (t½,γ) under a 1-compartment linear dosing approximation.',
     });
   }
 

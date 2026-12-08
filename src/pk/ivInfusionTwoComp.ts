@@ -30,7 +30,7 @@ import { computeParameterCovariance, toParameterMap } from './parameterUncertain
 import { type QuantifiablePoint } from './terminalPhase';
 import { type DerivedDisplayUnits, type WeightingScheme } from './types';
 
-function convertPostInterceptToBolusMacro(
+export function convertPostInterceptToBolusMacro(
   interceptAtZero: number,
   rate: number,
   tInfBase: number,
