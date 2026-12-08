@@ -13,7 +13,7 @@ describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€
     render(<App storage={storage} initialView="workbench" />);
 
     // Stage 1 never exposes upfront Route, T_inf, or F controls
-    await selectPreset(user, /iv infusion/i);
+    await selectPreset(user, /1-comp iv infusion/i);
     expect(screen.queryByLabelText(/infusion duration/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
@@ -163,5 +163,34 @@ describe('V1.5 Automatic Route & T_inf Inference + Post-Plot Controls (Seam 2 â€
     await user.click(within(layout).getByRole('button', { name: /^semi-log$/i }));
     expect(within(plots).getAllByRole('figure')).toHaveLength(1);
     expect(within(plots).getByRole('figure', { name: /semi-log/i })).toBeInTheDocument();
+  });
+
+  it('loads 2-Comp and 3-Comp IV Infusion presets, auto-infers route and T_inf, and recommends each multicompartment infusion model', async () => {
+    const user = userEvent.setup();
+    render(<App storage={createMemoryStorageAdapter()} initialView="workbench" />);
+
+    await selectPreset(user, /2-comp iv infusion/i);
+    await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
+    expect(screen.getByTestId('post-plot-route-controls')).toHaveTextContent(
+      /auto-inferred: iv infusion/i,
+    );
+    expect(
+      within(screen.getByRole('table', { name: /model identification comparison/i })).getByTestId(
+        'model-row-2comp-iv-infusion',
+      ),
+    ).toHaveTextContent(/recommended/i);
+
+    const nav = screen.getByRole('navigation', { name: /workbench stages/i });
+    await user.click(within(nav).getByRole('button', { name: /input & dose/i }));
+    await selectPreset(user, /3-comp iv infusion/i);
+    await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
+    expect(screen.getByTestId('post-plot-route-controls')).toHaveTextContent(
+      /auto-inferred: iv infusion/i,
+    );
+    expect(
+      within(screen.getByRole('table', { name: /model identification comparison/i })).getByTestId(
+        'model-row-3comp-iv-infusion',
+      ),
+    ).toHaveTextContent(/recommended/i);
   });
 });

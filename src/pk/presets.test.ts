@@ -4,25 +4,35 @@ import {
   TEXTBOOK_PRESETS,
   evaluateProfileGate,
   getPresetById,
+  identifyModels,
   isQuantifiableObservation,
   loadPresetProfile,
   normalizeProfile,
   resolveBlqPolicy,
 } from './index';
 
+function relativeErrorPct(actual: number | null | undefined, expected: number): number {
+  if (actual === null || actual === undefined || !Number.isFinite(actual)) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return (Math.abs(actual - expected) / Math.abs(expected)) * 100;
+}
+
 describe('Built-In Textbook Verification Presets (Seam 1)', () => {
-  it('exposes the eight required textbook verification presets with unique IDs', () => {
+  it('exposes the ten required textbook verification presets with unique IDs', () => {
     expect(PRESET_IDS).toEqual([
       '1comp-iv-bolus',
       '2comp-iv-bolus',
       '3comp-iv-bolus',
       'iv-infusion',
+      '2comp-iv-infusion',
+      '3comp-iv-infusion',
       '1comp-oral',
       '2comp-oral',
       '1comp-oral-tlag',
       '1comp-michaelis-menten',
     ]);
-    expect(TEXTBOOK_PRESETS).toHaveLength(8);
+    expect(TEXTBOOK_PRESETS).toHaveLength(10);
     expect(TEXTBOOK_PRESETS.map((p) => p.id)).toEqual(PRESET_IDS);
   });
 
@@ -112,5 +122,52 @@ describe('Built-In Textbook Verification Presets (Seam 1)', () => {
       (mmPos[mmPos.length - 1]!.time - mmPos[mmPos.length - 3]!.time);
     // Convex on semi-log: magnitude of negative slope increases dramatically as C drops below Km
     expect(mmLateSlope).toBeLessThan(mmEarlySlope * 3);
+  });
+
+  it('auto-identifies 2-Comp IV Infusion preset with T_inf = 1 h and recovers true parameters within 1%', () => {
+    const profile = loadPresetProfile('2comp-iv-infusion');
+    const blq = resolveBlqPolicy(profile.observations, profile.blqPolicy);
+    expect(blq.tMax).toBe(1);
+    expect(blq.summary.leadingBlqCount).toBe(1);
+
+    const result = identifyModels(profile);
+    expect(result.routeInference.resolvedRoute).toBe('iv-infusion');
+    expect(result.routeInference.effectiveInfusionDurationBase).toBeCloseTo(1.0, 2);
+    expect(result.recommendedModelId).toBe('2comp-iv-infusion');
+    expect(result.feathering.status).toBe('valid-2comp');
+
+    const fitted = result.candidates.find((c) => c.modelId === '2comp-iv-infusion')!;
+    expect(fitted.identifiable).toBe(true);
+    const p = fitted.parameters!;
+    expect(relativeErrorPct(p.alpha.display, 1.5)).toBeLessThan(1);
+    expect(relativeErrorPct(p.beta.display, 0.1)).toBeLessThan(1);
+    expect(relativeErrorPct(p.cl.display, 1000 / 180)).toBeLessThan(1);
+    expect(relativeErrorPct(p.vc.display, 1000 / 60)).toBeLessThan(1);
+    expect(relativeErrorPct(p.v2.display, 30.24691358)).toBeLessThan(1);
+    expect(relativeErrorPct(p.q.display, 13.61111111)).toBeLessThan(1);
+    expect(relativeErrorPct(p.vss.display, 46.91358025)).toBeLessThan(1);
+  });
+
+  it('auto-identifies 3-Comp IV Infusion preset with T_inf = 2 h and recovers true parameters within 1%', () => {
+    const profile = loadPresetProfile('3comp-iv-infusion');
+    const blq = resolveBlqPolicy(profile.observations, profile.blqPolicy);
+    expect(blq.tMax).toBe(2);
+    expect(blq.summary.leadingBlqCount).toBe(1);
+
+    const result = identifyModels(profile);
+    expect(result.routeInference.resolvedRoute).toBe('iv-infusion');
+    expect(result.routeInference.effectiveInfusionDurationBase).toBeCloseTo(2.0, 2);
+    expect(result.recommendedModelId).toBe('3comp-iv-infusion');
+    expect(result.feathering.status).toBe('valid-3comp');
+
+    const fitted = result.candidates.find((c) => c.modelId === '3comp-iv-infusion')!;
+    expect(fitted.identifiable).toBe(true);
+    const p = fitted.parameters!;
+    expect(relativeErrorPct(p.alpha.display, 4.0)).toBeLessThan(1);
+    expect(relativeErrorPct(p.beta.display, 0.5)).toBeLessThan(1);
+    expect(relativeErrorPct(p.gamma.display, 0.05)).toBeLessThan(1);
+    expect(relativeErrorPct(p.cl.display, 400 / (60 / 4 + 16 / 0.5 + 4 / 0.05))).toBeLessThan(1);
+    expect(relativeErrorPct(p.vc.display, 5.0)).toBeLessThan(1);
+    expect(relativeErrorPct(p.vss.display, 41.39175258)).toBeLessThan(1);
   });
 });
