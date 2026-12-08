@@ -25,8 +25,12 @@ export function ObservationControlsTable({
   dispatch,
 }: ObservationControlsTableProps) {
   const blqResolution = useMemo(
-    () => resolveBlqPolicy(profile.observations, profile.blqPolicy),
-    [profile.observations, profile.blqPolicy],
+    () =>
+      resolveBlqPolicy(profile.observations, profile.blqPolicy, {
+        dosingMode: profile.dosingMode,
+        dosingEvents: profile.dosingEvents,
+      }),
+    [profile.observations, profile.blqPolicy, profile.dosingMode, profile.dosingEvents],
   );
   const blqEntryById = useMemo(
     () => new Map(blqResolution.entries.map((entry) => [entry.observation.id, entry])),

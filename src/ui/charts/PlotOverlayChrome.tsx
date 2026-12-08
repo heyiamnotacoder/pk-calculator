@@ -1,6 +1,10 @@
 import { type ConcentrationTimeProfile, type TerminalPhaseResult } from '../../pk';
 import { formatNumericValue } from '../format';
-import { OBSERVATION_STATUS_LABELS, type PlottedObservation } from './plotScales';
+import {
+  OBSERVATION_STATUS_LABELS,
+  type PlottedDosingEventMarker,
+  type PlottedObservation,
+} from './plotScales';
 
 export interface PlotTooltipProps {
   readonly id: string;
@@ -73,9 +77,54 @@ export function PlotTooltip({
   );
 }
 
+export interface PlotDoseTooltipProps {
+  readonly id: string;
+  readonly marker: PlottedDosingEventMarker;
+  readonly position: { readonly leftPct: number; readonly topPct: number };
+  readonly profile: ConcentrationTimeProfile;
+}
+
+export function PlotDoseTooltip({ id, marker, position, profile }: PlotDoseTooltipProps) {
+  return (
+    <div
+      id={id}
+      className="pk-plot-tooltip"
+      role="tooltip"
+      style={{
+        left: `${position.leftPct}%`,
+        top: `${position.topPct}%`,
+      }}
+    >
+      <div className="pk-plot-tooltip-status">Dosing Event {marker.label}</div>
+      <div className="pk-plot-tooltip-row">
+        <span>Time:</span>{' '}
+        <strong>
+          {formatNumericValue(marker.event.time)} {profile.units.time}
+        </strong>
+      </div>
+      <div className="pk-plot-tooltip-row">
+        <span>Dose:</span>{' '}
+        <strong>
+          {marker.event.amount !== null ? formatNumericValue(marker.event.amount) : '—'}{' '}
+          {profile.units.dose}
+        </strong>
+      </div>
+      {marker.event.infusionDuration !== undefined && (
+        <div className="pk-plot-tooltip-row">
+          <span>Infusion T_inf:</span>{' '}
+          <strong>
+            {formatNumericValue(marker.event.infusionDuration)} {profile.units.time}
+          </strong>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export interface PlotLegendProps {
   readonly isSemiLog: boolean;
   readonly showTerminalPhase: boolean;
+  readonly showDosingMarkers?: boolean;
   readonly fittedModelLabel?: string | null;
   readonly showFeathering?: boolean;
   readonly hasPeeledIntermediate?: boolean;
@@ -87,6 +136,7 @@ export interface PlotLegendProps {
 export function PlotLegend({
   isSemiLog,
   showTerminalPhase,
+  showDosingMarkers = false,
   fittedModelLabel = null,
   showFeathering = false,
   hasPeeledIntermediate = false,
@@ -148,6 +198,12 @@ export function PlotLegend({
           {isFlipFlop && !hasPeeledDistribution
             ? 'Peeled Elimination (I·e⁻ᵏᵉᵗ)'
             : 'Peeled Absorption (I·e⁻ᵏᵃᵗ)'}
+        </span>
+      )}
+      {showDosingMarkers && (
+        <span className="pk-legend-item">
+          <span className="pk-legend-swatch pk-legend-swatch-dose" />
+          Dosing Event (D1, D2…)
         </span>
       )}
       <span className="pk-legend-item">

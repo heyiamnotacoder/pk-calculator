@@ -69,6 +69,67 @@ describe('ConcentrationTimePlot (D3/SVG Linear & Semi-Log)', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
+  it('renders vertical dashed Dosing Event markers (D1, D2, ...) with dose tooltip for Dosing History profiles', () => {
+    const historyProfile = createBlankProfile({
+      subjectId: 'MD-PLOT',
+      dosingMode: 'dosing-history',
+      units: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+      dosingEvents: [
+        { id: 'dose-1', time: 0, amount: 1000, infusionDuration: 1 },
+        { id: 'dose-2', time: 12, amount: 500, infusionDuration: 1 },
+        { id: 'dose-3', time: 24, amount: 500, infusionDuration: 1 },
+      ],
+      observations: [
+        createObservation({ id: 'o-1', time: 1, concentration: 24 }),
+        createObservation({ id: 'o-2', time: 12, concentration: 4.5 }),
+        createObservation({ id: 'o-3', time: 13, concentration: 18 }),
+        createObservation({ id: 'o-4', time: 25, concentration: 19 }),
+      ],
+    });
+
+    render(<ConcentrationTimePlot profile={historyProfile} scale="linear" />);
+
+    const marker1 = screen.getByTestId('dose-marker-dose-1');
+    const marker2 = screen.getByTestId('dose-marker-dose-2');
+    const marker3 = screen.getByTestId('dose-marker-dose-3');
+
+    expect(marker1).toHaveAttribute('data-dose-label', 'D1');
+    expect(marker2).toHaveAttribute('data-dose-label', 'D2');
+    expect(marker3).toHaveAttribute('data-dose-label', 'D3');
+    expect(screen.getByText(/dosing event \(d1, d2/i)).toBeInTheDocument();
+
+    fireEvent.mouseEnter(marker1);
+    const tooltip = screen.getByRole('tooltip');
+    expect(tooltip).toHaveTextContent('Dosing Event D1');
+    expect(tooltip).toHaveTextContent('1000 mg');
+    expect(tooltip).toHaveTextContent('0 h');
+    expect(tooltip).toHaveTextContent('1 h');
+
+    fireEvent.mouseLeave(marker1);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  it('anchors the X-axis cleanly to [0, tau] for Steady-State Interval profiles without Dosing Event markers', () => {
+    const ssProfile = createBlankProfile({
+      subjectId: 'SS-PLOT',
+      dosingMode: 'steady-state-interval',
+      steadyStateInterval: 12,
+      units: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+      dosingEvents: [{ id: 'dose-1', time: 0, amount: 500 }],
+      observations: [
+        createObservation({ id: 'o-1', time: 0, concentration: 4.5 }),
+        createObservation({ id: 'o-2', time: 2, concentration: 15 }),
+        createObservation({ id: 'o-3', time: 8, concentration: 7.2 }),
+        createObservation({ id: 'o-4', time: 12, concentration: 4.5 }),
+      ],
+    });
+
+    render(<ConcentrationTimePlot profile={ssProfile} scale="linear" />);
+
+    expect(screen.getByText(/SS \[0, 12 h\]/)).toBeInTheDocument();
+    expect(screen.queryByTestId(/^dose-marker-/)).not.toBeInTheDocument();
+  });
+
   it('distinguishes pre-Tmax (0 for AUC) vs omitted BLQ markers reactively when BLQ Policy changes', () => {
     const profileWithPreAndPostBlq = createBlankProfile({
       subjectId: 'PT-BLQ',

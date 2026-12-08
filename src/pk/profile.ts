@@ -1,27 +1,30 @@
 import { resolveBlqPolicy } from './blq';
 import {
-  DEFAULT_UNITS,
-  createObservation,
-  isQuantifiableObservation,
-  sortObservationsByTime,
-} from './observation';
+  getEffectiveDosingEvents,
+  resolveProfileSharedBioavailability,
+  resolveProfileSharedRoute,
+  sortDosingEventsByTime,
+} from './dosingHistory';
+import { DEFAULT_UNITS, createObservation, sortObservationsByTime } from './observation';
+import { evaluateProfileGate, MIN_ACTIVE_OBSERVATIONS } from './profileGate';
 import {
   DEFAULT_BLQ_POLICY,
+  DEFAULT_DOSING_MODE,
   DEFAULT_LAG_TIME_MODE,
   DEFAULT_TRAPEZOIDAL_RULE,
   DEFAULT_WEIGHTING_SCHEME,
   PROFILE_SCHEMA_VERSION,
+  resolveValidPositiveDose,
   type BlqPolicy,
   type ConcentrationTimeProfile,
   type Covariates,
   type DosingEvent,
-  type GateIssue,
+  type DosingMode,
   type LagTimeMode,
   type NormalizedDosingEvent,
   type NormalizedObservation,
   type NormalizedProfile,
   type Observation,
-  type ProfileGateResult,
   type ProfileUnits,
   type TerminalPhaseOverride,
   type TrapezoidalRule,
@@ -29,16 +32,12 @@ import {
 } from './types';
 import {
   getDerivedDisplayUnits,
-  isConcentrationUnit,
-  isDoseUnit,
-  isTimeUnit,
-  isWeightBasedDoseUnit,
   normalizeConcentration,
   normalizeDoseToMg,
   normalizeTimeToHours,
 } from './units';
 
-export const MIN_ACTIVE_OBSERVATIONS = 3;
+export { evaluateProfileGate, MIN_ACTIVE_OBSERVATIONS };
 
 export interface ObservationPatch {
   readonly time?: number;
@@ -59,6 +58,8 @@ export function createBlankProfile(
     readonly trapezoidalRule: TrapezoidalRule;
     readonly weightingScheme: WeightingScheme;
     readonly lagTimeMode: LagTimeMode;
+    readonly dosingMode: DosingMode;
+    readonly steadyStateInterval: number | null;
     readonly dosingEvents: readonly DosingEvent[];
     readonly bodyWeightKg: number | null;
     readonly molecularWeightGPerMol: number | null;
@@ -66,6 +67,11 @@ export function createBlankProfile(
     readonly covariates: Covariates;
   }>,
 ): ConcentrationTimeProfile {
+  const dosingMode = overrides?.dosingMode ?? DEFAULT_DOSING_MODE;
+  const dosingEvents = overrides?.dosingEvents
+    ? sortDosingEventsByTime(overrides.dosingEvents)
+    : [{ id: 'dose-1', time: 0, amount: null }];
+
   return {
     schemaVersion: PROFILE_SCHEMA_VERSION,
     id: overrides?.id ?? 'profile-1',
@@ -76,7 +82,11 @@ export function createBlankProfile(
     trapezoidalRule: overrides?.trapezoidalRule ?? DEFAULT_TRAPEZOIDAL_RULE,
     weightingScheme: overrides?.weightingScheme ?? DEFAULT_WEIGHTING_SCHEME,
     lagTimeMode: overrides?.lagTimeMode ?? DEFAULT_LAG_TIME_MODE,
-    dosingEvents: overrides?.dosingEvents ?? [{ id: 'dose-1', time: 0, amount: null }],
+    dosingMode,
+    ...(overrides?.steadyStateInterval !== undefined
+      ? { steadyStateInterval: overrides.steadyStateInterval }
+      : {}),
+    dosingEvents,
     bodyWeightKg: overrides?.bodyWeightKg ?? null,
     ...(overrides?.molecularWeightGPerMol !== undefined
       ? { molecularWeightGPerMol: overrides.molecularWeightGPerMol }
@@ -162,70 +172,6 @@ export function setPrimaryDose(
   };
 }
 
-export function evaluateProfileGate(profile: ConcentrationTimeProfile): ProfileGateResult {
-  const issues: GateIssue[] = [];
-
-  const hasValidUnits =
-    isTimeUnit(profile.units.time) &&
-    isConcentrationUnit(profile.units.concentration) &&
-    isDoseUnit(profile.units.dose);
-
-  if (!hasValidUnits) {
-    issues.push({
-      code: 'EXPLICIT_UNITS',
-      message: 'Select explicit time, concentration, and dose units.',
-    });
-  }
-
-  const primaryDose = profile.dosingEvents[0]?.amount ?? null;
-  if (primaryDose === null || !Number.isFinite(primaryDose) || primaryDose <= 0) {
-    issues.push({
-      code: 'POSITIVE_DOSE',
-      message: 'Enter a positive administered Dose (> 0).',
-    });
-  }
-
-  const requiresBodyWeight = hasValidUnits && isWeightBasedDoseUnit(profile.units.dose);
-  if (
-    requiresBodyWeight &&
-    (profile.bodyWeightKg === null ||
-      !Number.isFinite(profile.bodyWeightKg) ||
-      profile.bodyWeightKg <= 0)
-  ) {
-    issues.push({
-      code: 'BODY_WEIGHT_REQUIRED',
-      message: `Enter Body Weight (kg) because the selected dose unit (${profile.units.dose}) is weight-based.`,
-    });
-  }
-
-  const hasInvalidObservationTimes = profile.observations.some(
-    (obs) => !Number.isFinite(obs.time) || obs.time < 0,
-  );
-  if (hasInvalidObservationTimes) {
-    issues.push({
-      code: 'VALID_OBSERVATION_TIMES',
-      message: 'All Observation times must be finite numbers greater than or equal to 0.',
-    });
-  }
-
-  const activeObservationCount = profile.observations.filter(isQuantifiableObservation).length;
-
-  if (activeObservationCount < MIN_ACTIVE_OBSERVATIONS) {
-    const remaining = MIN_ACTIVE_OBSERVATIONS - activeObservationCount;
-    issues.push({
-      code: 'MIN_OBSERVATIONS',
-      message: `Add at least ${remaining} more positive, non-BLQ Observation${remaining === 1 ? '' : 's'} (${activeObservationCount}/${MIN_ACTIVE_OBSERVATIONS} active).`,
-    });
-  }
-
-  return {
-    ready: issues.length === 0,
-    activeObservationCount,
-    requiresBodyWeight,
-    issues,
-  };
-}
-
 export function normalizeProfile(profile: ConcentrationTimeProfile): NormalizedProfile {
   const gate = evaluateProfileGate(profile);
   if (!gate.ready) {
@@ -234,34 +180,47 @@ export function normalizeProfile(profile: ConcentrationTimeProfile): NormalizedP
     );
   }
 
+  const dosingMode: DosingMode = profile.dosingMode ?? DEFAULT_DOSING_MODE;
+  const effectiveDoses = getEffectiveDosingEvents(profile);
+  const sharedRoute = resolveProfileSharedRoute(effectiveDoses);
+  const sharedBioavailability = resolveProfileSharedBioavailability(effectiveDoses);
+
   const canonicalConcMeta = normalizeConcentration(
     1,
     profile.units.concentration,
     profile.molecularWeightGPerMol,
   );
 
-  const normalizedDoses: NormalizedDosingEvent[] = profile.dosingEvents.map((event) => {
-    if (event.amount === null || !Number.isFinite(event.amount) || event.amount <= 0) {
+  const normalizedDoses: NormalizedDosingEvent[] = effectiveDoses.map((event) => {
+    const validAmount = resolveValidPositiveDose(event.amount);
+    if (validAmount === null) {
       throw new Error(`Dosing event ${event.id} must have a positive dose amount.`);
     }
     return {
       id: event.id,
       timeHours: normalizeTimeToHours(event.time, profile.units.time),
-      amountMg: normalizeDoseToMg(event.amount, profile.units.dose, profile.bodyWeightKg),
-      ...(event.route !== undefined ? { route: event.route } : {}),
+      amountMg: normalizeDoseToMg(validAmount, profile.units.dose, profile.bodyWeightKg),
+      ...(sharedRoute !== undefined ? { route: sharedRoute } : {}),
       ...(event.infusionDuration !== undefined
         ? { infusionDurationHours: normalizeTimeToHours(event.infusionDuration, profile.units.time) }
         : {}),
-      ...(event.bioavailability !== undefined ? { bioavailability: event.bioavailability } : {}),
+      ...(sharedBioavailability !== undefined ? { bioavailability: sharedBioavailability } : {}),
     };
   });
 
+  const validTau = resolveValidPositiveDose(profile.steadyStateInterval);
+  const steadyStateIntervalHours =
+    dosingMode === 'steady-state-interval' && validTau !== null
+      ? normalizeTimeToHours(validTau, profile.units.time)
+      : null;
+
   const blqPolicy = profile.blqPolicy ?? DEFAULT_BLQ_POLICY;
   const sortedObservations = sortObservationsByTime(profile.observations);
-  const blqResolution = resolveBlqPolicy(sortedObservations, blqPolicy);
-  const dispositionById = new Map(
-    blqResolution.entries.map((entry) => [entry.observation.id, entry.disposition]),
-  );
+  const blqResolution = resolveBlqPolicy(sortedObservations, blqPolicy, {
+    dosingMode,
+    dosingEvents: effectiveDoses,
+  });
+  const entryById = new Map(blqResolution.entries.map((entry) => [entry.observation.id, entry]));
 
   const normalizedObservations: NormalizedObservation[] = sortedObservations.map((obs) => {
     const normalizedConc =
@@ -272,6 +231,7 @@ export function normalizeProfile(profile: ConcentrationTimeProfile): NormalizedP
             profile.molecularWeightGPerMol,
           ).value
         : null;
+    const resolvedEntry = entryById.get(obs.id);
 
     return {
       id: obs.id,
@@ -279,13 +239,17 @@ export function normalizeProfile(profile: ConcentrationTimeProfile): NormalizedP
       concentrationBase: normalizedConc,
       concentrationUnit: canonicalConcMeta.unit,
       flags: obs.flags,
-      blqDisposition: dispositionById.get(obs.id) ?? 'incomplete',
+      blqDisposition: resolvedEntry?.disposition ?? 'incomplete',
+      preDoseTrough: resolvedEntry?.preDoseTrough ?? false,
+      dosingIntervalIndex: resolvedEntry?.dosingIntervalIndex ?? 0,
     };
   });
 
   return {
     profileId: profile.id,
     subjectId: profile.subjectId,
+    dosingMode,
+    steadyStateIntervalHours,
     blqPolicy,
     canonicalUnits: {
       time: 'h',
@@ -294,6 +258,7 @@ export function normalizeProfile(profile: ConcentrationTimeProfile): NormalizedP
     },
     dosingEvents: normalizedDoses,
     observations: normalizedObservations,
+    warnings: gate.warnings,
     displayUnits: getDerivedDisplayUnits(profile.units, {
       bodyWeightKg: profile.bodyWeightKg,
       molecularWeightGPerMol: profile.molecularWeightGPerMol,

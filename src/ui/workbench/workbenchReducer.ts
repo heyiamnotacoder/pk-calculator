@@ -6,19 +6,16 @@ import {
   type TabularColumnMapping,
 } from '../../pk';
 import { clinicalDosingReducer } from './clinicalDosingReducer';
-import {
-  createEmptyDraft,
-  getNextObservationId,
-  observationsToDrafts,
-} from './observationDrafts';
+import { applyDosingWorkbenchAction } from './dosingReducer';
+import { createEmptyDraft, getNextObservationId } from './observationDrafts';
 import { applyTabularBuild } from './tabularImportTransition';
 import {
   CLEARS_ACTIVE_PRESET,
   createInitialWorkbenchState,
   createWorkbenchStateFromSnapshot,
+  hydrateInputsFromProfile,
   parseOptionalFiniteNumber,
   parseOptionalPositiveNumber,
-  profileToMeta,
   selectActiveProfile,
   selectHasWorkspaceData,
   type ObservationInputMode,
@@ -100,22 +97,19 @@ function applyWorkbenchTransition(
 
     case 'SELECT_PRESET': {
       const presetProfile = loadPresetProfile(action.presetId);
-      const primaryAmount = presetProfile.dosingEvents[0]?.amount ?? null;
+      const hydrated = hydrateInputsFromProfile(presetProfile);
       return {
         ...state,
         showLanding: false,
+        ...hydrated,
         meta: {
-          ...profileToMeta(presetProfile),
+          ...hydrated.meta,
           trapezoidalRule: state.meta.trapezoidalRule,
           weightingScheme: state.meta.weightingScheme,
         },
-        doseInput: primaryAmount !== null ? String(primaryAmount) : '',
-        bodyWeightInput:
-          presetProfile.bodyWeightKg !== null ? String(presetProfile.bodyWeightKg) : '',
         infusionDurationInput: '',
         bioavailabilityInput: '',
         flipFlopMode: false,
-        drafts: observationsToDrafts(presetProfile.observations),
         activePresetId: action.presetId,
         presetFillRevision: state.presetFillRevision + 1,
         activeImport: null,
@@ -160,17 +154,13 @@ function applyWorkbenchTransition(
       };
 
     case 'SET_ROUTE_OVERRIDE': {
-      const [firstDose, ...restDoses] = state.meta.dosingEvents;
-      const baseDose = firstDose ?? { id: 'dose-1', time: 0, amount: null };
-      const { route: _prevRoute, ...doseWithoutRoute } = baseDose;
+      const { sharedRoute: _prevRoute, ...metaWithoutRoute } = state.meta;
       void _prevRoute;
-      const nextPrimary =
-        action.route !== null ? { ...doseWithoutRoute, route: action.route } : doseWithoutRoute;
       return {
         ...state,
         meta: {
-          ...state.meta,
-          dosingEvents: [nextPrimary, ...restDoses],
+          ...metaWithoutRoute,
+          ...(action.route !== null ? { sharedRoute: action.route } : {}),
           lagTimeMode:
             action.route === 'extravascular' || action.route === null
               ? state.meta.lagTimeMode
@@ -184,10 +174,8 @@ function applyWorkbenchTransition(
     }
 
     case 'SET_INFUSION_DURATION_INPUT': {
-      const [firstDose, ...restDoses] = state.meta.dosingEvents;
-      const baseDose = firstDose ?? { id: 'dose-1', time: 0, amount: null };
       const shouldConfirmInfusionRoute =
-        baseDose.route === undefined && parseOptionalPositiveNumber(action.raw) !== null;
+        state.meta.sharedRoute === undefined && parseOptionalPositiveNumber(action.raw) !== null;
       return {
         ...state,
         infusionDurationInput: action.raw,
@@ -195,7 +183,7 @@ function applyWorkbenchTransition(
           ? {
               meta: {
                 ...state.meta,
-                dosingEvents: [{ ...baseDose, route: 'iv-infusion' as const }, ...restDoses],
+                sharedRoute: 'iv-infusion' as const,
               },
             }
           : {}),
@@ -243,6 +231,16 @@ function applyWorkbenchTransition(
         ...state,
         doseInput: action.raw,
       };
+
+    case 'SET_DOSING_MODE':
+    case 'SET_STEADY_STATE_INTERVAL_INPUT':
+    case 'UPDATE_QUICK_REPEAT_DRAFT':
+    case 'APPLY_QUICK_REPEAT_SCHEDULE':
+    case 'UPDATE_DOSING_DRAFT':
+    case 'ADD_DOSING_EVENT':
+    case 'DELETE_DOSING_EVENT':
+    case 'SORT_DOSING_EVENTS':
+      return applyDosingWorkbenchAction(state, action);
 
     case 'SET_BODY_WEIGHT_INPUT':
       return {

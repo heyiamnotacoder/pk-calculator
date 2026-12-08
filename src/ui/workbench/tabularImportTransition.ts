@@ -1,7 +1,10 @@
-import { buildProfileFromTable, type TabularColumnMapping } from '../../pk';
+import {
+  buildProfileFromTable,
+  resolveValidPositiveDose,
+  type TabularColumnMapping,
+} from '../../pk';
 import { type ActiveTabularImport } from './TabularImportPanel';
-import { observationsToDrafts } from './observationDrafts';
-import { profileToMeta, type WorkbenchState } from './workbenchState';
+import { hydrateInputsFromProfile, type WorkbenchState } from './workbenchState';
 
 export function applyTabularBuild(
   state: WorkbenchState,
@@ -21,17 +24,30 @@ export function applyTabularBuild(
     weightingScheme: state.meta.weightingScheme,
   });
 
-  const primaryAmount = built.profile.dosingEvents[0]?.amount ?? null;
+  const hydrated = hydrateInputsFromProfile(built.profile);
+  // When importing an observations-only table (no Dose/AMT column) into a fresh workspace,
+  // preserve any manually configured Dosing Mode, Dose, Steady-State tau, or Dosing History.
+  // Never carry over doses across subject switches, column unmappings, or tables with a Dose column.
+  const preserveManualDosing = mapping.doseColumn === null && state.activeImport === null;
+
   return {
     ...state,
-    meta: profileToMeta(built.profile),
-    doseInput: primaryAmount !== null ? String(primaryAmount) : '',
-    bodyWeightInput:
-      built.profile.bodyWeightKg !== null ? String(built.profile.bodyWeightKg) : '',
-    infusionDurationInput: '',
-    bioavailabilityInput: '',
+    ...hydrated,
+    meta: preserveManualDosing
+      ? {
+          ...hydrated.meta,
+          dosingMode: state.meta.dosingMode,
+          ...(state.meta.sharedRoute !== undefined ? { sharedRoute: state.meta.sharedRoute } : {}),
+          primaryDoseTime: state.meta.primaryDoseTime,
+        }
+      : hydrated.meta,
+    doseInput: preserveManualDosing ? state.doseInput : hydrated.doseInput,
+    steadyStateIntervalInput: preserveManualDosing
+      ? state.steadyStateIntervalInput
+      : hydrated.steadyStateIntervalInput,
+    dosingDrafts: preserveManualDosing ? state.dosingDrafts : hydrated.dosingDrafts,
+    quickRepeat: preserveManualDosing ? state.quickRepeat : hydrated.quickRepeat,
     flipFlopMode: false,
-    drafts: observationsToDrafts(built.profile.observations),
     selectedModelOverride: null,
     activeImport: {
       table: built.table,
@@ -41,6 +57,15 @@ export function applyTabularBuild(
       importedRowCount: built.importedRowCount,
       skippedRowCount: built.skippedRowCount,
       warnings: built.warnings,
+      ...(preserveManualDosing
+        ? {}
+        : {
+            detectedDosingMode: built.profile.dosingMode,
+            importedDoseCount: built.profile.dosingEvents.filter(
+              (event) => resolveValidPositiveDose(event.amount) !== null,
+            ).length,
+            steadyStateInterval: built.profile.steadyStateInterval ?? null,
+          }),
     },
   };
 }

@@ -11,6 +11,11 @@ export interface TabularColumnMapping {
   readonly concColumn: number | null;
   readonly idColumn: number | null;
   readonly doseColumn: number | null;
+  readonly iiColumn?: number | null;
+  readonly addlColumn?: number | null;
+  readonly ssColumn?: number | null;
+  readonly infusionDurationColumn?: number | null;
+  readonly evidColumn?: number | null;
 }
 
 interface HeaderScoreSpec {
@@ -92,6 +97,50 @@ const DOSE_HEADER_SPEC: HeaderScoreSpec = {
   ],
 };
 
+const II_HEADER_SPEC: HeaderScoreSpec = {
+  exact: new Map([
+    ['ii', 100],
+    ['tau', 100],
+    ['dosing_interval', 100],
+    ['dose_interval', 95],
+    ['interval', 85],
+  ]),
+};
+
+const ADDL_HEADER_SPEC: HeaderScoreSpec = {
+  exact: new Map([
+    ['addl', 100],
+    ['additional_doses', 100],
+    ['extra_doses', 90],
+  ]),
+};
+
+const SS_HEADER_SPEC: HeaderScoreSpec = {
+  exact: new Map([
+    ['ss', 100],
+    ['steady_state', 100],
+    ['steadystate', 95],
+  ]),
+};
+
+const INFUSION_DURATION_HEADER_SPEC: HeaderScoreSpec = {
+  exact: new Map([
+    ['tinf', 100],
+    ['t_inf', 100],
+    ['infusion_duration', 100],
+    ['inf_dur', 95],
+    ['infusion_time', 90],
+    ['dur', 85],
+  ]),
+};
+
+const EVID_HEADER_SPEC: HeaderScoreSpec = {
+  exact: new Map([
+    ['evid', 100],
+    ['event_id', 90],
+  ]),
+};
+
 const TIME_UNIT_PATTERNS: readonly { readonly unit: TimeUnit; readonly pattern: RegExp }[] = [
   { unit: 'min', pattern: /\b(min|mins|minute|minutes)\b|_min$/ },
   { unit: 'day', pattern: /\b(day|days|d)\b|_day$/ },
@@ -169,11 +218,14 @@ export function resolveUnitsForMapping(
   if (!hasHeader) {
     return fallbackUnits;
   }
+  const timeFromTimeHeader =
+    mapping.timeColumn !== null ? detectTimeUnitFromHeader(headers[mapping.timeColumn]!) : undefined;
+  const timeFromIiHeader =
+    mapping.iiColumn !== undefined && mapping.iiColumn !== null
+      ? detectTimeUnitFromHeader(headers[mapping.iiColumn]!)
+      : undefined;
   return {
-    time:
-      mapping.timeColumn !== null
-        ? (detectTimeUnitFromHeader(headers[mapping.timeColumn]!) ?? fallbackUnits.time)
-        : fallbackUnits.time,
+    time: timeFromTimeHeader ?? timeFromIiHeader ?? fallbackUnits.time,
     concentration:
       mapping.concColumn !== null
         ? (detectConcentrationUnitFromHeader(headers[mapping.concColumn]!) ??
@@ -247,6 +299,21 @@ export function suggestColumnMapping(
   const doseColumn = pickBestColumn(headers, DOSE_HEADER_SPEC, used);
   if (doseColumn !== null) used.add(doseColumn);
 
+  const iiColumn = pickBestColumn(headers, II_HEADER_SPEC, used);
+  if (iiColumn !== null) used.add(iiColumn);
+
+  const addlColumn = pickBestColumn(headers, ADDL_HEADER_SPEC, used);
+  if (addlColumn !== null) used.add(addlColumn);
+
+  const ssColumn = pickBestColumn(headers, SS_HEADER_SPEC, used);
+  if (ssColumn !== null) used.add(ssColumn);
+
+  const infusionDurationColumn = pickBestColumn(headers, INFUSION_DURATION_HEADER_SPEC, used);
+  if (infusionDurationColumn !== null) used.add(infusionDurationColumn);
+
+  const evidColumn = pickBestColumn(headers, EVID_HEADER_SPEC, used);
+  if (evidColumn !== null) used.add(evidColumn);
+
   // Fallback for arbitrary unknown headers: assign first available numeric columns
   const numericCandidates = headers
     .map((_, idx) => idx)
@@ -261,5 +328,15 @@ export function suggestColumnMapping(
     used.add(concColumn);
   }
 
-  return { timeColumn, concColumn, idColumn, doseColumn };
+  return {
+    timeColumn,
+    concColumn,
+    idColumn,
+    doseColumn,
+    ...(iiColumn !== null ? { iiColumn } : {}),
+    ...(addlColumn !== null ? { addlColumn } : {}),
+    ...(ssColumn !== null ? { ssColumn } : {}),
+    ...(infusionDurationColumn !== null ? { infusionDurationColumn } : {}),
+    ...(evidColumn !== null ? { evidColumn } : {}),
+  };
 }

@@ -152,6 +152,8 @@ function buildStandalonePlotCss(p: ResolvedPlotPalette): string {
     `.pk-plot-point-blq-omitted polygon { fill: ${p.cardBg}; stroke: ${p.blq}; stroke-width: 2; }`,
     `.pk-plot-point-excluded circle { fill: ${p.cardBg}; stroke: ${p.excluded}; stroke-width: 1.75; stroke-dasharray: 2 2; }`,
     `.pk-plot-point-excluded line { stroke: ${p.excluded}; stroke-width: 1.5; }`,
+    `.pk-plot-dose-marker-line { stroke: ${p.linear}; stroke-width: 1.4; stroke-dasharray: 4 3; opacity: 0.65; }`,
+    `.pk-plot-dose-marker-label { fill: ${p.linear}; font-family: ${p.fontMono}; font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }`,
     `.pk-residual-zero-line { stroke: ${p.outline}; stroke-width: 1.5; stroke-dasharray: 5 4; }`,
     `.pk-residual-stem { stroke: ${p.outline}; stroke-width: 1.25; opacity: 0.55; }`,
     `.pk-residual-dot { stroke: ${p.cardBg}; stroke-width: 1.5; }`,
@@ -252,7 +254,7 @@ export function serializeStandaloneSvg(
 
   // Strip interactive-only transient overlays so exported figures stay publication-clean
   const transientNodes = clone.querySelectorAll(
-    '.pk-plot-crosshair, .pk-regimen-hit-area, .pk-plot-area-fill, .pk-plot-area-gradient',
+    '.pk-plot-crosshair, .pk-regimen-hit-area, .pk-plot-dose-marker-hit, .pk-plot-area-fill, .pk-plot-area-gradient',
   );
   transientNodes.forEach((node) => node.remove());
 

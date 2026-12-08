@@ -1,5 +1,6 @@
 import {
   DEFAULT_BLQ_POLICY,
+  DEFAULT_DOSING_MODE,
   DEFAULT_LAG_TIME_MODE,
   DEFAULT_TRAPEZOIDAL_RULE,
   DEFAULT_WEIGHTING_SCHEME,
@@ -9,10 +10,12 @@ import {
   isBlqPolicy,
   isConcentrationUnit,
   isDoseUnit,
+  isDosingMode,
   isLagTimeMode,
   isTimeUnit,
   isTrapezoidalRule,
   isWeightingScheme,
+  sortDosingEventsByTime,
   sortObservationsByTime,
   type ConcentrationTimeProfile,
   type Covariates,
@@ -134,10 +137,15 @@ function parseObservation(raw: unknown): Observation | null {
 }
 
 function parseDosingEvent(raw: unknown): DosingEvent | null {
-  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.time !== 'number') {
+  if (
+    !isRecord(raw) ||
+    typeof raw.id !== 'string' ||
+    typeof raw.time !== 'number' ||
+    !Number.isFinite(raw.time)
+  ) {
     return null;
   }
-  if (raw.amount !== null && typeof raw.amount !== 'number') {
+  if (raw.amount !== null && (typeof raw.amount !== 'number' || !Number.isFinite(raw.amount))) {
     return null;
   }
   const route = isAdministrationRoute(raw.route) ? raw.route : undefined;
@@ -146,8 +154,12 @@ function parseDosingEvent(raw: unknown): DosingEvent | null {
     time: raw.time,
     amount: raw.amount,
     ...(route !== undefined ? { route } : {}),
-    ...(typeof raw.infusionDuration === 'number' ? { infusionDuration: raw.infusionDuration } : {}),
-    ...(typeof raw.bioavailability === 'number' ? { bioavailability: raw.bioavailability } : {}),
+    ...(typeof raw.infusionDuration === 'number' && Number.isFinite(raw.infusionDuration)
+      ? { infusionDuration: raw.infusionDuration }
+      : {}),
+    ...(typeof raw.bioavailability === 'number' && Number.isFinite(raw.bioavailability)
+      ? { bioavailability: raw.bioavailability }
+      : {}),
   };
 }
 
@@ -206,6 +218,13 @@ export function parseProfilePayload(parsed: unknown): ConcentrationTimeProfile |
       ? parsed.bodyWeightKg
       : null;
 
+  const dosingMode = isDosingMode(parsed.dosingMode) ? parsed.dosingMode : DEFAULT_DOSING_MODE;
+  const steadyStateInterval =
+    parsed.steadyStateInterval === null ||
+    (typeof parsed.steadyStateInterval === 'number' && Number.isFinite(parsed.steadyStateInterval))
+      ? parsed.steadyStateInterval
+      : undefined;
+
   return {
     schemaVersion: PROFILE_SCHEMA_VERSION,
     id: parsed.id,
@@ -226,7 +245,9 @@ export function parseProfilePayload(parsed: unknown): ConcentrationTimeProfile |
     lagTimeMode: isLagTimeMode(parsed.lagTimeMode)
       ? parsed.lagTimeMode
       : DEFAULT_LAG_TIME_MODE,
-    dosingEvents,
+    dosingMode,
+    ...(steadyStateInterval !== undefined ? { steadyStateInterval } : {}),
+    dosingEvents: sortDosingEventsByTime(dosingEvents),
     bodyWeightKg,
     ...(parsed.molecularWeightGPerMol === null || typeof parsed.molecularWeightGPerMol === 'number'
       ? { molecularWeightGPerMol: parsed.molecularWeightGPerMol }
@@ -255,8 +276,28 @@ export function loadPersistedProfile(adapter: StorageAdapter): ConcentrationTime
 export function sanitizeProfileForPersistence(
   profile: ConcentrationTimeProfile,
 ): ConcentrationTimeProfile {
+  const sanitizedDoses: DosingEvent[] = profile.dosingEvents
+    .filter((event) => Number.isFinite(event.time))
+    .map((event) => {
+      const sanitizedAmount =
+        event.amount !== null && Number.isFinite(event.amount) ? event.amount : null;
+      return {
+        id: event.id,
+        time: event.time,
+        amount: sanitizedAmount,
+        ...(event.route !== undefined ? { route: event.route } : {}),
+        ...(event.infusionDuration !== undefined && Number.isFinite(event.infusionDuration)
+          ? { infusionDuration: event.infusionDuration }
+          : {}),
+        ...(event.bioavailability !== undefined && Number.isFinite(event.bioavailability)
+          ? { bioavailability: event.bioavailability }
+          : {}),
+      };
+    });
+
   return {
     ...profile,
+    dosingEvents: sanitizedDoses,
     observations: profile.observations.filter((obs) => Number.isFinite(obs.time)),
   };
 }
