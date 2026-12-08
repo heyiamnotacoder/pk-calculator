@@ -10,6 +10,7 @@ import {
   type CompartmentalParameterKey,
   type ParameterEstimate,
 } from './parameterUncertainty';
+import { steadyStateAccumulationFactor } from './steadyStateMath';
 import { type DerivedDisplayUnits } from './types';
 
 export function buildExtravascularTwoCompSteps(args: {
@@ -59,21 +60,32 @@ export function buildExtravascularTwoCompSteps(args: {
   const tHalfBeta = p.tHalfBeta.display!;
   const s0 = curveDisplay.doseOverVc;
   const tLag = curveDisplay.tLag;
+  const tau = curveDisplay.steadyStateInterval;
+  const isSteadyState = tau !== undefined && tau > 0;
   const flipFlop = ka < beta;
 
   const badges = [
     apparentParameters ? 'Apparent (F unknown)' : `F = ${formatDisplayNumber(bioavailability ?? 1)}`,
     ...(tLag !== undefined ? [`t_lag = ${formatDisplayNumber(tLag)} ${tUnit}`] : []),
+    ...(isSteadyState ? [`Steady-State (τ = ${formatDisplayNumber(tau)} ${tUnit})`] : []),
   ];
 
   const sumAB = A !== null && B !== null ? A + B : null;
   const tauSub = tLag !== undefined ? `(t - ${formatLatexNumber(tLag)})` : '\\,t';
-  const eqSubBase =
-    A !== null && B !== null && sumAB !== null
+  const ssTimeSym = tLag !== undefined ? 's' : 't';
+  const eqSubBase = isSteadyState
+    ? A !== null && B !== null && sumAB !== null
+      ? `C_{ss}(t) = \\frac{${formatLatexNumber(A)}}{1 - e^{-${formatLatexNumber(alpha)}\\cdot ${formatLatexNumber(tau)}}}\\,e^{-${formatLatexNumber(alpha)} ${ssTimeSym}} + \\frac{${formatLatexNumber(B)}}{1 - e^{-${formatLatexNumber(beta)}\\cdot ${formatLatexNumber(tau)}}}\\,e^{-${formatLatexNumber(beta)} ${ssTimeSym}} - \\frac{${formatLatexNumber(sumAB)}}{1 - e^{-${formatLatexNumber(ka)}\\cdot ${formatLatexNumber(tau)}}}\\,e^{-${formatLatexNumber(ka)} ${ssTimeSym}}${
+          tLag !== undefined
+            ? `, \\quad s = (t - ${formatLatexNumber(tLag)}) \\bmod ${formatLatexNumber(tau)}`
+            : ''
+        }`
+      : `C_{ss}(t) = ${formatLatexNumber(s0)}\\left[c_1\\,B_{ss}(${formatLatexNumber(ka)}, ${formatLatexNumber(alpha)}, t, ${formatLatexNumber(tau)}) + c_2\\,B_{ss}(${formatLatexNumber(ka)}, ${formatLatexNumber(beta)}, t, ${formatLatexNumber(tau)})\\right]`
+    : A !== null && B !== null && sumAB !== null
       ? `C(t) = ${formatLatexNumber(A)}\\,e^{-${formatLatexNumber(alpha)}${tauSub}} + ${formatLatexNumber(B)}\\,e^{-${formatLatexNumber(beta)}${tauSub}} - (${formatLatexNumber(sumAB)})\\,e^{-${formatLatexNumber(ka)}${tauSub}}`
       : `C(t) = ${formatLatexNumber(s0)}\\left[c_1\\,\\text{Bateman}(${formatLatexNumber(ka)}, ${formatLatexNumber(alpha)}, ${tLag !== undefined ? `t - ${formatLatexNumber(tLag)}` : 't'}) + c_2\\,\\text{Bateman}(${formatLatexNumber(ka)}, ${formatLatexNumber(beta)}, ${tLag !== undefined ? `t - ${formatLatexNumber(tLag)}` : 't'})\\right]`;
   const eqSubLatex =
-    tLag !== undefined
+    !isSteadyState && tLag !== undefined
       ? `${eqSubBase} \\; (t > ${formatLatexQuantity(tLag, tUnit)}), \\quad C(t) = 0 \\; (t \\le ${formatLatexQuantity(tLag, tUnit)})`
       : eqSubBase;
 
@@ -91,26 +103,43 @@ export function buildExtravascularTwoCompSteps(args: {
   const eqNotes: string[] = [
     flipFlop
       ? 'Flip-flop kinetics active (ka < β): slow first-order absorption governs the terminal phase.'
-      : 'Fitted via Stage 1 double Feathering + deterministic micro-parameter multi-seed weighted Levenberg–Marquardt regression enforcing C(t) = 0 during pre-absorption and positive physiological micro-constants.',
+      : 'Fitted via Stage 1 double Feathering + deterministic micro-parameter multi-seed weighted Levenberg–Marquardt regression enforcing positive physiological micro-constants.',
   ];
+  if (isSteadyState) {
+    eqNotes.push(
+      `Steady-State Interval [0, ${formatDisplayNumber(tau)} ${tUnit}] applies closed-form accumulation factors 1 / (1 − e^{-λ_i τ}) across α, β, and ka${
+        tLag !== undefined ? ' with modulo-τ wrapped lag carryover' : ''
+      }.`,
+    );
+  }
   if (tLag !== undefined) {
     eqNotes.push(
       lagTimeRationale ??
-        `Absorption Lag Time t_lag = ${formatDisplayNumber(tLag)} ${tUnit} enforces C(t) = 0 for t ≤ t_lag and time-shifted triexponential absorption (t − t_lag) for t > t_lag.`,
+        (isSteadyState
+          ? `Absorption Lag Time t_lag = ${formatDisplayNumber(tLag)} ${tUnit} wraps prior-dose carryover across [0, t_lag] and starts current-dose absorption at t = t_lag.`
+          : `Absorption Lag Time t_lag = ${formatDisplayNumber(tLag)} ${tUnit} enforces C(t) = 0 for t ≤ t_lag and time-shifted triexponential absorption (t − t_lag) for t > t_lag.`),
     );
   }
+
+  const symbolicLatex = isSteadyState
+    ? tLag !== undefined
+      ? `C_{ss}(t) = \\frac{A}{1 - e^{-\\alpha\\tau}}\\,e^{-\\alpha s} + \\frac{B}{1 - e^{-\\beta\\tau}}\\,e^{-\\beta s} - \\frac{A + B}{1 - e^{-k_a\\tau}}\\,e^{-k_a s}, \\quad s = (t - t_{\\text{lag}}) \\bmod \\tau, \\quad ${s0SymLatex}`
+      : `C_{ss}(t) = \\frac{A}{1 - e^{-\\alpha\\tau}}\\,e^{-\\alpha t} + \\frac{B}{1 - e^{-\\beta\\tau}}\\,e^{-\\beta t} - \\frac{A + B}{1 - e^{-k_a\\tau}}\\,e^{-k_a t}, \\quad ${s0SymLatex}`
+    : tLag !== undefined
+      ? `C(t) = \\begin{cases} 0, & t \\le t_{\\text{lag}} \\\\ A\\,e^{-\\alpha(t - t_{\\text{lag}})} + B\\,e^{-\\beta(t - t_{\\text{lag}})} - (A + B)\\,e^{-k_a(t - t_{\\text{lag}})}, & t > t_{\\text{lag}} \\end{cases}, \\quad ${s0SymLatex}`
+      : `C(t) = A\\,e^{-\\alpha t} + B\\,e^{-\\beta t} - (A + B)\\,e^{-k_a t}, \\quad ${s0SymLatex}`;
 
   const steps: DerivationStep[] = [
     {
       id: 'comp-model-equation',
-      title:
-        tLag !== undefined
+      title: isSteadyState
+        ? tLag !== undefined
+          ? '2-Compartment Steady-State Extravascular Wrapped Triexponential Equation (+t_lag)'
+          : '2-Compartment Steady-State Extravascular Triexponential Equation'
+        : tLag !== undefined
           ? '2-Compartment Extravascular Time-Shifted Triexponential Equation (+t_lag)'
           : '2-Compartment Extravascular Triexponential Equation',
-      symbolicLatex:
-        tLag !== undefined
-          ? `C(t) = \\begin{cases} 0, & t \\le t_{\\text{lag}} \\\\ A\\,e^{-\\alpha(t - t_{\\text{lag}})} + B\\,e^{-\\beta(t - t_{\\text{lag}})} - (A + B)\\,e^{-k_a(t - t_{\\text{lag}})}, & t > t_{\\text{lag}} \\end{cases}, \\quad ${s0SymLatex}`
-          : `C(t) = A\\,e^{-\\alpha t} + B\\,e^{-\\beta t} - (A + B)\\,e^{-k_a t}, \\quad ${s0SymLatex}`,
+      symbolicLatex,
       substitutedLatex: eqSubLatex,
       resultValue: tLag !== undefined ? tLag : s0,
       resultFormatted: formatDisplayNumber(tLag !== undefined ? tLag : s0),
@@ -131,6 +160,23 @@ export function buildExtravascularTwoCompSteps(args: {
               makeNumericIntermediate('Absorption Lag Time (t_lag)', tLag, {
                 symbolLatex: 't_{\\text{lag}}',
                 unit: tUnit,
+              }),
+            ]
+          : []),
+        ...(isSteadyState
+          ? [
+              makeNumericIntermediate('Dosing Interval (τ)', tau, {
+                symbolLatex: '\\tau',
+                unit: tUnit,
+              }),
+              makeNumericIntermediate('Accumulation Factor (R_α)', steadyStateAccumulationFactor(alpha, tau), {
+                symbolLatex: 'R_\\alpha',
+              }),
+              makeNumericIntermediate('Accumulation Factor (R_β)', steadyStateAccumulationFactor(beta, tau), {
+                symbolLatex: 'R_\\beta',
+              }),
+              makeNumericIntermediate('Accumulation Factor (R_ka)', steadyStateAccumulationFactor(ka, tau), {
+                symbolLatex: 'R_{k_a}',
               }),
             ]
           : []),

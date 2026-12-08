@@ -10,6 +10,7 @@ import {
   type CompartmentalParameterKey,
   type ParameterEstimate,
 } from './parameterUncertainty';
+import { steadyStateAccumulationFactor } from './steadyStateMath';
 import { type DerivedDisplayUnits } from './types';
 
 export function buildIvInfusionCompartmentalSteps(args: {
@@ -38,7 +39,12 @@ export function buildIvInfusionCompartmentalSteps(args: {
   const vUnit = displayUnits.volume.label;
   const hlUnit = displayUnits.halfLife.label;
   const tInf = curveDisplay.infusionDuration;
-  const badges = [`T_inf = ${formatDisplayNumber(tInf)} ${tUnit}`];
+  const tau = curveDisplay.steadyStateInterval;
+  const isSteadyState = tau !== undefined && tau > 0;
+  const badges = [
+    `T_inf = ${formatDisplayNumber(tInf)} ${tUnit}`,
+    ...(isSteadyState ? [`Steady-State (τ = ${formatDisplayNumber(tau)} ${tUnit})`] : []),
+  ];
 
   if (modelId === '1comp-iv-infusion') {
     const A = p.A.display!;
@@ -46,16 +52,22 @@ export function buildIvInfusionCompartmentalSteps(args: {
     const cl = p.cl.display!;
     const vd = p.vd.display!;
     const tHalf = p.tHalfBeta.display!;
+    const rK = isSteadyState ? steadyStateAccumulationFactor(k10, tau) : null;
 
     return {
       badges,
       steps: [
         {
           id: 'comp-model-equation',
-          title: '1-Compartment Zero-Order IV Infusion Equation',
-          symbolicLatex:
-            'C(t) = A \\cdot \\frac{1 - e^{-k_{10}\\min(t, T_{\\text{inf}})}}{k_{10} T_{\\text{inf}}} \\, e^{-k_{10}\\max(0,\\, t - T_{\\text{inf}})}, \\quad A = \\frac{D}{V_d}',
-          substitutedLatex: `C(t) = ${formatLatexNumber(A)} \\cdot \\frac{1 - e^{-${formatLatexNumber(k10)}\\min(t, ${formatLatexNumber(tInf)})}}{${formatLatexNumber(k10)}\\cdot ${formatLatexNumber(tInf)}} \\, e^{-${formatLatexNumber(k10)}\\max(0,\\, t - ${formatLatexNumber(tInf)})}`,
+          title: isSteadyState
+            ? '1-Compartment Steady-State Zero-Order IV Infusion Equation'
+            : '1-Compartment Zero-Order IV Infusion Equation',
+          symbolicLatex: isSteadyState
+            ? 'C_{ss}(t) = A\\,g_{ss}(k_{10}, t, T_{\\text{inf}}, \\tau), \\quad g_{ss}(r, t, T_{\\text{inf}}, \\tau) = \\frac{g(r, t, T_{\\text{inf}})}{1 - e^{-r\\tau}}\\; (t \\ge T_{\\text{inf}}) + \\text{prior-dose carryover on } [0, T_{\\text{inf}})'
+            : 'C(t) = A \\cdot \\frac{1 - e^{-k_{10}\\min(t, T_{\\text{inf}})}}{k_{10} T_{\\text{inf}}} \\, e^{-k_{10}\\max(0,\\, t - T_{\\text{inf}})}, \\quad A = \\frac{D}{V_d}',
+          substitutedLatex: isSteadyState
+            ? `C_{ss}(t) = ${formatLatexNumber(A)}\\,g_{ss}(${formatLatexNumber(k10)}, t, ${formatLatexNumber(tInf)}, ${formatLatexNumber(tau)}), \\quad \\frac{1}{1 - e^{-${formatLatexNumber(k10)}\\cdot ${formatLatexNumber(tau)}}} = ${formatLatexNumber(rK!)}`
+            : `C(t) = ${formatLatexNumber(A)} \\cdot \\frac{1 - e^{-${formatLatexNumber(k10)}\\min(t, ${formatLatexNumber(tInf)})}}{${formatLatexNumber(k10)}\\cdot ${formatLatexNumber(tInf)}} \\, e^{-${formatLatexNumber(k10)}\\max(0,\\, t - ${formatLatexNumber(tInf)})}`,
           resultValue: A,
           resultFormatted: formatDisplayNumber(A),
           resultUnit: cUnit,
@@ -72,6 +84,17 @@ export function buildIvInfusionCompartmentalSteps(args: {
               symbolLatex: 'T_{\\text{inf}}',
               unit: tUnit,
             }),
+            ...(isSteadyState && rK !== null
+              ? [
+                  makeNumericIntermediate('Dosing Interval (τ)', tau, {
+                    symbolLatex: '\\tau',
+                    unit: tUnit,
+                  }),
+                  makeNumericIntermediate('Accumulation Factor (R)', rK, {
+                    symbolLatex: 'R_{k_{10}}',
+                  }),
+                ]
+              : []),
           ],
           notes: [
             tInfAutoEstimated
@@ -116,16 +139,23 @@ export function buildIvInfusionCompartmentalSteps(args: {
   const vss = p.vss.display!;
   const tHalfAlpha = p.tHalfAlpha.display!;
   const tHalfBeta = p.tHalfBeta.display!;
+  const rAlpha = isSteadyState ? steadyStateAccumulationFactor(alpha, tau) : null;
+  const rBeta = isSteadyState ? steadyStateAccumulationFactor(beta, tau) : null;
 
   return {
     badges,
     steps: [
       {
         id: 'comp-model-equation',
-        title: '2-Compartment Zero-Order IV Infusion Equation',
-        symbolicLatex:
-          'C(t) = A\\,g(\\alpha, t, T_{\\text{inf}}) + B\\,g(\\beta, t, T_{\\text{inf}}), \\quad g(r, t, T_{\\text{inf}}) = \\frac{1 - e^{-r\\min(t, T_{\\text{inf}})}}{r T_{\\text{inf}}}e^{-r\\max(0, t - T_{\\text{inf}})}',
-        substitutedLatex: `C(t) = ${formatLatexNumber(A)}\\,g(${formatLatexNumber(alpha)}, t, ${formatLatexNumber(tInf)}) + ${formatLatexNumber(B)}\\,g(${formatLatexNumber(beta)}, t, ${formatLatexNumber(tInf)})`,
+        title: isSteadyState
+          ? '2-Compartment Steady-State Zero-Order IV Infusion Equation'
+          : '2-Compartment Zero-Order IV Infusion Equation',
+        symbolicLatex: isSteadyState
+          ? 'C_{ss}(t) = A\\,g_{ss}(\\alpha, t, T_{\\text{inf}}, \\tau) + B\\,g_{ss}(\\beta, t, T_{\\text{inf}}, \\tau), \\quad R(\\lambda_i, \\tau) = \\frac{1}{1 - e^{-\\lambda_i \\tau}}'
+          : 'C(t) = A\\,g(\\alpha, t, T_{\\text{inf}}) + B\\,g(\\beta, t, T_{\\text{inf}}), \\quad g(r, t, T_{\\text{inf}}) = \\frac{1 - e^{-r\\min(t, T_{\\text{inf}})}}{r T_{\\text{inf}}}e^{-r\\max(0, t - T_{\\text{inf}})}',
+        substitutedLatex: isSteadyState
+          ? `C_{ss}(t) = ${formatLatexNumber(A)}\\,g_{ss}(${formatLatexNumber(alpha)}, t, ${formatLatexNumber(tInf)}, ${formatLatexNumber(tau)}) + ${formatLatexNumber(B)}\\,g_{ss}(${formatLatexNumber(beta)}, t, ${formatLatexNumber(tInf)}, ${formatLatexNumber(tau)})`
+          : `C(t) = ${formatLatexNumber(A)}\\,g(${formatLatexNumber(alpha)}, t, ${formatLatexNumber(tInf)}) + ${formatLatexNumber(B)}\\,g(${formatLatexNumber(beta)}, t, ${formatLatexNumber(tInf)})`,
         resultValue: A + B,
         resultFormatted: formatDisplayNumber(A + B),
         resultUnit: cUnit,
@@ -135,6 +165,20 @@ export function buildIvInfusionCompartmentalSteps(args: {
           makeNumericIntermediate('B (bolus-equiv.)', B, { symbolLatex: 'B', unit: cUnit }),
           makeNumericIntermediate('β', beta, { symbolLatex: '\\beta', unit: rUnit }),
           makeNumericIntermediate('T_inf', tInf, { symbolLatex: 'T_{\\text{inf}}', unit: tUnit }),
+          ...(isSteadyState && rAlpha !== null && rBeta !== null
+            ? [
+                makeNumericIntermediate('Dosing Interval (τ)', tau, {
+                  symbolLatex: '\\tau',
+                  unit: tUnit,
+                }),
+                makeNumericIntermediate('Accumulation Factor (R_α)', rAlpha, {
+                  symbolLatex: 'R_\\alpha',
+                }),
+                makeNumericIntermediate('Accumulation Factor (R_β)', rBeta, {
+                  symbolLatex: 'R_\\beta',
+                }),
+              ]
+            : []),
         ],
         notes: [
           tInfAutoEstimated

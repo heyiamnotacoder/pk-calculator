@@ -10,80 +10,28 @@ import { buildThreeCompInfusionSeeds } from './ivThreeCompSeeds';
 import { solveIvInfusionMichaelisMentenCore } from './michaelisMentenIvFitters';
 import { computeObservationWeight } from './modelDiagnostics';
 import { type QuantifiablePoint, type TerminalPhaseResult } from './terminalPhase';
+import { resolveValidSteadyStateInterval, type WeightingScheme } from './types';
 import {
-  ADMINISTRATION_ROUTE_LABELS,
-  type AdministrationRoute,
-  type WeightingScheme,
-} from './types';
+  buildRouteRationale,
+  getCandidateRoutesForProfile,
+  summarizeTrajectoryPeak,
+  summarizeWithinIntervalTrajectories,
+  type IntervalTrajectorySummary,
+  type PeakSummary,
+  type TrajectoryShape,
+  type WithinIntervalRouteSummary,
+} from './withinIntervalRoute';
 
-export type TrajectoryShape = 'monotonically-declining' | 'rising-then-declining';
-
-export interface PeakSummary {
-  readonly peakIndex: number;
-  readonly tFirstBase: number;
-  readonly tMaxBase: number;
-  readonly cMaxBase: number;
-  readonly trajectoryShape: TrajectoryShape;
-}
-
-export function summarizeTrajectoryPeak(activePoints: readonly QuantifiablePoint[]): PeakSummary {
-  const first = activePoints[0]!;
-  let peakIndex = 0;
-  let cMaxBase = first.concentrationBase;
-  let tMaxBase = first.timeHours;
-
-  for (let i = 1; i < activePoints.length; i += 1) {
-    const pt = activePoints[i]!;
-    if (pt.concentrationBase > cMaxBase) {
-      cMaxBase = pt.concentrationBase;
-      tMaxBase = pt.timeHours;
-      peakIndex = i;
-    }
-  }
-
-  const trajectoryShape: TrajectoryShape =
-    tMaxBase > first.timeHours ? 'rising-then-declining' : 'monotonically-declining';
-
-  return {
-    peakIndex,
-    tFirstBase: first.timeHours,
-    tMaxBase,
-    cMaxBase,
-    trajectoryShape,
-  };
-}
-
-export function getCandidateRoutesForProfile(
-  trajectoryShape: TrajectoryShape,
-  manualRoute: AdministrationRoute | null,
-): readonly AdministrationRoute[] {
-  if (manualRoute !== null) {
-    return [manualRoute];
-  }
-  return trajectoryShape === 'monotonically-declining'
-    ? ['iv-bolus']
-    : ['iv-infusion', 'extravascular'];
-}
-
-export function buildRouteRationale(args: {
-  readonly mode: 'auto' | 'manual';
-  readonly trajectoryShape: TrajectoryShape;
-  readonly resolvedRoute: AdministrationRoute;
-  readonly tFirstDisplay: number;
-  readonly tMaxDisplay: number;
-  readonly timeUnit: string;
-}): string {
-  const { mode, trajectoryShape, resolvedRoute, tFirstDisplay, tMaxDisplay, timeUnit } = args;
-  const routeName = ADMINISTRATION_ROUTE_LABELS[resolvedRoute];
-
-  if (mode === 'manual') {
-    return `Manual Administration Route override active (${routeName}); evaluating ${routeName} Structural Models.`;
-  }
-  if (trajectoryShape === 'monotonically-declining') {
-    return `Monotonically declining profile (Tmax = t₁ = ${tFirstDisplay} ${timeUnit}); evaluated IV Bolus candidates.`;
-  }
-  return `Rising-then-declining profile (Tmax = ${tMaxDisplay} ${timeUnit} > t₁ = ${tFirstDisplay} ${timeUnit}); ${routeName} won AICc competition between IV Infusion and Extravascular candidates.`;
-}
+export {
+  buildRouteRationale,
+  getCandidateRoutesForProfile,
+  summarizeTrajectoryPeak,
+  summarizeWithinIntervalTrajectories,
+  type IntervalTrajectorySummary,
+  type PeakSummary,
+  type TrajectoryShape,
+  type WithinIntervalRouteSummary,
+};
 
 const GOLDEN_RATIO = (Math.sqrt(5) - 1) / 2;
 
@@ -200,8 +148,16 @@ export function estimateInfusionDurationBase(args: {
   readonly peak: PeakSummary;
   readonly terminalPhase: TerminalPhaseResult;
   readonly weightingScheme: WeightingScheme;
+  readonly steadyStateIntervalHours?: number | null;
 }): number {
-  const { activePoints, peak, terminalPhase, weightingScheme } = args;
+  const {
+    activePoints,
+    peak,
+    terminalPhase,
+    weightingScheme,
+    steadyStateIntervalHours = null,
+  } = args;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
   const tPeak = peak.tMaxBase > 0 ? peak.tMaxBase : Math.max(activePoints[1]?.timeHours ?? 1, 0.5) * 0.5;
   if (activePoints.length < 3) {
     return tPeak;
@@ -221,6 +177,7 @@ export function estimateInfusionDurationBase(args: {
       tInfBase: tInf,
       kInitial: kInit,
       sqrtWeights,
+      steadyStateIntervalHours: tau,
       maxIterations: 80,
     });
 
@@ -230,7 +187,8 @@ export function estimateInfusionDurationBase(args: {
     return tPeak;
   }
 
-  const [tLow, tHigh] = getInfusionBracket(activePoints, peak.peakIndex);
+  const [tLow, rawTHigh] = getInfusionBracket(activePoints, peak.peakIndex);
+  const tHigh = tau !== null ? Math.min(rawTHigh, tau) : rawTHigh;
   const gridSteps = 12;
   const gridPoints: number[] = [tPeak];
   for (let i = 0; i <= gridSteps; i += 1) {
@@ -292,12 +250,14 @@ export function estimateInfusionDurationBase(args: {
           feathering: null,
           oneCompBase: { A: best1cFit.A, alpha: best1cFit.k, B: null, beta: null },
           tInfBase: tInf,
+          steadyStateIntervalHours: tau,
         });
         return solveIvInfusionTwoCompCore({
           activePoints,
           tInfBase: tInf,
           sqrtWeights,
           seeds,
+          steadyStateIntervalHours: tau,
           maxIterations: 90,
         }).lm.sse;
       },
@@ -331,12 +291,14 @@ export function estimateInfusionDurationBase(args: {
           feathering: null,
           oneCompBase: { A: best1cFit.A, alpha: best1cFit.k, B: null, beta: null },
           twoCompBase: null,
+          steadyStateIntervalHours: tau,
         });
         return solveIvInfusionThreeCompCore({
           activePoints,
           tInfBase: tInf,
           sqrtWeights,
           seeds,
+          steadyStateIntervalHours: tau,
           maxIterations: 90,
         }).lm.sse;
       },
@@ -350,29 +312,31 @@ export function estimateInfusionDurationBase(args: {
     }
   }
 
-  // Unconditionally refine 1-Comp MM IV Infusion cusp when linear 1-comp leaves residuals
-  const mmCusp = refineInfusionCuspCandidate({
-    tPeak,
-    tInf1c,
-    tLow,
-    tHigh,
-    activePoints,
-    sqrtWeights,
-    iterations: 16,
-    evaluateSse: (tInf) =>
-      solveIvInfusionMichaelisMentenCore({
-        activePoints,
-        tInfBase: tInf,
-        kTermFallback: kInit,
-        sqrtWeights,
-        maxIterations: 80,
-      }).lm.sse,
-  });
-  if (mmCusp.exactAtPeak && mmCusp.sse < bestSse * 0.25) {
-    return tPeak;
-  }
-  if (mmCusp.sse < bestSse * 0.25) {
-    bestTInf = mmCusp.tInf;
+  // Single-dose 1-Comp MM IV Infusion cusp probe (steady-state periodic MM shooting deferred to #46)
+  if (tau === null) {
+    const mmCusp = refineInfusionCuspCandidate({
+      tPeak,
+      tInf1c,
+      tLow,
+      tHigh,
+      activePoints,
+      sqrtWeights,
+      iterations: 16,
+      evaluateSse: (tInf) =>
+        solveIvInfusionMichaelisMentenCore({
+          activePoints,
+          tInfBase: tInf,
+          kTermFallback: kInit,
+          sqrtWeights,
+          maxIterations: 80,
+        }).lm.sse,
+    });
+    if (mmCusp.exactAtPeak && mmCusp.sse < bestSse * 0.25) {
+      return tPeak;
+    }
+    if (mmCusp.sse < bestSse * 0.25) {
+      bestTInf = mmCusp.tInf;
+    }
   }
 
   return bestTInf;

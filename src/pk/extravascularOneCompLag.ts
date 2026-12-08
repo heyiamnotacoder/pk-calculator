@@ -12,6 +12,7 @@ import {
 import { type FeatheringResult } from './feathering';
 import {
   buildLagTimeSeeds,
+  buildSteadyStateLagTimeSeeds,
   detectLagTimeBoundaryWarning,
   getLagTimeUpperBound,
 } from './lagTimeBounds';
@@ -23,8 +24,17 @@ import {
 } from './levenbergMarquardt';
 import { computeObservationWeight } from './modelDiagnostics';
 import { summarizeTrajectoryPeak } from './routeInference';
+import {
+  evaluateSteadyStateBatemanDerivatives,
+  evaluateSteadyStateBatemanFactor,
+  evaluateSteadyStateBatemanTimeDerivative,
+} from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
-import { type DerivedDisplayUnits, type WeightingScheme } from './types';
+import {
+  resolveValidSteadyStateInterval,
+  type DerivedDisplayUnits,
+  type WeightingScheme,
+} from './types';
 
 type OneCompLagSeed = readonly [number, number, number, number];
 
@@ -34,16 +44,25 @@ function buildOneCompLagSeeds(args: {
   readonly sqrtWeights: readonly number[];
   readonly flipFlop: boolean;
   readonly lastLeadingBlqTimeBase: number | null;
+  readonly tau: number | null;
 }): readonly OneCompLagSeed[] {
-  const { activePoints, feathering, sqrtWeights, flipFlop, lastLeadingBlqTimeBase } = args;
-  const tFirst = activePoints[0]!.timeHours;
-  const lagSeeds = buildLagTimeSeeds({
-    tFirstQuantBase: tFirst,
-    lastLeadingBlqTimeBase,
-    maxSeeds: 5,
-  });
-  const baseSlow = feathering.terminalLineBase?.rate ?? feathering.oneCompInitialBase?.alpha ?? 0.1;
+  const { activePoints, feathering, sqrtWeights, flipFlop, lastLeadingBlqTimeBase, tau } = args;
   const { tMaxBase } = summarizeTrajectoryPeak(activePoints);
+  const tFirst = activePoints[0]!.timeHours;
+  const lagSeeds =
+    tau !== null
+      ? buildSteadyStateLagTimeSeeds({
+          activePoints,
+          tMaxBase,
+          tauBase: tau,
+          maxSeeds: 5,
+        })
+      : buildLagTimeSeeds({
+          tFirstQuantBase: tFirst,
+          lastLeadingBlqTimeBase,
+          maxSeeds: 5,
+        });
+  const baseSlow = feathering.terminalLineBase?.rate ?? feathering.oneCompInitialBase?.alpha ?? 0.1;
 
   const seeds: OneCompLagSeed[] = [];
   const pushSeed = (kaRaw: number, keRaw: number, tLag: number) => {
@@ -51,7 +70,10 @@ function buildOneCompLagSeeds(args: {
     const ke = Math.max(keRaw, 1e-4);
     const scale = estimateWeightedLinearScale(
       activePoints,
-      (t) => evaluateBatemanFactor(ka, ke, t - tLag),
+      (t) =>
+        tau !== null
+          ? evaluateSteadyStateBatemanFactor(ka, ke, t, tau, tLag)
+          : evaluateBatemanFactor(ka, ke, t - tLag),
       sqrtWeights,
     );
     if (Number.isFinite(scale) && scale > 0) {
@@ -79,6 +101,7 @@ function runOneCompLagLm(
   activePoints: readonly QuantifiablePoint[],
   sqrtWeights: readonly number[],
   tLagUpper: number,
+  tau: number | null,
 ): LevenbergMarquardtResult {
   return solveLevenbergMarquardt({
     initialParams: [
@@ -96,7 +119,11 @@ function runOneCompLagLm(
       const ke = Math.exp(lnKe!);
       const lag = tLag!;
       return activePoints.map((pt, i) => {
-        const pred = scale * evaluateBatemanFactor(ka, ke, pt.timeHours - lag);
+        const pred =
+          scale *
+          (tau !== null
+            ? evaluateSteadyStateBatemanFactor(ka, ke, pt.timeHours, tau, lag)
+            : evaluateBatemanFactor(ka, ke, pt.timeHours - lag));
         return sqrtWeights[i]! * (pt.concentrationBase - pred);
       });
     },
@@ -107,9 +134,22 @@ function runOneCompLagLm(
       const lag = tLag!;
       return activePoints.map((pt, i) => {
         const sw = sqrtWeights[i]!;
-        const tau = pt.timeHours - lag;
-        const [dScale, dKa, dKe] = evaluateBatemanDerivatives(scale, ka, ke, tau);
-        const dTLag = -scale * evaluateBatemanTimeDerivative(ka, ke, tau);
+        if (tau !== null) {
+          const [dScale, dKa, dKe] = evaluateSteadyStateBatemanDerivatives(
+            scale,
+            ka,
+            ke,
+            pt.timeHours,
+            tau,
+            lag,
+          );
+          const dTLag =
+            -scale * evaluateSteadyStateBatemanTimeDerivative(ka, ke, pt.timeHours, tau, lag);
+          return [-sw * scale * dScale, -sw * ka * dKa, -sw * ke * dKe, -sw * dTLag];
+        }
+        const shifted = pt.timeHours - lag;
+        const [dScale, dKa, dKe] = evaluateBatemanDerivatives(scale, ka, ke, shifted);
+        const dTLag = -scale * evaluateBatemanTimeDerivative(ka, ke, shifted);
         return [-sw * scale * dScale, -sw * ka * dKa, -sw * ke * dKe, -sw * dTLag];
       });
     },
@@ -124,6 +164,7 @@ export function fitExtravascularOneCompartmentWithLag(args: {
   readonly weightingScheme: WeightingScheme;
   readonly feathering: FeatheringResult;
   readonly lastLeadingBlqTimeBase: number | null;
+  readonly steadyStateIntervalHours?: number | null;
   readonly lagTimeRationale?: string;
   readonly displayUnits: DerivedDisplayUnits;
 }): ModelCandidateResult {
@@ -135,6 +176,7 @@ export function fitExtravascularOneCompartmentWithLag(args: {
     weightingScheme,
     feathering,
     lastLeadingBlqTimeBase,
+    steadyStateIntervalHours = null,
     lagTimeRationale,
     displayUnits,
   } = args;
@@ -142,6 +184,7 @@ export function fitExtravascularOneCompartmentWithLag(args: {
   const label = '1-Compartment Linear (Extravascular + t_lag)';
   const shortLabel = '1-Comp Extravascular (+t_lag)';
   const apparentParameters = bioavailability === null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   if (activePoints.length < MIN_EXTRAVASCULAR_TLAG_OBSERVATIONS) {
     return buildSkippedCandidate({
@@ -155,8 +198,9 @@ export function fitExtravascularOneCompartmentWithLag(args: {
     });
   }
 
-  const tFirstQuant = activePoints[0]!.timeHours;
-  const tLagUpper = getLagTimeUpperBound(tFirstQuant);
+  const { tMaxBase } = summarizeTrajectoryPeak(activePoints);
+  const tBoundRef = tau !== null ? Math.min(tMaxBase, tau) : activePoints[0]!.timeHours;
+  const tLagUpper = getLagTimeUpperBound(tBoundRef);
   if (!(tLagUpper > 0)) {
     return buildSkippedCandidate({
       modelId: '1comp-extravascular-tlag',
@@ -166,7 +210,9 @@ export function fitExtravascularOneCompartmentWithLag(args: {
       parameterCount: 4,
       apparentParameters,
       skipReason:
-        '1-Compartment Extravascular (+t_lag) model skipped: Absorption Lag Time requires first quantifiable Observation at t > 0.',
+        tau !== null
+          ? '1-Compartment Extravascular (+t_lag) model skipped: Absorption Lag Time requires a positive post-dose peak at t > 0.'
+          : '1-Compartment Extravascular (+t_lag) model skipped: Absorption Lag Time requires first quantifiable Observation at t > 0.',
     });
   }
 
@@ -179,10 +225,11 @@ export function fitExtravascularOneCompartmentWithLag(args: {
     sqrtWeights,
     flipFlop,
     lastLeadingBlqTimeBase,
+    tau,
   });
 
   const bestLm = runMultiSeedLevenbergMarquardt(seeds, (seed) =>
-    runOneCompLagLm(seed, activePoints, sqrtWeights, tLagUpper),
+    runOneCompLagLm(seed, activePoints, sqrtWeights, tLagUpper, tau),
   );
 
   let doseOverVd = Math.exp(bestLm.params[0]!);
@@ -197,13 +244,31 @@ export function fitExtravascularOneCompartmentWithLag(args: {
 
   const weightedNaturalJacobian = activePoints.map((pt, i) => {
     const sw = sqrtWeights[i]!;
-    const tau = pt.timeHours - tLag;
-    const [dScale, dKa, dKe] = evaluateBatemanDerivatives(doseOverVd, ka, ke, tau);
-    const dTLag = -doseOverVd * evaluateBatemanTimeDerivative(ka, ke, tau);
+    if (tau !== null) {
+      const [dScale, dKa, dKe] = evaluateSteadyStateBatemanDerivatives(
+        doseOverVd,
+        ka,
+        ke,
+        pt.timeHours,
+        tau,
+        tLag,
+      );
+      const dTLag =
+        -doseOverVd * evaluateSteadyStateBatemanTimeDerivative(ka, ke, pt.timeHours, tau, tLag);
+      return [sw * dScale, sw * dKa, sw * dKe, sw * dTLag];
+    }
+    const shifted = pt.timeHours - tLag;
+    const [dScale, dKa, dKe] = evaluateBatemanDerivatives(doseOverVd, ka, ke, shifted);
+    const dTLag = -doseOverVd * evaluateBatemanTimeDerivative(ka, ke, shifted);
     return [sw * dScale, sw * dKa, sw * dKe, sw * dTLag];
   });
 
-  const lagWarning = detectLagTimeBoundaryWarning(tLag, tFirstQuant, displayUnits);
+  const lagWarning = detectLagTimeBoundaryWarning(
+    tLag,
+    tBoundRef,
+    displayUnits,
+    tau !== null ? 'Tmax' : 't_first,quant',
+  );
 
   return assembleExtravascularOneCompCandidate({
     modelId: '1comp-extravascular-tlag',
@@ -218,6 +283,7 @@ export function fitExtravascularOneCompartmentWithLag(args: {
     ka,
     ke,
     tLag,
+    steadyStateIntervalHours: tau,
     lm: bestLm,
     weightedNaturalJacobian,
     extraWarnings: lagWarning ? [lagWarning] : [],

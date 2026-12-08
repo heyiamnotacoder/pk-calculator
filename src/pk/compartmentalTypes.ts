@@ -162,6 +162,30 @@ export function getCandidateLagTimeDisplay(candidate: ModelCandidateResult | nul
   return extractCurveLagTime(candidate?.curveDisplay);
 }
 
+function extractCurveSteadyStateInterval(
+  curve: ModelCurveParameters | null | undefined,
+): number | null {
+  if (
+    curve &&
+    (curve.kind === 'iv-bolus' ||
+      curve.kind === 'iv-infusion' ||
+      curve.kind === 'extravascular-1comp' ||
+      curve.kind === 'extravascular-2comp') &&
+    curve.steadyStateInterval !== undefined &&
+    curve.steadyStateInterval > 0
+  ) {
+    return curve.steadyStateInterval;
+  }
+  return null;
+}
+
+/** Pure selector deriving steady-state Dosing Interval (tau) in display units when fitted at steady state. */
+export function getCandidateSteadyStateIntervalDisplay(
+  candidate: ModelCandidateResult | null,
+): number | null {
+  return extractCurveSteadyStateInterval(candidate?.curveDisplay);
+}
+
 /** Pure selector returning a candidate's parameters in canonical display order. */
 export function getOrderedParameters(
   candidate: ModelCandidateResult | null,

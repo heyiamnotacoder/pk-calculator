@@ -1,47 +1,29 @@
-import { getCandidateMacroBase, type ModelCandidateResult } from './compartmentalTypes';
+import { type ModelCandidateResult } from './compartmentalTypes';
 import {
   analyzeSemiLogCurvature,
   type SemiLogCurvatureDiagnostic,
 } from './curvatureDiagnostic';
 import { type DerivationTrace } from './derivationTraceTypes';
 import { evaluateExtravascularCandidates } from './extravascularEvaluation';
-import { buildModelIdentificationDerivationTrace } from './modelIdDerivationTrace';
-import {
-  computeIvBolusFeathering,
-  type FeatheringResult,
-} from './feathering';
-import { fitIvBolusOneCompartment } from './ivBolusOneComp';
-import { fitIvBolusThreeCompartment } from './ivBolusThreeComp';
-import { fitIvBolusTwoCompartment } from './ivBolusTwoComp';
-import {
-  computeIvBolusDoubleFeathering,
-  computeIvInfusionDoubleFeathering,
-} from './ivDoubleFeathering';
-import { fitIvInfusionOneCompartment } from './ivInfusionOneComp';
-import { fitIvInfusionThreeCompartment } from './ivInfusionThreeComp';
-import { fitIvInfusionTwoCompartment } from './ivInfusionTwoComp';
+import { computeIvBolusFeathering, type FeatheringResult } from './feathering';
+import { evaluateIvBolusCandidates, evaluateIvInfusionCandidates } from './ivEvaluation';
 import {
   buildNotApplicableLagSummary,
   type LagTimeEvaluationSummary,
 } from './lagTimeDetection';
-import {
-  fitIvBolusMichaelisMenten,
-  fitIvInfusionMichaelisMenten,
-} from './michaelisMentenIvFitters';
+import { buildModelIdentificationDerivationTrace } from './modelIdDerivationTrace';
 import {
   compareCandidates,
   isManualModelOverride,
   selectActiveFeathering,
   selectActiveModelCandidate,
 } from './modelSelection';
-
-export { isManualModelOverride, selectActiveFeathering, selectActiveModelCandidate };
 import { normalizeProfile } from './profile';
 import {
   buildRouteRationale,
   estimateInfusionDurationBase,
   getCandidateRoutesForProfile,
-  summarizeTrajectoryPeak,
+  summarizeWithinIntervalTrajectories,
   type TrajectoryShape,
 } from './routeInference';
 import {
@@ -60,6 +42,8 @@ import {
   type StructuralModelId,
   type WeightingScheme,
 } from './types';
+
+export { isManualModelOverride, selectActiveFeathering, selectActiveModelCandidate };
 
 export interface IdentifyModelsOptions {
   readonly weightingScheme?: WeightingScheme;
@@ -106,10 +90,10 @@ export interface ModelIdentificationResult {
 }
 
 /**
- * Joint Administration Route & Structural Model Identification (ADR-0002):
- * Infers route from curve trajectory (Tmax = t_first -> IV Bolus; Tmax > t_first -> competing
- * IV Infusion & Extravascular), auto-estimates T_inf from the peak/cusp, runs Stage 1 Feathering
- * and Stage 2 deterministic weighted Levenberg–Marquardt, and ranks candidates by AICc.
+ * Joint Administration Route & Structural Model Identification (ADR-0002, ADR-0006):
+ * Infers route from within-interval post-dose trajectories (t_post = t - t_dose),
+ * auto-estimates T_inf from the peak/cusp, runs Stage 1 Feathering (single-dose or steady-state
+ * with back-scaling) and Stage 2 deterministic weighted Levenberg–Marquardt, and ranks by AICc.
  */
 export function identifyModels(
   profile: ConcentrationTimeProfile,
@@ -120,8 +104,13 @@ export function identifyModels(
     options?.weightingScheme ?? profile.weightingScheme ?? DEFAULT_WEIGHTING_SCHEME;
   const { displayUnits } = normalized;
   const primaryDose = normalized.dosingEvents[0]!;
+  const steadyStateIntervalHours =
+    normalized.dosingMode === 'steady-state-interval'
+      ? normalized.steadyStateIntervalHours
+      : null;
   const activePoints = extractQuantifiablePoints(normalized.observations);
-  const peak = summarizeTrajectoryPeak(activePoints);
+  const routeTrajectory = summarizeWithinIntervalTrajectories(normalized, activePoints);
+  const peak = routeTrajectory.peak;
 
   const terminalPhase =
     options?.terminalPhase ??
@@ -149,6 +138,7 @@ export function identifyModels(
         peak,
         terminalPhase,
         weightingScheme,
+        steadyStateIntervalHours,
       })
     : null;
   const effectiveInfusionDurationBase = evaluatesInfusion
@@ -164,99 +154,31 @@ export function identifyModels(
   const rawCandidates: ModelCandidateResult[] = [];
 
   if (candidateRoutes.includes('iv-bolus')) {
-    const ivBolusFeathering = computeIvBolusDoubleFeathering(
+    const ivBolusResult = evaluateIvBolusCandidates({
       activePoints,
+      effectiveDoseMg: primaryDose.amountMg,
+      weightingScheme,
       terminalPhase,
-      displayUnits,
-    );
-    featheringByRoute['iv-bolus'] = ivBolusFeathering;
-
-    const oneComp = fitIvBolusOneCompartment({
-      activePoints,
-      effectiveDoseMg: primaryDose.amountMg,
-      weightingScheme,
-      feathering: ivBolusFeathering,
+      steadyStateIntervalHours,
       displayUnits,
     });
-    const oneCompBase = getCandidateMacroBase(oneComp);
-    const twoComp = fitIvBolusTwoCompartment({
-      activePoints,
-      effectiveDoseMg: primaryDose.amountMg,
-      weightingScheme,
-      feathering: ivBolusFeathering,
-      oneCompBase,
-      displayUnits,
-    });
-    const threeComp = fitIvBolusThreeCompartment({
-      activePoints,
-      effectiveDoseMg: primaryDose.amountMg,
-      weightingScheme,
-      feathering: ivBolusFeathering,
-      oneCompBase,
-      twoCompBase: getCandidateMacroBase(twoComp),
-      displayUnits,
-    });
-    const mmBolus = fitIvBolusMichaelisMenten({
-      activePoints,
-      effectiveDoseMg: primaryDose.amountMg,
-      weightingScheme,
-      feathering: ivBolusFeathering,
-      displayUnits,
-    });
-    rawCandidates.push(oneComp, twoComp, threeComp, mmBolus);
+    featheringByRoute['iv-bolus'] = ivBolusResult.feathering;
+    rawCandidates.push(...ivBolusResult.candidates);
   }
 
   if (evaluatesInfusion && effectiveInfusionDurationBase !== null) {
-    const ivInfusionFeathering = computeIvInfusionDoubleFeathering(
+    const ivInfusionResult = evaluateIvInfusionCandidates({
       activePoints,
+      effectiveDoseMg: primaryDose.amountMg,
+      tInfBase: effectiveInfusionDurationBase,
+      tInfAutoEstimated: infusionDurationMode === 'auto',
+      weightingScheme,
       terminalPhase,
-      effectiveInfusionDurationBase,
-      displayUnits,
-    );
-    featheringByRoute['iv-infusion'] = ivInfusionFeathering;
-
-    const tInfAutoEstimated = infusionDurationMode === 'auto';
-    const oneCompInf = fitIvInfusionOneCompartment({
-      activePoints,
-      effectiveDoseMg: primaryDose.amountMg,
-      tInfBase: effectiveInfusionDurationBase,
-      tInfAutoEstimated,
-      weightingScheme,
-      feathering: ivInfusionFeathering,
+      steadyStateIntervalHours,
       displayUnits,
     });
-    const oneCompInfBase = getCandidateMacroBase(oneCompInf);
-    const twoCompInf = fitIvInfusionTwoCompartment({
-      activePoints,
-      effectiveDoseMg: primaryDose.amountMg,
-      tInfBase: effectiveInfusionDurationBase,
-      tInfAutoEstimated,
-      weightingScheme,
-      feathering: ivInfusionFeathering,
-      oneCompBase: oneCompInfBase,
-      displayUnits,
-    });
-    const threeCompInf = fitIvInfusionThreeCompartment({
-      activePoints,
-      effectiveDoseMg: primaryDose.amountMg,
-      tInfBase: effectiveInfusionDurationBase,
-      tInfAutoEstimated,
-      weightingScheme,
-      feathering: ivInfusionFeathering,
-      oneCompBase: oneCompInfBase,
-      twoCompBase: getCandidateMacroBase(twoCompInf),
-      displayUnits,
-    });
-    const mmInf = fitIvInfusionMichaelisMenten({
-      activePoints,
-      effectiveDoseMg: primaryDose.amountMg,
-      tInfBase: effectiveInfusionDurationBase,
-      tInfAutoEstimated,
-      weightingScheme,
-      feathering: ivInfusionFeathering,
-      displayUnits,
-    });
-    rawCandidates.push(oneCompInf, twoCompInf, threeCompInf, mmInf);
+    featheringByRoute['iv-infusion'] = ivInfusionResult.feathering;
+    rawCandidates.push(...ivInfusionResult.candidates);
   }
 
   let lagTime: LagTimeEvaluationSummary = buildNotApplicableLagSummary(lagTimeMode);
@@ -272,6 +194,7 @@ export function identifyModels(
       activePoints,
       peak,
       terminalPhase,
+      steadyStateIntervalHours,
       displayUnits,
     });
     featheringByRoute.extravascular = evResult.feathering;
@@ -321,7 +244,7 @@ export function identifyModels(
   const defaultFeathering =
     featheringByRoute[resolvedRoute] ??
     Object.values(featheringByRoute)[0] ??
-    computeIvBolusFeathering(activePoints, terminalPhase, displayUnits);
+    computeIvBolusFeathering(activePoints, terminalPhase, displayUnits, steadyStateIntervalHours);
 
   const routeInference: RouteInferenceSummary = {
     mode: routeMode,
@@ -339,6 +262,8 @@ export function identifyModels(
       tFirstDisplay,
       tMaxDisplay,
       timeUnit: displayUnits.time.label,
+      dosingMode: normalized.dosingMode,
+      sampledIntervalCount: routeTrajectory.sampledIntervalCount,
     }),
     autoInfusionDurationBase,
     autoInfusionDurationDisplay:
@@ -358,6 +283,11 @@ export function identifyModels(
   const derivationTrace = buildModelIdentificationDerivationTrace({
     weightingScheme,
     observationCount: activePoints.length,
+    dosingMode: normalized.dosingMode,
+    steadyStateIntervalDisplay:
+      steadyStateIntervalHours !== null
+        ? displayUnits.time.fromBase(steadyStateIntervalHours)
+        : null,
     routeInference,
     lagTime,
     curvature,

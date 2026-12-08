@@ -5,7 +5,9 @@ import {
   deriveThreeCompMacroFromMicro,
   type ThreeCompMacroTuple,
 } from './ivThreeCompMath';
+import { backScaleSteadyStateIntercept } from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
+import { resolveValidSteadyStateInterval } from './types';
 
 function buildMicroFallbackSeeds(args: {
   readonly baseC0: number;
@@ -59,8 +61,11 @@ export function buildThreeCompBolusSeeds(args: {
   readonly feathering: FeatheringResult;
   readonly oneCompBase: ModelMacroParameters | null;
   readonly twoCompBase: ModelMacroParameters | null;
+  readonly steadyStateIntervalHours?: number | null;
 }): readonly ThreeCompMacroTuple[] {
-  const { activePoints, feathering, oneCompBase, twoCompBase } = args;
+  const { activePoints, feathering, oneCompBase, twoCompBase, steadyStateIntervalHours = null } =
+    args;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
   const seeds: ThreeCompMacroTuple[] = [];
 
   if (
@@ -69,19 +74,44 @@ export function buildThreeCompBolusSeeds(args: {
     feathering.intermediateLineBase &&
     feathering.terminalLineBase
   ) {
+    const aSeed =
+      tau !== null
+        ? backScaleSteadyStateIntercept(
+            feathering.distributionLineBase.intercept,
+            feathering.distributionLineBase.rate,
+            tau,
+          )
+        : feathering.distributionLineBase.intercept;
+    const bSeed =
+      tau !== null
+        ? backScaleSteadyStateIntercept(
+            feathering.intermediateLineBase.intercept,
+            feathering.intermediateLineBase.rate,
+            tau,
+          )
+        : feathering.intermediateLineBase.intercept;
+    const cSeed =
+      tau !== null
+        ? backScaleSteadyStateIntercept(
+            feathering.terminalLineBase.intercept,
+            feathering.terminalLineBase.rate,
+            tau,
+          )
+        : feathering.terminalLineBase.intercept;
     seeds.push([
-      feathering.distributionLineBase.intercept,
+      aSeed,
       feathering.distributionLineBase.rate,
-      feathering.intermediateLineBase.intercept,
+      bSeed,
       feathering.intermediateLineBase.rate,
-      feathering.terminalLineBase.intercept,
+      cSeed,
       feathering.terminalLineBase.rate,
     ]);
   }
 
-  const tFirst = Math.max(activePoints[0]?.timeHours ?? 0.1, 0.02);
+  const firstPositive = activePoints.find((pt) => pt.timeHours > 0) ?? activePoints[0];
+  const tFirst = Math.max(firstPositive?.timeHours ?? 0.1, 0.02);
   const tLast = Math.max(activePoints[activePoints.length - 1]?.timeHours ?? 24, tFirst * 5);
-  const cFirst = Math.max(activePoints[0]?.concentrationBase ?? 10, 1e-3);
+  const cFirst = Math.max(firstPositive?.concentrationBase ?? 10, 1e-3);
   const baseC0 =
     twoCompBase && twoCompBase.B !== null
       ? twoCompBase.A + twoCompBase.B
@@ -104,8 +134,17 @@ export function buildThreeCompInfusionSeeds(args: {
   readonly feathering: FeatheringResult | null;
   readonly oneCompBase: ModelMacroParameters | null;
   readonly twoCompBase: ModelMacroParameters | null;
+  readonly steadyStateIntervalHours?: number | null;
 }): readonly ThreeCompMacroTuple[] {
-  const { activePoints, tInfBase, feathering, oneCompBase, twoCompBase } = args;
+  const {
+    activePoints,
+    tInfBase,
+    feathering,
+    oneCompBase,
+    twoCompBase,
+    steadyStateIntervalHours = null,
+  } = args;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
   const seeds: ThreeCompMacroTuple[] = [];
 
   if (
@@ -114,21 +153,33 @@ export function buildThreeCompInfusionSeeds(args: {
     feathering.intermediateLineBase &&
     feathering.terminalLineBase
   ) {
-    const aBolus = convertPostInterceptToBolusMacro(
+    const aBolusRaw = convertPostInterceptToBolusMacro(
       feathering.distributionLineBase.intercept,
       feathering.distributionLineBase.rate,
       tInfBase,
     );
-    const bBolus = convertPostInterceptToBolusMacro(
+    const bBolusRaw = convertPostInterceptToBolusMacro(
       feathering.intermediateLineBase.intercept,
       feathering.intermediateLineBase.rate,
       tInfBase,
     );
-    const cBolus = convertPostInterceptToBolusMacro(
+    const cBolusRaw = convertPostInterceptToBolusMacro(
       feathering.terminalLineBase.intercept,
       feathering.terminalLineBase.rate,
       tInfBase,
     );
+    const aBolus =
+      tau !== null
+        ? backScaleSteadyStateIntercept(aBolusRaw, feathering.distributionLineBase.rate, tau)
+        : aBolusRaw;
+    const bBolus =
+      tau !== null
+        ? backScaleSteadyStateIntercept(bBolusRaw, feathering.intermediateLineBase.rate, tau)
+        : bBolusRaw;
+    const cBolus =
+      tau !== null
+        ? backScaleSteadyStateIntercept(cBolusRaw, feathering.terminalLineBase.rate, tau)
+        : cBolusRaw;
     if (aBolus > 0 && bBolus > 0 && cBolus > 0) {
       seeds.push([
         aBolus,

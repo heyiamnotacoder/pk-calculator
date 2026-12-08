@@ -28,13 +28,19 @@ import {
   computeRunsTest,
 } from './modelDiagnostics';
 import { computeParameterCovariance, toParameterMap } from './parameterUncertainty';
+import { steadyStateExpBasis, steadyStateExpBasisDerivative } from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
-import { type DerivedDisplayUnits, type WeightingScheme } from './types';
+import {
+  resolveValidSteadyStateInterval,
+  type DerivedDisplayUnits,
+  type WeightingScheme,
+} from './types';
 
 function runThreeCompBolusLm(
   seed: ThreeCompMacroTuple,
   activePoints: readonly QuantifiablePoint[],
   sqrtWeights: readonly number[],
+  tau: number | null,
 ): LevenbergMarquardtResult {
   return solveLevenbergMarquardt({
     initialParams: seed.map((v) => Math.log(Math.max(v, 1e-10))),
@@ -50,9 +56,13 @@ function runThreeCompBolusLm(
       const gamma = Math.exp(lnGamma!);
       return activePoints.map((pt, i) => {
         const pred =
-          A * Math.exp(-alpha * pt.timeHours) +
-          B * Math.exp(-beta * pt.timeHours) +
-          C * Math.exp(-gamma * pt.timeHours);
+          tau !== null
+            ? A * steadyStateExpBasis(alpha, pt.timeHours, tau, true) +
+              B * steadyStateExpBasis(beta, pt.timeHours, tau, true) +
+              C * steadyStateExpBasis(gamma, pt.timeHours, tau, true)
+            : A * Math.exp(-alpha * pt.timeHours) +
+              B * Math.exp(-beta * pt.timeHours) +
+              C * Math.exp(-gamma * pt.timeHours);
         return sqrtWeights[i]! * (pt.concentrationBase - pred);
       });
     },
@@ -64,10 +74,26 @@ function runThreeCompBolusLm(
       const C = Math.exp(lnC!);
       const gamma = Math.exp(lnGamma!);
       return activePoints.map((pt, i) => {
+        const sw = sqrtWeights[i]!;
+        if (tau !== null) {
+          const bA = steadyStateExpBasis(alpha, pt.timeHours, tau, true);
+          const dbA = steadyStateExpBasisDerivative(alpha, pt.timeHours, tau, true);
+          const bB = steadyStateExpBasis(beta, pt.timeHours, tau, true);
+          const dbB = steadyStateExpBasisDerivative(beta, pt.timeHours, tau, true);
+          const bC = steadyStateExpBasis(gamma, pt.timeHours, tau, true);
+          const dbC = steadyStateExpBasisDerivative(gamma, pt.timeHours, tau, true);
+          return [
+            -sw * A * bA,
+            -sw * A * alpha * dbA,
+            -sw * B * bB,
+            -sw * B * beta * dbB,
+            -sw * C * bC,
+            -sw * C * gamma * dbC,
+          ];
+        }
         const termA = A * Math.exp(-alpha * pt.timeHours);
         const termB = B * Math.exp(-beta * pt.timeHours);
         const termC = C * Math.exp(-gamma * pt.timeHours);
-        const sw = sqrtWeights[i]!;
         return [
           -sw * termA,
           sw * termA * alpha * pt.timeHours,
@@ -88,6 +114,7 @@ export function fitIvBolusThreeCompartment(args: {
   readonly feathering: FeatheringResult;
   readonly oneCompBase: ModelMacroParameters | null;
   readonly twoCompBase: ModelMacroParameters | null;
+  readonly steadyStateIntervalHours?: number | null;
   readonly displayUnits: DerivedDisplayUnits;
 }): ModelCandidateResult {
   const {
@@ -97,10 +124,12 @@ export function fitIvBolusThreeCompartment(args: {
     feathering,
     oneCompBase,
     twoCompBase,
+    steadyStateIntervalHours = null,
     displayUnits,
   } = args;
   const label = '3-Compartment Linear (IV Bolus)';
   const shortLabel = '3-Comp IV Bolus';
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   if (activePoints.length < MIN_THREE_COMP_IV_OBSERVATIONS) {
     return buildSkippedCandidate({
@@ -116,9 +145,15 @@ export function fitIvBolusThreeCompartment(args: {
   const sqrtWeights = activePoints.map((pt) =>
     Math.sqrt(computeObservationWeight(pt.concentrationBase, weightingScheme)),
   );
-  const seeds = buildThreeCompBolusSeeds({ activePoints, feathering, oneCompBase, twoCompBase });
+  const seeds = buildThreeCompBolusSeeds({
+    activePoints,
+    feathering,
+    oneCompBase,
+    twoCompBase,
+    steadyStateIntervalHours: tau,
+  });
   const bestLm = runMultiSeedLevenbergMarquardt(seeds, (seed) =>
-    runThreeCompBolusLm(seed, activePoints, sqrtWeights),
+    runThreeCompBolusLm(seed, activePoints, sqrtWeights, tau),
   );
 
   const { A, alpha, B, beta, C, gamma } = sortThreeCompMacro([
@@ -130,7 +165,16 @@ export function fitIvBolusThreeCompartment(args: {
     Math.exp(bestLm.params[5]!),
   ]);
 
-  const curveBase: ModelCurveParameters = { kind: 'iv-bolus', A, alpha, B, beta, C, gamma };
+  const curveBase: ModelCurveParameters = {
+    kind: 'iv-bolus',
+    A,
+    alpha,
+    B,
+    beta,
+    C,
+    gamma,
+    ...(tau !== null ? { steadyStateInterval: tau } : {}),
+  };
   const curveDisplay: ModelCurveParameters = {
     kind: 'iv-bolus',
     A: displayUnits.concentration.fromBase(A),
@@ -139,6 +183,7 @@ export function fitIvBolusThreeCompartment(args: {
     beta: displayUnits.rateConstant.fromBase(beta),
     C: displayUnits.concentration.fromBase(C),
     gamma: displayUnits.rateConstant.fromBase(gamma),
+    ...(tau !== null ? { steadyStateInterval: displayUnits.time.fromBase(tau) } : {}),
   };
 
   const predictionsBase = activePoints.map((pt) => evaluateCurveParameters(curveBase, pt.timeHours));
@@ -147,10 +192,20 @@ export function fitIvBolusThreeCompartment(args: {
   const metrics = computeFitMetrics(residuals, 6, bestLm.iterations, bestLm.converged);
 
   const weightedNaturalJacobian = activePoints.map((pt, i) => {
+    const sw = sqrtWeights[i]!;
+    if (tau !== null) {
+      return [
+        sw * steadyStateExpBasis(alpha, pt.timeHours, tau, true),
+        sw * A * steadyStateExpBasisDerivative(alpha, pt.timeHours, tau, true),
+        sw * steadyStateExpBasis(beta, pt.timeHours, tau, true),
+        sw * B * steadyStateExpBasisDerivative(beta, pt.timeHours, tau, true),
+        sw * steadyStateExpBasis(gamma, pt.timeHours, tau, true),
+        sw * C * steadyStateExpBasisDerivative(gamma, pt.timeHours, tau, true),
+      ];
+    }
     const expA = Math.exp(-alpha * pt.timeHours);
     const expB = Math.exp(-beta * pt.timeHours);
     const expC = Math.exp(-gamma * pt.timeHours);
-    const sw = sqrtWeights[i]!;
     return [
       sw * expA,
       -sw * A * pt.timeHours * expA,

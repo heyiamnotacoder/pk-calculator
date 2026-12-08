@@ -51,6 +51,13 @@ export function resolveValidInfusionDuration(value: number | undefined): number 
   return value !== undefined && Number.isFinite(value) && value > 0 ? value : null;
 }
 
+/** Shared validator for positive finite Steady-State Interval tau (> 0). */
+export function resolveValidSteadyStateInterval(value: number | null | undefined): number | null {
+  return value !== null && value !== undefined && Number.isFinite(value) && value > 0
+    ? value
+    : null;
+}
+
 /** Shared validator for bioavailability F in (0, 1]. */
 export function resolveValidBioavailability(value: number | undefined): number | null {
   return value !== undefined && Number.isFinite(value) && value > 0 && value <= 1 ? value : null;

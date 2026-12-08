@@ -50,6 +50,7 @@ export interface FeatheringResult {
   readonly absorptionLineDisplay: FeatheringLineDisplay | null;
   readonly peeledPoints: readonly PeeledResidualPoint[];
   readonly oneCompInitialBase: { readonly A: number; readonly alpha: number } | null;
+  readonly steadyStateIntervalHours?: number | null;
   readonly derivationTrace: DerivationTrace;
 }
 
@@ -116,6 +117,7 @@ function makeFeatheringResult(args: {
   readonly peeledLineDisplay?: FeatheringLineDisplay | null;
   readonly peeledPoints: readonly PeeledResidualPoint[];
   readonly oneCompInitialBase: { readonly A: number; readonly alpha: number } | null;
+  readonly steadyStateIntervalHours?: number | null;
 }): FeatheringResult {
   const isAbs = args.status === 'valid-absorption';
   const isDist = args.status === 'valid-2comp';
@@ -133,6 +135,9 @@ function makeFeatheringResult(args: {
     absorptionLineDisplay: isAbs ? (args.peeledLineDisplay ?? null) : null,
     peeledPoints: args.peeledPoints,
     oneCompInitialBase: args.oneCompInitialBase,
+    ...(args.steadyStateIntervalHours !== undefined
+      ? { steadyStateIntervalHours: args.steadyStateIntervalHours }
+      : {}),
     derivationTrace: buildFeatheringDerivationTrace({
       status: args.status,
       phaseKind: args.phaseKind,
@@ -141,6 +146,7 @@ function makeFeatheringResult(args: {
       terminalLineDisplay: args.terminalLineDisplay,
       peeledLineDisplay: args.peeledLineDisplay ?? null,
       peeledPoints: args.peeledPoints,
+      steadyStateIntervalHours: args.steadyStateIntervalHours,
       displayUnits: args.displayUnits,
     }),
   };
@@ -150,6 +156,7 @@ function buildUnavailableFeathering(
   oneCompInitialBase: { readonly A: number; readonly alpha: number } | null,
   displayUnits: DerivedDisplayUnits,
   phaseKind: 'distribution' | 'absorption' = 'distribution',
+  steadyStateIntervalHours?: number | null,
 ): FeatheringResult {
   return makeFeatheringResult({
     status: 'unavailable',
@@ -161,6 +168,7 @@ function buildUnavailableFeathering(
     terminalLineDisplay: null,
     peeledPoints: [],
     oneCompInitialBase,
+    steadyStateIntervalHours,
   });
 }
 
@@ -174,6 +182,7 @@ function runResidualPeeling(args: {
   readonly fewPointsReason: string;
   readonly invalidSlopeReason: string;
   readonly slowSlopeReason: string;
+  readonly steadyStateIntervalHours?: number | null;
 }): FeatheringResult {
   const {
     activePoints,
@@ -185,6 +194,7 @@ function runResidualPeeling(args: {
     fewPointsReason,
     invalidSlopeReason,
     slowSlopeReason,
+    steadyStateIntervalHours,
   } = args;
 
   const oneCompInitialBase = estimateOneCompInitial(activePoints, terminalPhase);
@@ -197,7 +207,12 @@ function runResidualPeeling(args: {
     terminalPhase.selectedIds.length === 0 ||
     activePoints.length === 0
   ) {
-    return buildUnavailableFeathering(oneCompInitialBase, displayUnits, phaseKind);
+    return buildUnavailableFeathering(
+      oneCompInitialBase,
+      displayUnits,
+      phaseKind,
+      steadyStateIntervalHours,
+    );
   }
 
   const betaBase = -terminalPhase.slopeBase;
@@ -267,6 +282,7 @@ function runResidualPeeling(args: {
       terminalLineDisplay,
       peeledPoints,
       oneCompInitialBase,
+      steadyStateIntervalHours,
     });
 
   if (peeledQuantifiable.length < 2) {
@@ -313,6 +329,7 @@ function runResidualPeeling(args: {
     peeledLineDisplay,
     peeledPoints,
     oneCompInitialBase,
+    steadyStateIntervalHours,
   });
 }
 
@@ -323,6 +340,7 @@ export function computeIvBolusFeathering(
   activePoints: readonly QuantifiablePoint[],
   terminalPhase: TerminalPhaseResult,
   displayUnits: DerivedDisplayUnits,
+  steadyStateIntervalHours?: number | null,
 ): FeatheringResult {
   return runResidualPeeling({
     activePoints,
@@ -331,6 +349,7 @@ export function computeIvBolusFeathering(
     phaseKind: 'distribution',
     minTimeBase: 0,
     lineStartBase: 0,
+    steadyStateIntervalHours,
     fewPointsReason:
       'Fewer than 2 positive pre-terminal peeled residuals exist; curve appears monoexponential with no separable distribution phase.',
     invalidSlopeReason:
@@ -347,12 +366,14 @@ export function computeIvInfusionFeathering(
   terminalPhase: TerminalPhaseResult,
   tInfBase: number,
   displayUnits: DerivedDisplayUnits,
+  steadyStateIntervalHours?: number | null,
 ): FeatheringResult {
   if (!(tInfBase > 0)) {
     return buildUnavailableFeathering(
       estimateOneCompInitial(activePoints, terminalPhase),
       displayUnits,
       'distribution',
+      steadyStateIntervalHours,
     );
   }
   return runResidualPeeling({
@@ -362,6 +383,7 @@ export function computeIvInfusionFeathering(
     phaseKind: 'distribution',
     minTimeBase: tInfBase,
     lineStartBase: tInfBase,
+    steadyStateIntervalHours,
     fewPointsReason:
       'Fewer than 2 positive post-infusion pre-terminal residuals exist; post-infusion decay appears monoexponential.',
     invalidSlopeReason:
@@ -379,6 +401,7 @@ export function computeExtravascularFeathering(
   activePoints: readonly QuantifiablePoint[],
   terminalPhase: TerminalPhaseResult,
   displayUnits: DerivedDisplayUnits,
+  steadyStateIntervalHours?: number | null,
 ): FeatheringResult {
   return runResidualPeeling({
     activePoints,
@@ -387,6 +410,7 @@ export function computeExtravascularFeathering(
     phaseKind: 'absorption',
     minTimeBase: 0,
     lineStartBase: 0,
+    steadyStateIntervalHours,
     fewPointsReason:
       'Fewer than 2 positive pre-terminal absorption residuals (C_term - C_obs) exist to peel the absorption phase.',
     invalidSlopeReason:

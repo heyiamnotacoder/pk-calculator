@@ -73,10 +73,19 @@ function runIvDoubleResidualPeeling(args: {
   readonly terminalPhase: TerminalPhaseResult;
   readonly minTimeBase: number;
   readonly lineStartBase: number;
+  readonly steadyStateIntervalHours?: number | null;
   readonly displayUnits: DerivedDisplayUnits;
   readonly fallback: () => FeatheringResult;
 }): FeatheringResult {
-  const { activePoints, terminalPhase, minTimeBase, lineStartBase, displayUnits, fallback } = args;
+  const {
+    activePoints,
+    terminalPhase,
+    minTimeBase,
+    lineStartBase,
+    steadyStateIntervalHours,
+    displayUnits,
+    fallback,
+  } = args;
 
   if (
     activePoints.length < MIN_THREE_COMP_IV_OBSERVATIONS ||
@@ -328,6 +337,7 @@ function runIvDoubleResidualPeeling(args: {
     absorptionLineDisplay: null,
     peeledPoints,
     oneCompInitialBase,
+    ...(steadyStateIntervalHours !== undefined ? { steadyStateIntervalHours } : {}),
     derivationTrace: buildFeatheringDerivationTrace({
       status: 'valid-3comp',
       phaseKind: 'double-iv',
@@ -337,6 +347,7 @@ function runIvDoubleResidualPeeling(args: {
       intermediateLineDisplay,
       distributionLineDisplay,
       peeledPoints,
+      steadyStateIntervalHours,
       displayUnits,
     }),
   };
@@ -350,14 +361,17 @@ export function computeIvBolusDoubleFeathering(
   activePoints: readonly QuantifiablePoint[],
   terminalPhase: TerminalPhaseResult,
   displayUnits: DerivedDisplayUnits,
+  steadyStateIntervalHours?: number | null,
 ): FeatheringResult {
   return runIvDoubleResidualPeeling({
     activePoints,
     terminalPhase,
     minTimeBase: 0,
     lineStartBase: 0,
+    steadyStateIntervalHours,
     displayUnits,
-    fallback: () => computeIvBolusFeathering(activePoints, terminalPhase, displayUnits),
+    fallback: () =>
+      computeIvBolusFeathering(activePoints, terminalPhase, displayUnits, steadyStateIntervalHours),
   });
 }
 
@@ -370,16 +384,31 @@ export function computeIvInfusionDoubleFeathering(
   terminalPhase: TerminalPhaseResult,
   tInfBase: number,
   displayUnits: DerivedDisplayUnits,
+  steadyStateIntervalHours?: number | null,
 ): FeatheringResult {
   if (!(tInfBase > 0)) {
-    return computeIvInfusionFeathering(activePoints, terminalPhase, tInfBase, displayUnits);
+    return computeIvInfusionFeathering(
+      activePoints,
+      terminalPhase,
+      tInfBase,
+      displayUnits,
+      steadyStateIntervalHours,
+    );
   }
   return runIvDoubleResidualPeeling({
     activePoints,
     terminalPhase,
     minTimeBase: tInfBase,
     lineStartBase: tInfBase,
+    steadyStateIntervalHours,
     displayUnits,
-    fallback: () => computeIvInfusionFeathering(activePoints, terminalPhase, tInfBase, displayUnits),
+    fallback: () =>
+      computeIvInfusionFeathering(
+        activePoints,
+        terminalPhase,
+        tInfBase,
+        displayUnits,
+        steadyStateIntervalHours,
+      ),
   });
 }

@@ -16,6 +16,7 @@ export * from './doubleFeathering';
 export * from './ivDoubleFeathering';
 export * from './modelDiagnostics';
 export * from './parameterUncertainty';
+export * from './steadyStateMath';
 export * from './compartmentalTypes';
 export * from './curvatureDiagnostic';
 export { type MmSensitivityResult } from './rk4Solver';

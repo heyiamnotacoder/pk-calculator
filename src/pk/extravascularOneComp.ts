@@ -26,8 +26,17 @@ import {
 } from './modelDiagnostics';
 import { computeParameterCovariance, toParameterMap } from './parameterUncertainty';
 import { summarizeTrajectoryPeak } from './routeInference';
+import {
+  evaluateSteadyStateBatemanDerivatives,
+  evaluateSteadyStateBatemanFactor,
+} from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
-import { type DerivedDisplayUnits, type StructuralModelId, type WeightingScheme } from './types';
+import {
+  resolveValidSteadyStateInterval,
+  type DerivedDisplayUnits,
+  type StructuralModelId,
+  type WeightingScheme,
+} from './types';
 
 export interface AssembleOneCompEvCandidateArgs {
   readonly modelId: Extract<StructuralModelId, '1comp-extravascular' | '1comp-extravascular-tlag'>;
@@ -42,6 +51,7 @@ export interface AssembleOneCompEvCandidateArgs {
   readonly ka: number;
   readonly ke: number;
   readonly tLag?: number;
+  readonly steadyStateIntervalHours?: number | null;
   readonly lm: LevenbergMarquardtResult;
   readonly weightedNaturalJacobian: readonly (readonly number[])[];
   readonly extraWarnings?: readonly ModelWarning[];
@@ -66,6 +76,7 @@ export function assembleExtravascularOneCompCandidate(
     ka,
     ke,
     tLag,
+    steadyStateIntervalHours = null,
     lm,
     weightedNaturalJacobian,
     extraWarnings = [],
@@ -75,6 +86,7 @@ export function assembleExtravascularOneCompCandidate(
 
   const apparentParameters = bioavailability === null;
   const effectiveDoseMg = doseMg * (bioavailability ?? 1);
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   const curveBase: ModelCurveParameters = {
     kind: 'extravascular-1comp',
@@ -82,6 +94,7 @@ export function assembleExtravascularOneCompCandidate(
     ka,
     ke,
     ...(tLag !== undefined ? { tLag } : {}),
+    ...(tau !== null ? { steadyStateInterval: tau } : {}),
   };
   const curveDisplay: ModelCurveParameters = {
     kind: 'extravascular-1comp',
@@ -89,6 +102,7 @@ export function assembleExtravascularOneCompCandidate(
     ka: displayUnits.rateConstant.fromBase(ka),
     ke: displayUnits.rateConstant.fromBase(ke),
     ...(tLag !== undefined ? { tLag: displayUnits.time.fromBase(tLag) } : {}),
+    ...(tau !== null ? { steadyStateInterval: displayUnits.time.fromBase(tau) } : {}),
   };
 
   const predictionsBase = activePoints.map((pt) => evaluateCurveParameters(curveBase, pt.timeHours));
@@ -220,8 +234,9 @@ function buildExtravascularSeeds(args: {
   readonly feathering: FeatheringResult;
   readonly sqrtWeights: readonly number[];
   readonly flipFlop: boolean;
+  readonly tau: number | null;
 }): readonly (readonly [number, number, number])[] {
-  const { activePoints, feathering, sqrtWeights, flipFlop } = args;
+  const { activePoints, feathering, sqrtWeights, flipFlop, tau } = args;
   const seeds: Array<readonly [number, number, number]> = [];
 
   const addSeed = (ka: number, ke: number) => {
@@ -229,7 +244,10 @@ function buildExtravascularSeeds(args: {
     const clampedKe = Math.max(ke, 1e-4);
     const scale = estimateWeightedLinearScale(
       activePoints,
-      (t) => evaluateBatemanFactor(clampedKa, clampedKe, t),
+      (t) =>
+        tau !== null
+          ? evaluateSteadyStateBatemanFactor(clampedKa, clampedKe, t, tau)
+          : evaluateBatemanFactor(clampedKa, clampedKe, t),
       sqrtWeights,
     );
     seeds.push([scale, clampedKa, clampedKe]);
@@ -264,6 +282,7 @@ function runExtravascularLm(
   seed: readonly [number, number, number],
   activePoints: readonly QuantifiablePoint[],
   sqrtWeights: readonly number[],
+  tau: number | null,
 ): LevenbergMarquardtResult {
   return solveLevenbergMarquardt({
     initialParams: seed.map((v) => Math.log(Math.max(v, 1e-10))),
@@ -274,7 +293,11 @@ function runExtravascularLm(
       const ka = Math.exp(lnKa!);
       const ke = Math.exp(lnKe!);
       return activePoints.map((pt, i) => {
-        const pred = scale * evaluateBatemanFactor(ka, ke, pt.timeHours);
+        const pred =
+          scale *
+          (tau !== null
+            ? evaluateSteadyStateBatemanFactor(ka, ke, pt.timeHours, tau)
+            : evaluateBatemanFactor(ka, ke, pt.timeHours));
         return sqrtWeights[i]! * (pt.concentrationBase - pred);
       });
     },
@@ -284,7 +307,10 @@ function runExtravascularLm(
       const ke = Math.exp(lnKe!);
       return activePoints.map((pt, i) => {
         const sw = sqrtWeights[i]!;
-        const [dScale, dKa, dKe] = evaluateBatemanDerivatives(scale, ka, ke, pt.timeHours);
+        const [dScale, dKa, dKe] =
+          tau !== null
+            ? evaluateSteadyStateBatemanDerivatives(scale, ka, ke, pt.timeHours, tau)
+            : evaluateBatemanDerivatives(scale, ka, ke, pt.timeHours);
         return [-sw * scale * dScale, -sw * ka * dKa, -sw * ke * dKe];
       });
     },
@@ -298,6 +324,7 @@ export function fitExtravascularOneCompartment(args: {
   readonly flipFlop: boolean;
   readonly weightingScheme: WeightingScheme;
   readonly feathering: FeatheringResult;
+  readonly steadyStateIntervalHours?: number | null;
   readonly displayUnits: DerivedDisplayUnits;
 }): ModelCandidateResult {
   const {
@@ -307,12 +334,14 @@ export function fitExtravascularOneCompartment(args: {
     flipFlop,
     weightingScheme,
     feathering,
+    steadyStateIntervalHours = null,
     displayUnits,
   } = args;
 
   const label = '1-Compartment Linear (Extravascular)';
   const shortLabel = '1-Comp Extravascular';
   const apparentParameters = bioavailability === null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   if (activePoints.length < MIN_EXTRAVASCULAR_OBSERVATIONS) {
     return buildSkippedCandidate({
@@ -334,10 +363,11 @@ export function fitExtravascularOneCompartment(args: {
     feathering,
     sqrtWeights,
     flipFlop,
+    tau,
   });
 
   const bestLm = runMultiSeedLevenbergMarquardt(seeds, (seed) =>
-    runExtravascularLm(seed, activePoints, sqrtWeights),
+    runExtravascularLm(seed, activePoints, sqrtWeights, tau),
   );
 
   let doseOverVd = Math.exp(bestLm.params[0]!);
@@ -352,7 +382,10 @@ export function fitExtravascularOneCompartment(args: {
 
   const weightedNaturalJacobian = activePoints.map((pt, i) => {
     const sw = sqrtWeights[i]!;
-    const [dScale, dKa, dKe] = evaluateBatemanDerivatives(doseOverVd, ka, ke, pt.timeHours);
+    const [dScale, dKa, dKe] =
+      tau !== null
+        ? evaluateSteadyStateBatemanDerivatives(doseOverVd, ka, ke, pt.timeHours, tau)
+        : evaluateBatemanDerivatives(doseOverVd, ka, ke, pt.timeHours);
     return [sw * dScale, sw * dKa, sw * dKe];
   });
 
@@ -368,6 +401,7 @@ export function fitExtravascularOneCompartment(args: {
     doseOverVd,
     ka,
     ke,
+    steadyStateIntervalHours: tau,
     lm: bestLm,
     weightedNaturalJacobian,
     displayUnits,
