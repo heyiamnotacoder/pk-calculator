@@ -5,6 +5,8 @@ import {
 } from './compartmentalTypes';
 import {
   buildParameterEstimate,
+  COMPARTMENTAL_PARAMETER_ORDER,
+  type CompartmentalParameterKey,
   type CovarianceAnalysis,
   type ParameterEstimate,
 } from './parameterUncertainty';
@@ -18,6 +20,59 @@ export function nullParam(
   fromBase: (v: number) => number,
 ): ParameterEstimate {
   return buildParameterEstimate({ key, symbol, name, unit, baseValue: null, fromBase });
+}
+
+/**
+ * Fill all canonical CompartmentalParameterKey entries in display order, defaulting any
+ * inapplicable parameter for a Structural Model to a null placeholder.
+ */
+export function buildCompleteParameterList(
+  du: DerivedDisplayUnits,
+  activeEstimates: readonly ParameterEstimate[],
+): readonly ParameterEstimate[] {
+  const cU = du.concentration.label;
+  const rU = du.rateConstant.label;
+  const tU = du.time.label;
+  const clU = du.clearance.label;
+  const vU = du.volume.label;
+  const vmU = du.vmax.label;
+  const hlU = du.halfLife.label;
+
+  const defaults: Readonly<Record<CompartmentalParameterKey, ParameterEstimate>> = {
+    A: nullParam('A', 'A', 'Intercept', cU, du.concentration.fromBase),
+    B: nullParam('B', 'B', 'Terminal intercept', cU, du.concentration.fromBase),
+    C: nullParam('C', 'C', 'Terminal intercept', cU, du.concentration.fromBase),
+    alpha: nullParam('alpha', 'α', 'Distribution rate constant', rU, du.rateConstant.fromBase),
+    beta: nullParam('beta', 'β', 'Terminal rate constant', rU, du.rateConstant.fromBase),
+    gamma: nullParam('gamma', 'γ', 'Terminal rate constant', rU, du.rateConstant.fromBase),
+    ka: nullParam('ka', 'ka', 'Absorption rate constant', rU, du.rateConstant.fromBase),
+    tLag: nullParam('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase),
+    k10: nullParam('k10', 'k₁₀', 'Elimination rate constant', rU, du.rateConstant.fromBase),
+    k12: nullParam('k12', 'k₁₂', 'Central-to-peripheral rate', rU, du.rateConstant.fromBase),
+    k21: nullParam('k21', 'k₂₁', 'Peripheral-to-central rate', rU, du.rateConstant.fromBase),
+    k13: nullParam('k13', 'k₁₃', 'Central-to-deep peripheral rate', rU, du.rateConstant.fromBase),
+    k31: nullParam('k31', 'k₃₁', 'Deep peripheral-to-central rate', rU, du.rateConstant.fromBase),
+    vmax: nullParam('vmax', 'Vmax', 'Maximum elimination rate', vmU, du.vmax.fromBase),
+    km: nullParam('km', 'Km', 'Michaelis constant', cU, du.concentration.fromBase),
+    cl: nullParam('cl', 'CL', 'Systemic clearance', clU, du.clearance.fromBase),
+    q: nullParam('q', 'Q', 'Intercompartmental clearance', clU, du.clearance.fromBase),
+    q2: nullParam('q2', 'Q₂', 'Shallow intercompartmental clearance', clU, du.clearance.fromBase),
+    q3: nullParam('q3', 'Q₃', 'Deep intercompartmental clearance', clU, du.clearance.fromBase),
+    vc: nullParam('vc', 'Vc', 'Central volume', vU, du.volume.fromBase),
+    v2: nullParam('v2', 'V₂', 'Peripheral volume', vU, du.volume.fromBase),
+    v3: nullParam('v3', 'V₃', 'Deep peripheral volume', vU, du.volume.fromBase),
+    vd: nullParam('vd', 'Vd', 'Volume of distribution', vU, du.volume.fromBase),
+    vss: nullParam('vss', 'Vss', 'Steady-state volume', vU, du.volume.fromBase),
+    tHalfKa: nullParam('tHalfKa', 't½,a', 'Absorption half-life', hlU, du.halfLife.fromBase),
+    tHalfAlpha: nullParam('tHalfAlpha', 't½,α', 'Distribution half-life', hlU, du.halfLife.fromBase),
+    tHalfBeta: nullParam('tHalfBeta', 't½', 'Elimination half-life', hlU, du.halfLife.fromBase),
+    tHalfGamma: nullParam('tHalfGamma', 't½,γ', 'Terminal half-life', hlU, du.halfLife.fromBase),
+  };
+
+  const overrideMap = new Map<CompartmentalParameterKey, ParameterEstimate>(
+    activeEstimates.map((estimate) => [estimate.key, estimate]),
+  );
+  return COMPARTMENTAL_PARAMETER_ORDER.map((key) => overrideMap.get(key) ?? defaults[key]);
 }
 
 export function createEstimateBuilder(
@@ -57,34 +112,19 @@ export function buildOneCompIvParameterList(args: {
   const est = createEstimateBuilder([A, k], covAnalysis);
   const cU = du.concentration.label;
   const rU = du.rateConstant.label;
-  const tU = du.time.label;
   const clU = du.clearance.label;
   const vU = du.volume.label;
-  const vmU = du.vmax.label;
   const hlU = du.halfLife.label;
 
-  return [
+  return buildCompleteParameterList(du, [
     est('A', 'A', interceptName, cU, du.concentration.fromBase, ([pA]) => pA!),
-    nullParam('B', 'B', 'Terminal intercept', cU, du.concentration.fromBase),
-    nullParam('alpha', 'α', 'Distribution rate constant', rU, du.rateConstant.fromBase),
-    nullParam('beta', 'β', 'Terminal rate constant', rU, du.rateConstant.fromBase),
-    nullParam('ka', 'ka', 'Absorption rate constant', rU, du.rateConstant.fromBase),
-    nullParam('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase),
     est('k10', 'k₁₀', 'Elimination rate constant', rU, du.rateConstant.fromBase, ([, pK]) => pK!),
-    nullParam('k12', 'k₁₂', 'Central-to-peripheral rate', rU, du.rateConstant.fromBase),
-    nullParam('k21', 'k₂₁', 'Peripheral-to-central rate', rU, du.rateConstant.fromBase),
-    nullParam('vmax', 'Vmax', 'Maximum elimination rate', vmU, du.vmax.fromBase),
-    nullParam('km', 'Km', 'Michaelis constant', cU, du.concentration.fromBase),
     est('cl', 'CL', 'Systemic clearance', clU, du.clearance.fromBase, ([pA, pK]) => (effectiveDoseMg * pK!) / pA!),
-    nullParam('q', 'Q', 'Intercompartmental clearance', clU, du.clearance.fromBase),
     est('vc', 'Vc', 'Central volume', vU, du.volume.fromBase, ([pA]) => effectiveDoseMg / pA!),
-    nullParam('v2', 'V₂', 'Peripheral volume', vU, du.volume.fromBase),
     est('vd', 'Vd', 'Volume of distribution', vU, du.volume.fromBase, ([pA]) => effectiveDoseMg / pA!),
     est('vss', 'Vss', 'Steady-state volume', vU, du.volume.fromBase, ([pA]) => effectiveDoseMg / pA!),
-    nullParam('tHalfKa', 't½,a', 'Absorption half-life', hlU, du.halfLife.fromBase),
-    nullParam('tHalfAlpha', 't½,α', 'Distribution half-life', hlU, du.halfLife.fromBase),
     est('tHalfBeta', 't½', 'Elimination half-life', hlU, du.halfLife.fromBase, ([, pK]) => Math.LN2 / pK!),
-  ];
+  ]);
 }
 
 export function buildTwoCompIvParameterList(args: {
@@ -115,34 +155,27 @@ export function buildTwoCompIvParameterList(args: {
 
   const cU = du.concentration.label;
   const rU = du.rateConstant.label;
-  const tU = du.time.label;
   const clU = du.clearance.label;
   const vU = du.volume.label;
-  const vmU = du.vmax.label;
   const hlU = du.halfLife.label;
 
-  return [
+  return buildCompleteParameterList(du, [
     est('A', 'A', aName, cU, du.concentration.fromBase, ([pA]) => pA!),
     est('B', 'B', bName, cU, du.concentration.fromBase, ([, , pB]) => pB!),
     est('alpha', 'α', 'Distribution rate constant', rU, du.rateConstant.fromBase, ([, pAlpha]) => pAlpha!),
     est('beta', 'β', 'Terminal rate constant', rU, du.rateConstant.fromBase, ([, , , pBeta]) => pBeta!),
-    nullParam('ka', 'ka', 'Absorption rate constant', rU, du.rateConstant.fromBase),
-    nullParam('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase),
     est('k10', 'k₁₀', 'Elimination rate constant', rU, du.rateConstant.fromBase, calcK10),
     est('k12', 'k₁₂', 'Central-to-peripheral rate', rU, du.rateConstant.fromBase, calcK12),
     est('k21', 'k₂₁', 'Peripheral-to-central rate', rU, du.rateConstant.fromBase, calcK21),
-    nullParam('vmax', 'Vmax', 'Maximum elimination rate', vmU, du.vmax.fromBase),
-    nullParam('km', 'Km', 'Michaelis constant', cU, du.concentration.fromBase),
     est('cl', 'CL', 'Systemic clearance', clU, du.clearance.fromBase, calcCl),
     est('q', 'Q', 'Intercompartmental clearance', clU, du.clearance.fromBase, calcQ),
     est('vc', 'Vc', 'Central volume', vU, du.volume.fromBase, calcVc),
     est('v2', 'V₂', 'Peripheral volume', vU, du.volume.fromBase, calcV2),
     est('vd', 'Vd', 'Terminal volume (Vd,β)', vU, du.volume.fromBase, calcVd),
     est('vss', 'Vss', 'Steady-state volume', vU, du.volume.fromBase, calcVss),
-    nullParam('tHalfKa', 't½,a', 'Absorption half-life', hlU, du.halfLife.fromBase),
     est('tHalfAlpha', 't½,α', 'Distribution half-life', hlU, du.halfLife.fromBase, ([, pAlpha]) => Math.LN2 / pAlpha!),
     est('tHalfBeta', 't½,β', 'Terminal half-life', hlU, du.halfLife.fromBase, ([, , , pBeta]) => Math.LN2 / pBeta!),
-  ];
+  ]);
 }
 
 export function buildExtravascularOneCompParameterList(args: {
@@ -170,28 +203,18 @@ export function buildExtravascularOneCompParameterList(args: {
   const calcVd = ([pScale]: readonly number[]) => effectiveDoseMg / pScale!;
   const calcCl = ([pScale, , pKe]: readonly number[]) => (effectiveDoseMg * pKe!) / pScale!;
 
-  const cU = du.concentration.label;
   const rU = du.rateConstant.label;
   const tU = du.time.label;
   const clU = du.clearance.label;
   const vU = du.volume.label;
-  const vmU = du.vmax.label;
   const hlU = du.halfLife.label;
 
-  return [
-    nullParam('A', 'A', 'Intercept', cU, du.concentration.fromBase),
-    nullParam('B', 'B', 'Terminal intercept', cU, du.concentration.fromBase),
-    nullParam('alpha', 'α', 'Distribution rate constant', rU, du.rateConstant.fromBase),
-    nullParam('beta', 'β', 'Terminal rate constant', rU, du.rateConstant.fromBase),
+  return buildCompleteParameterList(du, [
     est('ka', 'ka', 'Absorption rate constant', rU, du.rateConstant.fromBase, ([, pKa]) => pKa!),
-    tLag !== undefined
-      ? est('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase, (p) => p[3]!)
-      : nullParam('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase),
+    ...(tLag !== undefined
+      ? [est('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase, (p) => p[3]!)]
+      : []),
     est('k10', 'ke', 'Elimination rate constant', rU, du.rateConstant.fromBase, ([, , pKe]) => pKe!),
-    nullParam('k12', 'k₁₂', 'Central-to-peripheral rate', rU, du.rateConstant.fromBase),
-    nullParam('k21', 'k₂₁', 'Peripheral-to-central rate', rU, du.rateConstant.fromBase),
-    nullParam('vmax', 'Vmax', 'Maximum elimination rate', vmU, du.vmax.fromBase),
-    nullParam('km', 'Km', 'Michaelis constant', cU, du.concentration.fromBase),
     est(
       'cl',
       apparentParameters ? 'CL/F' : 'CL',
@@ -200,9 +223,6 @@ export function buildExtravascularOneCompParameterList(args: {
       du.clearance.fromBase,
       calcCl,
     ),
-    nullParam('q', 'Q', 'Intercompartmental clearance', clU, du.clearance.fromBase),
-    nullParam('vc', 'Vc', 'Central volume', vU, du.volume.fromBase),
-    nullParam('v2', 'V₂', 'Peripheral volume', vU, du.volume.fromBase),
     est(
       'vd',
       apparentParameters ? 'Vd/F' : 'Vd',
@@ -211,11 +231,9 @@ export function buildExtravascularOneCompParameterList(args: {
       du.volume.fromBase,
       calcVd,
     ),
-    nullParam('vss', 'Vss', 'Steady-state volume', vU, du.volume.fromBase),
     est('tHalfKa', 't½,a', 'Absorption half-life', hlU, du.halfLife.fromBase, ([, pKa]) => Math.LN2 / pKa!),
-    nullParam('tHalfAlpha', 't½,α', 'Distribution half-life', hlU, du.halfLife.fromBase),
     est('tHalfBeta', 't½', 'Elimination half-life', hlU, du.halfLife.fromBase, ([, , pKe]) => Math.LN2 / pKe!),
-  ];
+  ]);
 }
 
 export function buildMichaelisMentenParameterList(args: {
@@ -256,25 +274,17 @@ export function buildMichaelisMentenParameterList(args: {
   const cU = du.concentration.label;
   const rU = du.rateConstant.label;
   const tU = du.time.label;
-  const clU = du.clearance.label;
   const vU = du.volume.label;
   const vmU = du.vmax.label;
   const hlU = du.halfLife.label;
 
-  return [
-    nullParam('A', 'A', 'Intercept', cU, du.concentration.fromBase),
-    nullParam('B', 'B', 'Terminal intercept', cU, du.concentration.fromBase),
-    nullParam('alpha', 'α', 'Distribution rate constant', rU, du.rateConstant.fromBase),
-    nullParam('beta', 'β', 'Terminal rate constant', rU, du.rateConstant.fromBase),
-    ka !== undefined
-      ? est('ka', 'ka', 'Absorption rate constant', rU, du.rateConstant.fromBase, ([, , , pKa]) => pKa!)
-      : nullParam('ka', 'ka', 'Absorption rate constant', rU, du.rateConstant.fromBase),
-    ka !== undefined && tLag !== undefined
-      ? est('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase, (p) => p[4]!)
-      : nullParam('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase),
-    nullParam('k10', 'k₁₀', 'Elimination rate constant', rU, du.rateConstant.fromBase),
-    nullParam('k12', 'k₁₂', 'Central-to-peripheral rate', rU, du.rateConstant.fromBase),
-    nullParam('k21', 'k₂₁', 'Peripheral-to-central rate', rU, du.rateConstant.fromBase),
+  return buildCompleteParameterList(du, [
+    ...(ka !== undefined
+      ? [est('ka', 'ka', 'Absorption rate constant', rU, du.rateConstant.fromBase, ([, , , pKa]) => pKa!)]
+      : []),
+    ...(ka !== undefined && tLag !== undefined
+      ? [est('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase, (p) => p[4]!)]
+      : []),
     est(
       'vmax',
       apparentParameters ? 'Vmax/F' : 'Vmax',
@@ -284,11 +294,6 @@ export function buildMichaelisMentenParameterList(args: {
       calcVmax,
     ),
     est('km', 'Km', 'Michaelis constant', cU, du.concentration.fromBase, calcKm),
-    // Linear clearance & half-life are concentration-dependent under Non-Linear Elimination
-    nullParam('cl', 'CL', 'Systemic clearance', clU, du.clearance.fromBase),
-    nullParam('q', 'Q', 'Intercompartmental clearance', clU, du.clearance.fromBase),
-    nullParam('vc', 'Vc', 'Central volume', vU, du.volume.fromBase),
-    nullParam('v2', 'V₂', 'Peripheral volume', vU, du.volume.fromBase),
     est(
       'vd',
       apparentParameters ? 'Vd/F' : 'Vd',
@@ -297,20 +302,19 @@ export function buildMichaelisMentenParameterList(args: {
       du.volume.fromBase,
       calcVd,
     ),
-    nullParam('vss', 'Vss', 'Steady-state volume', vU, du.volume.fromBase),
-    ka !== undefined
-      ? est(
-          'tHalfKa',
-          't½,a',
-          'Absorption half-life',
-          hlU,
-          du.halfLife.fromBase,
-          ([, , , pKa]) => Math.LN2 / pKa!,
-        )
-      : nullParam('tHalfKa', 't½,a', 'Absorption half-life', hlU, du.halfLife.fromBase),
-    nullParam('tHalfAlpha', 't½,α', 'Distribution half-life', hlU, du.halfLife.fromBase),
-    nullParam('tHalfBeta', 't½', 'Elimination half-life', hlU, du.halfLife.fromBase),
-  ];
+    ...(ka !== undefined
+      ? [
+          est(
+            'tHalfKa',
+            't½,a',
+            'Absorption half-life',
+            hlU,
+            du.halfLife.fromBase,
+            ([, , , pKa]) => Math.LN2 / pKa!,
+          ),
+        ]
+      : []),
+  ]);
 }
 
 export function detectUnsaturatedMmCollapse(

@@ -71,6 +71,7 @@
   --pk-plot-linear: #6750a4;
   --pk-plot-semilog: #4f46e5;
   --pk-plot-fitted: #0f766e;
+  --pk-plot-feather-inter: #2563eb;
   --pk-plot-feather-dist: #c26a0a;
   --pk-plot-terminal: #b3265e;
   --pk-plot-terminal-container: #ffd8e4;
@@ -179,6 +180,7 @@
   --pk-plot-linear: #d0bcff;
   --pk-plot-semilog: #a5b4fc;
   --pk-plot-fitted: #7ee2b8;
+  --pk-plot-feather-inter: #93c5fd;
   --pk-plot-feather-dist: #fcd34d;
   --pk-plot-terminal: #f48fb1;
   --pk-plot-terminal-container: #633b48;

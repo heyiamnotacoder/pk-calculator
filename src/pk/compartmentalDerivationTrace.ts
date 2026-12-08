@@ -15,6 +15,7 @@ import {
 } from './derivationTraceTypes';
 import { buildExtravascularTwoCompSteps } from './extravascularTwoCompTrace';
 import { buildIvInfusionCompartmentalSteps } from './ivInfusionCompartmentalTrace';
+import { buildIvThreeCompCompartmentalSteps } from './ivThreeCompTrace';
 import { buildMmCompartmentalSteps } from './mmCompartmentalTrace';
 import { type ModelFitMetrics } from './modelDiagnostics';
 import { formatCvPercent, formatDisplayNumber } from './numericFormat';
@@ -248,6 +249,21 @@ export function buildCompartmentalDerivationTrace(
       ],
       notes: ['Total analytical area equals A/α + B/β, giving model-based systemic CL = D / (A/α + B/β).'],
     });
+  } else if (
+    (modelId === '3comp-iv-bolus' && curveDisplay.kind === 'iv-bolus') ||
+    (modelId === '3comp-iv-infusion' && curveDisplay.kind === 'iv-infusion')
+  ) {
+    const threeCompTrace = buildIvThreeCompCompartmentalSteps({
+      modelId,
+      curveDisplay,
+      parameters: p,
+      tInfAutoEstimated,
+      numeratorLatex,
+      scaleTerm,
+      displayUnits,
+    });
+    badges.push(...threeCompTrace.badges);
+    steps.push(...threeCompTrace.steps);
   } else if (
     (modelId === '1comp-iv-infusion' || modelId === '2comp-iv-infusion') &&
     curveDisplay.kind === 'iv-infusion'

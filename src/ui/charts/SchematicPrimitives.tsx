@@ -296,16 +296,18 @@ export function HorizontalElimination({
 
 export function TwoCompSummaryFooter({
   summary,
+  y = 246,
 }: {
   readonly summary: ModelSchematicSpec['systemSummary'];
+  readonly y?: number;
 }) {
   if (summary.length === 0) {
     return null;
   }
   return (
     <g className="pk-schematic-summary-bar">
-      <line x1={24} y1={246} x2={736} y2={246} className="pk-schematic-box-divider" />
-      <text x={380} y={268} textAnchor="middle" className="pk-schematic-summary-text">
+      <line x1={24} y1={y} x2={736} y2={y} className="pk-schematic-box-divider" />
+      <text x={380} y={y + 22} textAnchor="middle" className="pk-schematic-summary-text">
         {summary.map((item, idx) => (
           <tspan key={item.key}>
             {idx > 0 ? '   |   ' : ''}

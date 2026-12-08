@@ -1,4 +1,4 @@
-import { createEstimateBuilder, nullParam } from './compartmentalParams';
+import { buildCompleteParameterList, createEstimateBuilder } from './compartmentalParams';
 import {
   COLLAPSED_AMPLITUDE_FRACTION_THRESHOLD,
   COLLAPSED_EXTRAVASCULAR_RATIO_THRESHOLD,
@@ -66,33 +66,34 @@ export function buildExtravascularTwoCompParameterList(args: {
   const tU = du.time.label;
   const clU = du.clearance.label;
   const vU = du.volume.label;
-  const vmU = du.vmax.label;
   const hlU = du.halfLife.label;
 
-  return [
-    macro.A !== null
-      ? est('A', 'A', 'Distribution intercept', cU, du.concentration.fromBase, (p) => {
-          const val = macroFromNaturalParams(p).A;
-          return val ?? Number.NaN;
-        })
-      : nullParam('A', 'A', 'Distribution intercept', cU, du.concentration.fromBase),
-    macro.B !== null
-      ? est('B', 'B', 'Terminal intercept', cU, du.concentration.fromBase, (p) => {
-          const val = macroFromNaturalParams(p).B;
-          return val ?? Number.NaN;
-        })
-      : nullParam('B', 'B', 'Terminal intercept', cU, du.concentration.fromBase),
+  return buildCompleteParameterList(du, [
+    ...(macro.A !== null
+      ? [
+          est('A', 'A', 'Distribution intercept', cU, du.concentration.fromBase, (p) => {
+            const val = macroFromNaturalParams(p).A;
+            return val ?? Number.NaN;
+          }),
+        ]
+      : []),
+    ...(macro.B !== null
+      ? [
+          est('B', 'B', 'Terminal intercept', cU, du.concentration.fromBase, (p) => {
+            const val = macroFromNaturalParams(p).B;
+            return val ?? Number.NaN;
+          }),
+        ]
+      : []),
     est('alpha', 'α', 'Distribution rate constant', rU, du.rateConstant.fromBase, calcAlpha),
     est('beta', 'β', 'Terminal rate constant', rU, du.rateConstant.fromBase, calcBeta),
     est('ka', 'ka', 'Absorption rate constant', rU, du.rateConstant.fromBase, (p) => p[4]!),
-    tLag !== undefined
-      ? est('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase, (p) => p[5]!)
-      : nullParam('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase),
+    ...(tLag !== undefined
+      ? [est('tLag', 't_lag', 'Absorption lag time', tU, du.time.fromBase, (p) => p[5]!)]
+      : []),
     est('k10', 'k₁₀', 'Elimination rate constant', rU, du.rateConstant.fromBase, (p) => p[1]!),
     est('k12', 'k₁₂', 'Central-to-peripheral rate', rU, du.rateConstant.fromBase, (p) => p[2]!),
     est('k21', 'k₂₁', 'Peripheral-to-central rate', rU, du.rateConstant.fromBase, (p) => p[3]!),
-    nullParam('vmax', 'Vmax', 'Maximum elimination rate', vmU, du.vmax.fromBase),
-    nullParam('km', 'Km', 'Michaelis constant', cU, du.concentration.fromBase),
     est(
       'cl',
       apparentParameters ? 'CL/F' : 'CL',
@@ -160,7 +161,7 @@ export function buildExtravascularTwoCompParameterList(args: {
       du.halfLife.fromBase,
       (p) => Math.LN2 / calcBeta(p),
     ),
-  ];
+  ]);
 }
 
 export function detectTwoCompExtravascularCollapsedPhase(

@@ -27,12 +27,13 @@ export interface PeeledResidualPoint {
   readonly extrapolatedTerminalBase: number;
   readonly residualBase: number;
   readonly residualDisplay: number;
-  readonly phase?: 'distribution' | 'absorption';
+  readonly phase?: 'distribution' | 'intermediate' | 'absorption';
 }
 
 export interface FeatheringResult {
   readonly status:
     | 'valid-2comp'
+    | 'valid-3comp'
     | 'valid-absorption'
     | 'valid-2comp-absorption'
     | 'terminal-only'
@@ -41,6 +42,8 @@ export interface FeatheringResult {
   readonly terminalObservationIds: readonly string[];
   readonly terminalLineBase: ExponentialLineBase | null;
   readonly terminalLineDisplay: FeatheringLineDisplay | null;
+  readonly intermediateLineBase: ExponentialLineBase | null;
+  readonly intermediateLineDisplay: FeatheringLineDisplay | null;
   readonly distributionLineBase: ExponentialLineBase | null;
   readonly distributionLineDisplay: FeatheringLineDisplay | null;
   readonly absorptionLineBase: ExponentialLineBase | null;
@@ -54,6 +57,7 @@ export interface FeatheringResult {
 export function hasPeeledFeathering(feathering: FeatheringResult | null | undefined): boolean {
   return (
     feathering?.status === 'valid-2comp' ||
+    feathering?.status === 'valid-3comp' ||
     feathering?.status === 'valid-absorption' ||
     feathering?.status === 'valid-2comp-absorption'
   );
@@ -121,6 +125,8 @@ function makeFeatheringResult(args: {
     terminalObservationIds: args.terminalObservationIds,
     terminalLineBase: args.terminalLineBase,
     terminalLineDisplay: args.terminalLineDisplay,
+    intermediateLineBase: null,
+    intermediateLineDisplay: null,
     distributionLineBase: isDist ? (args.peeledLineBase ?? null) : null,
     distributionLineDisplay: isDist ? (args.peeledLineDisplay ?? null) : null,
     absorptionLineBase: isAbs ? (args.peeledLineBase ?? null) : null,

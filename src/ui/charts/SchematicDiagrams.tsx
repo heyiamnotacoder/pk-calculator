@@ -1,6 +1,7 @@
 import { getFlipFlopInequalityLabel } from '../../pk';
 import {
   AbsorptionArrow,
+  BidirectionalExchangeArrows,
   DownwardLinearElimination,
   PeripheralExchangeArrows,
 } from './SchematicFlowPrimitives';
@@ -244,6 +245,110 @@ export function TwoCompExtravascularDiagram({
       />
 
       <TwoCompSummaryFooter summary={spec.systemSummary} />
+    </>
+  );
+}
+
+export function ThreeCompIvDiagram({
+  spec,
+  markers,
+}: {
+  readonly spec: ModelSchematicSpec;
+  readonly markers: SchematicMarkerIds;
+}) {
+  const shallow = spec.peripheral!;
+  const deep = spec.deepPeripheral!;
+  const centerX = 380;
+
+  return (
+    <>
+      <g className="pk-schematic-input" data-input-kind={spec.input.kind}>
+        <text x={centerX + 16} y={24} className="pk-schematic-input-title">
+          {spec.input.label} ({spec.input.badge})
+        </text>
+        <text x={centerX + 16} y={40} className="pk-schematic-subtitle">
+          {spec.input.detail}
+        </text>
+        <line
+          x1={centerX}
+          y1={16}
+          x2={centerX}
+          y2={66}
+          className="pk-schematic-arrow pk-schematic-arrow-input"
+          markerEnd={`url(#${markers.input})`}
+        />
+      </g>
+
+      <CompartmentBox
+        x={20}
+        y={74}
+        width={166}
+        height={104}
+        indexLabel={shallow.indexLabel}
+        title={shallow.title}
+        primaryText={shallow.volume.text}
+        primaryWarn={shallow.volume.highUncertainty}
+        subtitle="Shallow peripheral"
+        variant="peripheral"
+      />
+
+      <BidirectionalExchangeArrows
+        leftX={186}
+        rightX={292}
+        topY={108}
+        bottomY={136}
+        topRate={shallow.k12}
+        bottomRate={shallow.k21}
+        clearance={shallow.clearance}
+        reverse
+        markerId={markers.exchange}
+      />
+
+      <CompartmentBox
+        x={292}
+        y={74}
+        width={176}
+        height={104}
+        indexLabel={spec.central.indexLabel}
+        title={spec.central.title}
+        primaryText={spec.central.volume.text}
+        primaryWarn={spec.central.volume.highUncertainty}
+        subtitle={spec.central.volume.name}
+        variant="central"
+      />
+
+      <BidirectionalExchangeArrows
+        leftX={468}
+        rightX={574}
+        topY={108}
+        bottomY={136}
+        topRate={deep.k13}
+        bottomRate={deep.k31}
+        clearance={deep.clearance}
+        markerId={markers.exchange}
+      />
+
+      <CompartmentBox
+        x={574}
+        y={74}
+        width={166}
+        height={104}
+        indexLabel={deep.indexLabel}
+        title={deep.title}
+        primaryText={deep.volume.text}
+        primaryWarn={deep.volume.highUncertainty}
+        subtitle="Deep peripheral"
+        variant="peripheral"
+      />
+
+      <DownwardLinearElimination
+        centerX={centerX}
+        startY={178}
+        elimination={spec.elimination}
+        markerId={markers.elim}
+      />
+
+      <TwoCompSummaryFooter summary={spec.systemSummary} y={284} />
     </>
   );
 }

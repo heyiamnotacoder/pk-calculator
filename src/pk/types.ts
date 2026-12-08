@@ -58,9 +58,11 @@ export function isLagTimeMode(value: unknown): value is LagTimeMode {
 export const STRUCTURAL_MODEL_IDS = [
   '1comp-iv-bolus',
   '2comp-iv-bolus',
+  '3comp-iv-bolus',
   '1comp-mm-iv-bolus',
   '1comp-iv-infusion',
   '2comp-iv-infusion',
+  '3comp-iv-infusion',
   '1comp-mm-iv-infusion',
   '1comp-extravascular',
   '1comp-extravascular-tlag',

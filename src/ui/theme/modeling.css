@@ -80,6 +80,14 @@
   pointer-events: none;
 }
 
+.pk-plot-feathering-intermediate {
+  stroke: var(--pk-plot-feather-inter);
+  stroke-width: 2;
+  stroke-dasharray: 6 3;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
 .pk-plot-feathering-distribution,
 .pk-plot-feathering-absorption {
   stroke: var(--pk-plot-feather-dist);
@@ -105,6 +113,11 @@
 .pk-legend-swatch-feather-term {
   height: 2px;
   background-color: var(--pk-plot-terminal);
+}
+
+.pk-legend-swatch-feather-inter {
+  height: 2px;
+  background-color: var(--pk-plot-feather-inter);
 }
 
 .pk-legend-swatch-feather-dist,

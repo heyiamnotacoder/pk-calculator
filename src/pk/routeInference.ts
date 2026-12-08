@@ -1,6 +1,12 @@
-import { MIN_MM_IV_OBSERVATIONS, MIN_TWO_COMP_OBSERVATIONS } from './compartmentalTypes';
+import {
+  MIN_MM_IV_OBSERVATIONS,
+  MIN_THREE_COMP_IV_OBSERVATIONS,
+  MIN_TWO_COMP_OBSERVATIONS,
+} from './compartmentalTypes';
 import { solveIvInfusionOneCompCore } from './ivInfusionOneComp';
+import { solveIvInfusionThreeCompCore } from './ivInfusionThreeComp';
 import { buildTwoCompInfusionSeeds, solveIvInfusionTwoCompCore } from './ivInfusionTwoComp';
+import { buildThreeCompInfusionSeeds } from './ivThreeCompSeeds';
 import { solveIvInfusionMichaelisMentenCore } from './michaelisMentenIvFitters';
 import { computeObservationWeight } from './modelDiagnostics';
 import { type QuantifiablePoint, type TerminalPhaseResult } from './terminalPhase';
@@ -302,6 +308,45 @@ export function estimateInfusionDurationBase(args: {
     if (twoCompCusp.sse < bestSse * 0.25) {
       bestTInf = twoCompCusp.tInf;
       bestSse = twoCompCusp.sse;
+    }
+  }
+
+  // Refine 3-Comp IV Infusion cusp when n >= 7 and 1-Comp/2-Comp leave significant residual
+  if (
+    activePoints.length >= MIN_THREE_COMP_IV_OBSERVATIONS &&
+    computeRelativeRms(bestSse, activePoints, sqrtWeights) >= 1e-3
+  ) {
+    const threeCompCusp = refineInfusionCuspCandidate({
+      tPeak,
+      tInf1c,
+      tLow,
+      tHigh,
+      activePoints,
+      sqrtWeights,
+      iterations: 14,
+      evaluateSse: (tInf) => {
+        const seeds = buildThreeCompInfusionSeeds({
+          activePoints,
+          tInfBase: tInf,
+          feathering: null,
+          oneCompBase: { A: best1cFit.A, alpha: best1cFit.k, B: null, beta: null },
+          twoCompBase: null,
+        });
+        return solveIvInfusionThreeCompCore({
+          activePoints,
+          tInfBase: tInf,
+          sqrtWeights,
+          seeds,
+          maxIterations: 90,
+        }).lm.sse;
+      },
+    });
+    if (threeCompCusp.exactAtPeak && threeCompCusp.sse < bestSse * 0.25) {
+      return tPeak;
+    }
+    if (threeCompCusp.sse < bestSse * 0.25) {
+      bestTInf = threeCompCusp.tInf;
+      bestSse = threeCompCusp.sse;
     }
   }
 

@@ -38,6 +38,7 @@ export interface LinearDosingWarning {
     | 'NON_LINEAR_PROFILE'
     | 'APPARENT_PARAMETERS'
     | 'TWO_COMP_APPROXIMATION'
+    | 'THREE_COMP_APPROXIMATION'
     | 'ORAL_ABSORPTION_BLUNTING'
     | 'INFEASIBLE_WINDOW'
     | 'IMPRACTICAL_INTERVAL'
@@ -73,6 +74,8 @@ export interface ResolvedLinearPkParameters {
   readonly infusionDurationBase: number | null;
   /** Whether linked from a 2-compartment fit (uses terminal Vd,beta & beta for 1-comp dosing approximation). */
   readonly approximatedFromTwoComp: boolean;
+  /** Whether linked from a multi-compartment (2- or 3-compartment) fit under a 1-comp dosing approximation. */
+  readonly approximatedFromMultiComp: boolean;
   readonly notes: readonly LinearDosingWarning[];
 }
 

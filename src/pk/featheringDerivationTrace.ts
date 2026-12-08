@@ -11,15 +11,17 @@ import {
   type FeatheringResult,
   type PeeledResidualPoint,
 } from './feathering';
+import { buildIvDoubleFeatheringTrace } from './ivDoubleFeatheringTrace';
 import { formatDisplayNumber } from './numericFormat';
 import { type DerivedDisplayUnits } from './types';
 
 export interface BuildFeatheringTraceInput {
   readonly status: FeatheringResult['status'];
-  readonly phaseKind: 'distribution' | 'absorption' | 'double';
+  readonly phaseKind: 'distribution' | 'absorption' | 'double' | 'double-iv';
   readonly reason: string | null;
   readonly terminalObservationCount: number;
   readonly terminalLineDisplay: FeatheringLineDisplay | null;
+  readonly intermediateLineDisplay?: FeatheringLineDisplay | null;
   readonly peeledLineDisplay?: FeatheringLineDisplay | null;
   readonly distributionLineDisplay?: FeatheringLineDisplay | null;
   readonly absorptionLineDisplay?: FeatheringLineDisplay | null;
@@ -183,6 +185,21 @@ function buildDoubleFeatheringTrace(input: BuildFeatheringTraceInput): Derivatio
 }
 
 export function buildFeatheringDerivationTrace(input: BuildFeatheringTraceInput): DerivationTrace {
+  if (
+    input.status === 'valid-3comp' &&
+    input.terminalLineDisplay &&
+    input.intermediateLineDisplay &&
+    input.distributionLineDisplay
+  ) {
+    return buildIvDoubleFeatheringTrace({
+      terminalObservationCount: input.terminalObservationCount,
+      terminalLineDisplay: input.terminalLineDisplay,
+      intermediateLineDisplay: input.intermediateLineDisplay,
+      distributionLineDisplay: input.distributionLineDisplay,
+      peeledPoints: input.peeledPoints,
+      displayUnits: input.displayUnits,
+    });
+  }
   if (
     input.status === 'valid-2comp-absorption' &&
     input.terminalLineDisplay &&

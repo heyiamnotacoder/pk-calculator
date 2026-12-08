@@ -14,6 +14,7 @@ import { formatNumericValue } from '../format';
 export type ModelSchematicTopology =
   | 'one-comp-iv'
   | 'two-comp-iv'
+  | 'three-comp-iv'
   | 'one-comp-extravascular'
   | 'two-comp-extravascular';
 
@@ -59,6 +60,16 @@ export interface SchematicPeripheralSpec {
   readonly k21: SchematicParamAnnotation;
 }
 
+export interface SchematicDeepPeripheralSpec {
+  readonly indexLabel: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly volume: SchematicParamAnnotation;
+  readonly clearance: SchematicParamAnnotation;
+  readonly k13: SchematicParamAnnotation;
+  readonly k31: SchematicParamAnnotation;
+}
+
 export type SchematicEliminationSpec =
   | {
       readonly kind: 'linear';
@@ -83,6 +94,7 @@ export interface ModelSchematicSpec {
   readonly absorption: SchematicAbsorptionSpec | null;
   readonly central: SchematicCentralSpec;
   readonly peripheral: SchematicPeripheralSpec | null;
+  readonly deepPeripheral: SchematicDeepPeripheralSpec | null;
   readonly elimination: SchematicEliminationSpec;
   readonly systemSummary: readonly SchematicParamAnnotation[];
 }
@@ -129,6 +141,10 @@ function resolveTopology(modelId: StructuralModelId): {
       return { topology: 'two-comp-iv', inputKind: 'iv-bolus' };
     case '2comp-iv-infusion':
       return { topology: 'two-comp-iv', inputKind: 'iv-infusion' };
+    case '3comp-iv-bolus':
+      return { topology: 'three-comp-iv', inputKind: 'iv-bolus' };
+    case '3comp-iv-infusion':
+      return { topology: 'three-comp-iv', inputKind: 'iv-infusion' };
     case '1comp-extravascular':
     case '1comp-extravascular-tlag':
     case '1comp-mm-extravascular':
@@ -184,7 +200,9 @@ export function buildModelSchematic(
   const params = candidate.parameters;
   const { topology, inputKind } = resolveTopology(candidate.modelId);
   const isMm = isCandidateMichaelisMenten(candidate);
+  const isThreeComp = topology === 'three-comp-iv';
   const isTwoComp = topology === 'two-comp-iv' || topology === 'two-comp-extravascular';
+  const isMultiComp = isTwoComp || isThreeComp;
   const isExtravascular =
     topology === 'one-comp-extravascular' || topology === 'two-comp-extravascular';
 
@@ -199,24 +217,43 @@ export function buildModelSchematic(
       }
     : null;
 
-  const centralVolumeParam = isTwoComp ? params.vc : params.vd;
+  const centralVolumeParam = isMultiComp ? params.vc : params.vd;
   const central: SchematicCentralSpec = {
     indexLabel: '1',
     title: 'Central',
     volume: toAnnotation(centralVolumeParam),
   };
 
-  const peripheral: SchematicPeripheralSpec | null = isTwoComp
+  const peripheral: SchematicPeripheralSpec | null = isMultiComp
     ? {
         indexLabel: '2',
-        title: 'Peripheral',
+        title: isThreeComp ? 'Shallow Periph.' : 'Peripheral',
         subtitle: params.v2.name,
         volume: toAnnotation(params.v2),
-        clearance: toAnnotation(params.q),
+        clearance: toAnnotation(isThreeComp ? params.q2 : params.q),
         k12: toAnnotation(params.k12),
         k21: toAnnotation(params.k21),
       }
     : null;
+
+  const deepPeripheral: SchematicDeepPeripheralSpec | null = isThreeComp
+    ? {
+        indexLabel: '3',
+        title: 'Deep Periph.',
+        subtitle: params.v3.name,
+        volume: toAnnotation(params.v3),
+        clearance: toAnnotation(params.q3),
+        k13: toAnnotation(params.k13),
+        k31: toAnnotation(params.k31),
+      }
+    : null;
+
+  const terminalHalfLifeParam =
+    params.tHalfGamma.display !== null
+      ? params.tHalfGamma
+      : params.tHalfBeta.display !== null
+        ? params.tHalfBeta
+        : null;
 
   const elimination: SchematicEliminationSpec = isMm
     ? {
@@ -229,14 +266,18 @@ export function buildModelSchematic(
         kind: 'linear',
         rate: toAnnotation(params.k10),
         clearance: toAnnotation(params.cl),
-        halfLife: params.tHalfBeta.display !== null ? toAnnotation(params.tHalfBeta) : null,
+        halfLife: terminalHalfLifeParam ? toAnnotation(terminalHalfLifeParam) : null,
       };
 
-  const systemSummary: SchematicParamAnnotation[] = isTwoComp
-    ? [params.vss, params.vd, params.tHalfAlpha, params.tHalfBeta]
+  const systemSummary: SchematicParamAnnotation[] = isThreeComp
+    ? [params.vss, params.vd, params.tHalfAlpha, params.tHalfBeta, params.tHalfGamma]
         .filter((param) => param.display !== null)
         .map(toAnnotation)
-    : [];
+    : isTwoComp
+      ? [params.vss, params.vd, params.tHalfAlpha, params.tHalfBeta]
+          .filter((param) => param.display !== null)
+          .map(toAnnotation)
+      : [];
 
   return {
     modelId: candidate.modelId,
@@ -248,6 +289,7 @@ export function buildModelSchematic(
     absorption,
     central,
     peripheral,
+    deepPeripheral,
     elimination,
     systemSummary,
   };

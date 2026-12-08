@@ -46,6 +46,7 @@ export const MIN_MM_EXTRAVASCULAR_OBSERVATIONS = 5;
 export const MIN_MM_EXTRAVASCULAR_TLAG_OBSERVATIONS = 6;
 export const MIN_TWO_COMP_EXTRAVASCULAR_OBSERVATIONS = 6;
 export const MIN_TWO_COMP_EXTRAVASCULAR_TLAG_OBSERVATIONS = 7;
+export const MIN_THREE_COMP_IV_OBSERVATIONS = 7;
 export const COLLAPSED_RATE_RATIO_THRESHOLD = 1.25;
 export const COLLAPSED_EXTRAVASCULAR_RATIO_THRESHOLD = 1.05;
 export const COLLAPSED_AMPLITUDE_FRACTION_THRESHOLD = 0.01;
@@ -74,6 +75,8 @@ export interface ModelMacroParameters {
   readonly alpha: number;
   readonly B: number | null;
   readonly beta: number | null;
+  readonly C?: number | null;
+  readonly gamma?: number | null;
 }
 
 export interface ModelCandidateResult {
@@ -115,6 +118,21 @@ export function isCandidateMichaelisMenten(candidate: ModelCandidateResult | nul
 /** Pure selector returning whether a Structural Model ID represents a 2-Compartment Extravascular model. */
 export function isTwoCompExtravascularModelId(modelId: StructuralModelId | null | undefined): boolean {
   return modelId === '2comp-extravascular' || modelId === '2comp-extravascular-tlag';
+}
+
+/** Pure selector returning whether a Structural Model ID represents a 3-Compartment Linear IV model. */
+export function isThreeCompIvModelId(modelId: StructuralModelId | null | undefined): boolean {
+  return modelId === '3comp-iv-bolus' || modelId === '3comp-iv-infusion';
+}
+
+/** Pure selector returning whether a Structural Model ID represents a 2- or 3-Compartment Linear model. */
+export function isMultiCompLinearModelId(modelId: StructuralModelId | null | undefined): boolean {
+  return (
+    modelId === '2comp-iv-bolus' ||
+    modelId === '2comp-iv-infusion' ||
+    isTwoCompExtravascularModelId(modelId) ||
+    isThreeCompIvModelId(modelId)
+  );
 }
 
 /** Pure selector returning whether a Structural Model ID fits an Absorption Lag Time (t_lag). */
@@ -164,7 +182,7 @@ export function getOrderedParameters(
   return COMPARTMENTAL_PARAMETER_ORDER.map((key) => candidate.parameters![key]);
 }
 
-/** Pure selector deriving macro parameters (A, alpha, B, beta) from an IV candidate's curveBase. */
+/** Pure selector deriving macro parameters (A, alpha, B, beta, C, gamma) from an IV candidate's curveBase. */
 export function getCandidateMacroBase(
   candidate: ModelCandidateResult | null,
 ): ModelMacroParameters | null {
@@ -172,7 +190,14 @@ export function getCandidateMacroBase(
   if (!curve || (curve.kind !== 'iv-bolus' && curve.kind !== 'iv-infusion')) {
     return null;
   }
-  return { A: curve.A, alpha: curve.alpha, B: curve.B, beta: curve.beta };
+  return {
+    A: curve.A,
+    alpha: curve.alpha,
+    B: curve.B,
+    beta: curve.beta,
+    C: curve.C ?? null,
+    gamma: curve.gamma ?? null,
+  };
 }
 
 /** Pure selector deriving base infusion duration (h) from an IV infusion candidate. */

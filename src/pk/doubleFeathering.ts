@@ -318,6 +318,8 @@ export function computeExtravascularDoubleFeathering(
     terminalObservationIds: terminalPhase.selectedIds,
     terminalLineBase,
     terminalLineDisplay,
+    intermediateLineBase: null,
+    intermediateLineDisplay: null,
     distributionLineBase,
     distributionLineDisplay,
     absorptionLineBase,
