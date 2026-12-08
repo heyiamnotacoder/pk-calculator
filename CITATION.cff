@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+title: "PK Calculator"
+message: "If you use PK Calculator in academic work, clinical education, or research, please cite it using the metadata from this file."
+type: software
+# Before submitting to a journal or archiving on Zenodo, you can replace the
+# entry below with `given-names`, `family-names`, `affiliation`, and `orcid`.
+authors:
+  - name: "Dhruvik"
+    alias: "heyiamnotacoder"
+repository-code: "https://github.com/heyiamnotacoder/pk-calculator"
+url: "https://pk-calculator-five.vercel.app"
+abstract: >-
+  A zero-backend, deterministic browser workbench for single-profile
+  Non-Compartmental Analysis (NCA), automatic pharmacokinetic structural model
+  identification (Feathering initialization followed by weighted
+  Levenberg-Marquardt nonlinear least-squares and fixed-step RK4 ODE
+  integration for Michaelis-Menten elimination), transparent KaTeX mathematical
+  derivations, and target-based clinical dosing.
+keywords:
+  - pharmacokinetics
+  - non-compartmental-analysis
+  - compartmental-modeling
+  - clinical-dosing
+  - michaelis-menten
+  - pharmacometrics
+  - feathering
+  - levenberg-marquardt
+  - katex
+  - typescript
+license: Apache-2.0
+version: "0.2.0"
+date-released: "2026-12-08"

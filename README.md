@@ -1,5 +1,10 @@
 # PK Calculator
 
+[![Live App](https://img.shields.io/badge/Live%20App-Vercel-000000?logo=vercel&logoColor=white)](https://pk-calculator-five.vercel.app)
+[![CI](https://github.com/heyiamnotacoder/pk-calculator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/heyiamnotacoder/pk-calculator/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
 **A zero-backend, deterministic browser workbench for single-profile Non-Compartmental Analysis (NCA), automatic structural model identification, transparent KaTeX mathematical derivations, and target-based clinical dosing.**
 
 Live app: **[pk-calculator-five.vercel.app](https://pk-calculator-five.vercel.app)**
@@ -147,7 +152,42 @@ PK Calculator is being built iteratively across five milestones (see [docs/roadm
 
 - **V1 — Deterministic Single-Profile PK Workbench** *(Complete)*: Single-dose ingestion, NCA, 1-/2-comp linear & Michaelis–Menten fitting, KaTeX proofs, clinical dosing, and reproducible exports.
 - **V2 — Higher-Order Compartments & Multi-Dose Curves** *(In Progress)*: 2-Compartment Extravascular, Absorption Lag Time ($t_{\text{lag}}$), and 3-Compartment IV models are implemented; provisional 3-Compartment Extravascular (ADR-0007 gate), multi-dose/steady-state NCA, linear superposition, and nonlinear multi-dose fitting are next.
-- **Post-V2 — Validation Benchmark & Research Publication** *(Planned)*: Open-source license & Zenodo DOI archive, head-to-head numerical validation benchmark against reference PK engines (`PKNCA`, `nlmixr2`, Phoenix WinNonlin), and peer-reviewed software/validation publication.
+- **Post-V2 — Validation Benchmark & Research Publication** *(Planned)*: Stable `v2.0.0` release & Zenodo DOI archive, head-to-head numerical validation benchmark against reference PK engines (`PKNCA`, `nlmixr2`, Phoenix WinNonlin), and peer-reviewed software/validation publication.
 - **V3 — PopPK & Virtual Trial Simulation** *(Planned)*: Nonlinear mixed-effects modeling ($\theta, \omega^2, \sigma^2$, covariates) and Monte Carlo Virtual Trial / PTA simulation.
 - **V4 — Bayesian Precision Dosing (MAP-Bayesian TDM)** *(Planned)*: Individualized MAP estimation from population priors and sparse TDM observations.
 - **V5 — PBPK Modeling** *(Planned)*: Multi-organ physiologically-based PK ODE models with pluggable compute engine support.
+
+---
+
+## Contributing
+
+Contributions, bug reports, and pharmacokinetic verification benchmarks are welcome.
+
+1. Open an issue or check existing tracked work in [GitHub Issues](https://github.com/heyiamnotacoder/pk-calculator/issues).
+2. Branch off `main` and open a Pull Request targeting `main` (see [docs/release-process.md](docs/release-process.md) for the branching and CI workflow).
+3. Ensure `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass before requesting review.
+
+---
+
+## Citation
+
+If you use PK Calculator in academic work, clinical education, or research, please cite it via GitHub's **"Cite this repository"** menu or [CITATION.cff](CITATION.cff):
+
+```bibtex
+@software{pk_calculator,
+  author  = {Dhruvik},
+  title   = {{PK Calculator}},
+  url     = {https://github.com/heyiamnotacoder/pk-calculator},
+  version = {0.2.0},
+  year    = {2026},
+  license = {Apache-2.0}
+}
+```
+
+---
+
+## License
+
+Copyright 2026 Dhruvik.
+
+Licensed under the **Apache License, Version 2.0** (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). You may freely use, modify, redistribute, and publish works based on this software in accordance with the Apache-2.0 license terms. Published pharmacokinetic verification datasets in `src/pk/publishedStudies/` retain their primary scholarly attributions documented in [PROVENANCE.md](src/pk/publishedStudies/PROVENANCE.md).
