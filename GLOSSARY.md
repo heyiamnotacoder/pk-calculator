@@ -7,12 +7,28 @@ Regulatory-grade deterministic single-profile pharmacokinetic analysis, structur
 ### Data & Profiles
 
 **Concentration–Time Profile**:
-An ordered series of Observations from a single dosing event of one subject (extensible to multiple dosing events in V2 and multi-subject cohorts in V3), together with its Administration Route, dose, and units.
+An ordered series of Observations from one subject following a single Dosing Event, an explicit multi-dose Dosing History, or a repeating Steady-State Interval, together with a single shared Administration Route, dose(s), and units.
 _Avoid_: dataset, curve, run, series
 
 **Observation**:
 A single `(time, concentration)` measurement within a Concentration–Time Profile, carrying optional status flags for BLQ, manual exclusion, or Terminal Phase membership.
 _Avoid_: data point, row, sample, reading
+
+**Dosing Event**:
+A single administered dose (`time`, `amount`, and optional infusion duration $T_{\text{inf}}$) within a Concentration–Time Profile.
+_Avoid_: dose row, administration
+
+**Dosing History**:
+An explicit chronological series of two or more Dosing Events in a Concentration–Time Profile, modeled via linear superposition or piecewise ODE integration across events.
+_Avoid_: dose list, multi-dose schedule, input regimen
+
+**Dosing Interval ($\tau$)**:
+The elapsed time between consecutive scheduled Dosing Events.
+_Avoid_: frequency, gap, period
+
+**Steady-State Interval**:
+A single repeating Dosing Interval $[0, \tau]$ assumed to be at pharmacokinetic steady state, parameterized by repeating maintenance dose $D$ and $\tau$ without enumerating prior Dosing Events.
+_Avoid_: steady-state curve, SS profile
 
 **Administration Route**:
 The way the dose enters the body for a Concentration–Time Profile: IV Bolus, IV Infusion (with infusion duration $T_{\text{inf}}$, auto-estimated from the profile and editable post-plot), or Extravascular (oral/IM with first-order absorption and optional post-plot bioavailability $F$).
@@ -25,7 +41,7 @@ _Avoid_: zero handling, missing value filter
 ### Modeling & Analysis
 
 **Non-Compartmental Analysis (NCA)**:
-Model-independent derivation of exposure and disposition metrics ($AUC_{0\to t}$, $AUC_{0\to\infty}$, $AUMC$, $MRT$, $C_{\max}$, $T_{\max}$, $\lambda_z$, $t_{1/2}$, $CL$, $V_z$, $V_{ss}$) from a Concentration–Time Profile using deterministic Trapezoidal Rule and Terminal Phase calculations.
+Model-independent derivation of exposure and disposition metrics from a Concentration–Time Profile using deterministic Trapezoidal Rule and Terminal Phase calculations: single-dose metrics ($AUC_{0\to t}$, $AUC_{0\to\infty}$, $AUMC$, $MRT$, $C_{\max}$, $T_{\max}$, $\lambda_z$, $t_{1/2}$, $CL$, $V_z$, $V_{ss}$) and steady-state interval metrics ($AUC_{0\to\tau}$, $C_{\min}$, $C_{\text{avg}}$, $\%PTF$, Swing, $CL_{ss}$, $R_{\text{ac}}$).
 _Avoid_: model-free stats, summary metrics
 
 **Trapezoidal Rule**:
@@ -37,15 +53,19 @@ The log-linear elimination tail of a Concentration–Time Profile (at least thre
 _Avoid_: tail, end slope, last points
 
 **Structural Model**:
-A mathematical pharmacokinetic model fitted to a Concentration–Time Profile: 1-Compartment Linear, 2-Compartment Linear, or 1-Compartment Michaelis–Menten.
+A mathematical pharmacokinetic model fitted to a Concentration–Time Profile: 1-Compartment Linear, 2-Compartment Linear, 3-Compartment Linear, or 1-Compartment Michaelis–Menten.
 _Avoid_: compartment guess, curve type, equation
+
+**Absorption Lag Time**:
+The delay ($t_{\text{lag}} \ge 0$) between an Extravascular dosing event and the onset of first-order drug absorption into the systemic circulation.
+_Avoid_: delay time, onset offset, dead time
 
 **Model Identification**:
 The process of jointly inferring the Administration Route (plus $T_{\text{inf}}$ when infusion is detected) and ranking candidate Structural Models against a Concentration–Time Profile using curve shape, semi-log curvature, $AIC_c$, residual diagnostics, and parameter identifiability checks.
 _Avoid_: compartment guesser, auto-detect, classifier
 
 **Feathering**:
-The method-of-residuals graphical peeling procedure on a semi-log plot that isolates exponential phases (distribution vs. elimination, or absorption vs. elimination) by fitting the Terminal Phase and subtracting extrapolated values from earlier Observations.
+The method-of-residuals graphical peeling procedure on a semi-log plot that isolates one or more earlier exponential phases (distribution, deep-tissue, and/or absorption) by fitting the Terminal Phase and sequentially subtracting extrapolated values from earlier Observations.
 _Avoid_: curve peeling, back-projection, stripping
 
 **Weighting Scheme**:
@@ -70,6 +90,10 @@ _Avoid_: explanation, proof text, summary
 
 ### Clinical Dosing
 
+**Dosage Regimen**:
+A prescribed or simulated future dosing plan (dose, Dosing Interval $\tau$, optional loading dose, and infusion duration) produced or evaluated in Clinical Dosing.
+_Avoid_: dosing history, dosing schedule
+
 **Target-to-Dose Query**:
-A clinical calculation that takes a desired plasma concentration target (such as steady-state average, peak/trough window, or adjustment from an observed level) and derives the required dosage regimen or adjustment from the active pharmacokinetic parameters.
+A clinical calculation that takes a desired plasma concentration target (such as steady-state average, peak/trough window, or adjustment from an observed level) and derives the required Dosage Regimen or adjustment from the active pharmacokinetic parameters.
 _Avoid_: clinical prompt, dosing chat, dose guess

@@ -1,24 +1,42 @@
 # PK Calculator Roadmap
 
-> **Rule for all future milestones (V2–V5):** Before writing any spec, tickets, or code for a milestone below, always run `/grill-with-docs` first to stress-test requirements, sharpen domain terms in `GLOSSARY.md`, and record any qualifying ADRs in `docs/adr/`.
+> **Rule for all un-specced future milestones (V3–V5):** Before writing any spec, tickets, or code for a future milestone below, always run `/grill-with-docs` first to stress-test requirements, sharpen domain terms in `GLOSSARY.md`, and record any qualifying ADRs in `docs/adr/`. (V2 was specced in Issue #37 with ADRs 0006–0007.)
 
-## V1 — Deterministic Single-Profile PK Workbench (Current Spec: Issue #1)
+## V1 — Deterministic Single-Profile PK Workbench *(Complete — Spec: Issue #1)*
 
-- Single-dose Concentration–Time Profile ingestion (CSV upload, spreadsheet paste, manual table, 5 built-in verification datasets) with regulatory BLQ Policy and explicit unit normalization.
+- Single-dose Concentration–Time Profile ingestion (CSV upload, spreadsheet paste, manual table, initial 5 built-in verification presets) with regulatory BLQ Policy and explicit unit normalization.
 - Minimal upfront gate (Observations, Dose, Units, optional Body Weight if weight-based) with post-plot automatic Administration Route & $T_{\text{inf}}$ inference and optional post-plot bioavailability ($F$).
 - Regulatory-grade NCA (Linear-Up / Log-Down default + Linear Trapezoidal) and two-stage deterministic modeling (Feathering → weighted Levenberg–Marquardt + RK4 Michaelis–Menten ODEs).
 - Interactive Material Design 3 + D3/SVG workbench with KaTeX Derivation Trace, linked + standalone Target-to-Dose Clinical Dosing, and reproducible SVG/PNG/CSV/PDF/JSON snapshot export.
 
-## V2 — Multi-Dose Curves & Higher-Order Compartments
+## V2 — Multi-Dose Curves & Higher-Order Compartments *(In Progress — Spec: Issue #37)*
 
-- Fitting raw multi-dose Concentration–Time Profiles (superposition and steady-state curves).
-- 2-Compartment Extravascular (oral) Structural Models (double Feathering + weighted LM).
-- 3-Compartment linear models.
+### Completed on `main`
+- **2-Compartment Extravascular Structural Model (#38):** Double Feathering, weighted LM refinement, $V_2/Q$ micro/physiological parameters, Derivation Trace, and 2-Comp Oral preset.
+- **Absorption Lag Time ($t_{\text{lag}}$) for Extravascular models (#39):** Auto-detection on delayed-onset/pre-$T_{\max}$ BLQ profiles, post-plot `auto`/`include`/`exclude` toggle, and Delayed-Absorption Oral preset.
+- **3-Compartment Linear Structural Models for IV Bolus & IV Infusion (#40):** Tri-exponential Feathering, weighted LM, $C/\gamma/V_3/Q_3$ parameters, Derivation Trace, and 3-Comp IV Bolus preset (8 built-in verification presets total).
+- **Workbench UI & Diagnostics upgrades (#28, #30–#33, #48, #52):** Material 3 Expressive primitives (`ConnectedButtonGroup`) & motion tokens, `% Prediction Error` residuals, `ObservationsPane` pill switcher with live preset table preview, Compartmental Model Schematic diagram, collapsible Trapezoidal Audit, and centered-to-split Input & Clinical Dosing layouts.
+
+### Remaining in V2
+- Provisional 3-Compartment Extravascular Structural Model subject to ADR-0007 empirical accept/drop gate (#41).
+- Multi-dose Concentration–Time Profile schema, 3-mode Input UX (Single Dose / Steady-State Interval / Dosing History), and NONMEM CSV/paste import (#42).
+- Multi-dose & Steady-State Interval NCA ($AUC_{0\to\tau}, C_{\min}, C_{\text{avg}}, \%PTF, \text{Swing}, CL_{ss}, R_{\text{ac}}$) (#43).
+- Multi-dose Linear Structural Modeling — superposition for Dosing History (#44) and closed-form Steady-State Interval fitting (#45).
+- Multi-dose & Steady-State Non-Linear Elimination (piecewise RK4 & constrained periodic Newton shooting for Michaelis–Menten) (#46).
+- V2 Exports (CSV, V1→V2 JSON snapshot migration, Print/PDF) & end-to-end verification (#47).
+
+## Post-V2 — Validation Benchmark & Research Publication
+
+- **Open-source release & archival:** Add an OSI-approved `LICENSE` (MIT or Apache-2.0), cut a stable `v2.0.0` release, and archive via GitHub → Zenodo to mint a citable DOI.
+- **Head-to-head numerical validation benchmark:** Build a reproducible benchmark suite comparing PK Calculator against established reference engines (R `PKNCA`/`NonCompart` for NCA; `nlmixr2`/`minpack.lm` and/or Phoenix WinNonlin for compartmental and Michaelis–Menten fitting) across published clinical datasets (`src/pk/publishedStudies/`) and a synthetic Monte Carlo panel (clean, 5–15% CV noisy, BLQ-heavy, delayed-absorption $t_{\text{lag}}$, flip-flop, multi-dose/steady-state, and saturable phenytoin curves), reporting % relative error, Bland–Altman/ICC agreement, and $AIC_c$ route/model identification accuracy.
+- **Peer-reviewed software & validation manuscript:** Draft and submit a software/validation paper documenting the deterministic client-side engine, validation benchmarks, transparent KaTeX Derivation Traces, and explicit scope boundaries (target venues: *Journal of Open Source Software (JOSS)*, *SoftwareX*, *Computer Methods and Programs in Biomedicine (CMPB)*, or *CPT: Pharmacometrics & Systems Pharmacology*).
+- **Optional companion educational study:** Run an IEC/IRB-approved pre-post or crossover evaluation with medical/pharmacology/PharmD learners comparing textbook/Excel PK problem-solving against PK Calculator's interactive Feathering and Derivation Trace workflow (target venues: *BMC Medical Education*, *Advances in Physiology Education*, *Pharmacology Research & Perspectives*, or *Indian Journal of Pharmacology*).
 
 ## V3 — PopPK & Virtual Trial Simulation
 
 - Population Pharmacokinetics (nonlinear mixed-effects modeling estimating $\theta$, $\omega^2$, $\sigma^2$, and covariate models across multi-subject cohorts).
 - Monte Carlo Virtual Trial Simulation: sample virtual patient cohorts from parameter and covariate distributions to simulate dosing regimens, prediction intervals (5th/50th/95th percentiles), and Probability of Target Attainment (PTA).
+- Verification skill: add a project-local `verify-pk-calculator` skill (via `/create-verification-skill`, with a maintained feature map and isolated launch/evidence capture) to drive and visually verify multi-subject PopPK and virtual trial workflows end to end.
 
 ## V4 — Bayesian Precision Dosing (MAP-Bayesian TDM)
 
