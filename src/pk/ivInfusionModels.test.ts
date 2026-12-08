@@ -119,6 +119,8 @@ describe('IV Infusion 1-Comp & 2-Comp Analytical Models & T_inf Inference (Seam 
     const expectedK12 = alpha + beta - expectedK21 - expectedK10;
     const expectedVd = expectedCl / beta;
     const expectedVss = expectedVc * (1 + expectedK12 / expectedK21);
+    const expectedQ = expectedVc * expectedK12;
+    const expectedV2 = expectedVc * (expectedK12 / expectedK21);
 
     expect(result.routeInference.resolvedRoute).toBe('iv-infusion');
     expect(result.recommendedModelId).toBe('2comp-iv-infusion');
@@ -134,9 +136,13 @@ describe('IV Infusion 1-Comp & 2-Comp Analytical Models & T_inf Inference (Seam 
     expect(relativeErrorPct(p.k12.display, expectedK12)).toBeLessThan(0.1);
     expect(relativeErrorPct(p.k21.display, expectedK21)).toBeLessThan(0.1);
     expect(relativeErrorPct(p.cl.display, expectedCl)).toBeLessThan(0.1);
+    expect(relativeErrorPct(p.q.display, expectedQ)).toBeLessThan(0.1);
     expect(relativeErrorPct(p.vc.display, expectedVc)).toBeLessThan(0.1);
+    expect(relativeErrorPct(p.v2.display, expectedV2)).toBeLessThan(0.1);
     expect(relativeErrorPct(p.vd.display, expectedVd)).toBeLessThan(0.1);
     expect(relativeErrorPct(p.vss.display, expectedVss)).toBeLessThan(0.1);
+    expect(p.q.seDisplay).not.toBeNull();
+    expect(p.v2.seDisplay).not.toBeNull();
   });
 
   it('adjusts NCA MRT and Vss by T_inf/2 when inferred IV Infusion route and duration are supplied', () => {

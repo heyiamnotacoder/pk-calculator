@@ -1,6 +1,7 @@
 import { type Dispatch } from 'react';
 import {
   deriveNonLinearEliminationAlert,
+  hasPeeledFeathering,
   isCandidateFlipFlop,
   isManualModelOverride,
   selectActiveFeathering,
@@ -98,6 +99,7 @@ export function ModelIdentificationPanel({
 
   const feathering = selectActiveFeathering(modeling, activeCandidate) ?? modeling.feathering;
   const isAbsorptionFeathering = feathering.status === 'valid-absorption';
+  const isDoubleFeathering = feathering.status === 'valid-2comp-absorption';
   const isFlipFlop = isCandidateFlipFlop(activeCandidate);
   const nonLinearAlert = deriveNonLinearEliminationAlert(modeling);
 
@@ -166,19 +168,21 @@ export function ModelIdentificationPanel({
         <div className="pk-terminal-bar-meta">
           <span
             className={
-              feathering.status === 'valid-2comp' || feathering.status === 'valid-absorption'
+              hasPeeledFeathering(feathering)
                 ? 'pk-meta-pill pk-meta-pill-auto'
                 : 'pk-meta-pill pk-meta-pill-manual'
             }
           >
             Stage 1 Feathering:{' '}
-            {feathering.status === 'valid-2comp'
-              ? 'Biexponential Peeled'
-              : feathering.status === 'valid-absorption'
-                ? 'Absorption Peeled'
-                : feathering.status === 'terminal-only'
-                  ? 'Terminal Line Only'
-                  : 'Unavailable'}
+            {feathering.status === 'valid-2comp-absorption'
+              ? 'Double Peeled (α & ka)'
+              : feathering.status === 'valid-2comp'
+                ? 'Biexponential Peeled'
+                : feathering.status === 'valid-absorption'
+                  ? 'Absorption Peeled'
+                  : feathering.status === 'terminal-only'
+                    ? 'Terminal Line Only'
+                    : 'Unavailable'}
           </span>
 
           {feathering.terminalLineDisplay && (
@@ -189,7 +193,18 @@ export function ModelIdentificationPanel({
             </span>
           )}
 
-          {feathering.distributionLineDisplay ? (
+          {isDoubleFeathering &&
+          feathering.distributionLineDisplay &&
+          feathering.absorptionLineDisplay ? (
+            <span className="pk-terminal-stats">
+              · Peeled Distribution: A ={' '}
+              {formatNumericValue(feathering.distributionLineDisplay.interceptDisplay)} {concUnit},
+              α = {formatNumericValue(feathering.distributionLineDisplay.rateDisplay)} {rateUnit} ·
+              Peeled Absorption: Ia ={' '}
+              {formatNumericValue(feathering.absorptionLineDisplay.interceptDisplay)} {concUnit},
+              ka = {formatNumericValue(feathering.absorptionLineDisplay.rateDisplay)} {rateUnit}
+            </span>
+          ) : feathering.distributionLineDisplay ? (
             <span className="pk-terminal-stats">
               · Peeled Distribution ({feathering.peeledPoints.length} pts): A ={' '}
               {formatNumericValue(feathering.distributionLineDisplay.interceptDisplay)} {concUnit},

@@ -1,6 +1,7 @@
 import { useId, type Dispatch } from 'react';
 import {
   getCandidateInfusionDurationDisplay,
+  getFlipFlopInequalityLabel,
   isCandidateFlipFlop,
   isCandidateMichaelisMenten,
   type AdministrationRoute,
@@ -51,9 +52,19 @@ export function PostPlotRouteControls({
   const isViewingAlternateRoute =
     !isManualRoute && activeCandidate !== null && activeCandidate.route !== routeInference.resolvedRoute;
   const flipFlopActive = isCandidateFlipFlop(activeCandidate);
+  const flipFlopLabel = getFlipFlopInequalityLabel(activeCandidate?.modelId);
   const isMichaelisMenten = isCandidateMichaelisMenten(activeCandidate);
-  const apparentParamLabels = isMichaelisMenten ? 'Vmax/F, Vd/F' : 'CL/F, Vd/F';
-  const trueParamLabels = isMichaelisMenten ? 'Vmax and Vd' : 'CL and Vd';
+  const isTwoCompEv = activeCandidate?.modelId === '2comp-extravascular';
+  const apparentParamLabels = isMichaelisMenten
+    ? 'Vmax/F, Vd/F'
+    : isTwoCompEv
+      ? 'CL/F, Vc/F, V₂/F, Q/F, Vd,β/F, Vss/F'
+      : 'CL/F, Vd/F';
+  const trueParamLabels = isMichaelisMenten
+    ? 'Vmax and Vd'
+    : isTwoCompEv
+      ? 'CL, Vc, V₂, Q, Vd,β, and Vss'
+      : 'CL and Vd';
 
   const hasInfusionText = inputs.infusionDurationInput.trim() !== '';
   const infusionValid = parseOptionalPositiveNumber(inputs.infusionDurationInput) !== null;
@@ -233,7 +244,7 @@ export function PostPlotRouteControls({
                 }
                 onClick={() => dispatch({ type: 'TOGGLE_FLIP_FLOP_MODE' })}
               >
-                Flip-Flop Kinetics (ka &lt; ke)
+                Flip-Flop Kinetics ({flipFlopLabel})
               </button>
             </div>
           )}
@@ -244,9 +255,9 @@ export function PostPlotRouteControls({
               role="status"
               data-testid="flip-flop-warning-banner"
             >
-              <strong>Flip-Flop Kinetics Warning (ka &lt; ke):</strong> Terminal slope reflects slow
-              absorption rather than elimination. Verify against IV reference or sustained-release
-              formulation kinetics.
+              <strong>Flip-Flop Kinetics Warning ({flipFlopLabel}):</strong> Terminal slope reflects
+              slow absorption rather than elimination. Verify against IV reference or
+              sustained-release formulation kinetics.
             </div>
           )}
         </>

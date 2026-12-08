@@ -1,4 +1,5 @@
 import {
+  deriveTwoCompExtravascularMacro,
   evaluateCurveParameters,
   evaluateCurveParametersAtTimes,
   evaluateCurvePeakHint,
@@ -22,12 +23,16 @@ import {
 import { type AdministrationRoute, type StructuralModelId } from './types';
 
 export {
+  deriveTwoCompExtravascularMacro,
   evaluateBatemanFactor,
   evaluateCurveParameters,
   evaluateCurveParametersAtTimes,
   evaluateInfusionBasis,
   evaluateInfusionBasisDerivative,
+  evaluateTwoCompExtravascularUnit,
   type ModelCurveParameters,
+  type TwoCompExtravascularMacro,
+  type TwoCompExtravascularMicroParams,
 } from './curveEvaluation';
 
 export const MIN_ONE_COMP_OBSERVATIONS = 3;
@@ -35,6 +40,7 @@ export const MIN_EXTRAVASCULAR_OBSERVATIONS = 4;
 export const MIN_MM_IV_OBSERVATIONS = 4;
 export const MIN_TWO_COMP_OBSERVATIONS = 5;
 export const MIN_MM_EXTRAVASCULAR_OBSERVATIONS = 5;
+export const MIN_TWO_COMP_EXTRAVASCULAR_OBSERVATIONS = 6;
 export const COLLAPSED_RATE_RATIO_THRESHOLD = 1.25;
 export const COLLAPSED_EXTRAVASCULAR_RATIO_THRESHOLD = 1.05;
 export const COLLAPSED_AMPLITUDE_FRACTION_THRESHOLD = 0.01;
@@ -140,12 +146,25 @@ export function getCandidateInfusionDurationDisplay(
     : null;
 }
 
-/** Pure selector deriving whether an Extravascular candidate exhibits flip-flop kinetics (ka < ke). */
+/** Pure selector deriving whether an Extravascular candidate exhibits flip-flop kinetics (ka < ke or ka < β). */
 export function isCandidateFlipFlop(candidate: ModelCandidateResult | null): boolean {
-  return (
-    candidate?.curveBase?.kind === 'extravascular-1comp' &&
-    candidate.curveBase.ka < candidate.curveBase.ke
-  );
+  const curve = candidate?.curveBase;
+  if (!curve) {
+    return false;
+  }
+  if (curve.kind === 'extravascular-1comp') {
+    return curve.ka < curve.ke;
+  }
+  if (curve.kind === 'extravascular-2comp') {
+    const macro = deriveTwoCompExtravascularMacro(curve);
+    return curve.ka < macro.beta;
+  }
+  return false;
+}
+
+/** Pure selector returning the flip-flop inequality label for an Extravascular Structural Model. */
+export function getFlipFlopInequalityLabel(modelId: StructuralModelId | null | undefined): string {
+  return modelId === '2comp-extravascular' ? 'ka < β' : 'ka < ke';
 }
 
 /**

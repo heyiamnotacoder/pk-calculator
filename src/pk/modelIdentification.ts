@@ -4,10 +4,11 @@ import {
   type SemiLogCurvatureDiagnostic,
 } from './curvatureDiagnostic';
 import { type DerivationTrace } from './derivationTraceTypes';
+import { computeExtravascularDoubleFeathering } from './doubleFeathering';
 import { fitExtravascularOneCompartment } from './extravascularOneComp';
+import { fitExtravascularTwoCompartment } from './extravascularTwoComp';
 import { buildModelIdentificationDerivationTrace } from './modelIdDerivationTrace';
 import {
-  computeExtravascularFeathering,
   computeIvBolusFeathering,
   computeIvInfusionFeathering,
   type FeatheringResult,
@@ -221,10 +222,24 @@ export function identifyModels(
   }
 
   if (candidateRoutes.includes('extravascular')) {
-    const evFeathering = computeExtravascularFeathering(activePoints, terminalPhase, displayUnits);
+    const evFeathering = computeExtravascularDoubleFeathering(
+      activePoints,
+      terminalPhase,
+      peak.tMaxBase,
+      displayUnits,
+    );
     featheringByRoute.extravascular = evFeathering;
 
     const oneCompEv = fitExtravascularOneCompartment({
+      activePoints,
+      doseMg: primaryDose.amountMg,
+      bioavailability,
+      flipFlop: flipFlopMode,
+      weightingScheme,
+      feathering: evFeathering,
+      displayUnits,
+    });
+    const twoCompEv = fitExtravascularTwoCompartment({
       activePoints,
       doseMg: primaryDose.amountMg,
       bioavailability,
@@ -242,7 +257,7 @@ export function identifyModels(
       feathering: evFeathering,
       displayUnits,
     });
-    rawCandidates.push(oneCompEv, mmEv);
+    rawCandidates.push(oneCompEv, twoCompEv, mmEv);
   }
 
   const sorted = [...rawCandidates].sort(compareCandidates);

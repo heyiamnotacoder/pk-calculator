@@ -11,7 +11,11 @@ import {
 } from '../../pk';
 import { formatNumericValue } from '../format';
 
-export type ModelSchematicTopology = 'one-comp-iv' | 'two-comp-iv' | 'one-comp-extravascular';
+export type ModelSchematicTopology =
+  | 'one-comp-iv'
+  | 'two-comp-iv'
+  | 'one-comp-extravascular'
+  | 'two-comp-extravascular';
 
 export type SchematicInputKind = 'iv-bolus' | 'iv-infusion' | 'extravascular';
 
@@ -48,6 +52,8 @@ export interface SchematicPeripheralSpec {
   readonly indexLabel: string;
   readonly title: string;
   readonly subtitle: string;
+  readonly volume: SchematicParamAnnotation;
+  readonly clearance: SchematicParamAnnotation;
   readonly k12: SchematicParamAnnotation;
   readonly k21: SchematicParamAnnotation;
 }
@@ -125,6 +131,8 @@ function resolveTopology(modelId: StructuralModelId): {
     case '1comp-extravascular':
     case '1comp-mm-extravascular':
       return { topology: 'one-comp-extravascular', inputKind: 'extravascular' };
+    case '2comp-extravascular':
+      return { topology: 'two-comp-extravascular', inputKind: 'extravascular' };
   }
 }
 
@@ -172,8 +180,9 @@ export function buildModelSchematic(
   const params = candidate.parameters;
   const { topology, inputKind } = resolveTopology(candidate.modelId);
   const isMm = isCandidateMichaelisMenten(candidate);
-  const isTwoComp = topology === 'two-comp-iv';
-  const isExtravascular = topology === 'one-comp-extravascular';
+  const isTwoComp = topology === 'two-comp-iv' || topology === 'two-comp-extravascular';
+  const isExtravascular =
+    topology === 'one-comp-extravascular' || topology === 'two-comp-extravascular';
 
   const input = buildInputSpec(candidate, inputKind, options?.timeUnit);
 
@@ -196,7 +205,9 @@ export function buildModelSchematic(
     ? {
         indexLabel: '2',
         title: 'Peripheral',
-        subtitle: 'Tissue equilibrium',
+        subtitle: params.v2.name,
+        volume: toAnnotation(params.v2),
+        clearance: toAnnotation(params.q),
         k12: toAnnotation(params.k12),
         k21: toAnnotation(params.k21),
       }

@@ -57,6 +57,8 @@ describe('Two-Stage Linear Compartmental Engine & Model Identification (Seam 1)'
     expect(oneComp!.parameters!.cl.unit).toBe('L/h');
     expect(oneComp!.parameters!.vd.unit).toBe('L');
     expect(oneComp!.parameters!.tHalfBeta.unit).toBe('h');
+    expect(oneComp!.parameters!.q.display).toBeNull();
+    expect(oneComp!.parameters!.v2.display).toBeNull();
   });
 
   it('recovers 2-Compartment IV Bolus macro, micro, and physiological parameters within < 0.1% on a noiseless profile', () => {
@@ -90,6 +92,8 @@ describe('Two-Stage Linear Compartmental Engine & Model Identification (Seam 1)'
     const expectedK12 = 1.5 + 0.12 - expectedK21 - expectedK10; // 0.7694545...
     const expectedVd = expectedCl / 0.12; // 37.878787...
     const expectedVss = expectedVc * (1 + expectedK12 / expectedK21); // 29.43067...
+    const expectedQ = expectedVc * expectedK12; // 7.694545...
+    const expectedV2 = expectedVc * (expectedK12 / expectedK21); // 19.43067...
 
     expect(relativeErrorPct(p.A.display, 40)).toBeLessThan(0.1);
     expect(relativeErrorPct(p.B.display, 10)).toBeLessThan(0.1);
@@ -99,9 +103,21 @@ describe('Two-Stage Linear Compartmental Engine & Model Identification (Seam 1)'
     expect(relativeErrorPct(p.k12.display, expectedK12)).toBeLessThan(0.1);
     expect(relativeErrorPct(p.k21.display, expectedK21)).toBeLessThan(0.1);
     expect(relativeErrorPct(p.cl.display, expectedCl)).toBeLessThan(0.1);
+    expect(relativeErrorPct(p.q.display, expectedQ)).toBeLessThan(0.1);
     expect(relativeErrorPct(p.vc.display, expectedVc)).toBeLessThan(0.1);
+    expect(relativeErrorPct(p.v2.display, expectedV2)).toBeLessThan(0.1);
     expect(relativeErrorPct(p.vd.display, expectedVd)).toBeLessThan(0.1);
     expect(relativeErrorPct(p.vss.display, expectedVss)).toBeLessThan(0.1);
+    expect(p.q.symbol).toBe('Q');
+    expect(p.q.unit).toBe('L/h');
+    expect(p.v2.symbol).toBe('V₂');
+    expect(p.v2.unit).toBe('L');
+    expect(p.q.seDisplay).not.toBeNull();
+    expect(p.q.cvPercent).not.toBeNull();
+    expect(p.q.ci95Display).not.toBeNull();
+    expect(p.v2.seDisplay).not.toBeNull();
+    expect(p.v2.cvPercent).not.toBeNull();
+    expect(p.v2.ci95Display).not.toBeNull();
     expect(relativeErrorPct(p.tHalfAlpha.display, Math.LN2 / 1.5)).toBeLessThan(0.1);
     expect(relativeErrorPct(p.tHalfBeta.display, Math.LN2 / 0.12)).toBeLessThan(0.1);
   });

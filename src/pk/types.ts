@@ -55,6 +55,7 @@ export const STRUCTURAL_MODEL_IDS = [
   '2comp-iv-infusion',
   '1comp-mm-iv-infusion',
   '1comp-extravascular',
+  '2comp-extravascular',
   '1comp-mm-extravascular',
 ] as const;
 export type StructuralModelId = (typeof STRUCTURAL_MODEL_IDS)[number];

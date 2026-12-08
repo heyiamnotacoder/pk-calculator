@@ -57,7 +57,7 @@ export interface TerminalPhaseResult {
   readonly regressionDisplay: TerminalRegressionDisplay | null;
 }
 
-interface LogLinearFit {
+export interface LogLinearFit {
   readonly slope: number;
   readonly intercept: number;
   readonly rSquared: number;

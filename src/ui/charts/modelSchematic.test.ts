@@ -73,6 +73,10 @@ describe('buildModelSchematic (Seam 1)', () => {
     expect(spec!.central.volume.key).toBe('vc');
     expect(spec!.central.volume.text).toMatch(/Vc = 10\s*L/);
     expect(spec!.peripheral).not.toBeNull();
+    expect(spec!.peripheral!.volume.key).toBe('v2');
+    expect(spec!.peripheral!.volume.text).toContain('V₂ =');
+    expect(spec!.peripheral!.clearance.key).toBe('q');
+    expect(spec!.peripheral!.clearance.text).toContain('Q =');
     expect(spec!.peripheral!.k12.key).toBe('k12');
     expect(spec!.peripheral!.k12.text).toContain('k₁₂ =');
     expect(spec!.peripheral!.k21.key).toBe('k21');
@@ -137,6 +141,25 @@ describe('buildModelSchematic (Seam 1)', () => {
     expect(spec).not.toBeNull();
     expect(spec!.input.badge).toBe('F · D');
     expect(spec!.central.volume.symbol).toBe('Vd');
+  });
+
+  it('maps 2-Comp Extravascular candidate to Depot -> Central <-> Peripheral topology with apparent Vc/F, V2/F, Q/F, and CL/F', () => {
+    const candidate = getFittedCandidate('2comp-oral', '2comp-extravascular');
+    const spec = buildModelSchematic(candidate, { timeUnit: 'h' });
+
+    expect(spec).not.toBeNull();
+    expect(spec!.topology).toBe('two-comp-extravascular');
+    expect(spec!.input.kind).toBe('extravascular');
+    expect(spec!.absorption).not.toBeNull();
+    expect(spec!.absorption!.rate.text).toContain('ka =');
+    expect(spec!.central.volume.text).toContain('Vc/F =');
+    expect(spec!.peripheral).not.toBeNull();
+    expect(spec!.peripheral!.volume.text).toContain('V₂/F =');
+    expect(spec!.peripheral!.clearance.text).toContain('Q/F =');
+    expect(spec!.elimination.kind).toBe('linear');
+    if (spec!.elimination.kind === 'linear') {
+      expect(spec!.elimination.clearance.text).toContain('CL/F =');
+    }
   });
 
   it('maps 1-Comp Michaelis-Menten IV Bolus candidate to saturable elimination pathway with Vmax and Km', () => {

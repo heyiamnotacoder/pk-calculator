@@ -10,16 +10,17 @@ import {
   resolveBlqPolicy,
 } from './index';
 
-describe('Five Built-In Textbook Verification Presets (Seam 1)', () => {
-  it('exposes exactly the five required textbook verification presets with unique IDs', () => {
+describe('Built-In Textbook Verification Presets (Seam 1)', () => {
+  it('exposes the six required textbook verification presets with unique IDs', () => {
     expect(PRESET_IDS).toEqual([
       '1comp-iv-bolus',
       '2comp-iv-bolus',
       'iv-infusion',
       '1comp-oral',
+      '2comp-oral',
       '1comp-michaelis-menten',
     ]);
-    expect(TEXTBOOK_PRESETS).toHaveLength(5);
+    expect(TEXTBOOK_PRESETS).toHaveLength(6);
     expect(TEXTBOOK_PRESETS.map((p) => p.id)).toEqual(PRESET_IDS);
   });
 
