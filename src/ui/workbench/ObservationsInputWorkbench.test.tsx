@@ -212,11 +212,13 @@ describe('Observations Input Methods & Pill Switcher (Seam 2 — Real PK Engine)
       expect(screen.getByRole('figure', { name: /semi-log concentration–time plot/i })).toBeInTheDocument();
     }
 
-    // Editing a loaded preset clears its active preset banner so metadata never goes stale
+    // Editing a loaded preset clears its active preset banner without hiding the populated table
     expect(screen.getByTestId('active-preset-summary')).toBeInTheDocument();
     await user.clear(screen.getByLabelText(/^dose$/i));
     await user.type(screen.getByLabelText(/^dose$/i), '750');
     expect(screen.queryByTestId('active-preset-summary')).not.toBeInTheDocument();
+    expect(screen.getByTestId('preset-observations-table')).toBeInTheDocument();
+    expect(screen.getByTestId('preset-observations-table')).not.toHaveAttribute('data-preset-filled');
 
     // Loading presets still never exposes upfront Administration Route, T_inf, or bioavailability F
     expect(screen.queryByLabelText(/administration route/i)).not.toBeInTheDocument();
@@ -259,7 +261,7 @@ describe('Observations Input Methods & Pill Switcher (Seam 2 — Real PK Engine)
     expect(concInputsIv1).toHaveLength(10);
     expect(concInputsIv1[0]).toHaveValue('19.264');
 
-    // Editing a populated cell clears the active preset summary without hiding or unmounting the table
+    // Editing a populated cell clears the active preset summary & fill flag without hiding or unmounting the table
     const firstConc = concInputsIv1[0]!;
     await user.click(firstConc);
     await user.type(firstConc, '5');
@@ -267,5 +269,8 @@ describe('Observations Input Methods & Pill Switcher (Seam 2 — Real PK Engine)
     expect(firstConc).toHaveValue('19.2645');
     expect(within(pane).queryByTestId('active-preset-summary')).not.toBeInTheDocument();
     expect(within(pane).getByRole('table')).toBeInTheDocument();
+    expect(within(pane).getByTestId('preset-observations-table')).not.toHaveAttribute(
+      'data-preset-filled',
+    );
   });
 });

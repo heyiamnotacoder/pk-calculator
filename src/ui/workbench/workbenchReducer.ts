@@ -16,7 +16,6 @@ import {
   CLEARS_ACTIVE_PRESET,
   createInitialWorkbenchState,
   createWorkbenchStateFromSnapshot,
-  hasPopulatedDrafts,
   parseOptionalFiniteNumber,
   parseOptionalPositiveNumber,
   profileToMeta,
@@ -30,7 +29,6 @@ import {
 
 export {
   createInitialWorkbenchState,
-  hasPopulatedDrafts,
   selectActiveProfile,
   selectHasWorkspaceData,
   type ObservationInputMode,
@@ -59,6 +57,7 @@ function applyWorkbenchTransition(
         {
           ...state,
           showLanding: false,
+          presetFillRevision: 0,
           clinicalDosing: {
             ...state.clinicalDosing,
             sourcePreference: null,
@@ -118,7 +117,7 @@ function applyWorkbenchTransition(
         flipFlopMode: false,
         drafts: observationsToDrafts(presetProfile.observations),
         activePresetId: action.presetId,
-        presetLoadSeq: state.presetLoadSeq + 1,
+        presetFillRevision: state.presetFillRevision + 1,
         activeImport: null,
         selectedModelOverride: null,
         clinicalDosing: {

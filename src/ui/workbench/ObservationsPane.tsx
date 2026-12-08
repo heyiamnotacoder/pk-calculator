@@ -1,18 +1,17 @@
 import { useId, useState, type Dispatch } from 'react';
 import { ArrowUpDown, Plus, Table2 } from 'lucide-react';
-import { type ConcentrationTimeProfile, type NcaResult, type PresetId } from '../../pk';
+import { type ConcentrationTimeProfile, type NcaResult } from '../../pk';
 import {
   ConnectedButtonGroup,
   type ConnectedButtonGroupOption,
 } from '../components/ConnectedButtonGroup';
 import { ObservationInputTable } from './ObservationInputTable';
-import { type ObservationDraft } from './observationDrafts';
 import { PresetSelector } from './PresetSelector';
 import { TabularImportPanel, type TabularImportController } from './TabularImportPanel';
 import {
-  hasPopulatedDrafts,
   type ObservationInputMode,
   type WorkbenchAction,
+  type WorkbenchState,
 } from './workbenchReducer';
 
 const OBSERVATION_INPUT_OPTIONS: readonly ConnectedButtonGroupOption<ObservationInputMode>[] = [
@@ -22,13 +21,15 @@ const OBSERVATION_INPUT_OPTIONS: readonly ConnectedButtonGroupOption<Observation
   { value: 'presets', label: 'Presets' },
 ];
 
+export type ObservationsPaneState = Pick<
+  WorkbenchState,
+  'observationInputMode' | 'drafts' | 'activePresetId' | 'presetFillRevision'
+>;
+
 export interface ObservationsPaneProps {
-  readonly inputMode: ObservationInputMode;
+  readonly state: ObservationsPaneState;
   readonly profile: ConcentrationTimeProfile;
-  readonly drafts: readonly ObservationDraft[];
   readonly nca: NcaResult | null;
-  readonly activePresetId: PresetId | null;
-  readonly presetLoadSeq: number;
   readonly tabularImport: TabularImportController;
   readonly dispatch: Dispatch<WorkbenchAction>;
 }
@@ -39,20 +40,20 @@ export interface ObservationsPaneProps {
  * and displays the live Concentration–Time table directly underneath the preset chips.
  */
 export function ObservationsPane({
-  inputMode,
+  state,
   profile,
-  drafts,
   nca,
-  activePresetId,
-  presetLoadSeq,
   tabularImport,
   dispatch,
 }: ObservationsPaneProps) {
+  const { observationInputMode: inputMode, drafts, activePresetId, presetFillRevision } = state;
   const headingId = useId();
   const [pasteText, setPasteText] = useState('');
-  const showObservationsTable =
-    inputMode === 'manual' ||
-    (inputMode === 'presets' && (activePresetId !== null || hasPopulatedDrafts(drafts)));
+  const showPresetTable = activePresetId !== null || presetFillRevision > 0;
+  const showObservationsTable = inputMode === 'manual' || (inputMode === 'presets' && showPresetTable);
+  const observationsTable = (
+    <ObservationInputTable profile={profile} drafts={drafts} nca={nca} dispatch={dispatch} />
+  );
 
   return (
     <section className="md-surface-card pk-obs-pane" aria-labelledby={headingId}>
@@ -106,9 +107,7 @@ export function ObservationsPane({
       </div>
 
       <div key={inputMode} className="pk-obs-mode-panel">
-        {inputMode === 'manual' && (
-          <ObservationInputTable profile={profile} drafts={drafts} nca={nca} dispatch={dispatch} />
-        )}
+        {inputMode === 'manual' && observationsTable}
 
         {(inputMode === 'file' || inputMode === 'paste') && (
           <TabularImportPanel
@@ -125,19 +124,16 @@ export function ObservationsPane({
               activePresetId={activePresetId}
               onSelectPreset={(presetId) => dispatch({ type: 'SELECT_PRESET', presetId })}
             />
-            {showObservationsTable && (
+            {showPresetTable && (
               <div
-                key={`preset-table-${presetLoadSeq}`}
+                key={`preset-table-${presetFillRevision}`}
                 className="pk-preset-table-section"
                 data-testid="preset-observations-table"
-                data-preset-filled={presetLoadSeq > 0 ? 'true' : undefined}
+                data-preset-filled={
+                  activePresetId !== null && presetFillRevision > 0 ? 'true' : undefined
+                }
               >
-                <ObservationInputTable
-                  profile={profile}
-                  drafts={drafts}
-                  nca={nca}
-                  dispatch={dispatch}
-                />
+                {observationsTable}
               </div>
             )}
           </>

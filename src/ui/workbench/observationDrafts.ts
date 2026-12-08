@@ -54,11 +54,18 @@ export function observationsToDrafts(observations: readonly Observation[]): Obse
   }));
 }
 
+export function isDraftEmpty(draft: ObservationDraft): boolean {
+  return draft.timeInput.trim() === '' && draft.concentrationInput.trim() === '';
+}
+
+export function hasPopulatedDrafts(drafts: readonly ObservationDraft[]): boolean {
+  return drafts.some((draft) => !isDraftEmpty(draft));
+}
+
 export function getDraftStatus(draft: ObservationDraft): DraftObservationStatus {
   const trimmedTime = draft.timeInput.trim();
-  const trimmedConc = draft.concentrationInput.trim();
 
-  if (trimmedTime === '' && trimmedConc === '') {
+  if (isDraftEmpty(draft)) {
     return 'empty';
   }
 
@@ -91,12 +98,11 @@ export function draftsToObservations(drafts: readonly ObservationDraft[]): reado
   const observations: Observation[] = [];
 
   for (const draft of drafts) {
-    const trimmedTime = draft.timeInput.trim();
-    const trimmedConc = draft.concentrationInput.trim();
-    if (trimmedTime === '' && trimmedConc === '') {
+    if (isDraftEmpty(draft)) {
       continue;
     }
 
+    const trimmedTime = draft.timeInput.trim();
     // Only emit observations with finite numeric time so partial mid-typing entries never inject NaN
     if (trimmedTime === '') {
       continue;
