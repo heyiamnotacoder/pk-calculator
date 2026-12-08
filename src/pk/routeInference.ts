@@ -10,7 +10,7 @@ import { buildThreeCompInfusionSeeds } from './ivThreeCompSeeds';
 import { solveIvInfusionMichaelisMentenCore } from './michaelisMentenIvFitters';
 import { computeObservationWeight } from './modelDiagnostics';
 import { type QuantifiablePoint, type TerminalPhaseResult } from './terminalPhase';
-import { type WeightingScheme } from './types';
+import { resolveValidSteadyStateInterval, type WeightingScheme } from './types';
 import {
   buildRouteRationale,
   getCandidateRoutesForProfile,
@@ -157,10 +157,7 @@ export function estimateInfusionDurationBase(args: {
     weightingScheme,
     steadyStateIntervalHours = null,
   } = args;
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
   const tPeak = peak.tMaxBase > 0 ? peak.tMaxBase : Math.max(activePoints[1]?.timeHours ?? 1, 0.5) * 0.5;
   if (activePoints.length < 3) {
     return tPeak;

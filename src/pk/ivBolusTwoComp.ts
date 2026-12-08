@@ -31,7 +31,11 @@ import {
   steadyStateExpBasisDerivative,
 } from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
-import { type DerivedDisplayUnits, type WeightingScheme } from './types';
+import {
+  resolveValidSteadyStateInterval,
+  type DerivedDisplayUnits,
+  type WeightingScheme,
+} from './types';
 
 function buildTwoCompInitialSeeds(
   feathering: FeatheringResult,
@@ -159,10 +163,7 @@ export function fitIvBolusTwoCompartment(args: {
   } = args;
   const label = '2-Compartment Linear (IV Bolus)';
   const shortLabel = '2-Comp IV Bolus';
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   if (activePoints.length < MIN_TWO_COMP_OBSERVATIONS) {
     return buildSkippedCandidate({

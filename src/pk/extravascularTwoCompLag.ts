@@ -22,7 +22,7 @@ import {
   getLagTimeUpperBound,
   shiftPointsByLag,
   shiftTerminalPhaseByLag,
-  wrapPointsBySteadyStateLag,
+  wrapPointsWithWeightsBySteadyStateLag,
 } from './lagTimeBounds';
 import {
   runMultiSeedLevenbergMarquardt,
@@ -40,7 +40,11 @@ import {
   type QuantifiablePoint,
   type TerminalPhaseResult,
 } from './terminalPhase';
-import { type DerivedDisplayUnits, type WeightingScheme } from './types';
+import {
+  resolveValidSteadyStateInterval,
+  type DerivedDisplayUnits,
+  type WeightingScheme,
+} from './types';
 
 type TwoCompLagSeed = readonly [number, number, number, number, number, number];
 
@@ -86,10 +90,11 @@ function buildTwoCompLagSeeds(args: {
 
   for (let i = 0; i < lagSeeds.length; i += 1) {
     const tLag = lagSeeds[i]!;
-    const shifted =
+    const wrapped =
       tau !== null
-        ? wrapPointsBySteadyStateLag(activePoints, tLag, tau)
-        : shiftPointsByLag(activePoints, tLag);
+        ? wrapPointsWithWeightsBySteadyStateLag(activePoints, sqrtWeights, tLag, tau)
+        : { activePoints: shiftPointsByLag(activePoints, tLag), sqrtWeights };
+    const shifted = wrapped.activePoints;
     const shiftedPeak = summarizeTrajectoryPeak(shifted);
     const shiftedTerminal =
       tau !== null
@@ -105,7 +110,7 @@ function buildTwoCompLagSeeds(args: {
     const microSeeds = buildExtravascularTwoCompSeeds({
       activePoints: shifted,
       feathering: shiftedFeathering,
-      sqrtWeights,
+      sqrtWeights: wrapped.sqrtWeights,
       flipFlop,
       steadyStateIntervalHours: tau,
     });
@@ -228,10 +233,7 @@ export function fitExtravascularTwoCompartmentWithLag(args: {
   const label = '2-Compartment Linear (Extravascular + t_lag)';
   const shortLabel = '2-Comp Extravascular (+t_lag)';
   const apparentParameters = bioavailability === null;
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   if (activePoints.length < MIN_TWO_COMP_EXTRAVASCULAR_TLAG_OBSERVATIONS) {
     return buildSkippedCandidate({

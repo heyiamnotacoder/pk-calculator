@@ -149,13 +149,13 @@ describe('Within-interval Administration Route inference (Seam 1)', () => {
     expect(result.routeInference.candidateRoutes).toEqual(['iv-infusion', 'extravascular']);
   });
 
-  it('competes IV Infusion vs. Extravascular on a Steady-State Interval Extravascular profile with t = 0 trough and preserves manual Route / T_inf overrides', () => {
+  function makeSteadyStateEvRouteProfile() {
     const tau = 12;
     const doseOverVd = 10;
     const ka = 1.5;
     const ke = 0.12;
     const times = [0, 0.25, 0.5, 1, 1.5, 2, 4, 6, 8, 12];
-    const profile = createBlankProfile({
+    return createBlankProfile({
       id: 'ss-ev-route',
       subjectId: 'SS-EV',
       dosingMode: 'steady-state-interval',
@@ -169,12 +169,16 @@ describe('Within-interval Administration Route inference (Seam 1)', () => {
         }),
       ),
     });
+  }
 
-    const autoResult = identifyModels(profile);
+  it('competes IV Infusion vs. Extravascular on a Steady-State Interval Extravascular profile with a t = 0 trough', () => {
+    const autoResult = identifyModels(makeSteadyStateEvRouteProfile());
     expect(autoResult.routeInference.trajectoryShape).toBe('rising-then-declining');
     expect(autoResult.routeInference.candidateRoutes).toEqual(['iv-infusion', 'extravascular']);
+  });
 
-    const manualInfusion = identifyModels(profile, {
+  it('preserves manual post-plot Route and T_inf overrides on Steady-State Interval profiles', () => {
+    const manualInfusion = identifyModels(makeSteadyStateEvRouteProfile(), {
       routeOverride: 'iv-infusion',
       infusionDurationHours: 1.5,
     });

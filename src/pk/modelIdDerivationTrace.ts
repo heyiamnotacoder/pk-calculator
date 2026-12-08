@@ -119,6 +119,8 @@ export function buildModelIdentificationDerivationTrace(
   ];
 
   if (routeInference.candidateRoutes.includes('extravascular')) {
+    const isSteadyStateLag = dosingMode === 'steady-state-interval' && steadyStateIntervalDisplay !== null;
+    const effectiveBoundDisplay = lagTime.upperBoundDisplay ?? lagTime.firstQuantTimeDisplay;
     const lagIntermediates: DerivationIntermediateValue[] = [
       makeTextIntermediate('Lag Time Policy', lagTime.mode),
       makeTextIntermediate(
@@ -126,7 +128,14 @@ export function buildModelIdentificationDerivationTrace(
         lagTime.candidatesActivated ? 'Activated' : 'Suppressed (t_lag = 0)',
       ),
     ];
-    if (lagTime.firstQuantTimeDisplay !== null) {
+    if (isSteadyStateLag && effectiveBoundDisplay !== null) {
+      lagIntermediates.push(
+        makeNumericIntermediate('Steady-State Lag Bound (min(Tmax, τ))', effectiveBoundDisplay, {
+          symbolLatex: '\\min(T_{\\max}, \\tau)',
+          unit: tUnit,
+        }),
+      );
+    } else if (lagTime.firstQuantTimeDisplay !== null) {
       lagIntermediates.push(
         makeNumericIntermediate('First Quantifiable Time (t_first,quant)', lagTime.firstQuantTimeDisplay, {
           symbolLatex: 't_{\\text{first,quant}}',
@@ -144,17 +153,20 @@ export function buildModelIdentificationDerivationTrace(
     }
 
     const lagSub =
-      lagTime.firstQuantTimeDisplay !== null
-        ? `\\text{Mode} = \\text{${escapeLatexText(lagTime.mode)}}, \\quad 0 \\le t_{\\text{lag}} < ${formatLatexQuantity(lagTime.firstQuantTimeDisplay, tUnit)} \\;\\Longrightarrow\\; \\text{${escapeLatexText(lagTime.candidatesActivated ? '+t_lag candidates active' : 't_lag = 0 baseline')}}`
+      effectiveBoundDisplay !== null
+        ? `\\text{Mode} = \\text{${escapeLatexText(lagTime.mode)}}, \\quad 0 \\le t_{\\text{lag}} < ${formatLatexQuantity(effectiveBoundDisplay, tUnit)} \\;\\Longrightarrow\\; \\text{${escapeLatexText(lagTime.candidatesActivated ? '+t_lag candidates active' : 't_lag = 0 baseline')}}`
         : `\\text{Mode} = \\text{${escapeLatexText(lagTime.mode)}}`;
 
     steps.push({
       id: 'model-id-lag-time',
-      title: 'Absorption Lag Time (t_lag) Onset-Delay Screening',
-      symbolicLatex:
-        'C(t) = 0 \\; (t \\le t_{\\text{lag}}), \\quad 0 \\le t_{\\text{lag}} < t_{\\text{first,quant}}',
+      title: isSteadyStateLag
+        ? 'Steady-State Absorption Lag Time (t_lag) Onset-Delay Screening'
+        : 'Absorption Lag Time (t_lag) Onset-Delay Screening',
+      symbolicLatex: isSteadyStateLag
+        ? 's = (t - t_{\\text{lag}}) \\bmod \\tau, \\quad 0 \\le t_{\\text{lag}} < \\min(T_{\\max}, \\tau)'
+        : 'C(t) = 0 \\; (t \\le t_{\\text{lag}}), \\quad 0 \\le t_{\\text{lag}} < t_{\\text{first,quant}}',
       substitutedLatex: lagSub,
-      resultValue: lagTime.firstQuantTimeDisplay,
+      resultValue: effectiveBoundDisplay,
       resultFormatted: lagTime.candidatesActivated ? 'Activated' : 'Suppressed',
       intermediates: lagIntermediates,
       notes: [lagTime.rationale],

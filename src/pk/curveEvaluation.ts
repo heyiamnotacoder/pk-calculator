@@ -1,8 +1,8 @@
 import {
   deriveTwoCompExtravascularMacro,
   evaluateBatemanFactor,
-  evaluateInfusionBasis,
   evaluateTwoCompExtravascularUnit,
+  maximizePeakOnInterval,
 } from './linearBasis';
 import {
   estimateMmExtravascularPeak,
@@ -15,12 +15,13 @@ import {
 import {
   estimateSteadyStateOneCompEvPeak,
   estimateSteadyStateTwoCompEvPeak,
+  evaluateInfusionBasisForInterval,
   evaluateSteadyStateBatemanFactor,
-  evaluateSteadyStateInfusionBasis,
   evaluateSteadyStateTwoCompExtravascularUnit,
   steadyStateAccumulationFactor,
   steadyStateExpBasis,
 } from './steadyStateMath';
+import { resolveValidSteadyStateInterval } from './types';
 
 export {
   deriveTwoCompExtravascularMacro,
@@ -99,8 +100,9 @@ export type ModelCurveParameters =
 function estimateTwoCompExtravascularPeak(
   curve: Extract<ModelCurveParameters, { readonly kind: 'extravascular-2comp' }>,
 ): number | null {
-  if (curve.steadyStateInterval !== undefined && curve.steadyStateInterval > 0) {
-    return estimateSteadyStateTwoCompEvPeak(curve, curve.steadyStateInterval);
+  const tau = resolveValidSteadyStateInterval(curve.steadyStateInterval);
+  if (tau !== null) {
+    return estimateSteadyStateTwoCompEvPeak(curve, tau);
   }
   const unshiftedCurve = curve.tLag ? { ...curve, tLag: 0 } : curve;
   const { alpha, beta } = deriveTwoCompExtravascularMacro(unshiftedCurve);
@@ -110,50 +112,12 @@ function estimateTwoCompExtravascularPeak(
     return null;
   }
 
-  // Deterministic coarse grid + golden-section refinement around peak
   const tUpper = Math.min(1e6, Math.max(12 / slowRate, 24 / Math.min(unshiftedCurve.ka, alpha)));
-  const gridSteps = 64;
-  let bestT = 0;
-  let bestC = 0;
-  for (let i = 1; i <= gridSteps; i += 1) {
-    const frac = i / gridSteps;
-    const t = tUpper * frac * frac;
-    const c = evaluateCurveParameters(unshiftedCurve, t);
-    if (c > bestC) {
-      bestC = c;
-      bestT = t;
-    }
-  }
-  if (!(bestT > 0)) {
-    return null;
-  }
-
-  let lo = bestT * 0.25;
-  let hi = Math.min(tUpper, bestT * 2.5);
-  const phi = 0.5 * (Math.sqrt(5) - 1);
-  let x1 = hi - phi * (hi - lo);
-  let x2 = lo + phi * (hi - lo);
-  let f1 = evaluateCurveParameters(unshiftedCurve, x1);
-  let f2 = evaluateCurveParameters(unshiftedCurve, x2);
-
-  for (let iter = 0; iter < 36; iter += 1) {
-    if (f1 < f2) {
-      lo = x1;
-      x1 = x2;
-      f1 = f2;
-      x2 = lo + phi * (hi - lo);
-      f2 = evaluateCurveParameters(unshiftedCurve, x2);
-    } else {
-      hi = x2;
-      x2 = x1;
-      f2 = f1;
-      x1 = hi - phi * (hi - lo);
-      f1 = evaluateCurveParameters(unshiftedCurve, x1);
-    }
-  }
-
-  const peak = Math.max(bestC, f1, f2);
-  return Number.isFinite(peak) && peak > 0 ? peak : null;
+  return maximizePeakOnInterval((t) => evaluateCurveParameters(unshiftedCurve, t), tUpper, {
+    gridSteps: 64,
+    iterations: 36,
+    quadraticGrid: true,
+  });
 }
 
 export function evaluateCurveParametersAtTimes(
@@ -184,25 +148,12 @@ export function evaluateCurveParameters(curve: ModelCurveParameters, time: numbe
   }
   switch (curve.kind) {
     case 'iv-bolus': {
-      const tau = curve.steadyStateInterval;
-      if (tau !== undefined && tau > 0) {
-        let val = curve.A * steadyStateExpBasis(curve.alpha, time, tau, true);
-        if (curve.B !== null && curve.beta !== null) {
-          val += curve.B * steadyStateExpBasis(curve.beta, time, tau, true);
-        }
-        if (
-          curve.C !== undefined &&
-          curve.C !== null &&
-          curve.gamma !== undefined &&
-          curve.gamma !== null
-        ) {
-          val += curve.C * steadyStateExpBasis(curve.gamma, time, tau, true);
-        }
-        return val;
-      }
-      let val = curve.A * Math.exp(-curve.alpha * time);
+      const tau = resolveValidSteadyStateInterval(curve.steadyStateInterval);
+      const evalExp = (rate: number) =>
+        tau !== null ? steadyStateExpBasis(rate, time, tau, true) : Math.exp(-rate * time);
+      let val = curve.A * evalExp(curve.alpha);
       if (curve.B !== null && curve.beta !== null) {
-        val += curve.B * Math.exp(-curve.beta * time);
+        val += curve.B * evalExp(curve.beta);
       }
       if (
         curve.C !== undefined &&
@@ -210,36 +161,15 @@ export function evaluateCurveParameters(curve: ModelCurveParameters, time: numbe
         curve.gamma !== undefined &&
         curve.gamma !== null
       ) {
-        val += curve.C * Math.exp(-curve.gamma * time);
+        val += curve.C * evalExp(curve.gamma);
       }
       return val;
     }
     case 'iv-infusion': {
-      const tau = curve.steadyStateInterval;
-      if (tau !== undefined && tau > 0) {
-        let val =
-          curve.A *
-          evaluateSteadyStateInfusionBasis(curve.alpha, time, curve.infusionDuration, tau);
-        if (curve.B !== null && curve.beta !== null) {
-          val +=
-            curve.B *
-            evaluateSteadyStateInfusionBasis(curve.beta, time, curve.infusionDuration, tau);
-        }
-        if (
-          curve.C !== undefined &&
-          curve.C !== null &&
-          curve.gamma !== undefined &&
-          curve.gamma !== null
-        ) {
-          val +=
-            curve.C *
-            evaluateSteadyStateInfusionBasis(curve.gamma, time, curve.infusionDuration, tau);
-        }
-        return val;
-      }
-      let val = curve.A * evaluateInfusionBasis(curve.alpha, time, curve.infusionDuration);
+      const tau = resolveValidSteadyStateInterval(curve.steadyStateInterval);
+      let val = curve.A * evaluateInfusionBasisForInterval(curve.alpha, time, curve.infusionDuration, tau);
       if (curve.B !== null && curve.beta !== null) {
-        val += curve.B * evaluateInfusionBasis(curve.beta, time, curve.infusionDuration);
+        val += curve.B * evaluateInfusionBasisForInterval(curve.beta, time, curve.infusionDuration, tau);
       }
       if (
         curve.C !== undefined &&
@@ -247,13 +177,13 @@ export function evaluateCurveParameters(curve: ModelCurveParameters, time: numbe
         curve.gamma !== undefined &&
         curve.gamma !== null
       ) {
-        val += curve.C * evaluateInfusionBasis(curve.gamma, time, curve.infusionDuration);
+        val += curve.C * evaluateInfusionBasisForInterval(curve.gamma, time, curve.infusionDuration, tau);
       }
       return val;
     }
     case 'extravascular-1comp': {
-      const tau = curve.steadyStateInterval;
-      if (tau !== undefined && tau > 0) {
+      const tau = resolveValidSteadyStateInterval(curve.steadyStateInterval);
+      if (tau !== null) {
         return (
           curve.doseOverVd *
           evaluateSteadyStateBatemanFactor(curve.ka, curve.ke, time, tau, curve.tLag ?? 0)
@@ -265,8 +195,8 @@ export function evaluateCurveParameters(curve: ModelCurveParameters, time: numbe
         : curve.doseOverVd * evaluateBatemanFactor(curve.ka, curve.ke, shiftedTime);
     }
     case 'extravascular-2comp': {
-      const tau = curve.steadyStateInterval;
-      if (tau !== undefined && tau > 0) {
+      const tau = resolveValidSteadyStateInterval(curve.steadyStateInterval);
+      if (tau !== null) {
         return (
           curve.doseOverVc *
           evaluateSteadyStateTwoCompExtravascularUnit(
@@ -298,8 +228,8 @@ export function evaluateCurveParameters(curve: ModelCurveParameters, time: numbe
 export function evaluateCurvePeakHint(curve: ModelCurveParameters): number | null {
   switch (curve.kind) {
     case 'iv-bolus': {
-      const tau = curve.steadyStateInterval;
-      if (tau !== undefined && tau > 0) {
+      const tau = resolveValidSteadyStateInterval(curve.steadyStateInterval);
+      if (tau !== null) {
         let peak = curve.A * steadyStateAccumulationFactor(curve.alpha, tau);
         if (curve.B !== null && curve.beta !== null) {
           peak += curve.B * steadyStateAccumulationFactor(curve.beta, tau);
@@ -317,16 +247,13 @@ export function evaluateCurvePeakHint(curve: ModelCurveParameters): number | nul
       return evaluateCurveParameters(curve, 0);
     }
     case 'iv-infusion': {
-      const tau = curve.steadyStateInterval;
-      const tPeak =
-        tau !== undefined && tau > 0
-          ? Math.min(curve.infusionDuration, tau)
-          : curve.infusionDuration;
+      const tau = resolveValidSteadyStateInterval(curve.steadyStateInterval);
+      const tPeak = tau !== null ? Math.min(curve.infusionDuration, tau) : curve.infusionDuration;
       return evaluateCurveParameters(curve, tPeak);
     }
     case 'extravascular-1comp': {
-      const tau = curve.steadyStateInterval;
-      if (tau !== undefined && tau > 0) {
+      const tau = resolveValidSteadyStateInterval(curve.steadyStateInterval);
+      if (tau !== null) {
         return estimateSteadyStateOneCompEvPeak(curve.doseOverVd, curve.ka, curve.ke, tau);
       }
       const delta = curve.ka - curve.ke;

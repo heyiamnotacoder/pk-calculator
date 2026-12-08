@@ -4,8 +4,6 @@ import {
   buildDiagnosticWarnings,
   buildSkippedCandidate,
   evaluateCurveParameters,
-  evaluateInfusionBasis,
-  evaluateInfusionBasisDerivative,
   MIN_ONE_COMP_OBSERVATIONS,
   type ModelCandidateResult,
   type ModelCurveParameters,
@@ -24,11 +22,15 @@ import {
 } from './modelDiagnostics';
 import { computeParameterCovariance, toParameterMap } from './parameterUncertainty';
 import {
-  evaluateSteadyStateInfusionBasis,
-  evaluateSteadyStateInfusionBasisDerivative,
+  evaluateInfusionBasisDerivativeForInterval,
+  evaluateInfusionBasisForInterval,
 } from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
-import { type DerivedDisplayUnits, type WeightingScheme } from './types';
+import {
+  resolveValidSteadyStateInterval,
+  type DerivedDisplayUnits,
+  type WeightingScheme,
+} from './types';
 
 export interface OneCompInfusionCoreFit {
   readonly A: number;
@@ -53,23 +55,12 @@ export function solveIvInfusionOneCompCore(args: {
     steadyStateIntervalHours = null,
     maxIterations,
   } = args;
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
-  const evalBasis = (rate: number, t: number) =>
-    tau !== null
-      ? evaluateSteadyStateInfusionBasis(rate, t, tInfBase, tau)
-      : evaluateInfusionBasis(rate, t, tInfBase);
-  const evalBasisDeriv = (rate: number, t: number) =>
-    tau !== null
-      ? evaluateSteadyStateInfusionBasisDerivative(rate, t, tInfBase, tau)
-      : evaluateInfusionBasisDerivative(rate, t, tInfBase);
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   const kSeed = Math.max(kInitial, 1e-4);
   const aSeed = estimateWeightedLinearScale(
     activePoints,
-    (t) => evalBasis(kSeed, t),
+    (t) => evaluateInfusionBasisForInterval(kSeed, t, tInfBase, tau),
     sqrtWeights,
   );
 
@@ -82,7 +73,7 @@ export function solveIvInfusionOneCompCore(args: {
       const A = Math.exp(lnA!);
       const k = Math.exp(lnK!);
       return activePoints.map((pt, i) => {
-        const pred = A * evalBasis(k, pt.timeHours);
+        const pred = A * evaluateInfusionBasisForInterval(k, pt.timeHours, tInfBase, tau);
         return sqrtWeights[i]! * (pt.concentrationBase - pred);
       });
     },
@@ -91,8 +82,8 @@ export function solveIvInfusionOneCompCore(args: {
       const k = Math.exp(lnK!);
       return activePoints.map((pt, i) => {
         const sw = sqrtWeights[i]!;
-        const basis = evalBasis(k, pt.timeHours);
-        const dBasisDk = evalBasisDeriv(k, pt.timeHours);
+        const basis = evaluateInfusionBasisForInterval(k, pt.timeHours, tInfBase, tau);
+        const dBasisDk = evaluateInfusionBasisDerivativeForInterval(k, pt.timeHours, tInfBase, tau);
         return [-sw * A * basis, -sw * A * k * dBasisDk];
       });
     },
@@ -127,10 +118,7 @@ export function fitIvInfusionOneCompartment(args: {
   } = args;
   const label = '1-Compartment Linear (IV Infusion)';
   const shortLabel = '1-Comp IV Infusion';
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
   const tInfDisplay = displayUnits.time.fromBase(tInfBase);
   const icParamCount = tInfAutoEstimated ? 3 : 2;
 
@@ -185,14 +173,8 @@ export function fitIvInfusionOneCompartment(args: {
 
   const weightedNaturalJacobian = activePoints.map((pt, i) => {
     const sw = sqrtWeights[i]!;
-    const basis =
-      tau !== null
-        ? evaluateSteadyStateInfusionBasis(k, pt.timeHours, tInfBase, tau)
-        : evaluateInfusionBasis(k, pt.timeHours, tInfBase);
-    const dBasisDk =
-      tau !== null
-        ? evaluateSteadyStateInfusionBasisDerivative(k, pt.timeHours, tInfBase, tau)
-        : evaluateInfusionBasisDerivative(k, pt.timeHours, tInfBase);
+    const basis = evaluateInfusionBasisForInterval(k, pt.timeHours, tInfBase, tau);
+    const dBasisDk = evaluateInfusionBasisDerivativeForInterval(k, pt.timeHours, tInfBase, tau);
     return [sw * basis, sw * A * dBasisDk];
   });
   const covAnalysis = computeParameterCovariance(

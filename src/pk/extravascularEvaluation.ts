@@ -19,6 +19,7 @@ import { computeObservationWeight } from './modelDiagnostics';
 import { type PeakSummary } from './routeInference';
 import { type QuantifiablePoint, type TerminalPhaseResult } from './terminalPhase';
 import {
+  resolveValidSteadyStateInterval,
   type DerivedDisplayUnits,
   type LagTimeMode,
   type NormalizedObservation,
@@ -76,7 +77,8 @@ export function evaluateExtravascularCandidates(args: {
     displayUnits,
   } = args;
 
-  const isSteadyState = steadyStateIntervalHours !== null && steadyStateIntervalHours > 0;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
+  const isSteadyState = tau !== null;
   const apparentParameters = bioavailability === null;
 
   const feathering = computeExtravascularDoubleFeathering(
@@ -202,6 +204,8 @@ export function evaluateExtravascularCandidates(args: {
         leadingBlq,
         delayedRisingDetected: true,
         tFirstQuantBase,
+        tMaxBase: peak.tMaxBase,
+        steadyStateIntervalHours: tau,
         displayUnits,
       }).rationale;
 
@@ -240,6 +244,8 @@ export function evaluateExtravascularCandidates(args: {
     leadingBlq,
     delayedRisingDetected,
     tFirstQuantBase,
+    tMaxBase: peak.tMaxBase,
+    steadyStateIntervalHours: tau,
     displayUnits,
   });
 

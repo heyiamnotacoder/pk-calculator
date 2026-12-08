@@ -8,6 +8,7 @@ import { formatDisplayNumber } from './numericFormat';
 import { type PeakSummary } from './routeInference';
 import { type QuantifiablePoint } from './terminalPhase';
 import {
+  resolveValidSteadyStateInterval,
   type DerivedDisplayUnits,
   type LagTimeMode,
   type NormalizedObservation,
@@ -31,6 +32,9 @@ export interface LagTimeEvaluationSummary {
   readonly lastLeadingBlqTimeDisplay: number | null;
   readonly firstQuantTimeBase: number | null;
   readonly firstQuantTimeDisplay: number | null;
+  /** Effective upper lag-time reference bound: t_first,quant (single-dose) or min(Tmax, tau) (steady state). */
+  readonly upperBoundBase?: number | null;
+  readonly upperBoundDisplay?: number | null;
   readonly rationale: string;
 }
 
@@ -116,7 +120,7 @@ export function selectDelayedOnsetProbeBaseline(args: {
     baselineCandidates,
     steadyStateIntervalHours = null,
   } = args;
-  const isSteadyState = steadyStateIntervalHours !== null && steadyStateIntervalHours > 0;
+  const isSteadyState = resolveValidSteadyStateInterval(steadyStateIntervalHours) !== null;
   const hasPositiveWindow = isSteadyState ? peak.tMaxBase > 0 : peak.tFirstBase > 0;
   if (
     activePoints.length < MIN_EXTRAVASCULAR_TLAG_OBSERVATIONS ||
@@ -164,11 +168,9 @@ export function hasDelayedRisingOnsetEvidence(args: {
     return false;
   }
 
-  const isSteadyState = steadyStateIntervalHours !== null && steadyStateIntervalHours > 0;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
   const tLag = getCandidateLagTimeBase(probeCandidate);
-  const tBoundRef = isSteadyState
-    ? Math.min(peak.tMaxBase, steadyStateIntervalHours)
-    : peak.tFirstBase;
+  const tBoundRef = tau !== null ? Math.min(peak.tMaxBase, tau) : peak.tFirstBase;
   if (
     tLag === null ||
     !(tBoundRef > 0) ||
@@ -200,6 +202,8 @@ export function buildNotApplicableLagSummary(mode: LagTimeMode): LagTimeEvaluati
     lastLeadingBlqTimeDisplay: null,
     firstQuantTimeBase: null,
     firstQuantTimeDisplay: null,
+    upperBoundBase: null,
+    upperBoundDisplay: null,
     rationale: 'Absorption Lag Time (t_lag) applies only to Extravascular Structural Models.',
   };
 }
@@ -209,11 +213,25 @@ export function buildExtravascularLagSummary(args: {
   readonly leadingBlq: LeadingPostDoseBlqInfo;
   readonly delayedRisingDetected: boolean;
   readonly tFirstQuantBase: number;
+  readonly tMaxBase?: number;
+  readonly steadyStateIntervalHours?: number | null;
   readonly displayUnits: DerivedDisplayUnits;
 }): LagTimeEvaluationSummary {
-  const { mode, leadingBlq, delayedRisingDetected, tFirstQuantBase, displayUnits } = args;
+  const {
+    mode,
+    leadingBlq,
+    delayedRisingDetected,
+    tFirstQuantBase,
+    tMaxBase,
+    steadyStateIntervalHours = null,
+    displayUnits,
+  } = args;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
   const tUnit = displayUnits.time.label;
   const firstQuantTimeDisplay = displayUnits.time.fromBase(tFirstQuantBase);
+  const upperBoundBase =
+    tau !== null ? Math.min(tMaxBase ?? tFirstQuantBase, tau) : tFirstQuantBase;
+  const upperBoundDisplay = displayUnits.time.fromBase(upperBoundBase);
   const lastLeadingBlqTimeDisplay =
     leadingBlq.lastBlqTimeBase !== null
       ? displayUnits.time.fromBase(leadingBlq.lastBlqTimeBase)
@@ -222,6 +240,8 @@ export function buildExtravascularLagSummary(args: {
   const hasLeadingBlq = leadingBlq.count > 0;
   const onsetDelayDetected = hasLeadingBlq || delayedRisingDetected;
   const firstQuantStr = `${formatDisplayNumber(firstQuantTimeDisplay)} ${tUnit}`;
+  const upperBoundStr = `${formatDisplayNumber(upperBoundDisplay)} ${tUnit}`;
+  const boundRefLabel = tau !== null ? 'min(Tmax, τ)' : 't_first,quant';
 
   if (mode === 'include') {
     const evidenceSuffix = hasLeadingBlq
@@ -229,6 +249,7 @@ export function buildExtravascularLagSummary(args: {
       : delayedRisingDetected
         ? ' (delayed rising onset also detected)'
         : '';
+    const ssSuffix = tau !== null ? ' with wrapped prior-dose carryover on [0, τ]' : '';
     return {
       mode,
       candidatesActivated: true,
@@ -239,7 +260,9 @@ export function buildExtravascularLagSummary(args: {
       lastLeadingBlqTimeDisplay,
       firstQuantTimeBase: tFirstQuantBase,
       firstQuantTimeDisplay,
-      rationale: `Manual override (Include): +t_lag Extravascular candidates forced active with 0 ≤ t_lag < ${firstQuantStr}${evidenceSuffix}.`,
+      upperBoundBase,
+      upperBoundDisplay,
+      rationale: `Manual override (Include): +t_lag Extravascular candidates forced active with 0 ≤ t_lag < ${upperBoundStr}${ssSuffix}${evidenceSuffix}.`,
     };
   }
 
@@ -254,6 +277,8 @@ export function buildExtravascularLagSummary(args: {
       lastLeadingBlqTimeDisplay,
       firstQuantTimeBase: tFirstQuantBase,
       firstQuantTimeDisplay,
+      upperBoundBase,
+      upperBoundDisplay,
       rationale:
         'Manual override (Exclude): +t_lag Extravascular candidates suppressed (forcing t_lag = 0 baseline).',
     };
@@ -274,6 +299,8 @@ export function buildExtravascularLagSummary(args: {
       lastLeadingBlqTimeDisplay,
       firstQuantTimeBase: tFirstQuantBase,
       firstQuantTimeDisplay,
+      upperBoundBase,
+      upperBoundDisplay,
       rationale: `Auto-activated +t_lag candidates: detected ${leadingBlq.count} positive-time post-dose BLQ/zero Observation${leadingBlq.count === 1 ? '' : 's'} (latest at ${lastBlqStr}) prior to first quantifiable concentration at t_first,quant = ${firstQuantStr}.`,
     };
   }
@@ -289,7 +316,12 @@ export function buildExtravascularLagSummary(args: {
       lastLeadingBlqTimeDisplay: null,
       firstQuantTimeBase: tFirstQuantBase,
       firstQuantTimeDisplay,
-      rationale: `Auto-activated +t_lag candidates: delayed rising onset detected prior to t_first,quant = ${firstQuantStr} where a positive t_lag seed substantially improves weighted fit.`,
+      upperBoundBase,
+      upperBoundDisplay,
+      rationale:
+        tau !== null
+          ? `Auto-activated +t_lag candidates: delayed steady-state absorption onset / pre-peak carryover nadir detected within 0 ≤ t_lag < ${upperBoundStr} (${boundRefLabel}) where a positive t_lag seed substantially improves weighted fit.`
+          : `Auto-activated +t_lag candidates: delayed rising onset detected prior to t_first,quant = ${firstQuantStr} where a positive t_lag seed substantially improves weighted fit.`,
     };
   }
 
@@ -303,6 +335,11 @@ export function buildExtravascularLagSummary(args: {
     lastLeadingBlqTimeDisplay: null,
     firstQuantTimeBase: tFirstQuantBase,
     firstQuantTimeDisplay,
-    rationale: `Auto-suppressed +t_lag candidates (t_lag = 0 baseline): no post-dose BLQ/zero lag window or delayed rising onset evidence before t_first,quant = ${firstQuantStr}.`,
+    upperBoundBase,
+    upperBoundDisplay,
+    rationale:
+      tau !== null
+        ? `Auto-suppressed +t_lag candidates (t_lag = 0 baseline): no steady-state delayed onset or carryover nadir evidence within 0 ≤ t_lag < ${upperBoundStr} (${boundRefLabel}).`
+        : `Auto-suppressed +t_lag candidates (t_lag = 0 baseline): no post-dose BLQ/zero lag window or delayed rising onset evidence before t_first,quant = ${firstQuantStr}.`,
   };
 }

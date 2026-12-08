@@ -30,7 +30,11 @@ import {
 import { computeParameterCovariance, toParameterMap } from './parameterUncertainty';
 import { steadyStateExpBasis, steadyStateExpBasisDerivative } from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
-import { type DerivedDisplayUnits, type WeightingScheme } from './types';
+import {
+  resolveValidSteadyStateInterval,
+  type DerivedDisplayUnits,
+  type WeightingScheme,
+} from './types';
 
 function runThreeCompBolusLm(
   seed: ThreeCompMacroTuple,
@@ -125,10 +129,7 @@ export function fitIvBolusThreeCompartment(args: {
   } = args;
   const label = '3-Compartment Linear (IV Bolus)';
   const shortLabel = '3-Comp IV Bolus';
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   if (activePoints.length < MIN_THREE_COMP_IV_OBSERVATIONS) {
     return buildSkippedCandidate({

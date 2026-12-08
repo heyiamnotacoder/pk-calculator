@@ -23,7 +23,11 @@ import {
   steadyStateExpBasisDerivative,
 } from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
-import { type DerivedDisplayUnits, type WeightingScheme } from './types';
+import {
+  resolveValidSteadyStateInterval,
+  type DerivedDisplayUnits,
+  type WeightingScheme,
+} from './types';
 
 export function fitIvBolusOneCompartment(args: {
   readonly activePoints: readonly QuantifiablePoint[];
@@ -43,10 +47,7 @@ export function fitIvBolusOneCompartment(args: {
   } = args;
   const label = '1-Compartment Linear (IV Bolus)';
   const shortLabel = '1-Comp IV Bolus';
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   if (activePoints.length < MIN_ONE_COMP_OBSERVATIONS) {
     return buildSkippedCandidate({

@@ -157,3 +157,27 @@ export function evaluateSteadyStateInfusionBasisDerivative(
     (2 * h)
   );
 }
+
+/** Dispatch zero-order IV Infusion basis between single-dose (tau = null) and Steady-State Interval. */
+export function evaluateInfusionBasisForInterval(
+  rate: number,
+  time: number,
+  tInf: number,
+  tau: number | null,
+): number {
+  return tau !== null
+    ? evaluateSteadyStateInfusionBasis(rate, time, tInf, tau)
+    : evaluateInfusionBasis(rate, time, tInf);
+}
+
+/** Dispatch d/d(rate) of the zero-order IV Infusion basis between single-dose and Steady-State Interval. */
+export function evaluateInfusionBasisDerivativeForInterval(
+  rate: number,
+  time: number,
+  tInf: number,
+  tau: number | null,
+): number {
+  return tau !== null
+    ? evaluateSteadyStateInfusionBasisDerivative(rate, time, tInf, tau)
+    : evaluateInfusionBasisDerivative(rate, time, tInf);
+}

@@ -178,3 +178,68 @@ export function evaluateTwoCompExtravascularTimeDerivative(
     c2 * evaluateBatemanTimeDerivative(ka, beta, time)
   );
 }
+
+/**
+ * Deterministic coarse grid + golden-section peak maximizer over [0, tUpper].
+ * Shared by single-dose and steady-state 2-Compartment Extravascular peak hints.
+ */
+export function maximizePeakOnInterval(
+  evalAt: (t: number) => number,
+  tUpper: number,
+  options?: {
+    readonly gridSteps?: number;
+    readonly iterations?: number;
+    readonly quadraticGrid?: boolean;
+  },
+): number | null {
+  if (!(tUpper > 0) || !Number.isFinite(tUpper)) {
+    return null;
+  }
+  const gridSteps = options?.gridSteps ?? 64;
+  const iterations = options?.iterations ?? 34;
+  const quadraticGrid = options?.quadraticGrid ?? false;
+
+  let bestT = 0;
+  let bestC = quadraticGrid ? 0 : evalAt(0);
+  for (let i = 1; i <= gridSteps; i += 1) {
+    const frac = i / gridSteps;
+    const t = tUpper * (quadraticGrid ? frac * frac : frac);
+    const c = evalAt(t);
+    if (c > bestC) {
+      bestC = c;
+      bestT = t;
+    }
+  }
+  if (quadraticGrid && !(bestT > 0)) {
+    return null;
+  }
+
+  let lo = quadraticGrid ? bestT * 0.25 : Math.max(0, bestT - tUpper / gridSteps);
+  let hi = quadraticGrid
+    ? Math.min(tUpper, bestT * 2.5)
+    : Math.min(tUpper, bestT + tUpper / gridSteps);
+  const phi = 0.5 * (Math.sqrt(5) - 1);
+  let x1 = hi - phi * (hi - lo);
+  let x2 = lo + phi * (hi - lo);
+  let f1 = evalAt(x1);
+  let f2 = evalAt(x2);
+
+  for (let iter = 0; iter < iterations; iter += 1) {
+    if (f1 < f2) {
+      lo = x1;
+      x1 = x2;
+      f1 = f2;
+      x2 = lo + phi * (hi - lo);
+      f2 = evalAt(x2);
+    } else {
+      hi = x2;
+      x2 = x1;
+      f2 = f1;
+      x1 = hi - phi * (hi - lo);
+      f1 = evalAt(x1);
+    }
+  }
+
+  const peak = Math.max(bestC, f1, f2);
+  return Number.isFinite(peak) && peak > 0 ? peak : null;
+}

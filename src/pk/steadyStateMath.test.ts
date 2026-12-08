@@ -152,8 +152,10 @@ describe('Steady-State Interval closed-form math & periodicity (Seam 1)', () => 
         12,
       );
     }
+  });
 
-    // Verify derivatives for 1-Comp steady-state Bateman with tLag > 0 (both pre-lag carryover and post-lag)
+  it('matches finite-difference analytical derivatives for steady-state 1-Comp Bateman with wrapped +t_lag', () => {
+    const tau = 12;
     const doseOverVd = 20;
     const ka = 1.4;
     const ke = 0.12;
@@ -217,8 +219,14 @@ describe('Steady-State Interval closed-form math & periodicity (Seam 1)', () => 
         12,
       );
     }
+  });
 
-    // Verify wrapped time derivative for t_lag sensitivity
+  it('matches finite-difference lag-time derivative for steady-state 2-Comp Extravascular', () => {
+    const tau = 12;
+    const k10 = 0.25;
+    const k12 = 0.6;
+    const k21 = 0.3;
+    const ka = 2.5;
     const tLag = 1.0;
     const h = 1e-6;
     for (const t of [0.4, 2.2, 7.0]) {

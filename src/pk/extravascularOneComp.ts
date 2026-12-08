@@ -31,7 +31,12 @@ import {
   evaluateSteadyStateBatemanFactor,
 } from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
-import { type DerivedDisplayUnits, type StructuralModelId, type WeightingScheme } from './types';
+import {
+  resolveValidSteadyStateInterval,
+  type DerivedDisplayUnits,
+  type StructuralModelId,
+  type WeightingScheme,
+} from './types';
 
 export interface AssembleOneCompEvCandidateArgs {
   readonly modelId: Extract<StructuralModelId, '1comp-extravascular' | '1comp-extravascular-tlag'>;
@@ -81,10 +86,7 @@ export function assembleExtravascularOneCompCandidate(
 
   const apparentParameters = bioavailability === null;
   const effectiveDoseMg = doseMg * (bioavailability ?? 1);
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   const curveBase: ModelCurveParameters = {
     kind: 'extravascular-1comp',
@@ -339,10 +341,7 @@ export function fitExtravascularOneCompartment(args: {
   const label = '1-Compartment Linear (Extravascular)';
   const shortLabel = '1-Comp Extravascular';
   const apparentParameters = bioavailability === null;
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   if (activePoints.length < MIN_EXTRAVASCULAR_OBSERVATIONS) {
     return buildSkippedCandidate({

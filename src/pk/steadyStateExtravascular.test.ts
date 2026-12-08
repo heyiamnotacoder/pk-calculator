@@ -180,7 +180,43 @@ describe('Steady-State Interval Extravascular, +t_lag, Overrides & Linkage (Seam
     assertAllLatexStrictlyValid(fit.derivationTrace);
   });
 
-  it('recovers 2-Comp Extravascular +t_lag at steady state within < 1%', () => {
+  it('emits steady-state wrapped carryover equations and min(Tmax, τ) bound in Model ID lag Derivation Trace', () => {
+    const dose = 400;
+    const vd = 25;
+    const ka = 1.6;
+    const ke = 0.14;
+    const tLag = 1.25;
+    const tau = 12;
+    const times = [0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 6.0, 8.0, 10.0, 12.0];
+    const profile = createBlankProfile({
+      id: 'ss-1c-ev-tlag-trace',
+      subjectId: 'SS-EV1-LAG-TR',
+      dosingMode: 'steady-state-interval',
+      steadyStateInterval: tau,
+      dosingEvents: [{ id: 'dose-1', time: 0, amount: dose }],
+      observations: times.map((t, i) =>
+        createObservation({
+          id: `obs-${i + 1}`,
+          time: t,
+          concentration: (dose / vd) * evaluateSteadyStateBatemanFactor(ka, ke, t, tau, tLag),
+        }),
+      ),
+    });
+
+    const result = identifyModels(profile);
+    const lagStep = result.derivationTrace.sections
+      .flatMap((s) => s.steps)
+      .find((s) => s.id === 'model-id-lag-time')!;
+
+    expect(lagStep).toBeDefined();
+    expect(lagStep.symbolicLatex).toContain('\\bmod \\tau');
+    expect(lagStep.symbolicLatex).toContain('\\min(T_{\\max}, \\tau)');
+    expect(lagStep.symbolicLatex).not.toContain('C(t) = 0');
+    expect(result.lagTime.upperBoundBase).toBeCloseTo(Math.min(result.routeInference.tMaxBase, tau), 10);
+    assertAllLatexStrictlyValid(result.derivationTrace);
+  });
+
+  it('recovers 2-Comp Extravascular +t_lag at steady state within < 1% under 1/y² weighting', () => {
     const dose = 500;
     const vc = 10;
     const doseOverVc = dose / vc;
@@ -197,6 +233,7 @@ describe('Steady-State Interval Extravascular, +t_lag, Overrides & Linkage (Seam
       subjectId: 'SS-EV2-LAG',
       dosingMode: 'steady-state-interval',
       steadyStateInterval: tau,
+      weightingScheme: '1/c2',
       dosingEvents: [{ id: 'dose-1', time: 0, amount: dose }],
       observations: times.map((t, i) =>
         createObservation({
@@ -224,65 +261,103 @@ describe('Steady-State Interval Extravascular, +t_lag, Overrides & Linkage (Seam
     expect(evaluateCandidateDisplay(fit, 0)).toBeCloseTo(evaluateCandidateDisplay(fit, tau)!, 10);
   });
 
-  it('supports F, Flip-Flop, Weighting Scheme, outlier exclusion, manual Terminal Phase, Clinical Dosing linkage, and bit-identical determinism on Steady-State Interval profiles', () => {
+  function makeSteadyStateOverrideProfile() {
     const dose = 300;
     const vd = 30;
     const ka = 1.5;
     const ke = 0.12;
     const tau = 12;
     const times = [0, 0.25, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 10, 12];
+    return {
+      dose,
+      vd,
+      ka,
+      ke,
+      tau,
+      times,
+      profile: createBlankProfile({
+        id: 'ss-overrides',
+        subjectId: 'SS-OVR',
+        dosingMode: 'steady-state-interval',
+        steadyStateInterval: tau,
+        dosingEvents: [{ id: 'dose-1', time: 0, amount: dose, bioavailability: 0.75 }],
+        observations: times.map((t, i) =>
+          createObservation({
+            id: `obs-${i + 1}`,
+            time: t,
+            concentration: (dose / vd) * evaluateSteadyStateBatemanFactor(ka, ke, t, tau),
+          }),
+        ),
+      }),
+    };
+  }
 
-    const baseProfile = createBlankProfile({
-      id: 'ss-overrides',
-      subjectId: 'SS-OVR',
-      dosingMode: 'steady-state-interval',
-      steadyStateInterval: tau,
-      dosingEvents: [{ id: 'dose-1', time: 0, amount: dose, bioavailability: 0.75 }],
-      observations: times.map((t, i) =>
-        createObservation({
-          id: `obs-${i + 1}`,
-          time: t,
-          concentration: (dose / vd) * evaluateSteadyStateBatemanFactor(ka, ke, t, tau),
-        }),
-      ),
-    });
+  it('produces bit-identical deterministic output across repeated steady-state runs', () => {
+    const { profile } = makeSteadyStateOverrideProfile();
+    expect(JSON.stringify(identifyModels(profile))).toBe(JSON.stringify(identifyModels(profile)));
+  });
 
-    // Bit-identical determinism
-    const run1 = identifyModels(baseProfile);
-    const run2 = identifyModels(baseProfile);
-    expect(JSON.stringify(run1)).toBe(JSON.stringify(run2));
-
-    // Bioavailability F scales CL/F and Vd/F cleanly to true CL and Vd
-    const fit = run1.candidates.find((c) => c.modelId === '1comp-extravascular')!;
+  it('scales apparent parameters by bioavailability F on Steady-State Interval profiles', () => {
+    const { profile, vd, ke } = makeSteadyStateOverrideProfile();
+    const fit = identifyModels(profile).candidates.find((c) => c.modelId === '1comp-extravascular')!;
     expect(fit.apparentParameters).toBe(false);
     expect(fit.parameters!.cl.symbol).toBe('CL');
     expect(relativeErrorPct(fit.parameters!.cl.display, vd * ke * 0.75)).toBeLessThan(0.1);
     expect(relativeErrorPct(fit.parameters!.vd.display, vd * 0.75)).toBeLessThan(0.1);
+  });
 
-    // Clinical Dosing linkage extracts exact single-dose parameters
-    const linked = extractLinkedLinearParameters(baseProfile, fit);
+  it('links fitted single-dose parameters cleanly into Clinical Dosing from Steady-State Interval fits', () => {
+    const { profile, vd, ke } = makeSteadyStateOverrideProfile();
+    const fit = identifyModels(profile).candidates.find((c) => c.modelId === '1comp-extravascular')!;
+    const linked = extractLinkedLinearParameters(profile, fit);
     expect(linked.status).toBe('ready');
     expect(relativeErrorPct(linked.params!.clBase, vd * ke * 0.75)).toBeLessThan(0.1);
     expect(relativeErrorPct(linked.params!.vdBase, vd * 0.75)).toBeLessThan(0.1);
     expect(linked.params!.bioavailability).toBeCloseTo(0.75, 10);
+  });
 
-    // Flip-flop toggle activates flip-flop branch
-    const flipResult = identifyModels(baseProfile, { flipFlop: true });
-    const flipFit = flipResult.candidates.find((c) => c.modelId === '1comp-extravascular')!;
+  it('switches to the Flip-Flop branch reactively on Steady-State Interval profiles', () => {
+    const { profile, ka, ke } = makeSteadyStateOverrideProfile();
+    const flipFit = identifyModels(profile, { flipFlop: true }).candidates.find(
+      (c) => c.modelId === '1comp-extravascular',
+    )!;
     expect(isCandidateFlipFlop(flipFit)).toBe(true);
     expect(relativeErrorPct(flipFit.parameters!.ka.display, ke)).toBeLessThan(0.1);
     expect(relativeErrorPct(flipFit.parameters!.k10.display, ka)).toBeLessThan(0.1);
+  });
 
-    // Outlier exclusion & Weighting Scheme update observation count and weighting reactively
+  it('respects outlier exclusion and Weighting Scheme overrides on Steady-State Interval profiles', () => {
+    const { profile, times } = makeSteadyStateOverrideProfile();
     const withOutlierExcluded = {
-      ...baseProfile,
+      ...profile,
       weightingScheme: '1' as const,
-      observations: baseProfile.observations.map((obs) =>
+      observations: profile.observations.map((obs) =>
         obs.id === 'obs-5' ? { ...obs, flags: { ...obs.flags, excluded: true } } : obs,
       ),
     };
     const excludedResult = identifyModels(withOutlierExcluded);
     expect(excludedResult.observationCount).toBe(times.length - 1);
     expect(excludedResult.weightingScheme).toBe('1');
+  });
+
+  it('applies manual Terminal Phase overrides reactively on Steady-State Interval profiles', () => {
+    const { profile } = makeSteadyStateOverrideProfile();
+    const autoResult = identifyModels(profile);
+    const excludedTerminalId = autoResult.terminalPhase.selectedIds[0]!;
+    const manualProfile = {
+      ...profile,
+      observations: profile.observations.map((obs) =>
+        obs.id === excludedTerminalId
+          ? { ...obs, flags: { ...obs.flags, terminalOverride: 'exclude' as const } }
+          : obs,
+      ),
+    };
+    const manualResult = identifyModels(manualProfile);
+    expect(manualResult.terminalPhase.mode).toBe('manual');
+    expect(manualResult.terminalPhase.selectedIds).not.toContain(excludedTerminalId);
+    expect(manualResult.feathering.terminalObservationIds).toEqual(
+      manualResult.terminalPhase.selectedIds,
+    );
+    expect(manualResult.recommendedModelId).toBe('1comp-extravascular');
   });
 });

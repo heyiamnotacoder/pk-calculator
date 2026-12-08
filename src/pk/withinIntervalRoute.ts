@@ -232,7 +232,7 @@ export function buildRouteRationale(args: {
 
   if (dosingMode === 'steady-state-interval') {
     if (trajectoryShape === 'monotonically-declining') {
-      return `Steady-State Interval post-dose trajectory declines from earliest post-dose sample (t_post,max = t_post,1 = ${tFirstDisplay} ${timeUnit}, excluding pre-dose trough at t = 0); evaluated IV Bolus candidates.`;
+      return `Steady-State Interval post-dose trajectory declines from earliest post-dose Observation (t_post,max = t_post,1 = ${tFirstDisplay} ${timeUnit}, excluding pre-dose trough at t = 0); evaluated IV Bolus candidates.`;
     }
     return `Steady-State Interval post-dose trajectory rises then declines (t_post,max = ${tMaxDisplay} ${timeUnit} > t_post,1 = ${tFirstDisplay} ${timeUnit}); ${routeName} won AICc competition between IV Infusion and Extravascular candidates.`;
   }

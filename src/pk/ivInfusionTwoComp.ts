@@ -8,7 +8,6 @@ import {
   buildSkippedCandidate,
   evaluateCurveParameters,
   evaluateInfusionBasis,
-  evaluateInfusionBasisDerivative,
   MIN_TWO_COMP_OBSERVATIONS,
   type ModelCandidateResult,
   type ModelCurveParameters,
@@ -29,11 +28,15 @@ import {
 import { computeParameterCovariance, toParameterMap } from './parameterUncertainty';
 import {
   backScaleSteadyStateIntercept,
-  evaluateSteadyStateInfusionBasis,
-  evaluateSteadyStateInfusionBasisDerivative,
+  evaluateInfusionBasisDerivativeForInterval,
+  evaluateInfusionBasisForInterval,
 } from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
-import { type DerivedDisplayUnits, type WeightingScheme } from './types';
+import {
+  resolveValidSteadyStateInterval,
+  type DerivedDisplayUnits,
+  type WeightingScheme,
+} from './types';
 
 export function convertPostInterceptToBolusMacro(
   interceptAtZero: number,
@@ -52,10 +55,7 @@ export function buildTwoCompInfusionSeeds(args: {
   readonly steadyStateIntervalHours?: number | null;
 }): readonly (readonly [number, number, number, number])[] {
   const { feathering, oneCompBase, tInfBase, steadyStateIntervalHours = null } = args;
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
   const seeds: Array<readonly [number, number, number, number]> = [];
 
   if (
@@ -108,15 +108,6 @@ function runTwoCompInfusionLm(
   tau: number | null,
   maxIterations?: number,
 ): LevenbergMarquardtResult {
-  const evalBasis = (rate: number, t: number) =>
-    tau !== null
-      ? evaluateSteadyStateInfusionBasis(rate, t, tInfBase, tau)
-      : evaluateInfusionBasis(rate, t, tInfBase);
-  const evalDeriv = (rate: number, t: number) =>
-    tau !== null
-      ? evaluateSteadyStateInfusionBasisDerivative(rate, t, tInfBase, tau)
-      : evaluateInfusionBasisDerivative(rate, t, tInfBase);
-
   return solveLevenbergMarquardt({
     initialParams: seed.map((v) => Math.log(Math.max(v, 1e-10))),
     lowerBounds: [-30, -15, -30, -15],
@@ -128,7 +119,9 @@ function runTwoCompInfusionLm(
       const B = Math.exp(lnB!);
       const beta = Math.exp(lnBeta!);
       return activePoints.map((pt, i) => {
-        const pred = A * evalBasis(alpha, pt.timeHours) + B * evalBasis(beta, pt.timeHours);
+        const pred =
+          A * evaluateInfusionBasisForInterval(alpha, pt.timeHours, tInfBase, tau) +
+          B * evaluateInfusionBasisForInterval(beta, pt.timeHours, tInfBase, tau);
         return sqrtWeights[i]! * (pt.concentrationBase - pred);
       });
     },
@@ -139,10 +132,10 @@ function runTwoCompInfusionLm(
       const beta = Math.exp(lnBeta!);
       return activePoints.map((pt, i) => {
         const sw = sqrtWeights[i]!;
-        const basisA = evalBasis(alpha, pt.timeHours);
-        const dBasisA = evalDeriv(alpha, pt.timeHours);
-        const basisB = evalBasis(beta, pt.timeHours);
-        const dBasisB = evalDeriv(beta, pt.timeHours);
+        const basisA = evaluateInfusionBasisForInterval(alpha, pt.timeHours, tInfBase, tau);
+        const dBasisA = evaluateInfusionBasisDerivativeForInterval(alpha, pt.timeHours, tInfBase, tau);
+        const basisB = evaluateInfusionBasisForInterval(beta, pt.timeHours, tInfBase, tau);
+        const dBasisB = evaluateInfusionBasisDerivativeForInterval(beta, pt.timeHours, tInfBase, tau);
         return [
           -sw * A * basisA,
           -sw * A * alpha * dBasisA,
@@ -176,10 +169,7 @@ export function solveIvInfusionTwoCompCore(args: {
     steadyStateIntervalHours = null,
     maxIterations,
   } = args;
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
   const bestLm = runMultiSeedLevenbergMarquardt(seeds, (seed) =>
     runTwoCompInfusionLm(seed, activePoints, tInfBase, sqrtWeights, tau, maxIterations),
   );
@@ -221,10 +211,7 @@ export function fitIvInfusionTwoCompartment(args: {
   } = args;
   const label = '2-Compartment Linear (IV Infusion)';
   const shortLabel = '2-Comp IV Infusion';
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
   const tInfDisplay = displayUnits.time.fromBase(tInfBase);
   const icParamCount = tInfAutoEstimated ? 5 : 4;
 
@@ -280,22 +267,13 @@ export function fitIvInfusionTwoCompartment(args: {
   const runsTest = computeRunsTest(residuals);
   const metrics = computeFitMetrics(residuals, 4, lm.iterations, lm.converged, icParamCount);
 
-  const evalBasis = (rate: number, t: number) =>
-    tau !== null
-      ? evaluateSteadyStateInfusionBasis(rate, t, tInfBase, tau)
-      : evaluateInfusionBasis(rate, t, tInfBase);
-  const evalDeriv = (rate: number, t: number) =>
-    tau !== null
-      ? evaluateSteadyStateInfusionBasisDerivative(rate, t, tInfBase, tau)
-      : evaluateInfusionBasisDerivative(rate, t, tInfBase);
-
   const weightedNaturalJacobian = activePoints.map((pt, i) => {
     const sw = sqrtWeights[i]!;
     return [
-      sw * evalBasis(alpha, pt.timeHours),
-      sw * A * evalDeriv(alpha, pt.timeHours),
-      sw * evalBasis(beta, pt.timeHours),
-      sw * B * evalDeriv(beta, pt.timeHours),
+      sw * evaluateInfusionBasisForInterval(alpha, pt.timeHours, tInfBase, tau),
+      sw * A * evaluateInfusionBasisDerivativeForInterval(alpha, pt.timeHours, tInfBase, tau),
+      sw * evaluateInfusionBasisForInterval(beta, pt.timeHours, tInfBase, tau),
+      sw * B * evaluateInfusionBasisDerivativeForInterval(beta, pt.timeHours, tInfBase, tau),
     ];
   });
   const covAnalysis = computeParameterCovariance(

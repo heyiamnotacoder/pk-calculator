@@ -7,6 +7,7 @@ import {
 } from './ivThreeCompMath';
 import { backScaleSteadyStateIntercept } from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
+import { resolveValidSteadyStateInterval } from './types';
 
 function buildMicroFallbackSeeds(args: {
   readonly baseC0: number;
@@ -64,10 +65,7 @@ export function buildThreeCompBolusSeeds(args: {
 }): readonly ThreeCompMacroTuple[] {
   const { activePoints, feathering, oneCompBase, twoCompBase, steadyStateIntervalHours = null } =
     args;
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
   const seeds: ThreeCompMacroTuple[] = [];
 
   if (
@@ -146,10 +144,7 @@ export function buildThreeCompInfusionSeeds(args: {
     twoCompBase,
     steadyStateIntervalHours = null,
   } = args;
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
   const seeds: ThreeCompMacroTuple[] = [];
 
   if (

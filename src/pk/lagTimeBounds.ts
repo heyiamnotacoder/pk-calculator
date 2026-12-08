@@ -88,21 +88,48 @@ export function shiftTerminalPhaseByLag(
 /**
  * Wrap steady-state observations by (t - t_lag) mod tau and sort by wrapped time,
  * transforming a lagged steady-state profile into an exact unlagged steady-state profile on [0, tau].
+ * Keeps parallel sqrtWeights aligned with the re-ordered observations.
+ */
+export function wrapPointsWithWeightsBySteadyStateLag(
+  activePoints: readonly QuantifiablePoint[],
+  sqrtWeights: readonly number[],
+  tLagBase: number,
+  tauBase: number,
+): { readonly activePoints: readonly QuantifiablePoint[]; readonly sqrtWeights: readonly number[] } {
+  if (!(tLagBase > 0) || !(tauBase > 0)) {
+    return { activePoints, sqrtWeights };
+  }
+  const paired = activePoints
+    .map((pt, index) => ({
+      point: {
+        ...pt,
+        timeHours: wrapSteadyStateLagTime(pt.timeHours, tauBase, tLagBase),
+      },
+      sqrtWeight: sqrtWeights[index] ?? 1,
+      index,
+    }))
+    .sort((a, b) => a.point.timeHours - b.point.timeHours || a.index - b.index);
+  return {
+    activePoints: paired.map((entry) => entry.point),
+    sqrtWeights: paired.map((entry) => entry.sqrtWeight),
+  };
+}
+
+/**
+ * Wrap steady-state observations by (t - t_lag) mod tau and sort by wrapped time,
+ * transforming a lagged steady-state profile into an exact unlagged steady-state profile on [0, tau].
  */
 export function wrapPointsBySteadyStateLag(
   activePoints: readonly QuantifiablePoint[],
   tLagBase: number,
   tauBase: number,
 ): readonly QuantifiablePoint[] {
-  if (!(tLagBase > 0) || !(tauBase > 0)) {
-    return activePoints;
-  }
-  return [...activePoints]
-    .map((pt) => ({
-      ...pt,
-      timeHours: wrapSteadyStateLagTime(pt.timeHours, tauBase, tLagBase),
-    }))
-    .sort((a, b) => a.timeHours - b.timeHours);
+  return wrapPointsWithWeightsBySteadyStateLag(
+    activePoints,
+    activePoints.map(() => 1),
+    tLagBase,
+    tauBase,
+  ).activePoints;
 }
 
 /**

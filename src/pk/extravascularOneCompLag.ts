@@ -30,7 +30,11 @@ import {
   evaluateSteadyStateBatemanTimeDerivative,
 } from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
-import { type DerivedDisplayUnits, type WeightingScheme } from './types';
+import {
+  resolveValidSteadyStateInterval,
+  type DerivedDisplayUnits,
+  type WeightingScheme,
+} from './types';
 
 type OneCompLagSeed = readonly [number, number, number, number];
 
@@ -180,10 +184,7 @@ export function fitExtravascularOneCompartmentWithLag(args: {
   const label = '1-Compartment Linear (Extravascular + t_lag)';
   const shortLabel = '1-Comp Extravascular (+t_lag)';
   const apparentParameters = bioavailability === null;
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   if (activePoints.length < MIN_EXTRAVASCULAR_TLAG_OBSERVATIONS) {
     return buildSkippedCandidate({

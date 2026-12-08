@@ -9,7 +9,7 @@ import {
 import { type FeatheringLineDisplay, type PeeledResidualPoint } from './feathering';
 import { formatDisplayNumber } from './numericFormat';
 import { buildSteadyStateFeatheringBackScaleStep } from './steadyStateFeatheringTrace';
-import { type DerivedDisplayUnits } from './types';
+import { resolveValidSteadyStateInterval, type DerivedDisplayUnits } from './types';
 
 export interface BuildIvDoubleFeatheringTraceInput {
   readonly terminalObservationCount: number;
@@ -163,9 +163,10 @@ export function buildIvDoubleFeatheringTrace(
   ];
 
   const badges: string[] = ['Double Peeled (γ → β → α)'];
-  if (input.steadyStateIntervalHours !== undefined && input.steadyStateIntervalHours !== null && input.steadyStateIntervalHours > 0) {
+  const validTau = resolveValidSteadyStateInterval(input.steadyStateIntervalHours);
+  if (validTau !== null) {
     const backScale = buildSteadyStateFeatheringBackScaleStep({
-      steadyStateIntervalHours: input.steadyStateIntervalHours,
+      steadyStateIntervalHours: validTau,
       phases: [
         { label: 'Terminal (γ)', interceptSymbol: 'C', rateSymbol: '\\gamma', line: term },
         { label: 'Intermediate (β)', interceptSymbol: 'B', rateSymbol: '\\beta', line: inter },

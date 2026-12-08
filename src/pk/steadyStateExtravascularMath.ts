@@ -1,6 +1,7 @@
 import { areTimesEqual } from './dosingHistory';
 import {
   deriveTwoCompExtravascularMacro,
+  maximizePeakOnInterval,
   type TwoCompExtravascularMicroParams,
 } from './linearBasis';
 import {
@@ -241,42 +242,5 @@ export function estimateSteadyStateTwoCompEvPeak(
       0,
     );
 
-  const gridSteps = 64;
-  let bestT = 0;
-  let bestC = evalAt(0);
-  for (let i = 1; i <= gridSteps; i += 1) {
-    const t = (i / gridSteps) * tau;
-    const c = evalAt(t);
-    if (c > bestC) {
-      bestC = c;
-      bestT = t;
-    }
-  }
-
-  let lo = Math.max(0, bestT - tau / gridSteps);
-  let hi = Math.min(tau, bestT + tau / gridSteps);
-  const phi = 0.5 * (Math.sqrt(5) - 1);
-  let x1 = hi - phi * (hi - lo);
-  let x2 = lo + phi * (hi - lo);
-  let f1 = evalAt(x1);
-  let f2 = evalAt(x2);
-
-  for (let iter = 0; iter < 32; iter += 1) {
-    if (f1 < f2) {
-      lo = x1;
-      x1 = x2;
-      f1 = f2;
-      x2 = lo + phi * (hi - lo);
-      f2 = evalAt(x2);
-    } else {
-      hi = x2;
-      x2 = x1;
-      f2 = f1;
-      x1 = hi - phi * (hi - lo);
-      f1 = evalAt(x1);
-    }
-  }
-
-  const peak = Math.max(bestC, f1, f2);
-  return Number.isFinite(peak) && peak > 0 ? peak : null;
+  return maximizePeakOnInterval(evalAt, tau, { gridSteps: 64, iterations: 32 });
 }

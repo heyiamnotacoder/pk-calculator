@@ -34,7 +34,12 @@ import {
 import { computeParameterCovariance, toParameterMap } from './parameterUncertainty';
 import { evaluateSteadyStateTwoCompExtravascularUnit } from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
-import { type DerivedDisplayUnits, type StructuralModelId, type WeightingScheme } from './types';
+import {
+  resolveValidSteadyStateInterval,
+  type DerivedDisplayUnits,
+  type StructuralModelId,
+  type WeightingScheme,
+} from './types';
 
 export interface AssembleTwoCompEvCandidateArgs {
   readonly modelId: Extract<StructuralModelId, '2comp-extravascular' | '2comp-extravascular-tlag'>;
@@ -88,10 +93,7 @@ export function assembleExtravascularTwoCompCandidate(
 
   const apparentParameters = bioavailability === null;
   const effectiveDoseMg = doseMg * (bioavailability ?? 1);
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   const curveBase: ModelCurveParameters = {
     kind: 'extravascular-2comp',
@@ -315,10 +317,7 @@ export function fitExtravascularTwoCompartment(args: {
   const label = '2-Compartment Linear (Extravascular)';
   const shortLabel = '2-Comp Extravascular';
   const apparentParameters = bioavailability === null;
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   if (activePoints.length < MIN_TWO_COMP_EXTRAVASCULAR_OBSERVATIONS) {
     return buildSkippedCandidate({

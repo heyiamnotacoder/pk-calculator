@@ -10,6 +10,7 @@ import {
   evaluateSteadyStateTwoCompExtravascularUnit,
 } from './steadyStateMath';
 import { type QuantifiablePoint } from './terminalPhase';
+import { resolveValidSteadyStateInterval } from './types';
 
 export type TwoCompExtravascularMicroSeed = readonly [number, number, number, number, number];
 
@@ -21,10 +22,7 @@ export function buildExtravascularTwoCompSeeds(args: {
   readonly steadyStateIntervalHours?: number | null;
 }): readonly TwoCompExtravascularMicroSeed[] {
   const { activePoints, feathering, sqrtWeights, flipFlop, steadyStateIntervalHours = null } = args;
-  const tau =
-    steadyStateIntervalHours !== null && steadyStateIntervalHours > 0
-      ? steadyStateIntervalHours
-      : null;
+  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
   const seeds: TwoCompExtravascularMicroSeed[] = [];
 
   const pushMicroSeed = (k10: number, k12: number, k21: number, ka: number) => {

@@ -15,7 +15,7 @@ import {
 import { buildIvDoubleFeatheringTrace } from './ivDoubleFeatheringTrace';
 import { formatDisplayNumber } from './numericFormat';
 import { buildSteadyStateFeatheringBackScaleStep } from './steadyStateFeatheringTrace';
-import { type DerivedDisplayUnits } from './types';
+import { resolveValidSteadyStateInterval, type DerivedDisplayUnits } from './types';
 
 export interface BuildFeatheringTraceInput {
   readonly status: FeatheringResult['status'];
@@ -233,11 +233,8 @@ export function buildFeatheringDerivationTrace(input: BuildFeatheringTraceInput)
         : 'Terminal Only',
   ];
 
-  if (
-    input.steadyStateIntervalHours !== undefined &&
-    input.steadyStateIntervalHours !== null &&
-    input.steadyStateIntervalHours > 0
-  ) {
+  const validTau = resolveValidSteadyStateInterval(input.steadyStateIntervalHours);
+  if (validTau !== null) {
     const phases = [
       {
         label: isAbsorption ? 'Terminal (ke)' : 'Terminal (β)',
@@ -257,7 +254,7 @@ export function buildFeatheringDerivationTrace(input: BuildFeatheringTraceInput)
         : []),
     ];
     const backScale = buildSteadyStateFeatheringBackScaleStep({
-      steadyStateIntervalHours: input.steadyStateIntervalHours,
+      steadyStateIntervalHours: validTau,
       phases,
       displayUnits,
     });
