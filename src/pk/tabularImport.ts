@@ -14,6 +14,15 @@ import {
 import { DEFAULT_UNITS, createObservation, parseConcentrationInput } from './observation';
 import { createBlankProfile } from './profile';
 import {
+  isConstantMetadataDoseColumn,
+  parseEvidCode,
+  parseOptionalNonNegativeInteger,
+  parseOptionalPositiveNumber,
+  parseSteadyStateFlag,
+  resolveTabularDosingSchedule,
+  type RawTabularDosingRecord,
+} from './tabularDosingSchedule';
+import {
   DEFAULT_BLQ_POLICY,
   DEFAULT_TRAPEZOIDAL_RULE,
   DEFAULT_WEIGHTING_SCHEME,
@@ -134,15 +143,6 @@ export function extractSubjectIds(
   return Array.from(counts.entries()).map(([id, rowCount]) => ({ id, rowCount }));
 }
 
-function parseOptionalPositiveNumber(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (isMissingCell(trimmed)) {
-    return null;
-  }
-  const num = Number(trimmed);
-  return Number.isFinite(num) && num > 0 ? num : null;
-}
-
 export function buildProfileFromTable(
   table: ParsedTabularData,
   options: BuildProfileFromTableOptions,
@@ -166,19 +166,30 @@ export function buildProfileFromTable(
       : table.rows;
 
   const observations: Observation[] = [];
-  let detectedDose: number | null = null;
-  let consumedDosingRecord = false;
+  const rawDosingRecords: RawTabularDosingRecord[] = [];
+  const constantMetadataDose = isConstantMetadataDoseColumn(filteredRows, mapping);
+  let constantSingleDose: number | null = null;
   let skippedRowCount = 0;
+
+  const getCell = (row: readonly string[], col: number | null | undefined): string =>
+    col !== null && col !== undefined && col >= 0 ? (row[col] ?? '') : '';
 
   if (mapping.timeColumn === null || mapping.concColumn === null) {
     warnings.push('Map both a Time column and a Concentration column to import Observations.');
   } else {
     filteredRows.forEach((row, idx) => {
       const rowLabel = `Row ${idx + 1}`;
-      const rawDose = mapping.doseColumn !== null ? (row[mapping.doseColumn] ?? '') : '';
+      const rawDose = getCell(row, mapping.doseColumn);
       const parsedRowDose = parseOptionalPositiveNumber(rawDose);
-      if (parsedRowDose !== null && detectedDose === null) {
-        detectedDose = parsedRowDose;
+      const evid = parseEvidCode(getCell(row, mapping.evidColumn));
+
+      if (constantMetadataDose && parsedRowDose !== null && constantSingleDose === null) {
+        constantSingleDose = parsedRowDose;
+      }
+
+      // Skip NONMEM other/reset event rows (EVID = 2 or 3) silently
+      if (evid === 2 || evid === 3) {
+        return;
       }
 
       const rawTime = (row[mapping.timeColumn!] ?? '').trim();
@@ -197,15 +208,25 @@ export function buildProfileFromTable(
         return;
       }
 
-      // Single NONMEM-style dosing record at t=0 (AMT > 0, missing DV): capture dose without flagging as corrupt
-      if (
-        parsedTime === 0 &&
-        parsedRowDose !== null &&
-        !consumedDosingRecord &&
-        isMissingCell(rawConc)
-      ) {
-        consumedDosingRecord = true;
-        return;
+      const isExplicitDosingEvent = !constantMetadataDose && parsedRowDose !== null && evid !== 0;
+
+      if (isExplicitDosingEvent) {
+        rawDosingRecords.push({
+          time: parsedTime,
+          amount: parsedRowDose,
+          ii: parseOptionalPositiveNumber(getCell(row, mapping.iiColumn)),
+          addl: parseOptionalNonNegativeInteger(getCell(row, mapping.addlColumn)),
+          ss: parseSteadyStateFlag(getCell(row, mapping.ssColumn)),
+          infusionDuration: parseOptionalPositiveNumber(
+            getCell(row, mapping.infusionDurationColumn),
+          ),
+          rowLabel,
+        });
+
+        // NONMEM dosing record (AMT > 0 with missing DV, or EVID = 1/4): capture dose without flagging as corrupt
+        if (isMissingCell(rawConc) || evid === 1 || evid === 4) {
+          return;
+        }
       }
 
       if (isMissingCell(rawConc)) {
@@ -241,7 +262,17 @@ export function buildProfileFromTable(
     fallbackUnits,
   );
 
-  const finalDose = detectedDose ?? options.fallbackDose ?? null;
+  const schedule = constantMetadataDose
+    ? {
+        dosingMode: 'single' as const,
+        steadyStateInterval: null,
+        dosingEvents: [{ id: 'dose-1', time: 0, amount: constantSingleDose ?? options.fallbackDose ?? null }],
+        warnings: [] as readonly string[],
+      }
+    : resolveTabularDosingSchedule(rawDosingRecords, options.fallbackDose ?? null);
+
+  warnings.push(...schedule.warnings);
+
   const subjectId = selectedSubjectId ?? options.fallbackSubjectId ?? 'SUBJ-01';
 
   const profile = createBlankProfile({
@@ -255,7 +286,11 @@ export function buildProfileFromTable(
     blqPolicy: options.blqPolicy ?? DEFAULT_BLQ_POLICY,
     trapezoidalRule: options.trapezoidalRule ?? DEFAULT_TRAPEZOIDAL_RULE,
     weightingScheme: options.weightingScheme ?? DEFAULT_WEIGHTING_SCHEME,
-    dosingEvents: [{ id: 'dose-1', time: 0, amount: finalDose }],
+    dosingMode: schedule.dosingMode,
+    ...(schedule.steadyStateInterval !== null
+      ? { steadyStateInterval: schedule.steadyStateInterval }
+      : {}),
+    dosingEvents: schedule.dosingEvents,
     observations,
   });
 
@@ -276,6 +311,20 @@ export function importProfile(
 ): TabularImportResult {
   const { sourceName, mapping: mappingOverrides, ...restOptions } = options ?? {};
   const table = parseDelimitedTable(rawText, sourceName);
+  const pickOptional = (
+    override: number | null | undefined,
+    suggested: number | null | undefined,
+  ): number | null | undefined => (override !== undefined ? override : suggested);
+
+  const iiColumn = pickOptional(mappingOverrides?.iiColumn, table.suggestedMapping.iiColumn);
+  const addlColumn = pickOptional(mappingOverrides?.addlColumn, table.suggestedMapping.addlColumn);
+  const ssColumn = pickOptional(mappingOverrides?.ssColumn, table.suggestedMapping.ssColumn);
+  const infusionDurationColumn = pickOptional(
+    mappingOverrides?.infusionDurationColumn,
+    table.suggestedMapping.infusionDurationColumn,
+  );
+  const evidColumn = pickOptional(mappingOverrides?.evidColumn, table.suggestedMapping.evidColumn);
+
   const mapping: TabularColumnMapping = {
     timeColumn: mappingOverrides?.timeColumn ?? table.suggestedMapping.timeColumn,
     concColumn: mappingOverrides?.concColumn ?? table.suggestedMapping.concColumn,
@@ -287,6 +336,11 @@ export function importProfile(
       mappingOverrides?.doseColumn !== undefined
         ? mappingOverrides.doseColumn
         : table.suggestedMapping.doseColumn,
+    ...(iiColumn !== undefined ? { iiColumn } : {}),
+    ...(addlColumn !== undefined ? { addlColumn } : {}),
+    ...(ssColumn !== undefined ? { ssColumn } : {}),
+    ...(infusionDurationColumn !== undefined ? { infusionDurationColumn } : {}),
+    ...(evidColumn !== undefined ? { evidColumn } : {}),
   };
   return buildProfileFromTable(table, { ...restOptions, mapping });
 }

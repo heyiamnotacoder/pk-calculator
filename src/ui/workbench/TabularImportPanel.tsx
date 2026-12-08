@@ -2,10 +2,13 @@ import { useId, useState, type ChangeEvent, type ClipboardEvent, type DragEvent 
 import { ClipboardPaste, Upload, X } from 'lucide-react';
 import { readBrowserFileAsText } from '../fileReader';
 import {
+  DOSING_MODE_LABELS,
+  type DosingMode,
   type ParsedTabularData,
   type SubjectOption,
   type TabularColumnMapping,
 } from '../../pk';
+import { formatNumericValue } from '../format';
 
 export interface ActiveTabularImport {
   readonly table: ParsedTabularData;
@@ -15,6 +18,9 @@ export interface ActiveTabularImport {
   readonly importedRowCount: number;
   readonly skippedRowCount: number;
   readonly warnings: readonly string[];
+  readonly detectedDosingMode?: DosingMode;
+  readonly importedDoseCount?: number;
+  readonly steadyStateInterval?: number | null;
 }
 
 export interface TabularImportController {
@@ -60,9 +66,30 @@ const MAPPING_FIELDS: readonly MappingFieldConfig[] = [
   },
   {
     key: 'doseColumn',
-    label: 'Dose column (optional)',
+    label: 'Dose / AMT column (optional)',
     ariaLabel: 'Dose column',
     emptyOptionLabel: 'None (enter manually)',
+  },
+];
+
+const NONMEM_SCHEDULE_FIELDS: readonly MappingFieldConfig[] = [
+  {
+    key: 'iiColumn',
+    label: 'Dosing Interval / II (optional)',
+    ariaLabel: 'Dosing Interval column',
+    emptyOptionLabel: 'None',
+  },
+  {
+    key: 'addlColumn',
+    label: 'Additional Doses / ADDL (optional)',
+    ariaLabel: 'Additional Doses column',
+    emptyOptionLabel: 'None',
+  },
+  {
+    key: 'ssColumn',
+    label: 'Steady-State / SS (optional)',
+    ariaLabel: 'Steady-State column',
+    emptyOptionLabel: 'None',
   },
 ];
 
@@ -169,7 +196,9 @@ export function TabularImportPanel({
             aria-hidden="true"
           />
           <p className="pk-dropzone-title">Drop CSV or TSV file here</p>
-          <p className="pk-dropzone-hint">Multi-subject tables, BLQ, &lt;LLOQ, &lt;0.1, 0</p>
+          <p className="pk-dropzone-hint">
+            Multi-subject, NONMEM (AMT/II/ADDL/SS), BLQ, &lt;LLOQ, &lt;0.1, 0
+          </p>
           <span className="pk-file-upload-control">
             <label htmlFor={fileInputId} className="md-btn md-btn-tonal md-btn-sm pk-file-trigger">
               Upload CSV file
@@ -229,6 +258,18 @@ export function TabularImportPanel({
               {activeImport.importedRowCount} Observation
               {activeImport.importedRowCount === 1 ? '' : 's'} loaded
             </span>
+            {activeImport.detectedDosingMode && activeImport.detectedDosingMode !== 'single' && (
+              <span className="pk-meta-pill pk-meta-pill-auto" data-testid="import-dosing-mode-pill">
+                {activeImport.detectedDosingMode === 'dosing-history'
+                  ? `Dosing History · ${activeImport.importedDoseCount ?? 0} doses`
+                  : `${DOSING_MODE_LABELS['steady-state-interval']}${
+                      activeImport.steadyStateInterval !== null &&
+                      activeImport.steadyStateInterval !== undefined
+                        ? ` · τ = ${formatNumericValue(activeImport.steadyStateInterval)}`
+                        : ''
+                    }`}
+              </span>
+            )}
             <button
               type="button"
               className="md-btn md-btn-text md-btn-sm pk-mapping-clear"
@@ -269,8 +310,15 @@ export function TabularImportPanel({
           )}
 
           <div className="pk-mapping-grid">
-            {MAPPING_FIELDS.map((field) => {
-              const currentValue = activeImport.mapping[field.key];
+            {[
+              ...MAPPING_FIELDS,
+              ...(activeImport.mapping.iiColumn !== undefined ||
+              activeImport.mapping.addlColumn !== undefined ||
+              activeImport.mapping.ssColumn !== undefined
+                ? NONMEM_SCHEDULE_FIELDS
+                : []),
+            ].map((field) => {
+              const currentValue = activeImport.mapping[field.key] ?? null;
               return (
                 <label key={field.key} className="md-field">
                   <span className="md-field-label">{field.label}</span>

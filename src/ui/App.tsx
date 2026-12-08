@@ -78,6 +78,7 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
         action.type !== 'SET_MODEL_OVERRIDE' &&
         action.type !== 'TOGGLE_FEATHERING_OVERLAY' &&
         action.type !== 'TOGGLE_FLIP_FLOP_MODE' &&
+        action.type !== 'UPDATE_QUICK_REPEAT_DRAFT' &&
         action.type !== 'CLINICAL_DOSING' &&
         action.type !== 'SET_PRINT_REPORT_OPEN' &&
         action.type !== 'TOGGLE_PRINT_REPORT' &&
@@ -95,6 +96,8 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
       selectActiveProfile({
         meta: state.meta,
         doseInput: state.doseInput,
+        steadyStateIntervalInput: state.steadyStateIntervalInput,
+        dosingDrafts: state.dosingDrafts,
         bodyWeightInput: state.bodyWeightInput,
         infusionDurationInput: state.infusionDurationInput,
         bioavailabilityInput: state.bioavailabilityInput,
@@ -103,6 +106,8 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
     [
       state.meta,
       state.doseInput,
+      state.steadyStateIntervalInput,
+      state.dosingDrafts,
       state.bodyWeightInput,
       state.infusionDurationInput,
       state.bioavailabilityInput,

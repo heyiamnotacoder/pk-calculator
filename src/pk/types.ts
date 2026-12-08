@@ -10,6 +10,20 @@ export type DoseUnit = (typeof DOSE_UNITS)[number];
 export type CanonicalConcentrationUnit = 'mg/L' | 'nmol/L';
 export type ConcentrationDimension = 'mass-per-volume' | 'molar';
 
+export const DOSING_MODES = ['single', 'steady-state-interval', 'dosing-history'] as const;
+export type DosingMode = (typeof DOSING_MODES)[number];
+export const DEFAULT_DOSING_MODE: DosingMode = 'single';
+
+export const DOSING_MODE_LABELS: Readonly<Record<DosingMode, string>> = {
+  single: 'Single Dose',
+  'steady-state-interval': 'Steady-State Interval',
+  'dosing-history': 'Multiple Doses',
+};
+
+export function isDosingMode(value: unknown): value is DosingMode {
+  return typeof value === 'string' && (DOSING_MODES as readonly string[]).includes(value);
+}
+
 export const ADMINISTRATION_ROUTES = ['iv-bolus', 'iv-infusion', 'extravascular'] as const;
 export type AdministrationRoute = (typeof ADMINISTRATION_ROUTES)[number];
 
@@ -141,6 +155,8 @@ export interface ConcentrationTimeProfile {
   readonly trapezoidalRule?: TrapezoidalRule;
   readonly weightingScheme?: WeightingScheme;
   readonly lagTimeMode?: LagTimeMode;
+  readonly dosingMode: DosingMode;
+  readonly steadyStateInterval?: number | null;
   readonly dosingEvents: readonly DosingEvent[];
   readonly bodyWeightKg: number | null;
   readonly molecularWeightGPerMol?: number | null;
@@ -151,6 +167,10 @@ export interface ConcentrationTimeProfile {
 export type GateRequirementCode =
   | 'EXPLICIT_UNITS'
   | 'POSITIVE_DOSE'
+  | 'MIN_DOSING_EVENTS'
+  | 'INVALID_DOSING_EVENTS'
+  | 'STEADY_STATE_INTERVAL_REQUIRED'
+  | 'STEADY_STATE_OBSERVATION_OUT_OF_RANGE'
   | 'BODY_WEIGHT_REQUIRED'
   | 'MIN_OBSERVATIONS'
   | 'VALID_OBSERVATION_TIMES';
@@ -160,11 +180,20 @@ export interface GateIssue {
   readonly message: string;
 }
 
+export type ProfileWarningCode = 'PRE_DOSE_CARRYOVER';
+
+export interface ProfileWarning {
+  readonly code: ProfileWarningCode;
+  readonly observationIds: readonly string[];
+  readonly message: string;
+}
+
 export interface ProfileGateResult {
   readonly ready: boolean;
   readonly activeObservationCount: number;
   readonly requiresBodyWeight: boolean;
   readonly issues: readonly GateIssue[];
+  readonly warnings: readonly ProfileWarning[];
 }
 
 export interface DisplayUnitConversion {
@@ -193,6 +222,8 @@ export interface NormalizedObservation {
   readonly concentrationUnit: CanonicalConcentrationUnit;
   readonly flags: ObservationStatusFlags;
   readonly blqDisposition: BlqDisposition;
+  readonly preDoseTrough: boolean;
+  readonly dosingIntervalIndex: number;
 }
 
 export interface NormalizedDosingEvent {
@@ -207,6 +238,8 @@ export interface NormalizedDosingEvent {
 export interface NormalizedProfile {
   readonly profileId: string;
   readonly subjectId: string;
+  readonly dosingMode: DosingMode;
+  readonly steadyStateIntervalHours: number | null;
   readonly blqPolicy: BlqPolicy;
   readonly canonicalUnits: {
     readonly time: 'h';
@@ -215,5 +248,6 @@ export interface NormalizedProfile {
   };
   readonly dosingEvents: readonly NormalizedDosingEvent[];
   readonly observations: readonly NormalizedObservation[];
+  readonly warnings: readonly ProfileWarning[];
   readonly displayUnits: DerivedDisplayUnits;
 }

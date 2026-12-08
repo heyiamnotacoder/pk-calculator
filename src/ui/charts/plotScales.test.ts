@@ -134,4 +134,53 @@ describe('computePlotGeometry terminalLabelAnchor', () => {
     const postLagPoints = pairs.filter((pt) => pt.x > xLag + 1e-3);
     expect(postLagPoints.some((pt) => pt.y < yZero - 1)).toBe(true);
   });
+
+  it('anchors the X-axis cleanly to [0, tau] for Steady-State Interval profiles and computes D1..DN markers for Dosing History', () => {
+    const profile = loadPresetProfile('1comp-iv-bolus');
+    const ssGeom = computePlotGeometry(
+      profile.observations.filter((o) => o.time <= 12),
+      'linear',
+      580,
+      340,
+      profile.blqPolicy,
+      null,
+      null,
+      {
+        dosingMode: 'steady-state-interval',
+        steadyStateInterval: 12,
+        dosingEvents: [{ id: 'dose-1', time: 0, amount: 500 }],
+      },
+    );
+
+    expect(ssGeom.steadyStateAnchorTau).toBe(12);
+    expect(ssGeom.xScale.domain()).toEqual([0, 12]);
+    expect(ssGeom.xTicks[0]).toBe(0);
+    expect(ssGeom.xTicks[ssGeom.xTicks.length - 1]).toBe(12);
+    expect(ssGeom.dosingMarkers).toEqual([]);
+
+    const historyGeom = computePlotGeometry(
+      profile.observations,
+      'linear',
+      580,
+      340,
+      profile.blqPolicy,
+      null,
+      null,
+      {
+        dosingMode: 'dosing-history',
+        dosingEvents: [
+          { id: 'dose-2', time: 12, amount: 500 },
+          { id: 'dose-1', time: 0, amount: 1000 },
+          { id: 'dose-3', time: 24, amount: 500 },
+        ],
+      },
+    );
+
+    expect(historyGeom.steadyStateAnchorTau).toBeNull();
+    expect(historyGeom.dosingMarkers.map((m) => [m.label, m.event.time, m.event.amount])).toEqual([
+      ['D1', 0, 1000],
+      ['D2', 12, 500],
+      ['D3', 24, 500],
+    ]);
+  });
 });

@@ -266,4 +266,117 @@ describe('Tabular CSV & Spreadsheet Paste Ingestion (Seam 1)', () => {
     });
     expect(result.profile.observations).toHaveLength(3);
   });
+
+  it('imports multi-row NONMEM AMT/DOSE schedules into Dosing History cleanly (both dosing-only rows and simultaneous trough rows)', () => {
+    const nonmemCsv = [
+      'ID,TIME (h),DV (mg/L),AMT (mg),TINF (h)',
+      'S01,0,.,1000,1',
+      'S01,1,24.0,.,.',
+      'S01,6,11.5,.,.',
+      'S01,12,4.2,500,1',
+      'S01,13,18.4,.,.',
+      'S01,24,.,500,1',
+      'S01,24,5.1,.,.',
+      'S01,25,19.2,.,.',
+    ].join('\n');
+
+    const result = importProfile(nonmemCsv);
+
+    expect(result.skippedRowCount).toBe(0);
+    expect(result.warnings).toEqual([]);
+    expect(result.profile.dosingMode).toBe('dosing-history');
+    expect(result.profile.dosingEvents.map((e) => [e.time, e.amount, e.infusionDuration])).toEqual([
+      [0, 1000, 1],
+      [12, 500, 1],
+      [24, 500, 1],
+    ]);
+    expect(result.profile.observations.map((o) => [o.time, o.concentration])).toEqual([
+      [1, 24.0],
+      [6, 11.5],
+      [12, 4.2],
+      [13, 18.4],
+      [24, 5.1],
+      [25, 19.2],
+    ]);
+    expect(evaluateProfileGate(result.profile).ready).toBe(true);
+  });
+
+  it('expands NONMEM II and ADDL columns (including loading + maintenance schedules) into sorted Dosing History events', () => {
+    const addlCsv = [
+      'ID,TIME,DV,AMT,II,ADDL',
+      'MD1,0,.,1000,.,.',
+      'MD1,2,18.5,.,.,.',
+      'MD1,12,.,500,12,2',
+      'MD1,14,16.2,.,.,.',
+      'MD1,26,17.4,.,.,.',
+      'MD1,38,18.0,.,.,.',
+    ].join('\n');
+
+    const result = importProfile(addlCsv);
+
+    expect(result.skippedRowCount).toBe(0);
+    expect(result.profile.dosingMode).toBe('dosing-history');
+    expect(result.profile.dosingEvents.map((e) => [e.time, e.amount])).toEqual([
+      [0, 1000],
+      [12, 500],
+      [24, 500],
+      [36, 500],
+    ]);
+    expect(result.profile.observations).toHaveLength(4);
+    expect(evaluateProfileGate(result.profile).ready).toBe(true);
+  });
+
+  it('detects NONMEM SS and II columns and imports into Steady-State Interval mode with tau', () => {
+    const ssCsv = [
+      'ID,TIME (h),DV (µg/mL),AMT (mg),II (h),SS',
+      'SS01,0,4.5,500,12,1',
+      'SS01,1,16.2,.,.,.',
+      'SS01,4,11.4,.,.,.',
+      'SS01,8,7.1,.,.,.',
+      'SS01,12,4.5,.,.,.',
+    ].join('\n');
+
+    const result = importProfile(ssCsv);
+
+    expect(result.skippedRowCount).toBe(0);
+    expect(result.warnings).toEqual([]);
+    expect(result.profile.dosingMode).toBe('steady-state-interval');
+    expect(result.profile.steadyStateInterval).toBe(12);
+    expect(result.profile.dosingEvents).toEqual([{ id: 'dose-1', time: 0, amount: 500 }]);
+    expect(result.profile.observations.map((o) => [o.time, o.concentration])).toEqual([
+      [0, 4.5],
+      [1, 16.2],
+      [4, 11.4],
+      [8, 7.1],
+      [12, 4.5],
+    ]);
+    expect(evaluateProfileGate(result.profile).ready).toBe(true);
+  });
+
+  it('handles quoted headers, quoted numeric cells, and embedded commas/newlines on NONMEM multi-dose dosing rows', () => {
+    const quotedNonmemCsv = [
+      '"ID","TIME (h)","DV (mg/L)","AMT (mg)","II (h)","ADDL","Notes"',
+      '"PT, 7","0",".","500","12","2","loading note, ""q12h""\nsecond line"',
+      '"PT, 7","2","14.2",".",".",".","peak 1, post-dose"',
+      '"PT, 7","12","3.8",".",".",".","trough, pre-D2"',
+      '"PT, 7","26","16.1",".",".",".","peak 3"',
+    ].join('\r\n');
+
+    const result = importProfile(quotedNonmemCsv);
+
+    expect(result.skippedRowCount).toBe(0);
+    expect(result.profile.subjectId).toBe('PT, 7');
+    expect(result.profile.dosingMode).toBe('dosing-history');
+    expect(result.profile.dosingEvents.map((e) => [e.time, e.amount])).toEqual([
+      [0, 500],
+      [12, 500],
+      [24, 500],
+    ]);
+    expect(result.profile.observations.map((o) => [o.time, o.concentration])).toEqual([
+      [2, 14.2],
+      [12, 3.8],
+      [26, 16.1],
+    ]);
+    expect(evaluateProfileGate(result.profile).ready).toBe(true);
+  });
 });

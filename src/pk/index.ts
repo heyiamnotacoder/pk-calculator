@@ -3,6 +3,7 @@ export * from './numericFormat';
 export * from './derivationTraceTypes';
 export * from './units';
 export * from './observation';
+export * from './dosingHistory';
 export * from './blq';
 export * from './profile';
 export * from './tabularImport';

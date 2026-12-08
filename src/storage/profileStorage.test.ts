@@ -85,9 +85,49 @@ describe('Profile Persistence Adapter', () => {
     expect(loaded).not.toBeNull();
     expect(loaded?.schemaVersion).toBe(2);
     expect(loaded?.subjectId).toBe('LEGACY-PT');
+    expect(loaded?.dosingMode).toBe('single');
+    expect(loaded?.lagTimeMode).toBe('auto');
     expect('active' in (loaded?.observations[0]?.flags ?? {})).toBe(false);
     expect(isQuantifiableObservation(loaded!.observations[0]!)).toBe(true);
     expect(isQuantifiableObservation(loaded!.observations[1]!)).toBe(false);
+  });
+
+  it('persists and restores Dosing History and Steady-State Interval profiles losslessly', () => {
+    const adapter = createMemoryStorageAdapter();
+    const historyProfile = createBlankProfile({
+      subjectId: 'MD-01',
+      dosingMode: 'dosing-history',
+      dosingEvents: [
+        { id: 'dose-2', time: 12, amount: 500, infusionDuration: 1 },
+        { id: 'dose-1', time: 0, amount: 1000, infusionDuration: 1, route: 'iv-infusion' },
+      ],
+      observations: [
+        createObservation({ id: 'o-1', time: 1, concentration: 24 }),
+        createObservation({ id: 'o-2', time: 12, concentration: 5 }),
+        createObservation({ id: 'o-3', time: 13, concentration: 18 }),
+      ],
+    });
+
+    savePersistedProfile(adapter, historyProfile);
+    const restoredHistory = loadPersistedProfile(adapter);
+    expect(restoredHistory).toEqual(historyProfile);
+    expect(restoredHistory?.dosingEvents.map((e) => e.time)).toEqual([0, 12]);
+
+    const ssProfile = createBlankProfile({
+      subjectId: 'SS-01',
+      dosingMode: 'steady-state-interval',
+      steadyStateInterval: 12,
+      dosingEvents: [{ id: 'dose-1', time: 0, amount: 500 }],
+      observations: [
+        createObservation({ id: 'o-1', time: 0, concentration: 4 }),
+        createObservation({ id: 'o-2', time: 2, concentration: 14 }),
+        createObservation({ id: 'o-3', time: 12, concentration: 4 }),
+      ],
+    });
+
+    savePersistedProfile(adapter, ssProfile);
+    const restoredSs = loadPersistedProfile(adapter);
+    expect(restoredSs).toEqual(ssProfile);
   });
 
   it('does not persist derived active flags on saved observations', () => {

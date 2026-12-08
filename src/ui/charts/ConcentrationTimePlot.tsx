@@ -6,15 +6,18 @@ import {
   type ConcentrationTimeProfile,
   type TerminalPhaseResult,
 } from '../../pk';
+import { formatNumericValue } from '../format';
+import { PlotAxesAndGrid } from './PlotAxesAndGrid';
 import { PlotCurveOverlays } from './PlotCurveOverlays';
+import { PlotDosingMarkers } from './PlotDosingMarkers';
 import { PlotExportActions } from './PlotExportActions';
 import { PlotMarkers } from './PlotMarkers';
-import { PlotLegend, PlotTooltip } from './PlotOverlayChrome';
+import { PlotDoseTooltip, PlotLegend, PlotTooltip } from './PlotOverlayChrome';
 import {
   computePlotGeometry,
-  formatScientificTick,
   formatTerminalWindow,
   getObservationClickHint,
+  type PlottedDosingEventMarker,
   type PlottedObservation,
   type PlotInteractionMode,
   type PlotModelOverlay,
@@ -45,8 +48,10 @@ export function ConcentrationTimePlot({
   onClickObservation,
 }: ConcentrationTimePlotProps) {
   const [localHovered, setLocalHovered] = useState<PlottedObservation | null>(null);
+  const [hoveredDoseMarker, setHoveredDoseMarker] = useState<PlottedDosingEventMarker | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const tooltipId = useId();
+  const doseTooltipId = useId();
   const clipId = useId();
   const areaGradId = useId();
 
@@ -63,19 +68,32 @@ export function ConcentrationTimePlot({
         profile.blqPolicy,
         terminalPhase,
         modelOverlay,
+        {
+          dosingMode: profile.dosingMode,
+          steadyStateInterval: profile.steadyStateInterval,
+          dosingEvents: profile.dosingEvents,
+        },
       ),
-    [profile.observations, profile.blqPolicy, scale, width, height, terminalPhase, modelOverlay],
+    [
+      profile.observations,
+      profile.blqPolicy,
+      profile.dosingMode,
+      profile.steadyStateInterval,
+      profile.dosingEvents,
+      scale,
+      width,
+      height,
+      terminalPhase,
+      modelOverlay,
+    ],
   );
 
   const {
     dimensions,
-    xScale,
-    yScale,
-    xTicks,
-    yMajorTicks,
-    yMinorTicks,
     modelOverlayGeometry,
     points,
+    dosingMarkers,
+    steadyStateAnchorTau,
   } = geometry;
   const { margin, innerWidth, innerHeight } = dimensions;
   const terminalWindowText = formatTerminalWindow(terminalPhase, profile.units.time);
@@ -105,7 +123,18 @@ export function ConcentrationTimePlot({
 
   const handleHover = (point: PlottedObservation | null) => {
     setLocalHovered(point);
+    if (point !== null) {
+      setHoveredDoseMarker(null);
+    }
     onHoverObservation?.(point?.observation.id ?? null);
+  };
+
+  const handleHoverDoseMarker = (marker: PlottedDosingEventMarker | null) => {
+    setHoveredDoseMarker(marker);
+    if (marker !== null) {
+      setLocalHovered(null);
+      onHoverObservation?.(null);
+    }
   };
 
   // Subtle AUC gradient area fill under linear trajectory (visualizes AUC directly)
@@ -137,6 +166,18 @@ export function ConcentrationTimePlot({
       }
     : null;
 
+  const doseTooltipPosition = hoveredDoseMarker
+    ? {
+        leftPct: Math.min(82, Math.max(18, ((margin.left + hoveredDoseMarker.x) / width) * 100)),
+        topPct: 24,
+      }
+    : null;
+
+  const steadyStateSubtitle =
+    steadyStateAnchorTau !== null
+      ? ` · SS [0, ${formatNumericValue(steadyStateAnchorTau)} ${profile.units.time}]`
+      : '';
+
   return (
     <figure className="pk-plot-card" aria-label={plotTitle}>
       <figcaption className="pk-plot-header">
@@ -153,7 +194,8 @@ export function ConcentrationTimePlot({
         </span>
         <div className="pk-plot-header-meta">
           <span className="pk-plot-subtitle">
-            {profile.subjectId} · {profile.units.concentration} / {profile.units.time}
+            {profile.subjectId}
+            {steadyStateSubtitle} · {profile.units.concentration} / {profile.units.time}
           </span>
           <PlotExportActions
             svgRef={svgRef}
@@ -199,124 +241,22 @@ export function ConcentrationTimePlot({
             </linearGradient>
           </defs>
           <g transform={`translate(${margin.left}, ${margin.top})`}>
-            <rect
-              className="pk-plot-bg"
-              x={0}
-              y={0}
-              width={innerWidth}
-              height={innerHeight}
-              rx={10}
+            <PlotAxesAndGrid
+              geometry={geometry}
+              isSemiLog={isSemiLog}
+              xAxisLabel={xAxisLabel}
+              yAxisLabel={yAxisLabel}
+              activeHovered={activeHovered}
             />
 
-            {isSemiLog &&
-              yMinorTicks.map((tick) => {
-                const y = yScale(tick);
-                return (
-                  <line
-                    key={`y-minor-${tick}`}
-                    className="pk-plot-grid-minor"
-                    x1={0}
-                    x2={innerWidth}
-                    y1={y}
-                    y2={y}
-                  />
-                );
-              })}
-
-            {yMajorTicks.map((tick) => {
-              const y = yScale(tick);
-              return (
-                <line
-                  key={`y-grid-${tick}`}
-                  className="pk-plot-grid-major"
-                  x1={0}
-                  x2={innerWidth}
-                  y1={y}
-                  y2={y}
-                />
-              );
-            })}
-
-            {xTicks.map((tick) => {
-              const x = xScale(tick);
-              return (
-                <line
-                  key={`x-grid-${tick}`}
-                  className="pk-plot-grid-major"
-                  x1={x}
-                  x2={x}
-                  y1={0}
-                  y2={innerHeight}
-                />
-              );
-            })}
-
-            {activeHovered && (
-              <g className="pk-plot-crosshair" pointerEvents="none">
-                <line x1={activeHovered.cx} x2={activeHovered.cx} y1={0} y2={innerHeight} />
-                <line x1={0} x2={innerWidth} y1={activeHovered.cy} y2={activeHovered.cy} />
-              </g>
-            )}
-
-            <line
-              className="pk-plot-axis-line"
-              x1={0}
-              x2={innerWidth}
-              y1={innerHeight}
-              y2={innerHeight}
+            <PlotDosingMarkers
+              markers={dosingMarkers}
+              profile={profile}
+              innerHeight={innerHeight}
+              hoveredEventId={hoveredDoseMarker?.event.id ?? null}
+              tooltipId={doseTooltipId}
+              onHoverMarker={handleHoverDoseMarker}
             />
-            <line className="pk-plot-axis-line" x1={0} x2={0} y1={0} y2={innerHeight} />
-
-            {xTicks.map((tick) => {
-              const x = xScale(tick);
-              return (
-                <g key={`x-tick-${tick}`} transform={`translate(${x}, ${innerHeight})`}>
-                  <line className="pk-plot-tick" y2={5} />
-                  <text className="pk-plot-tick-label" y={18} textAnchor="middle">
-                    {formatScientificTick(tick)}
-                  </text>
-                </g>
-              );
-            })}
-
-            {yMajorTicks.map((tick) => {
-              const y = yScale(tick);
-              return (
-                <g key={`y-tick-${tick}`} transform={`translate(0, ${y})`}>
-                  <line className="pk-plot-tick" x2={-5} />
-                  <text className="pk-plot-tick-label" x={-10} dy="0.32em" textAnchor="end">
-                    {formatScientificTick(tick)}
-                  </text>
-                </g>
-              );
-            })}
-
-            <text
-              className="pk-plot-axis-label"
-              x={innerWidth / 2}
-              y={innerHeight + 40}
-              textAnchor="middle"
-            >
-              {xAxisLabel}
-            </text>
-            <text
-              className="pk-plot-axis-label"
-              transform={`translate(${-52}, ${innerHeight / 2}) rotate(-90)`}
-              textAnchor="middle"
-            >
-              {yAxisLabel}
-            </text>
-
-            {isSemiLog && geometry.hasBlqPoints && (
-              <text
-                className="pk-plot-blq-note"
-                x={innerWidth - 4}
-                y={innerHeight - 6}
-                textAnchor="end"
-              >
-                BLQ markers shown on baseline (excluded from log₁₀ scale)
-              </text>
-            )}
 
             <PlotCurveOverlays
               clipId={clipId}
@@ -355,11 +295,21 @@ export function ConcentrationTimePlot({
             )}
           />
         )}
+
+        {hoveredDoseMarker && doseTooltipPosition && (
+          <PlotDoseTooltip
+            id={doseTooltipId}
+            marker={hoveredDoseMarker}
+            position={doseTooltipPosition}
+            profile={profile}
+          />
+        )}
       </div>
 
       <PlotLegend
         isSemiLog={isSemiLog}
         showTerminalPhase={terminalPhase !== null}
+        showDosingMarkers={dosingMarkers.length > 0}
         fittedModelLabel={
           modelOverlayGeometry.fittedCurvePath
             ? modelOverlay?.activeCandidate?.shortLabel ?? null

@@ -14,6 +14,11 @@ import {
   type TerminalPhaseResult,
 } from '../../pk';
 import {
+  computePlotXAxisAndDosingMarkers,
+  type PlotDosingContext,
+  type PlottedDosingEventMarker,
+} from './plotDosingGeometry';
+import {
   computePlotModelOverlayGeometry,
   getFittedLinearUpperHint,
   getOverlaySemiLogBounds,
@@ -21,7 +26,12 @@ import {
   type PlotModelOverlayGeometry,
 } from './plotModelOverlays';
 
-export type { PlotModelOverlay, PlotModelOverlayGeometry };
+export type {
+  PlotDosingContext,
+  PlotModelOverlay,
+  PlotModelOverlayGeometry,
+  PlottedDosingEventMarker,
+};
 
 export type PlotScaleMode = 'linear' | 'semi-log';
 export type PlotInteractionMode = 'outlier' | 'terminal';
@@ -102,6 +112,8 @@ export interface PlotGeometry {
   readonly terminalLabelAnchor: TerminalLabelAnchor | null;
   readonly modelOverlayGeometry: PlotModelOverlayGeometry;
   readonly points: readonly PlottedObservation[];
+  readonly dosingMarkers: readonly PlottedDosingEventMarker[];
+  readonly steadyStateAnchorTau: number | null;
   readonly hasBlqPoints: boolean;
   readonly blqRailY: number;
 }
@@ -168,13 +180,10 @@ export function computePlotGeometry(
   blqPolicy: BlqPolicy = DEFAULT_BLQ_POLICY,
   terminalPhase?: TerminalPhaseResult | null,
   modelOverlay?: PlotModelOverlay | null,
+  dosingContext?: PlotDosingContext | null,
 ): PlotGeometry {
   const ordered = sortObservationsByTime(observations).filter(
     (obs) => Number.isFinite(obs.time) && obs.time >= 0,
-  );
-  const blqResolution = resolveBlqPolicy(ordered, blqPolicy);
-  const resolutionById = new Map(
-    blqResolution.entries.map((entry) => [entry.observation.id, entry]),
   );
   const terminalIdSet = new Set(terminalPhase?.selectedIds ?? []);
 
@@ -190,9 +199,24 @@ export function computePlotGeometry(
         entry.kind !== null,
     );
 
-  const maxTime = max(plottable, ({ obs }) => obs.time) ?? 0;
-  const xUpper = maxTime > 0 ? maxTime * 1.05 : 1;
-  const xScale = scaleLinear().domain([0, xUpper]).range([0, innerWidth]).nice(6);
+  const maxObsTime = max(plottable, ({ obs }) => obs.time) ?? 0;
+  const {
+    dosingMode,
+    sortedDosingEvents,
+    steadyStateAnchorTau,
+    maxTime,
+    xScale,
+    xTicks,
+    dosingMarkers,
+  } = computePlotXAxisAndDosingMarkers({ maxObsTime, innerWidth, dosingContext });
+
+  const blqResolution = resolveBlqPolicy(ordered, blqPolicy, {
+    dosingMode,
+    dosingEvents: sortedDosingEvents,
+  });
+  const resolutionById = new Map(
+    blqResolution.entries.map((entry) => [entry.observation.id, entry]),
+  );
 
   const positiveConcentrations = plottable
     .filter(({ obs }) => !obs.flags.blq && obs.concentration !== null && obs.concentration > 0)
@@ -364,7 +388,7 @@ export function computePlotGeometry(
     dimensions,
     xScale,
     yScale,
-    xTicks: xScale.ticks(6),
+    xTicks,
     yMajorTicks,
     yMinorTicks,
     activeLinePath,
@@ -372,6 +396,8 @@ export function computePlotGeometry(
     terminalLabelAnchor,
     modelOverlayGeometry,
     points,
+    dosingMarkers,
+    steadyStateAnchorTau,
     hasBlqPoints,
     blqRailY,
   };

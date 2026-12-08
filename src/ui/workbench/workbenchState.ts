@@ -1,15 +1,8 @@
 import {
-  createBlankProfile,
-  DEFAULT_BLQ_POLICY,
-  DEFAULT_LAG_TIME_MODE,
-  DEFAULT_TRAPEZOIDAL_RULE,
-  DEFAULT_WEIGHTING_SCHEME,
-  PROFILE_SCHEMA_VERSION,
   type AdministrationRoute,
   type BlqPolicy,
-  type ConcentrationTimeProfile,
   type Covariates,
-  type DosingEvent,
+  type DosingMode,
   type LagTimeMode,
   type PresetId,
   type ProfileUnits,
@@ -20,20 +13,22 @@ import {
   type WeightingScheme,
 } from '../../pk';
 import { type WorkspaceSnapshot } from '../../export/workspaceSnapshot';
-import {
-  createInitialClinicalDosingState,
-  type ClinicalDosingAction,
-  type ClinicalDosingState,
-} from './clinicalDosingReducer';
+import { type ClinicalDosingAction, type ClinicalDosingState } from './clinicalDosingReducer';
+import { type DosingEventDraft, type QuickRepeatDraft } from './dosingDrafts';
+import { type DosingWorkbenchAction } from './dosingReducer';
+import { type ObservationDraft } from './observationDrafts';
 import { type ActiveTabularImport } from './TabularImportPanel';
 import { type WorkbenchStageId } from './WorkbenchShell';
-import {
-  createStarterDrafts,
-  draftsToObservations,
-  hasPopulatedDrafts,
-  observationsToDrafts,
-  type ObservationDraft,
-} from './observationDrafts';
+
+export {
+  createInitialWorkbenchState,
+  createWorkbenchStateFromSnapshot,
+  hydrateInputsFromProfile,
+  profileToMeta,
+  selectActiveProfile,
+  selectHasWorkspaceData,
+  type ActiveProfileInputs,
+} from './workbenchSelectors';
 
 export interface ProfileMetaState {
   readonly id: string;
@@ -44,7 +39,9 @@ export interface ProfileMetaState {
   readonly trapezoidalRule: TrapezoidalRule;
   readonly weightingScheme: WeightingScheme;
   readonly lagTimeMode: LagTimeMode;
-  readonly dosingEvents: readonly DosingEvent[];
+  readonly dosingMode: DosingMode;
+  readonly sharedRoute?: AdministrationRoute;
+  readonly primaryDoseTime: number;
   readonly molecularWeightGPerMol?: number | null;
   readonly covariates: Covariates;
 }
@@ -62,6 +59,9 @@ export interface WorkbenchState {
   readonly observationInputMode: ObservationInputMode;
   readonly meta: ProfileMetaState;
   readonly doseInput: string;
+  readonly steadyStateIntervalInput: string;
+  readonly dosingDrafts: readonly DosingEventDraft[];
+  readonly quickRepeat: QuickRepeatDraft;
   readonly bodyWeightInput: string;
   readonly infusionDurationInput: string;
   readonly bioavailabilityInput: string;
@@ -79,6 +79,7 @@ export interface WorkbenchState {
 }
 
 export type WorkbenchAction =
+  | DosingWorkbenchAction
   | { readonly type: 'OPEN_LANDING' }
   | { readonly type: 'SELECT_STAGE'; readonly stage: WorkbenchStageId }
   | { readonly type: 'SET_OBSERVATION_INPUT_MODE'; readonly mode: ObservationInputMode }
@@ -153,6 +154,14 @@ export const CLEARS_ACTIVE_PRESET: Readonly<Record<WorkbenchAction['type'], bool
   TOGGLE_FEATHERING_OVERLAY: false,
   SET_SUBJECT_ID: true,
   SET_DOSE_INPUT: true,
+  SET_DOSING_MODE: true,
+  SET_STEADY_STATE_INTERVAL_INPUT: true,
+  UPDATE_QUICK_REPEAT_DRAFT: false,
+  APPLY_QUICK_REPEAT_SCHEDULE: true,
+  UPDATE_DOSING_DRAFT: true,
+  ADD_DOSING_EVENT: true,
+  DELETE_DOSING_EVENT: true,
+  SORT_DOSING_EVENTS: false,
   SET_BODY_WEIGHT_INPUT: true,
   UPDATE_UNITS: true,
   UPDATE_DRAFT: true,
@@ -188,163 +197,4 @@ export function parseOptionalPositiveNumber(raw: string): number | null {
 export function parseOptionalBioavailability(raw: string): number | null {
   const parsed = parseOptionalFiniteNumber(raw);
   return parsed !== null && parsed > 0 && parsed <= 1 ? parsed : null;
-}
-
-export function profileToMeta(profile: ConcentrationTimeProfile): ProfileMetaState {
-  return {
-    id: profile.id,
-    subjectId: profile.subjectId,
-    ...(profile.label !== undefined ? { label: profile.label } : {}),
-    units: { ...profile.units },
-    blqPolicy: profile.blqPolicy ?? DEFAULT_BLQ_POLICY,
-    trapezoidalRule: profile.trapezoidalRule ?? DEFAULT_TRAPEZOIDAL_RULE,
-    weightingScheme: profile.weightingScheme ?? DEFAULT_WEIGHTING_SCHEME,
-    lagTimeMode: profile.lagTimeMode ?? DEFAULT_LAG_TIME_MODE,
-    dosingEvents: profile.dosingEvents,
-    ...(profile.molecularWeightGPerMol !== undefined
-      ? { molecularWeightGPerMol: profile.molecularWeightGPerMol }
-      : {}),
-    covariates: profile.covariates,
-  };
-}
-
-function hydrateInputsFromProfile(profile: ConcentrationTimeProfile) {
-  const primaryDose = profile.dosingEvents[0];
-  const primaryAmount = primaryDose?.amount ?? null;
-  return {
-    meta: profileToMeta(profile),
-    doseInput: primaryAmount !== null ? String(primaryAmount) : '',
-    bodyWeightInput: profile.bodyWeightKg !== null ? String(profile.bodyWeightKg) : '',
-    infusionDurationInput:
-      primaryDose?.infusionDuration !== undefined ? String(primaryDose.infusionDuration) : '',
-    bioavailabilityInput:
-      primaryDose?.bioavailability !== undefined ? String(primaryDose.bioavailability) : '',
-    drafts: observationsToDrafts(profile.observations),
-  };
-}
-
-export function createInitialWorkbenchState(
-  persisted: ConcentrationTimeProfile | null,
-  options?: { readonly showLanding?: boolean },
-): WorkbenchState {
-  if (persisted) {
-    return {
-      showLanding: false,
-      activeStage: 'input-dose',
-      observationInputMode: 'manual',
-      ...hydrateInputsFromProfile(persisted),
-      flipFlopMode: false,
-      activePresetId: null,
-      presetFillRevision: 0,
-      activeImport: null,
-      selectedModelOverride: null,
-      showFeatheringOverlay: false,
-      clinicalDosing: createInitialClinicalDosingState(),
-      printReportOpen: false,
-      snapshotFeedback: null,
-    };
-  }
-
-  return {
-    showLanding: options?.showLanding ?? true,
-    activeStage: 'input-dose',
-    observationInputMode: 'manual',
-    meta: profileToMeta(createBlankProfile()),
-    doseInput: '',
-    bodyWeightInput: '',
-    infusionDurationInput: '',
-    bioavailabilityInput: '',
-    flipFlopMode: false,
-    drafts: createStarterDrafts(1),
-    activePresetId: null,
-    presetFillRevision: 0,
-    activeImport: null,
-    selectedModelOverride: null,
-    showFeatheringOverlay: false,
-    clinicalDosing: createInitialClinicalDosingState(),
-    printReportOpen: false,
-    snapshotFeedback: null,
-  };
-}
-
-export function createWorkbenchStateFromSnapshot(snapshot: WorkspaceSnapshot): WorkbenchState {
-  const { profile, overrides, clinicalDosing } = snapshot;
-  return {
-    showLanding: false,
-    activeStage: overrides.activeStage,
-    observationInputMode: 'manual',
-    ...hydrateInputsFromProfile(profile),
-    flipFlopMode: overrides.flipFlopMode,
-    activePresetId: overrides.activePresetId,
-    presetFillRevision: 0,
-    activeImport: null,
-    selectedModelOverride: overrides.selectedModelOverride,
-    showFeatheringOverlay: overrides.showFeatheringOverlay,
-    clinicalDosing,
-    printReportOpen: false,
-    snapshotFeedback: {
-      kind: 'info',
-      message: `Restored deterministic snapshot for ${profile.subjectId} (${profile.observations.length} Observations).`,
-    },
-  };
-}
-
-/**
- * Pure selector reporting whether the user has entered or loaded any profile or dosing data.
- * Prevents offering "Export JSON" on a completely empty blank workspace.
- */
-export function selectHasWorkspaceData(state: WorkbenchState): boolean {
-  if (
-    state.activePresetId !== null ||
-    state.activeImport !== null ||
-    state.doseInput.trim() !== '' ||
-    state.bodyWeightInput.trim() !== '' ||
-    state.meta.subjectId.trim() !== 'SUBJ-01'
-  ) {
-    return true;
-  }
-  return hasPopulatedDrafts(state.drafts);
-}
-
-export type ActiveProfileInputs = Pick<
-  WorkbenchState,
-  'meta' | 'doseInput' | 'bodyWeightInput' | 'infusionDurationInput' | 'bioavailabilityInput' | 'drafts'
->;
-
-/**
- * Pure selector deriving the single authoritative ConcentrationTimeProfile from WorkbenchState.
- * Each fact (dose text, body weight text, observation drafts, metadata) lives in exactly one place.
- */
-export function selectActiveProfile(state: ActiveProfileInputs): ConcentrationTimeProfile {
-  const primaryAmount = parseOptionalFiniteNumber(state.doseInput);
-  const parsedInfusionDuration = parseOptionalPositiveNumber(state.infusionDurationInput);
-  const parsedBioavailability = parseOptionalBioavailability(state.bioavailabilityInput);
-  const [firstDose, ...restDoses] = state.meta.dosingEvents;
-  const primaryDoseEvent: DosingEvent = {
-    id: firstDose?.id ?? 'dose-1',
-    time: firstDose?.time ?? 0,
-    amount: primaryAmount,
-    ...(firstDose?.route !== undefined ? { route: firstDose.route } : {}),
-    ...(parsedInfusionDuration !== null ? { infusionDuration: parsedInfusionDuration } : {}),
-    ...(parsedBioavailability !== null ? { bioavailability: parsedBioavailability } : {}),
-  };
-
-  return {
-    schemaVersion: PROFILE_SCHEMA_VERSION,
-    id: state.meta.id,
-    subjectId: state.meta.subjectId,
-    ...(state.meta.label !== undefined ? { label: state.meta.label } : {}),
-    units: state.meta.units,
-    blqPolicy: state.meta.blqPolicy,
-    trapezoidalRule: state.meta.trapezoidalRule,
-    weightingScheme: state.meta.weightingScheme,
-    lagTimeMode: state.meta.lagTimeMode,
-    dosingEvents: [primaryDoseEvent, ...restDoses],
-    bodyWeightKg: parseOptionalFiniteNumber(state.bodyWeightInput),
-    ...(state.meta.molecularWeightGPerMol !== undefined
-      ? { molecularWeightGPerMol: state.meta.molecularWeightGPerMol }
-      : {}),
-    observations: draftsToObservations(state.drafts),
-    covariates: state.meta.covariates,
-  };
 }
