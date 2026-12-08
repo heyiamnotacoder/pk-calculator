@@ -4,6 +4,7 @@ import {
   evaluateCandidateCurveDisplay,
   getCandidateInfusionDurationDisplay,
   getCandidatePeakHintDisplay,
+  hasPeeledFeathering,
   type FeatheringLineDisplay,
   type FeatheringResult,
   type ModelCandidateResult,
@@ -111,12 +112,7 @@ export function getOverlaySemiLogBounds(
   }
 
   const feathering = modelOverlay.feathering;
-  if (
-    modelOverlay.showFeathering &&
-    (feathering?.status === 'valid-2comp' ||
-      feathering?.status === 'valid-absorption' ||
-      feathering?.status === 'valid-2comp-absorption')
-  ) {
+  if (modelOverlay.showFeathering && hasPeeledFeathering(feathering) && feathering) {
     const floor = observedMin * 0.05;
     for (const pt of feathering.peeledPoints) {
       if (pt.residualDisplay > 0 && Number.isFinite(pt.residualDisplay)) {
@@ -211,11 +207,7 @@ export function computePlotModelOverlayGeometry(args: {
       yScale,
     );
 
-    if (
-      modelOverlay.feathering.status === 'valid-2comp' ||
-      modelOverlay.feathering.status === 'valid-absorption' ||
-      modelOverlay.feathering.status === 'valid-2comp-absorption'
-    ) {
+    if (hasPeeledFeathering(modelOverlay.feathering)) {
       for (const pt of modelOverlay.feathering.peeledPoints) {
         if (pt.residualDisplay <= 0 || !Number.isFinite(pt.residualDisplay)) {
           continue;

@@ -1,5 +1,6 @@
 import {
   formatCvPercent,
+  getFlipFlopInequalityLabel,
   getOrderedParameters,
   isCandidateFlipFlop,
   isCandidateMichaelisMenten,
@@ -82,9 +83,7 @@ export function CompartmentalParametersPanel({
           )}
           {isCandidateFlipFlop(candidate) && (
             <span className="pk-meta-pill pk-meta-pill-warn">
-              {candidate.modelId === '2comp-extravascular'
-                ? 'Flip-Flop (ka < β)'
-                : 'Flip-Flop (ka < ke)'}
+              Flip-Flop ({getFlipFlopInequalityLabel(candidate.modelId)})
             </span>
           )}
         </div>

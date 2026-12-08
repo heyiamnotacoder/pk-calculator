@@ -1,3 +1,4 @@
+import { getFlipFlopInequalityLabel } from '../../pk';
 import {
   AbsorptionArrow,
   DownwardLinearElimination,
@@ -79,7 +80,7 @@ export function OneCompExtravascularDiagram({
         endX={302}
         y={104}
         absorption={absorption}
-        flipFlopLabel="Flip-flop (ka < ke)"
+        flipFlopLabel={`Flip-flop (${getFlipFlopInequalityLabel(spec.modelId)})`}
         markerId={markers.input}
       />
 
@@ -199,7 +200,7 @@ export function TwoCompExtravascularDiagram({
         endX={236}
         y={88}
         absorption={absorption}
-        flipFlopLabel="Flip-flop (ka < β)"
+        flipFlopLabel={`Flip-flop (${getFlipFlopInequalityLabel(spec.modelId)})`}
         markerId={markers.input}
       />
 

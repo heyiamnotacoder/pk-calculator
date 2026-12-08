@@ -113,6 +113,21 @@ export function buildExtravascularTwoCompSeeds(args: {
   return seeds;
 }
 
+function rebuildMicroParamsFromRates(
+  laplaceScale: number,
+  k21: number,
+  newAlpha: number,
+  newBeta: number,
+  newKa: number,
+): TwoCompExtravascularMicroSeed | null {
+  const newK10 = (newAlpha * newBeta) / k21;
+  const newK12 = newAlpha + newBeta - k21 - newK10;
+  const newS0 = laplaceScale / newKa;
+  return newS0 > 0 && newK10 > 0 && newK12 > 0 && newKa > 0
+    ? [newS0, newK10, newK12, k21, newKa]
+    : null;
+}
+
 /**
  * Exact algebraic branch canonicalization preserving C(t) identically:
  * In standard mode, maps alias branches (α > ka > β) onto the canonical standard branch (ka > α > β)
@@ -132,26 +147,16 @@ export function canonicalizeTwoCompExtravascularBranch(
   const laplaceScale = s0 * ka;
 
   if (!flipFlop && ka < alpha - 1e-9 && r2 > k21 && k21 > r3) {
-    const newKa = r1;
-    const newAlpha = r2;
-    const newBeta = r3;
-    const newK10 = (newAlpha * newBeta) / k21;
-    const newK12 = newAlpha + newBeta - k21 - newK10;
-    const newS0 = laplaceScale / newKa;
-    if (newS0 > 0 && newK10 > 0 && newK12 > 0 && newKa > 0) {
-      return { params: [newS0, newK10, newK12, k21, newKa], swapped: true };
+    const rebuilt = rebuildMicroParamsFromRates(laplaceScale, k21, r2, r3, r1);
+    if (rebuilt) {
+      return { params: rebuilt, swapped: true };
     }
   }
 
   if (flipFlop && ka > beta + 1e-9 && r1 > k21 && k21 > r2) {
-    const newKa = r3;
-    const newAlpha = r1;
-    const newBeta = r2;
-    const newK10 = (newAlpha * newBeta) / k21;
-    const newK12 = newAlpha + newBeta - k21 - newK10;
-    const newS0 = laplaceScale / newKa;
-    if (newS0 > 0 && newK10 > 0 && newK12 > 0 && newKa > 0) {
-      return { params: [newS0, newK10, newK12, k21, newKa], swapped: true };
+    const rebuilt = rebuildMicroParamsFromRates(laplaceScale, k21, r1, r2, r3);
+    if (rebuilt) {
+      return { params: rebuilt, swapped: true };
     }
   }
 

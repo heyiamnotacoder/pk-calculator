@@ -97,21 +97,33 @@ export function evaluateInfusionBasisDerivative(rate: number, time: number, tInf
 
 /**
  * Dimensionless Bateman factor: (ka / (ka - ke)) * (exp(-ke * t) - exp(-ka * t)),
- * smoothly handling the confluent limit ka -> ke via Taylor expansion.
+ * smoothly handling the confluent limit ka -> ke via Taylor expansion and factoring out
+ * the slower exponential so expm1 never receives a positive argument (overflow-free for all ka, ke, t).
  */
 export function evaluateBatemanFactor(ka: number, ke: number, time: number): number {
   if (time <= 0) {
     return 0;
   }
   const delta = ka - ke;
-  const expKe = Math.exp(-ke * time);
   const deltaT = delta * time;
   if (Math.abs(deltaT) < 1e-6) {
+    const expKe = Math.exp(-ke * time);
     const h =
       time * expKe * (1 - 0.5 * deltaT + (deltaT * deltaT) / 6 - (deltaT * deltaT * deltaT) / 24);
     return ka * h;
   }
-  return (ka / delta) * expKe * -Math.expm1(-deltaT);
+  if (delta > 0) {
+    return (ka / delta) * Math.exp(-ke * time) * -Math.expm1(-deltaT);
+  }
+  return (ka / -delta) * Math.exp(-ka * time) * -Math.expm1(deltaT);
+}
+
+export interface TwoCompExtravascularMicroParams {
+  readonly doseOverVc: number;
+  readonly k10: number;
+  readonly k12: number;
+  readonly k21: number;
+  readonly ka: number;
 }
 
 export interface TwoCompExtravascularMacro {
@@ -127,13 +139,9 @@ export interface TwoCompExtravascularMacro {
  * Pure derivation of hybrid macro constants (alpha > beta, impulse weights c1, c2,
  * and triexponential amplitudes A, B) from 2-Compartment Extravascular micro-parameters.
  */
-export function deriveTwoCompExtravascularMacro(params: {
-  readonly doseOverVc: number;
-  readonly k10: number;
-  readonly k12: number;
-  readonly k21: number;
-  readonly ka: number;
-}): TwoCompExtravascularMacro {
+export function deriveTwoCompExtravascularMacro(
+  params: TwoCompExtravascularMicroParams,
+): TwoCompExtravascularMacro {
   const { doseOverVc, k10, k12, k21, ka } = params;
   const sum = k10 + k12 + k21;
   // Positive-definite discriminant avoids catastrophic cancellation: (k10 + k12 - k21)^2 + 4*k12*k21

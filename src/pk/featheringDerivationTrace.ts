@@ -20,7 +20,7 @@ export interface BuildFeatheringTraceInput {
   readonly reason: string | null;
   readonly terminalObservationCount: number;
   readonly terminalLineDisplay: FeatheringLineDisplay | null;
-  readonly peeledLineDisplay: FeatheringLineDisplay | null;
+  readonly peeledLineDisplay?: FeatheringLineDisplay | null;
   readonly distributionLineDisplay?: FeatheringLineDisplay | null;
   readonly absorptionLineDisplay?: FeatheringLineDisplay | null;
   readonly peeledPoints: readonly PeeledResidualPoint[];

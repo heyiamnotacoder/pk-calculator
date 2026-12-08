@@ -32,6 +32,7 @@ export {
   evaluateTwoCompExtravascularUnit,
   type ModelCurveParameters,
   type TwoCompExtravascularMacro,
+  type TwoCompExtravascularMicroParams,
 } from './curveEvaluation';
 
 export const MIN_ONE_COMP_OBSERVATIONS = 3;
@@ -159,6 +160,11 @@ export function isCandidateFlipFlop(candidate: ModelCandidateResult | null): boo
     return curve.ka < macro.beta;
   }
   return false;
+}
+
+/** Pure selector returning the flip-flop inequality label for an Extravascular Structural Model. */
+export function getFlipFlopInequalityLabel(modelId: StructuralModelId | null | undefined): string {
+  return modelId === '2comp-extravascular' ? 'ka < β' : 'ka < ke';
 }
 
 /**

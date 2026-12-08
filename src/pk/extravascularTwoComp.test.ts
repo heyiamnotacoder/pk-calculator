@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createBlankProfile,
   createObservation,
+  evaluateBatemanFactor,
   evaluateCurveParameters,
   extractLinkedLinearParameters,
   identifyModels,
@@ -191,8 +192,17 @@ describe('2-Compartment Extravascular Structural Model & Double Feathering (Seam
     expect(relativeErrorPct(p.vc.display, 10.0)).toBeLessThan(1.0);
     expect(relativeErrorPct(p.v2.display, 20.0)).toBeLessThan(1.0);
     expect(relativeErrorPct(p.vss.display, 30.0)).toBeLessThan(1.0);
+  });
 
-    // Linked Clinical Dosing picks up true CL, Vd,β, F, and TWO_COMP_APPROXIMATION notice
+  it('links fitted 2-Comp Extravascular models into Clinical Dosing using systemic CL, Vd,β, and t1/2,β with TWO_COMP_APPROXIMATION notice', () => {
+    const f = 0.75;
+    const profile = buildSyntheticTwoCompOralProfile({
+      id: 'linked-dosing-2comp-oral',
+      bioavailability: f,
+    });
+    const result = identifyModels(profile);
+    const twoComp = result.candidates.find((c) => c.modelId === '2comp-extravascular')!;
+
     const linked = extractLinkedLinearParameters(profile, twoComp);
     expect(linked.status).toBe('ready');
     expect(linked.params!.apparentParameters).toBe(false);
@@ -313,12 +323,10 @@ describe('2-Compartment Extravascular Structural Model & Double Feathering (Seam
     expect(JSON.stringify(run1)).toBe(JSON.stringify(run2));
   });
 
-  it('records double Feathering steps and 2-Comp Extravascular equations, micro/macro relations, and V2/Q in Derivation Trace', () => {
+  it('records all five Stage 1 double Feathering steps in Derivation Trace', () => {
     const profile = buildSyntheticTwoCompOralProfile();
     const result = identifyModels(profile);
-    const twoComp = result.candidates.find((c) => c.modelId === '2comp-extravascular')!;
 
-    // Double Feathering trace
     const featherSteps = result.feathering.derivationTrace.sections[0]!.steps;
     expect(featherSteps.map((s) => s.id)).toEqual([
       'feathering-terminal-line',
@@ -329,8 +337,13 @@ describe('2-Compartment Extravascular Structural Model & Double Feathering (Seam
     ]);
     expect(featherSteps[3]!.symbolicLatex).toContain('R_2(t)');
     expect(featherSteps[4]!.symbolicLatex).toContain('k_a');
+  });
 
-    // 2-Comp Extravascular structural proof trace
+  it('records 2-Comp Extravascular equations, micro/macro relations, S0, and V2/Q arithmetic in Derivation Trace', () => {
+    const profile = buildSyntheticTwoCompOralProfile();
+    const result = identifyModels(profile);
+    const twoComp = result.candidates.find((c) => c.modelId === '2comp-extravascular')!;
+
     const compSteps = twoComp.derivationTrace.sections[0]!.steps;
     expect(compSteps.map((s) => s.id)).toEqual([
       'comp-model-equation',
@@ -339,9 +352,18 @@ describe('2-Compartment Extravascular Structural Model & Double Feathering (Seam
       'comp-precision',
     ]);
     expect(compSteps[0]!.symbolicLatex).toContain('A\\,e^{-\\alpha t} + B\\,e^{-\\beta t} - (A + B)\\,e^{-k_a t}');
+    expect(compSteps[0]!.symbolicLatex).toContain('S_0');
     expect(compSteps[1]!.symbolicLatex).toContain('k_{10}');
     expect(compSteps[2]!.symbolicLatex).toContain('V_2/F');
     expect(compSteps[2]!.symbolicLatex).toContain('Q/F');
+    expect(compSteps[2]!.substitutedLatex).toContain('\\times');
+  });
+
+  it('evaluates Bateman factors without NaN overflow when (ke - ka) * t exceeds IEEE-754 exp threshold', () => {
+    const val = evaluateBatemanFactor(0.05, 50, 20); // (ke - ka) * t = 999 > 709
+    expect(Number.isFinite(val)).toBe(true);
+    expect(val).toBeGreaterThan(0);
+    expect(val).toBeCloseTo((0.05 / (50 - 0.05)) * Math.exp(-0.05 * 20), 10);
   });
 
   it('automatically identifies 2-Compartment Extravascular on the built-in 2-Comp Oral verification preset', () => {

@@ -135,7 +135,9 @@ export function PlotLegend({
       {showFeathering && hasPeeledAbsorption && (
         <span className="pk-legend-item">
           <span className="pk-legend-swatch pk-legend-swatch-feather-abs" />
-          {isFlipFlop ? 'Peeled Elimination (I·e⁻ᵏᵉᵗ)' : 'Peeled Absorption (I·e⁻ᵏᵃᵗ)'}
+          {isFlipFlop && !hasPeeledDistribution
+            ? 'Peeled Elimination (I·e⁻ᵏᵉᵗ)'
+            : 'Peeled Absorption (I·e⁻ᵏᵃᵗ)'}
         </span>
       )}
       <span className="pk-legend-item">

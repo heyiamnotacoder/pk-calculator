@@ -50,6 +50,15 @@ export interface FeatheringResult {
   readonly derivationTrace: DerivationTrace;
 }
 
+/** Pure selector returning whether Stage 1 Feathering isolated at least one peeled exponential phase. */
+export function hasPeeledFeathering(feathering: FeatheringResult | null | undefined): boolean {
+  return (
+    feathering?.status === 'valid-2comp' ||
+    feathering?.status === 'valid-absorption' ||
+    feathering?.status === 'valid-2comp-absorption'
+  );
+}
+
 export function estimateOneCompInitial(
   activePoints: readonly QuantifiablePoint[],
   terminalPhase: TerminalPhaseResult,

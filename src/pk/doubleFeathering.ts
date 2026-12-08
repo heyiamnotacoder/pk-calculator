@@ -1,4 +1,7 @@
-import { COLLAPSED_RATE_RATIO_THRESHOLD } from './compartmentalTypes';
+import {
+  COLLAPSED_RATE_RATIO_THRESHOLD,
+  MIN_TWO_COMP_EXTRAVASCULAR_OBSERVATIONS,
+} from './compartmentalTypes';
 import {
   computeExtravascularFeathering,
   estimateOneCompInitial,
@@ -30,72 +33,13 @@ interface DistributionCandidate {
   readonly rateBase: number;
 }
 
-function selectDistributionSuffix(
-  points: readonly QuantifiablePoint[],
+function validateDistributionFit(
+  startIndex: number,
+  fit: LogLinearFit | null,
   bBase: number,
   betaBase: number,
+  requireAdjustedR2: boolean,
 ): DistributionCandidate | null {
-  const m = points.length;
-  if (m < 2) {
-    return null;
-  }
-
-  let best: DistributionCandidate | null = null;
-  if (m >= 3) {
-    for (let start = 0; start <= m - 3; start += 1) {
-      const slice = points.slice(start);
-      const fit = fitLogLinearRegression(slice);
-      if (!fit || !fit.validSlope) {
-        continue;
-      }
-      const rateBase = -fit.slope;
-      const interceptBase = Math.exp(fit.intercept);
-      if (
-        !Number.isFinite(rateBase) ||
-        !Number.isFinite(interceptBase) ||
-        interceptBase <= 0 ||
-        rateBase <= betaBase * COLLAPSED_RATE_RATIO_THRESHOLD ||
-        interceptBase / (interceptBase + bBase) < MIN_DISTRIBUTION_AMPLITUDE_FRACTION ||
-        fit.rSquared < MIN_DISTRIBUTION_R2 ||
-        fit.adjustedRSquared === null
-      ) {
-        continue;
-      }
-      if (!best) {
-        best = {
-          startIndex: start,
-          fit,
-          adjustedRSquared: fit.adjustedRSquared,
-          interceptBase,
-          rateBase,
-        };
-      } else {
-        const diff = fit.adjustedRSquared - best.adjustedRSquared;
-        const currentLen = m - start;
-        const bestLen = m - best.startIndex;
-        if (
-          diff > WINNONLIN_ADJ_R2_TOLERANCE ||
-          (Math.abs(diff) <= WINNONLIN_ADJ_R2_TOLERANCE && currentLen > bestLen)
-        ) {
-          best = {
-            startIndex: start,
-            fit,
-            adjustedRSquared: fit.adjustedRSquared,
-            interceptBase,
-            rateBase,
-          };
-        }
-      }
-    }
-  }
-
-  if (best) {
-    return best;
-  }
-
-  // Fallback for sparse distribution windows: try the last 2 positive post-peak residuals
-  const tailStart = m - 2;
-  const fit = fitLogLinearRegression(points.slice(tailStart));
   if (!fit || !fit.validSlope) {
     return null;
   }
@@ -110,13 +54,70 @@ function selectDistributionSuffix(
   ) {
     return null;
   }
+  if (requireAdjustedR2 && (fit.rSquared < MIN_DISTRIBUTION_R2 || fit.adjustedRSquared === null)) {
+    return null;
+  }
   return {
-    startIndex: tailStart,
+    startIndex,
     fit,
     adjustedRSquared: fit.adjustedRSquared ?? fit.rSquared,
     interceptBase,
     rateBase,
   };
+}
+
+function selectDistributionSuffix(
+  points: readonly QuantifiablePoint[],
+  bBase: number,
+  betaBase: number,
+): DistributionCandidate | null {
+  const m = points.length;
+  if (m < 2) {
+    return null;
+  }
+
+  let best: DistributionCandidate | null = null;
+  if (m >= 3) {
+    for (let start = 0; start <= m - 3; start += 1) {
+      const candidate = validateDistributionFit(
+        start,
+        fitLogLinearRegression(points.slice(start)),
+        bBase,
+        betaBase,
+        true,
+      );
+      if (!candidate) {
+        continue;
+      }
+      if (!best) {
+        best = candidate;
+      } else {
+        const diff = candidate.adjustedRSquared - best.adjustedRSquared;
+        const currentLen = m - start;
+        const bestLen = m - best.startIndex;
+        if (
+          diff > WINNONLIN_ADJ_R2_TOLERANCE ||
+          (Math.abs(diff) <= WINNONLIN_ADJ_R2_TOLERANCE && currentLen > bestLen)
+        ) {
+          best = candidate;
+        }
+      }
+    }
+  }
+
+  if (best) {
+    return best;
+  }
+
+  // Fallback for sparse distribution windows: try the last 2 positive post-peak residuals
+  const tailStart = m - 2;
+  return validateDistributionFit(
+    tailStart,
+    fitLogLinearRegression(points.slice(tailStart)),
+    bBase,
+    betaBase,
+    false,
+  );
 }
 
 /**
@@ -135,7 +136,7 @@ export function computeExtravascularDoubleFeathering(
   const fallback = () => computeExtravascularFeathering(activePoints, terminalPhase, displayUnits);
 
   if (
-    activePoints.length < 6 ||
+    activePoints.length < MIN_TWO_COMP_EXTRAVASCULAR_OBSERVATIONS ||
     terminalPhase.status !== 'valid' ||
     terminalPhase.interceptBase === null ||
     terminalPhase.slopeBase === null ||
@@ -329,7 +330,6 @@ export function computeExtravascularDoubleFeathering(
       reason: null,
       terminalObservationCount: terminalPhase.selectedIds.length,
       terminalLineDisplay,
-      peeledLineDisplay: distributionLineDisplay,
       distributionLineDisplay,
       absorptionLineDisplay,
       peeledPoints,

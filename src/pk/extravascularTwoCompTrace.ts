@@ -75,17 +75,20 @@ export function buildExtravascularTwoCompSteps(args: {
   const vdSym = `V_{d,\\beta}${suffix}`;
   const vssSym = `V_{ss}${suffix}`;
 
+  const s0SymLatex = apparentParameters ? 'S_0 = \\frac{D}{V_c/F}' : 'S_0 = \\frac{F\\cdot D}{V_c}';
+  const s0Label = apparentParameters ? 'Scale S₀ = D / (Vc/F)' : 'Scale S₀ = F·D / Vc';
+
   const steps: DerivationStep[] = [
     {
       id: 'comp-model-equation',
       title: '2-Compartment Extravascular Triexponential Equation',
-      symbolicLatex:
-        'C(t) = A\\,e^{-\\alpha t} + B\\,e^{-\\beta t} - (A + B)\\,e^{-k_a t}',
+      symbolicLatex: `C(t) = A\\,e^{-\\alpha t} + B\\,e^{-\\beta t} - (A + B)\\,e^{-k_a t}, \\quad ${s0SymLatex}`,
       substitutedLatex: eqSubLatex,
       resultValue: s0,
       resultFormatted: formatDisplayNumber(s0),
       resultUnit: cUnit,
       intermediates: [
+        makeNumericIntermediate(s0Label, s0, { symbolLatex: 'S_0', unit: cUnit }),
         ...(A !== null
           ? [makeNumericIntermediate('Distribution Intercept (A)', A, { symbolLatex: 'A', unit: cUnit })]
           : []),
@@ -106,7 +109,7 @@ export function buildExtravascularTwoCompSteps(args: {
       id: 'comp-micro-rates',
       title: 'Micro-to-Macro Rate Constant Relations (k₁₀, k₁₂, k₂₁ ↔ α, β)',
       symbolicLatex:
-        '\\alpha + \\beta = k_{10} + k_{12} + k_{21}, \\quad \\alpha\\beta = k_{10} k_{21}, \\quad A = \\frac{F D k_a (\\alpha - k_{21})}{V_c (k_a - \\alpha)(\\alpha - \\beta)}, \\quad B = \\frac{F D k_a (k_{21} - \\beta)}{V_c (k_a - \\beta)(\\alpha - \\beta)}',
+        '\\alpha + \\beta = k_{10} + k_{12} + k_{21}, \\quad \\alpha\\beta = k_{10} k_{21}, \\quad A = S_0\\frac{k_a (\\alpha - k_{21})}{(k_a - \\alpha)(\\alpha - \\beta)}, \\quad B = S_0\\frac{k_a (k_{21} - \\beta)}{(k_a - \\beta)(\\alpha - \\beta)}',
       substitutedLatex: `k_{10} = ${formatLatexQuantity(k10, rUnit)}, \\quad k_{12} = ${formatLatexQuantity(k12, rUnit)}, \\quad k_{21} = ${formatLatexQuantity(k21, rUnit)} \\;\\Longrightarrow\\; \\alpha = ${formatLatexQuantity(alpha, rUnit)}, \\quad \\beta = ${formatLatexQuantity(beta, rUnit)}`,
       resultValue: k10,
       resultFormatted: formatDisplayNumber(k10),
@@ -128,7 +131,7 @@ export function buildExtravascularTwoCompSteps(args: {
         ? 'Apparent Physiological Volumes, Clearances & Phase Half-Lives'
         : 'Bioavailability-Adjusted Volumes, Clearances & Phase Half-Lives',
       symbolicLatex: `${vcSym} = \\frac{${apparentParameters ? 'D' : 'F\\cdot D'}}{S_0}, \\quad ${clSym} = ${vcSym}\\,k_{10}, \\quad ${qSym} = ${vcSym}\\,k_{12}, \\quad ${v2Sym} = ${vcSym}\\frac{k_{12}}{k_{21}}, \\quad ${vdSym} = \\frac{${clSym}}{\\beta}, \\quad ${vssSym} = ${vcSym} + ${v2Sym}, \\quad t_{1/2,a} = \\frac{\\ln 2}{k_a}, \\quad t_{1/2,\\alpha} = \\frac{\\ln 2}{\\alpha}, \\quad t_{1/2,\\beta} = \\frac{\\ln 2}{\\beta}`,
-      substitutedLatex: `${vcSym} = \\frac{${numeratorLatex}}{${formatLatexNumber(s0)}${scaleTerm}} = ${formatLatexQuantity(vc, vUnit)}, \\quad ${clSym} = ${formatLatexQuantity(cl, clUnit)}, \\quad ${qSym} = ${formatLatexQuantity(q, clUnit)}, \\quad ${v2Sym} = ${formatLatexQuantity(v2, vUnit)}, \\quad ${vdSym} = ${formatLatexQuantity(vd, vUnit)}, \\quad ${vssSym} = ${formatLatexQuantity(vss, vUnit)}, \\quad t_{1/2,a} = ${formatLatexQuantity(tHalfKa, hlUnit)}, \\quad t_{1/2,\\alpha} = ${formatLatexQuantity(tHalfAlpha, hlUnit)}, \\quad t_{1/2,\\beta} = ${formatLatexQuantity(tHalfBeta, hlUnit)}`,
+      substitutedLatex: `${vcSym} = \\frac{${numeratorLatex}}{${formatLatexNumber(s0)}${scaleTerm}} = ${formatLatexQuantity(vc, vUnit)}, \\quad ${clSym} = ${formatLatexNumber(vc)} \\times ${formatLatexNumber(k10)} = ${formatLatexQuantity(cl, clUnit)}, \\quad ${qSym} = ${formatLatexNumber(vc)} \\times ${formatLatexNumber(k12)} = ${formatLatexQuantity(q, clUnit)}, \\quad ${v2Sym} = ${formatLatexNumber(vc)} \\times \\frac{${formatLatexNumber(k12)}}{${formatLatexNumber(k21)}} = ${formatLatexQuantity(v2, vUnit)}, \\quad ${vdSym} = \\frac{${formatLatexNumber(cl)}}{${formatLatexNumber(beta)}} = ${formatLatexQuantity(vd, vUnit)}, \\quad ${vssSym} = ${formatLatexNumber(vc)} + ${formatLatexNumber(v2)} = ${formatLatexQuantity(vss, vUnit)}, \\quad t_{1/2,a} = \\frac{0.69315}{${formatLatexNumber(ka)}} = ${formatLatexQuantity(tHalfKa, hlUnit)}, \\quad t_{1/2,\\alpha} = \\frac{0.69315}{${formatLatexNumber(alpha)}} = ${formatLatexQuantity(tHalfAlpha, hlUnit)}, \\quad t_{1/2,\\beta} = \\frac{0.69315}{${formatLatexNumber(beta)}} = ${formatLatexQuantity(tHalfBeta, hlUnit)}`,
       resultValue: cl,
       resultFormatted: formatDisplayNumber(cl),
       resultUnit: clUnit,

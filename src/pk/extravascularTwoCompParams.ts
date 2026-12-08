@@ -4,6 +4,7 @@ import {
   COLLAPSED_EXTRAVASCULAR_RATIO_THRESHOLD,
   COLLAPSED_RATE_RATIO_THRESHOLD,
   deriveTwoCompExtravascularMacro,
+  type TwoCompExtravascularMicroParams,
 } from './compartmentalTypes';
 import { type CovarianceAnalysis, type ParameterEstimate } from './parameterUncertainty';
 import { type DerivedDisplayUnits } from './types';
@@ -153,13 +154,9 @@ export function buildExtravascularTwoCompParameterList(args: {
   ];
 }
 
-export function detectTwoCompExtravascularCollapsedPhase(args: {
-  readonly doseOverVc: number;
-  readonly k10: number;
-  readonly k12: number;
-  readonly k21: number;
-  readonly ka: number;
-}): string | null {
+export function detectTwoCompExtravascularCollapsedPhase(
+  args: TwoCompExtravascularMicroParams,
+): string | null {
   const { doseOverVc, k10, k12, k21, ka } = args;
   if (
     !(doseOverVc > 0) ||

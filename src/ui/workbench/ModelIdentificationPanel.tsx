@@ -1,6 +1,7 @@
 import { type Dispatch } from 'react';
 import {
   deriveNonLinearEliminationAlert,
+  hasPeeledFeathering,
   isCandidateFlipFlop,
   isManualModelOverride,
   selectActiveFeathering,
@@ -167,9 +168,7 @@ export function ModelIdentificationPanel({
         <div className="pk-terminal-bar-meta">
           <span
             className={
-              feathering.status === 'valid-2comp' ||
-              feathering.status === 'valid-absorption' ||
-              feathering.status === 'valid-2comp-absorption'
+              hasPeeledFeathering(feathering)
                 ? 'pk-meta-pill pk-meta-pill-auto'
                 : 'pk-meta-pill pk-meta-pill-manual'
             }
