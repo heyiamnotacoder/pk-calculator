@@ -81,7 +81,11 @@ export function CompartmentalParametersPanel({
             <span className="pk-meta-pill pk-meta-pill-warn">Capacity-Limited (MM)</span>
           )}
           {isCandidateFlipFlop(candidate) && (
-            <span className="pk-meta-pill pk-meta-pill-warn">Flip-Flop (ka &lt; ke)</span>
+            <span className="pk-meta-pill pk-meta-pill-warn">
+              {candidate.modelId === '2comp-extravascular'
+                ? 'Flip-Flop (ka < β)'
+                : 'Flip-Flop (ka < ke)'}
+            </span>
           )}
         </div>
       </div>

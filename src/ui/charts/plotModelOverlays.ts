@@ -18,6 +18,7 @@ export interface PlotModelOverlay {
 
 export interface PlottedPeeledPoint {
   readonly observationId: string;
+  readonly phase?: 'distribution' | 'absorption';
   readonly timeDisplay: number;
   readonly residualDisplay: number;
   readonly cx: number;
@@ -112,7 +113,9 @@ export function getOverlaySemiLogBounds(
   const feathering = modelOverlay.feathering;
   if (
     modelOverlay.showFeathering &&
-    (feathering?.status === 'valid-2comp' || feathering?.status === 'valid-absorption')
+    (feathering?.status === 'valid-2comp' ||
+      feathering?.status === 'valid-absorption' ||
+      feathering?.status === 'valid-2comp-absorption')
   ) {
     const floor = observedMin * 0.05;
     for (const pt of feathering.peeledPoints) {
@@ -210,7 +213,8 @@ export function computePlotModelOverlayGeometry(args: {
 
     if (
       modelOverlay.feathering.status === 'valid-2comp' ||
-      modelOverlay.feathering.status === 'valid-absorption'
+      modelOverlay.feathering.status === 'valid-absorption' ||
+      modelOverlay.feathering.status === 'valid-2comp-absorption'
     ) {
       for (const pt of modelOverlay.feathering.peeledPoints) {
         if (pt.residualDisplay <= 0 || !Number.isFinite(pt.residualDisplay)) {
@@ -221,6 +225,7 @@ export function computePlotModelOverlayGeometry(args: {
         if (Number.isFinite(cx) && Number.isFinite(cy)) {
           featheringPeeledPoints.push({
             observationId: pt.observationId,
+            phase: pt.phase,
             timeDisplay: pt.timeDisplay,
             residualDisplay: pt.residualDisplay,
             cx,

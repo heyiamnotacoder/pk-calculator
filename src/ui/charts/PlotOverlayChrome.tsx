@@ -119,7 +119,7 @@ export function PlotLegend({
       {showFeathering && (
         <span className="pk-legend-item">
           <span className="pk-legend-swatch pk-legend-swatch-feather-term" />
-          {hasPeeledAbsorption
+          {hasPeeledAbsorption && !hasPeeledDistribution
             ? isFlipFlop
               ? 'Extrapolated Terminal (I·e⁻ᵏᵃᵗ)'
               : 'Extrapolated Terminal (I·e⁻ᵏᵉᵗ)'

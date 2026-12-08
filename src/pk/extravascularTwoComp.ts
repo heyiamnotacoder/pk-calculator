@@ -1,0 +1,316 @@
+import { buildCompartmentalDerivationTrace } from './compartmentalDerivationTrace';
+import {
+  buildDiagnosticWarnings,
+  buildSkippedCandidate,
+  deriveTwoCompExtravascularMacro,
+  evaluateCurveParameters,
+  evaluateTwoCompExtravascularUnit,
+  MIN_TWO_COMP_EXTRAVASCULAR_OBSERVATIONS,
+  type ModelCandidateResult,
+  type ModelCurveParameters,
+  type ModelWarning,
+} from './compartmentalTypes';
+import {
+  buildExtravascularTwoCompParameterList,
+  detectTwoCompExtravascularCollapsedPhase,
+} from './extravascularTwoCompParams';
+import {
+  buildExtravascularTwoCompSeeds,
+  canonicalizeTwoCompExtravascularBranch,
+  type TwoCompExtravascularMicroSeed,
+} from './extravascularTwoCompSeeds';
+import { type FeatheringResult } from './feathering';
+import {
+  runMultiSeedLevenbergMarquardt,
+  solveLevenbergMarquardt,
+  type LevenbergMarquardtResult,
+} from './levenbergMarquardt';
+import {
+  buildResiduals,
+  computeFitMetrics,
+  computeObservationWeight,
+  computeRunsTest,
+} from './modelDiagnostics';
+import { computeParameterCovariance, toParameterMap } from './parameterUncertainty';
+import { type QuantifiablePoint } from './terminalPhase';
+import { type DerivedDisplayUnits, type WeightingScheme } from './types';
+
+function evaluateMicroNaturalDerivatives(
+  s0: number,
+  k10: number,
+  k12: number,
+  k21: number,
+  ka: number,
+  time: number,
+): readonly [number, number, number, number, number] {
+  if (time <= 0) {
+    return [0, 0, 0, 0, 0];
+  }
+  const unit = evaluateTwoCompExtravascularUnit(k10, k12, k21, ka, time);
+  const hK10 = 1e-6 * Math.max(k10, 1e-4);
+  const hK12 = 1e-6 * Math.max(k12, 1e-4);
+  const hK21 = 1e-6 * Math.max(k21, 1e-4);
+  const hKa = 1e-6 * Math.max(ka, 1e-4);
+
+  const dK10 =
+    (s0 *
+      (evaluateTwoCompExtravascularUnit(k10 + hK10, k12, k21, ka, time) -
+        evaluateTwoCompExtravascularUnit(k10 - hK10, k12, k21, ka, time))) /
+    (2 * hK10);
+  const dK12 =
+    (s0 *
+      (evaluateTwoCompExtravascularUnit(k10, k12 + hK12, k21, ka, time) -
+        evaluateTwoCompExtravascularUnit(k10, k12 - hK12, k21, ka, time))) /
+    (2 * hK12);
+  const dK21 =
+    (s0 *
+      (evaluateTwoCompExtravascularUnit(k10, k12, k21 + hK21, ka, time) -
+        evaluateTwoCompExtravascularUnit(k10, k12, k21 - hK21, ka, time))) /
+    (2 * hK21);
+  const dKa =
+    (s0 *
+      (evaluateTwoCompExtravascularUnit(k10, k12, k21, ka + hKa, time) -
+        evaluateTwoCompExtravascularUnit(k10, k12, k21, ka - hKa, time))) /
+    (2 * hKa);
+
+  return [unit, dK10, dK12, dK21, dKa];
+}
+
+function runExtravascularTwoCompLm(
+  seed: TwoCompExtravascularMicroSeed,
+  activePoints: readonly QuantifiablePoint[],
+  sqrtWeights: readonly number[],
+): LevenbergMarquardtResult {
+  return solveLevenbergMarquardt({
+    initialParams: seed.map((v) => Math.log(Math.max(v, 1e-10))),
+    lowerBounds: [-30, -15, -15, -15, -15],
+    upperBounds: [30, 10, 10, 10, 10],
+    maxIterations: 250,
+    evaluateResiduals: ([lnS0, lnK10, lnK12, lnK21, lnKa]) => {
+      const s0 = Math.exp(lnS0!);
+      const k10 = Math.exp(lnK10!);
+      const k12 = Math.exp(lnK12!);
+      const k21 = Math.exp(lnK21!);
+      const ka = Math.exp(lnKa!);
+      return activePoints.map((pt, i) => {
+        const pred = s0 * evaluateTwoCompExtravascularUnit(k10, k12, k21, ka, pt.timeHours);
+        return sqrtWeights[i]! * (pt.concentrationBase - pred);
+      });
+    },
+    evaluateJacobian: ([lnS0, lnK10, lnK12, lnK21, lnKa]) => {
+      const s0 = Math.exp(lnS0!);
+      const k10 = Math.exp(lnK10!);
+      const k12 = Math.exp(lnK12!);
+      const k21 = Math.exp(lnK21!);
+      const ka = Math.exp(lnKa!);
+      return activePoints.map((pt, i) => {
+        const sw = sqrtWeights[i]!;
+        const [dS0, dK10, dK12, dK21, dKa] = evaluateMicroNaturalDerivatives(
+          s0,
+          k10,
+          k12,
+          k21,
+          ka,
+          pt.timeHours,
+        );
+        return [
+          -sw * s0 * dS0,
+          -sw * k10 * dK10,
+          -sw * k12 * dK12,
+          -sw * k21 * dK21,
+          -sw * ka * dKa,
+        ];
+      });
+    },
+  });
+}
+
+export function fitExtravascularTwoCompartment(args: {
+  readonly activePoints: readonly QuantifiablePoint[];
+  readonly doseMg: number;
+  readonly bioavailability: number | null;
+  readonly flipFlop: boolean;
+  readonly weightingScheme: WeightingScheme;
+  readonly feathering: FeatheringResult;
+  readonly displayUnits: DerivedDisplayUnits;
+}): ModelCandidateResult {
+  const {
+    activePoints,
+    doseMg,
+    bioavailability,
+    flipFlop,
+    weightingScheme,
+    feathering,
+    displayUnits,
+  } = args;
+
+  const label = '2-Compartment Linear (Extravascular)';
+  const shortLabel = '2-Comp Extravascular';
+  const apparentParameters = bioavailability === null;
+  const effectiveDoseMg = doseMg * (bioavailability ?? 1);
+
+  if (activePoints.length < MIN_TWO_COMP_EXTRAVASCULAR_OBSERVATIONS) {
+    return buildSkippedCandidate({
+      modelId: '2comp-extravascular',
+      route: 'extravascular',
+      label,
+      shortLabel,
+      parameterCount: 5,
+      apparentParameters,
+      skipReason: `2-Compartment Extravascular model skipped: requires at least ${MIN_TWO_COMP_EXTRAVASCULAR_OBSERVATIONS} positive Observations (n > p, p = 5); only ${activePoints.length} available.`,
+    });
+  }
+
+  const sqrtWeights = activePoints.map((pt) =>
+    Math.sqrt(computeObservationWeight(pt.concentrationBase, weightingScheme)),
+  );
+  const seeds = buildExtravascularTwoCompSeeds({
+    activePoints,
+    feathering,
+    sqrtWeights,
+    flipFlop,
+  });
+
+  let bestLm = runMultiSeedLevenbergMarquardt(seeds, (seed) =>
+    runExtravascularTwoCompLm(seed, activePoints, sqrtWeights),
+  );
+
+  const rawParams: TwoCompExtravascularMicroSeed = [
+    Math.exp(bestLm.params[0]!),
+    Math.exp(bestLm.params[1]!),
+    Math.exp(bestLm.params[2]!),
+    Math.exp(bestLm.params[3]!),
+    Math.exp(bestLm.params[4]!),
+  ];
+
+  const canonical = canonicalizeTwoCompExtravascularBranch(rawParams, flipFlop);
+  let [doseOverVc, k10, k12, k21, ka] = canonical.params;
+  if (canonical.swapped) {
+    const polished = runExtravascularTwoCompLm(canonical.params, activePoints, sqrtWeights);
+    if (polished.sse <= bestLm.sse * (1 + 1e-6)) {
+      bestLm = polished;
+      doseOverVc = Math.exp(polished.params[0]!);
+      k10 = Math.exp(polished.params[1]!);
+      k12 = Math.exp(polished.params[2]!);
+      k21 = Math.exp(polished.params[3]!);
+      ka = Math.exp(polished.params[4]!);
+    }
+  }
+
+  const curveBase: ModelCurveParameters = {
+    kind: 'extravascular-2comp',
+    doseOverVc,
+    k10,
+    k12,
+    k21,
+    ka,
+  };
+  const curveDisplay: ModelCurveParameters = {
+    kind: 'extravascular-2comp',
+    doseOverVc: displayUnits.concentration.fromBase(doseOverVc),
+    k10: displayUnits.rateConstant.fromBase(k10),
+    k12: displayUnits.rateConstant.fromBase(k12),
+    k21: displayUnits.rateConstant.fromBase(k21),
+    ka: displayUnits.rateConstant.fromBase(ka),
+  };
+
+  const predictionsBase = activePoints.map((pt) => evaluateCurveParameters(curveBase, pt.timeHours));
+  const residuals = buildResiduals(activePoints, predictionsBase, weightingScheme, displayUnits);
+  const runsTest = computeRunsTest(residuals);
+  const metrics = computeFitMetrics(residuals, 5, bestLm.iterations, bestLm.converged);
+
+  const weightedNaturalJacobian = activePoints.map((pt, i) => {
+    const sw = sqrtWeights[i]!;
+    const [dS0, dK10, dK12, dK21, dKa] = evaluateMicroNaturalDerivatives(
+      doseOverVc,
+      k10,
+      k12,
+      k21,
+      ka,
+      pt.timeHours,
+    );
+    return [sw * dS0, sw * dK10, sw * dK12, sw * dK21, sw * dKa];
+  });
+  const covAnalysis = computeParameterCovariance(
+    weightedNaturalJacobian,
+    metrics.weightedSse,
+    metrics.degreesOfFreedom,
+  );
+
+  const parameterList = buildExtravascularTwoCompParameterList({
+    doseOverVc,
+    k10,
+    k12,
+    k21,
+    ka,
+    effectiveDoseMg,
+    apparentParameters,
+    displayUnits,
+    covAnalysis,
+  });
+
+  const macro = deriveTwoCompExtravascularMacro({ doseOverVc, k10, k12, k21, ka });
+  const extraWarnings: ModelWarning[] = [];
+  if (ka < macro.beta) {
+    const kaDisp = displayUnits.rateConstant.fromBase(ka);
+    const betaDisp = displayUnits.rateConstant.fromBase(macro.beta);
+    extraWarnings.push({
+      code: 'FLIP_FLOP_KINETICS',
+      severity: 'warning',
+      message: `Flip-flop kinetics warning (ka = ${kaDisp.toPrecision(3)} < β = ${betaDisp.toPrecision(3)} ${displayUnits.rateConstant.label}): the Terminal Phase slope reflects slow absorption (ka) rather than systemic elimination (β).`,
+    });
+  }
+
+  const collapsedPhaseReason = detectTwoCompExtravascularCollapsedPhase({
+    doseOverVc,
+    k10,
+    k12,
+    k21,
+    ka,
+  });
+
+  const { warnings, identifiable } = buildDiagnosticWarnings(
+    parameterList,
+    covAnalysis.singularJacobian,
+    collapsedPhaseReason,
+    metrics,
+    runsTest,
+    extraWarnings,
+  );
+
+  const parameters = toParameterMap(parameterList);
+  const derivationTrace = buildCompartmentalDerivationTrace({
+    modelId: '2comp-extravascular',
+    label,
+    apparentParameters,
+    rawDoseMg: doseMg,
+    effectiveDoseMg,
+    bioavailability,
+    weightingScheme,
+    curveDisplay,
+    parameters,
+    metrics,
+    displayUnits,
+  });
+
+  return {
+    modelId: '2comp-extravascular',
+    route: 'extravascular',
+    label,
+    shortLabel,
+    status: 'fitted',
+    skipReason: null,
+    parameterCount: 5,
+    rank: null,
+    identifiable,
+    apparentParameters,
+    curveBase,
+    curveDisplay,
+    parameters,
+    metrics,
+    residuals,
+    runsTest,
+    warnings,
+    derivationTrace,
+  };
+}

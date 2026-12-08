@@ -52,8 +52,17 @@ export function PostPlotRouteControls({
     !isManualRoute && activeCandidate !== null && activeCandidate.route !== routeInference.resolvedRoute;
   const flipFlopActive = isCandidateFlipFlop(activeCandidate);
   const isMichaelisMenten = isCandidateMichaelisMenten(activeCandidate);
-  const apparentParamLabels = isMichaelisMenten ? 'Vmax/F, Vd/F' : 'CL/F, Vd/F';
-  const trueParamLabels = isMichaelisMenten ? 'Vmax and Vd' : 'CL and Vd';
+  const isTwoCompEv = activeCandidate?.modelId === '2comp-extravascular';
+  const apparentParamLabels = isMichaelisMenten
+    ? 'Vmax/F, Vd/F'
+    : isTwoCompEv
+      ? 'CL/F, Vc/F, V₂/F, Q/F'
+      : 'CL/F, Vd/F';
+  const trueParamLabels = isMichaelisMenten
+    ? 'Vmax and Vd'
+    : isTwoCompEv
+      ? 'CL, Vc, V₂, and Q'
+      : 'CL and Vd';
 
   const hasInfusionText = inputs.infusionDurationInput.trim() !== '';
   const infusionValid = parseOptionalPositiveNumber(inputs.infusionDurationInput) !== null;

@@ -1,0 +1,155 @@
+import { type ModelCurveParameters } from './compartmentalTypes';
+import {
+  formatLatexNumber,
+  formatLatexQuantity,
+  makeNumericIntermediate,
+  type DerivationStep,
+} from './derivationTraceTypes';
+import { formatDisplayNumber } from './numericFormat';
+import {
+  type CompartmentalParameterKey,
+  type ParameterEstimate,
+} from './parameterUncertainty';
+import { type DerivedDisplayUnits } from './types';
+
+export function buildExtravascularTwoCompSteps(args: {
+  readonly curveDisplay: Extract<ModelCurveParameters, { readonly kind: 'extravascular-2comp' }>;
+  readonly parameters: Readonly<Record<CompartmentalParameterKey, ParameterEstimate>>;
+  readonly apparentParameters: boolean;
+  readonly bioavailability?: number | null;
+  readonly numeratorLatex: string;
+  readonly scaleTerm: string;
+  readonly displayUnits: DerivedDisplayUnits;
+}): { readonly steps: readonly DerivationStep[]; readonly badges: readonly string[] } {
+  const {
+    curveDisplay,
+    parameters: p,
+    apparentParameters,
+    bioavailability,
+    numeratorLatex,
+    scaleTerm,
+    displayUnits,
+  } = args;
+
+  const cUnit = displayUnits.concentration.label;
+  const rUnit = displayUnits.rateConstant.label;
+  const clUnit = displayUnits.clearance.label;
+  const vUnit = displayUnits.volume.label;
+  const hlUnit = displayUnits.halfLife.label;
+
+  const A = p.A.display;
+  const B = p.B.display;
+  const alpha = p.alpha.display!;
+  const beta = p.beta.display!;
+  const ka = p.ka.display!;
+  const k10 = p.k10.display!;
+  const k12 = p.k12.display!;
+  const k21 = p.k21.display!;
+  const cl = p.cl.display!;
+  const q = p.q.display!;
+  const vc = p.vc.display!;
+  const v2 = p.v2.display!;
+  const vd = p.vd.display!;
+  const vss = p.vss.display!;
+  const tHalfKa = p.tHalfKa.display!;
+  const tHalfAlpha = p.tHalfAlpha.display!;
+  const tHalfBeta = p.tHalfBeta.display!;
+  const s0 = curveDisplay.doseOverVc;
+  const flipFlop = ka < beta;
+
+  const badges = [
+    apparentParameters ? 'Apparent (F unknown)' : `F = ${formatDisplayNumber(bioavailability ?? 1)}`,
+  ];
+
+  const sumAB = A !== null && B !== null ? A + B : null;
+  const eqSubLatex =
+    A !== null && B !== null && sumAB !== null
+      ? `C(t) = ${formatLatexNumber(A)}\\,e^{-${formatLatexNumber(alpha)}\\,t} + ${formatLatexNumber(B)}\\,e^{-${formatLatexNumber(beta)}\\,t} - (${formatLatexNumber(sumAB)})\\,e^{-${formatLatexNumber(ka)}\\,t}`
+      : `C(t) = ${formatLatexNumber(s0)}\\left[c_1\\,\\text{Bateman}(${formatLatexNumber(ka)}, ${formatLatexNumber(alpha)}, t) + c_2\\,\\text{Bateman}(${formatLatexNumber(ka)}, ${formatLatexNumber(beta)}, t)\\right]`;
+
+  const suffix = apparentParameters ? '/F' : '';
+  const clSym = `CL${suffix}`;
+  const qSym = `Q${suffix}`;
+  const vcSym = `V_c${suffix}`;
+  const v2Sym = `V_2${suffix}`;
+  const vdSym = `V_{d,\\beta}${suffix}`;
+  const vssSym = `V_{ss}${suffix}`;
+
+  const steps: DerivationStep[] = [
+    {
+      id: 'comp-model-equation',
+      title: '2-Compartment Extravascular Triexponential Equation',
+      symbolicLatex:
+        'C(t) = A\\,e^{-\\alpha t} + B\\,e^{-\\beta t} - (A + B)\\,e^{-k_a t}',
+      substitutedLatex: eqSubLatex,
+      resultValue: s0,
+      resultFormatted: formatDisplayNumber(s0),
+      resultUnit: cUnit,
+      intermediates: [
+        ...(A !== null
+          ? [makeNumericIntermediate('Distribution Intercept (A)', A, { symbolLatex: 'A', unit: cUnit })]
+          : []),
+        makeNumericIntermediate('Distribution Rate (α)', alpha, { symbolLatex: '\\alpha', unit: rUnit }),
+        ...(B !== null
+          ? [makeNumericIntermediate('Terminal Intercept (B)', B, { symbolLatex: 'B', unit: cUnit })]
+          : []),
+        makeNumericIntermediate('Terminal Rate (β)', beta, { symbolLatex: '\\beta', unit: rUnit }),
+        makeNumericIntermediate('Absorption Rate (ka)', ka, { symbolLatex: 'k_a', unit: rUnit }),
+      ],
+      notes: [
+        flipFlop
+          ? 'Flip-flop kinetics active (ka < β): slow first-order absorption governs the terminal phase.'
+          : 'Fitted via Stage 1 double Feathering + deterministic micro-parameter multi-seed weighted Levenberg–Marquardt regression enforcing C(0) = 0 and positive physiological micro-constants.',
+      ],
+    },
+    {
+      id: 'comp-micro-rates',
+      title: 'Micro-to-Macro Rate Constant Relations (k₁₀, k₁₂, k₂₁ ↔ α, β)',
+      symbolicLatex:
+        '\\alpha + \\beta = k_{10} + k_{12} + k_{21}, \\quad \\alpha\\beta = k_{10} k_{21}, \\quad A = \\frac{F D k_a (\\alpha - k_{21})}{V_c (k_a - \\alpha)(\\alpha - \\beta)}, \\quad B = \\frac{F D k_a (k_{21} - \\beta)}{V_c (k_a - \\beta)(\\alpha - \\beta)}',
+      substitutedLatex: `k_{10} = ${formatLatexQuantity(k10, rUnit)}, \\quad k_{12} = ${formatLatexQuantity(k12, rUnit)}, \\quad k_{21} = ${formatLatexQuantity(k21, rUnit)} \\;\\Longrightarrow\\; \\alpha = ${formatLatexQuantity(alpha, rUnit)}, \\quad \\beta = ${formatLatexQuantity(beta, rUnit)}`,
+      resultValue: k10,
+      resultFormatted: formatDisplayNumber(k10),
+      resultUnit: rUnit,
+      intermediates: [
+        makeNumericIntermediate('k₁₀', k10, { symbolLatex: 'k_{10}', unit: rUnit }),
+        makeNumericIntermediate('k₁₂', k12, { symbolLatex: 'k_{12}', unit: rUnit }),
+        makeNumericIntermediate('k₂₁', k21, { symbolLatex: 'k_{21}', unit: rUnit }),
+        makeNumericIntermediate('α', alpha, { symbolLatex: '\\alpha', unit: rUnit }),
+        makeNumericIntermediate('β', beta, { symbolLatex: '\\beta', unit: rUnit }),
+      ],
+      notes: [
+        'Positive micro-rate parameterization guarantees α > k₂₁ > β > 0 and non-negative plasma concentrations for all t ≥ 0.',
+      ],
+    },
+    {
+      id: 'comp-physiological-params',
+      title: apparentParameters
+        ? 'Apparent Physiological Volumes, Clearances & Phase Half-Lives'
+        : 'Bioavailability-Adjusted Volumes, Clearances & Phase Half-Lives',
+      symbolicLatex: `${vcSym} = \\frac{${apparentParameters ? 'D' : 'F\\cdot D'}}{S_0}, \\quad ${clSym} = ${vcSym}\\,k_{10}, \\quad ${qSym} = ${vcSym}\\,k_{12}, \\quad ${v2Sym} = ${vcSym}\\frac{k_{12}}{k_{21}}, \\quad ${vdSym} = \\frac{${clSym}}{\\beta}, \\quad ${vssSym} = ${vcSym} + ${v2Sym}, \\quad t_{1/2,a} = \\frac{\\ln 2}{k_a}, \\quad t_{1/2,\\alpha} = \\frac{\\ln 2}{\\alpha}, \\quad t_{1/2,\\beta} = \\frac{\\ln 2}{\\beta}`,
+      substitutedLatex: `${vcSym} = \\frac{${numeratorLatex}}{${formatLatexNumber(s0)}${scaleTerm}} = ${formatLatexQuantity(vc, vUnit)}, \\quad ${clSym} = ${formatLatexQuantity(cl, clUnit)}, \\quad ${qSym} = ${formatLatexQuantity(q, clUnit)}, \\quad ${v2Sym} = ${formatLatexQuantity(v2, vUnit)}, \\quad ${vdSym} = ${formatLatexQuantity(vd, vUnit)}, \\quad ${vssSym} = ${formatLatexQuantity(vss, vUnit)}, \\quad t_{1/2,a} = ${formatLatexQuantity(tHalfKa, hlUnit)}, \\quad t_{1/2,\\alpha} = ${formatLatexQuantity(tHalfAlpha, hlUnit)}, \\quad t_{1/2,\\beta} = ${formatLatexQuantity(tHalfBeta, hlUnit)}`,
+      resultValue: cl,
+      resultFormatted: formatDisplayNumber(cl),
+      resultUnit: clUnit,
+      intermediates: [
+        makeNumericIntermediate(p.cl.symbol, cl, { unit: clUnit }),
+        makeNumericIntermediate(p.q.symbol, q, { unit: clUnit }),
+        makeNumericIntermediate(p.vc.symbol, vc, { unit: vUnit }),
+        makeNumericIntermediate(p.v2.symbol, v2, { unit: vUnit }),
+        makeNumericIntermediate(p.vd.symbol, vd, { unit: vUnit }),
+        makeNumericIntermediate(p.vss.symbol, vss, { unit: vUnit }),
+        makeNumericIntermediate('t½,a', tHalfKa, { symbolLatex: 't_{1/2,a}', unit: hlUnit }),
+        makeNumericIntermediate('t½,α', tHalfAlpha, { symbolLatex: 't_{1/2,\\alpha}', unit: hlUnit }),
+        makeNumericIntermediate('t½,β', tHalfBeta, { symbolLatex: 't_{1/2,\\beta}', unit: hlUnit }),
+      ],
+      notes: [
+        apparentParameters
+          ? 'Bioavailability F was not entered; clearance and volume parameters are reported explicitly as Apparent Parameters (CL/F, Q/F, Vc/F, V₂/F, Vd,β/F, Vss/F).'
+          : `True clearances and compartment volumes computed using user-supplied bioavailability F = ${formatDisplayNumber(bioavailability ?? 1)}.`,
+      ],
+    },
+  ];
+
+  return { steps, badges };
+}

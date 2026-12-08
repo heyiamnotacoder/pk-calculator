@@ -42,6 +42,8 @@ export const STRUCTURAL_MODEL_EQUATIONS: Readonly<Record<StructuralModelId, stri
   '1comp-mm-iv-infusion': 'V_d\\frac{dC}{dt} = R_0(t) - \\frac{V_{\\max}\\, C}{K_m + C}',
   '1comp-extravascular':
     'C(t) = \\frac{F\\, D\\, k_a}{V_d (k_a - k_e)}\\left(e^{-k_e t} - e^{-k_a t}\\right)',
+  '2comp-extravascular':
+    'C(t) = A e^{-\\alpha t} + B e^{-\\beta t} - (A + B) e^{-k_a t}',
   '1comp-mm-extravascular':
     'V_d\\frac{dC}{dt} = F D k_a e^{-k_a t} - \\frac{V_{\\max}\\, C}{K_m + C}',
 };

@@ -88,7 +88,7 @@ function buildExtravascularSeeds(args: {
   };
 
   if (
-    feathering.status === 'valid-absorption' &&
+    (feathering.status === 'valid-absorption' || feathering.status === 'valid-2comp-absorption') &&
     feathering.absorptionLineBase &&
     feathering.terminalLineBase
   ) {

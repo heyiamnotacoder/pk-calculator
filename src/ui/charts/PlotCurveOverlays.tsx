@@ -96,7 +96,7 @@ export function PlotCurveOverlays({
         <g clipPath={`url(#${clipId})`}>
           {modelOverlayGeometry.featheringPeeledPoints.map((pt) => (
             <polygon
-              key={`peeled-${pt.observationId}`}
+              key={`peeled-${pt.phase ?? 'default'}-${pt.observationId}`}
               data-testid={`feathering-peeled-point-${pt.observationId}`}
               className="pk-plot-peeled-point"
               points={`${pt.cx},${pt.cy - 4.5} ${pt.cx + 4.5},${pt.cy} ${pt.cx},${pt.cy + 4.5} ${pt.cx - 4.5},${pt.cy}`}

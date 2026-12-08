@@ -9,6 +9,7 @@ import {
   type DerivationStep,
   type DerivationTrace,
 } from './derivationTraceTypes';
+import { buildExtravascularTwoCompSteps } from './extravascularTwoCompTrace';
 import { buildIvInfusionCompartmentalSteps } from './ivInfusionCompartmentalTrace';
 import { buildMmCompartmentalSteps } from './mmCompartmentalTrace';
 import { type ModelFitMetrics } from './modelDiagnostics';
@@ -92,7 +93,9 @@ export function buildCompartmentalDerivationTrace(
   const vUnit = displayUnits.volume.label;
   const hlUnit = displayUnits.halfLife.label;
   const isExtravascular =
-    curveDisplay.kind === 'extravascular-1comp' || curveDisplay.kind === 'mm-extravascular';
+    curveDisplay.kind === 'extravascular-1comp' ||
+    curveDisplay.kind === 'extravascular-2comp' ||
+    curveDisplay.kind === 'mm-extravascular';
   const { numeratorLatex, scaleTerm } = buildDoseDenominatorScale({
     displayUnits,
     rawDoseMg,
@@ -151,6 +154,8 @@ export function buildCompartmentalDerivationTrace(
     const k10 = p.k10.display!;
     const k12 = p.k12.display!;
     const vc = p.vc.display!;
+    const v2 = p.v2.display!;
+    const q = p.q.display!;
     const cl = p.cl.display!;
     const vd = p.vd.display!;
     const vss = p.vss.display!;
@@ -195,14 +200,16 @@ export function buildCompartmentalDerivationTrace(
       id: 'comp-physiological-params',
       title: 'Physiological Volumes, Clearance & Phase Half-Lives',
       symbolicLatex:
-        'V_c = \\frac{D}{A + B}, \\quad CL = \\frac{D}{A/\\alpha + B/\\beta}, \\quad V_{d,\\beta} = \\frac{CL}{\\beta}, \\quad V_{ss} = V_c\\!\\left(1 + \\frac{k_{12}}{k_{21}}\\right), \\quad t_{1/2,\\alpha} = \\frac{\\ln 2}{\\alpha}, \\quad t_{1/2,\\beta} = \\frac{\\ln 2}{\\beta}',
-      substitutedLatex: `V_c = \\frac{${numeratorLatex}}{(${formatLatexNumber(A)} + ${formatLatexNumber(B)})${scaleTerm}} = ${formatLatexQuantity(vc, vUnit)}, \\quad CL = \\frac{${numeratorLatex}}{(${formatLatexNumber(A)}/${formatLatexNumber(alpha)} + ${formatLatexNumber(B)}/${formatLatexNumber(beta)})${scaleTerm}} = ${formatLatexQuantity(cl, clUnit)}, \\quad V_{d,\\beta} = \\frac{${formatLatexNumber(cl)}}{${formatLatexNumber(beta)}} = ${formatLatexQuantity(vd, vUnit)}, \\quad V_{ss} = ${formatLatexNumber(vc)}\\!\\left(1 + \\frac{${formatLatexNumber(k12)}}{${formatLatexNumber(k21)}}\\right) = ${formatLatexQuantity(vss, vUnit)}, \\quad t_{1/2,\\alpha} = \\frac{0.69315}{${formatLatexNumber(alpha)}} = ${formatLatexQuantity(tHalfAlpha, hlUnit)}, \\quad t_{1/2,\\beta} = \\frac{0.69315}{${formatLatexNumber(beta)}} = ${formatLatexQuantity(tHalfBeta, hlUnit)}`,
+        'V_c = \\frac{D}{A + B}, \\quad CL = \\frac{D}{A/\\alpha + B/\\beta}, \\quad Q = V_c k_{12}, \\quad V_2 = V_c\\frac{k_{12}}{k_{21}}, \\quad V_{d,\\beta} = \\frac{CL}{\\beta}, \\quad V_{ss} = V_c + V_2, \\quad t_{1/2,\\alpha} = \\frac{\\ln 2}{\\alpha}, \\quad t_{1/2,\\beta} = \\frac{\\ln 2}{\\beta}',
+      substitutedLatex: `V_c = \\frac{${numeratorLatex}}{(${formatLatexNumber(A)} + ${formatLatexNumber(B)})${scaleTerm}} = ${formatLatexQuantity(vc, vUnit)}, \\quad CL = \\frac{${numeratorLatex}}{(${formatLatexNumber(A)}/${formatLatexNumber(alpha)} + ${formatLatexNumber(B)}/${formatLatexNumber(beta)})${scaleTerm}} = ${formatLatexQuantity(cl, clUnit)}, \\quad Q = ${formatLatexNumber(vc)} \\times ${formatLatexNumber(k12)} = ${formatLatexQuantity(q, clUnit)}, \\quad V_2 = ${formatLatexNumber(vc)} \\times \\frac{${formatLatexNumber(k12)}}{${formatLatexNumber(k21)}} = ${formatLatexQuantity(v2, vUnit)}, \\quad V_{d,\\beta} = \\frac{${formatLatexNumber(cl)}}{${formatLatexNumber(beta)}} = ${formatLatexQuantity(vd, vUnit)}, \\quad V_{ss} = ${formatLatexNumber(vc)} + ${formatLatexNumber(v2)} = ${formatLatexQuantity(vss, vUnit)}, \\quad t_{1/2,\\alpha} = \\frac{0.69315}{${formatLatexNumber(alpha)}} = ${formatLatexQuantity(tHalfAlpha, hlUnit)}, \\quad t_{1/2,\\beta} = \\frac{0.69315}{${formatLatexNumber(beta)}} = ${formatLatexQuantity(tHalfBeta, hlUnit)}`,
       resultValue: cl,
       resultFormatted: formatDisplayNumber(cl),
       resultUnit: clUnit,
       intermediates: [
         makeNumericIntermediate('Vc', vc, { symbolLatex: 'V_c', unit: vUnit }),
+        makeNumericIntermediate('V₂', v2, { symbolLatex: 'V_2', unit: vUnit }),
         makeNumericIntermediate('CL', cl, { symbolLatex: 'CL', unit: clUnit }),
+        makeNumericIntermediate('Q', q, { symbolLatex: 'Q', unit: clUnit }),
         makeNumericIntermediate('Vd,β', vd, { symbolLatex: 'V_{d,\\beta}', unit: vUnit }),
         makeNumericIntermediate('Vss', vss, { symbolLatex: 'V_{ss}', unit: vUnit }),
         makeNumericIntermediate('t½,α', tHalfAlpha, { symbolLatex: 't_{1/2,\\alpha}', unit: hlUnit }),
@@ -283,6 +290,18 @@ export function buildCompartmentalDerivationTrace(
           : `True systemic clearance and volume computed using user-supplied bioavailability F = ${formatDisplayNumber(bioavailability ?? 1)}.`,
       ],
     });
+  } else if (modelId === '2comp-extravascular' && curveDisplay.kind === 'extravascular-2comp') {
+    const ev2Trace = buildExtravascularTwoCompSteps({
+      curveDisplay,
+      parameters: p,
+      apparentParameters,
+      bioavailability,
+      numeratorLatex,
+      scaleTerm,
+      displayUnits,
+    });
+    badges.push(...ev2Trace.badges);
+    steps.push(...ev2Trace.steps);
   } else if (
     curveDisplay.kind === 'mm-iv-bolus' ||
     curveDisplay.kind === 'mm-iv-infusion' ||

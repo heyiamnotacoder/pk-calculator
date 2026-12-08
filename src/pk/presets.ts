@@ -11,6 +11,7 @@ export const PRESET_IDS = [
   '2comp-iv-bolus',
   'iv-infusion',
   '1comp-oral',
+  '2comp-oral',
   '1comp-michaelis-menten',
 ] as const;
 
@@ -130,6 +131,35 @@ export const TEXTBOOK_PRESETS: readonly TextbookPreset[] = [
       { time: 12, value: 3.8226 },
       { time: 16, value: 2.7208 },
       { time: 24, value: 1.3784 },
+    ],
+  },
+  {
+    id: '2comp-oral',
+    name: '2-Compartment Oral (Extravascular)',
+    shortLabel: '2-Comp Oral',
+    summary: '500 mg · First-order absorption with biexponential distribution & elimination (ka = 3.0, α = 1.08, β = 0.069 h⁻¹)',
+    subjectId: 'PRESET-ORAL2',
+    dose: 500,
+    units: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+    referenceNote:
+      'Exact 2-compartment extravascular profile: D = 500 mg, ka = 3.0 h⁻¹, Vc/F = 10 L, V₂/F = 20 L, CL/F = 2.5 L/h, Q/F = 6.0 L/h, Vss/F = 30 L.',
+    observations: [
+      { time: 0, value: 'BLQ' },
+      { time: 0.15, value: 16.943 },
+      { time: 0.3, value: 25.783 },
+      { time: 0.5, value: 30.354 },
+      { time: 0.75, value: 30.317 },
+      { time: 1, value: 27.78 },
+      { time: 1.5, value: 21.646 },
+      { time: 2, value: 16.93 },
+      { time: 3, value: 11.828 },
+      { time: 4, value: 9.6426 },
+      { time: 6, value: 7.7887 },
+      { time: 8, value: 6.7096 },
+      { time: 12, value: 5.0752 },
+      { time: 16, value: 3.8447 },
+      { time: 24, value: 2.2066 },
+      { time: 36, value: 0.95943 },
     ],
   },
   {

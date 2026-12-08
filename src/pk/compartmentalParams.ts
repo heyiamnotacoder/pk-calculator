@@ -10,7 +10,7 @@ import {
 } from './parameterUncertainty';
 import { type DerivedDisplayUnits } from './types';
 
-function nullParam(
+export function nullParam(
   key: ParameterEstimate['key'],
   symbol: string,
   name: string,
@@ -20,7 +20,7 @@ function nullParam(
   return buildParameterEstimate({ key, symbol, name, unit, baseValue: null, fromBase });
 }
 
-function createEstimateBuilder(
+export function createEstimateBuilder(
   naturalParams: readonly number[],
   covAnalysis: CovarianceAnalysis,
 ) {
@@ -74,7 +74,9 @@ export function buildOneCompIvParameterList(args: {
     nullParam('vmax', 'Vmax', 'Maximum elimination rate', vmU, du.vmax.fromBase),
     nullParam('km', 'Km', 'Michaelis constant', cU, du.concentration.fromBase),
     est('cl', 'CL', 'Systemic clearance', clU, du.clearance.fromBase, ([pA, pK]) => (effectiveDoseMg * pK!) / pA!),
+    nullParam('q', 'Q', 'Intercompartmental clearance', clU, du.clearance.fromBase),
     est('vc', 'Vc', 'Central volume', vU, du.volume.fromBase, ([pA]) => effectiveDoseMg / pA!),
+    nullParam('v2', 'V₂', 'Peripheral volume', vU, du.volume.fromBase),
     est('vd', 'Vd', 'Volume of distribution', vU, du.volume.fromBase, ([pA]) => effectiveDoseMg / pA!),
     est('vss', 'Vss', 'Steady-state volume', vU, du.volume.fromBase, ([pA]) => effectiveDoseMg / pA!),
     nullParam('tHalfKa', 't½,a', 'Absorption half-life', hlU, du.halfLife.fromBase),
@@ -104,6 +106,8 @@ export function buildTwoCompIvParameterList(args: {
   const calcCl = ([pA, pAlpha, pB, pBeta]: readonly number[]) =>
     effectiveDoseMg / (pA! / pAlpha! + pB! / pBeta!);
   const calcVc = ([pA, , pB]: readonly number[]) => effectiveDoseMg / (pA! + pB!);
+  const calcQ = (p: readonly number[]) => calcVc(p) * calcK12(p);
+  const calcV2 = (p: readonly number[]) => calcVc(p) * (calcK12(p) / calcK21(p));
   const calcVd = (p: readonly number[]) => calcCl(p) / p[3]!;
   const calcVss = (p: readonly number[]) => calcVc(p) * (1 + calcK12(p) / calcK21(p));
 
@@ -126,7 +130,9 @@ export function buildTwoCompIvParameterList(args: {
     nullParam('vmax', 'Vmax', 'Maximum elimination rate', vmU, du.vmax.fromBase),
     nullParam('km', 'Km', 'Michaelis constant', cU, du.concentration.fromBase),
     est('cl', 'CL', 'Systemic clearance', clU, du.clearance.fromBase, calcCl),
+    est('q', 'Q', 'Intercompartmental clearance', clU, du.clearance.fromBase, calcQ),
     est('vc', 'Vc', 'Central volume', vU, du.volume.fromBase, calcVc),
+    est('v2', 'V₂', 'Peripheral volume', vU, du.volume.fromBase, calcV2),
     est('vd', 'Vd', 'Terminal volume (Vd,β)', vU, du.volume.fromBase, calcVd),
     est('vss', 'Vss', 'Steady-state volume', vU, du.volume.fromBase, calcVss),
     nullParam('tHalfKa', 't½,a', 'Absorption half-life', hlU, du.halfLife.fromBase),
@@ -183,7 +189,9 @@ export function buildExtravascularOneCompParameterList(args: {
       du.clearance.fromBase,
       calcCl,
     ),
+    nullParam('q', 'Q', 'Intercompartmental clearance', clU, du.clearance.fromBase),
     nullParam('vc', 'Vc', 'Central volume', vU, du.volume.fromBase),
+    nullParam('v2', 'V₂', 'Peripheral volume', vU, du.volume.fromBase),
     est(
       'vd',
       apparentParameters ? 'Vd/F' : 'Vd',
@@ -256,7 +264,9 @@ export function buildMichaelisMentenParameterList(args: {
     est('km', 'Km', 'Michaelis constant', cU, du.concentration.fromBase, calcKm),
     // Linear clearance & half-life are concentration-dependent under Non-Linear Elimination
     nullParam('cl', 'CL', 'Systemic clearance', clU, du.clearance.fromBase),
+    nullParam('q', 'Q', 'Intercompartmental clearance', clU, du.clearance.fromBase),
     nullParam('vc', 'Vc', 'Central volume', vU, du.volume.fromBase),
+    nullParam('v2', 'V₂', 'Peripheral volume', vU, du.volume.fromBase),
     est(
       'vd',
       apparentParameters ? 'Vd/F' : 'Vd',

@@ -27,10 +27,16 @@ export interface PeeledResidualPoint {
   readonly extrapolatedTerminalBase: number;
   readonly residualBase: number;
   readonly residualDisplay: number;
+  readonly phase?: 'distribution' | 'absorption';
 }
 
 export interface FeatheringResult {
-  readonly status: 'valid-2comp' | 'valid-absorption' | 'terminal-only' | 'unavailable';
+  readonly status:
+    | 'valid-2comp'
+    | 'valid-absorption'
+    | 'valid-2comp-absorption'
+    | 'terminal-only'
+    | 'unavailable';
   readonly reason: string | null;
   readonly terminalObservationIds: readonly string[];
   readonly terminalLineBase: ExponentialLineBase | null;
@@ -44,7 +50,7 @@ export interface FeatheringResult {
   readonly derivationTrace: DerivationTrace;
 }
 
-function estimateOneCompInitial(
+export function estimateOneCompInitial(
   activePoints: readonly QuantifiablePoint[],
   terminalPhase: TerminalPhaseResult,
 ): { readonly A: number; readonly alpha: number } | null {
@@ -223,6 +229,7 @@ function runResidualPeeling(args: {
         extrapolatedTerminalBase: extrapolated,
         residualBase,
         residualDisplay: displayUnits.concentration.fromBase(residualBase),
+        phase: phaseKind,
       });
       peeledQuantifiable.push({
         id: pt.id,
