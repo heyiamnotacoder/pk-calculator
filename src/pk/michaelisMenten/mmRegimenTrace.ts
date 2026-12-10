@@ -87,8 +87,10 @@ function buildShootingStep(
   const troughDisplay = periodic
     ? displayUnits.concentration.fromBase(periodic.troughConcentration)
     : null;
+  // With t_lag the orbit is shifted: the gut is refilled, and so periodic, at t_lag rather than 0.
+  const doseInstant = isEv && curve.tLag !== undefined ? 't_{\\text{lag}}^-' : '0^-';
   const gutCondition = isEv
-    ? ', \\quad A_g(0^-) = \\frac{F D}{V_d}\\,\\frac{e^{-k_a \\tau}}{1 - e^{-k_a \\tau}}'
+    ? `, \\quad A_g(${doseInstant}) = \\frac{F D}{V_d}\\,\\frac{e^{-k_a \\tau}}{1 - e^{-k_a \\tau}}`
     : '';
   return {
     id: 'comp-mm-periodic-shooting',

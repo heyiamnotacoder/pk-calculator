@@ -1,4 +1,5 @@
 import { SINGLE_DOSE_REGIMEN } from '../kinetics/dosingRegimen';
+import { MM_MODEL_DESCRIPTORS } from './mmModelDescriptors';
 import {
   buildSkippedCandidate,
   MIN_MM_IV_OBSERVATIONS,
@@ -77,8 +78,7 @@ export function fitIvBolusMichaelisMenten(args: {
   readonly displayUnits: DerivedDisplayUnits;
 }): ModelCandidateResult {
   const { activePoints, effectiveDoseMg, weightingScheme, feathering, displayUnits } = args;
-  const label = '1-Compartment Michaelis–Menten (IV Bolus)';
-  const shortLabel = '1-Comp MM IV Bolus';
+  const { label, shortLabel } = MM_MODEL_DESCRIPTORS['1comp-mm-iv-bolus'];
 
   if (activePoints.length < MIN_MM_IV_OBSERVATIONS) {
     return buildSkippedCandidate({
@@ -150,8 +150,7 @@ export function fitIvInfusionMichaelisMenten(args: {
     feathering,
     displayUnits,
   } = args;
-  const label = '1-Compartment Michaelis–Menten (IV Infusion)';
-  const shortLabel = '1-Comp MM IV Infusion';
+  const { label, shortLabel } = MM_MODEL_DESCRIPTORS['1comp-mm-iv-infusion'];
   const icParamCount = tInfAutoEstimated ? 4 : 3;
 
   if (activePoints.length < MIN_MM_IV_OBSERVATIONS) {

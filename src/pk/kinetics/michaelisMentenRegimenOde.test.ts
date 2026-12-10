@@ -90,14 +90,13 @@ describe('Steady-State Interval Michaelis–Menten periodic shooting — ADR-000
     },
   );
 
-  it('rejects a saturated regimen (V_max ≤ F·D / tau) without producing finite garbage or hanging', () => {
-    const saturated: MmRegimenModel = {
-      route: 'iv-bolus',
-      scale: 12,
-      vm: 0.4,
-      km: 4,
-      regimen: { kind: 'steady-state', tau: TAU },
-    };
+  it.each(
+    STEADY_STATE_MODELS.flatMap(([label, model]) => [
+      [`${label} at V_max = F·D/τ`, { ...model, scale: model.vm * TAU }] as const,
+      [`${label} at V_max < F·D/τ`, { ...model, scale: 1.25 * model.vm * TAU }] as const,
+    ]),
+  )('%s: rejected as saturated with NaN (never finite garbage, never hanging)', (_label, model) => {
+    const saturated: MmRegimenModel = { ...model, regimen: { kind: 'steady-state', tau: TAU } };
     expect(solveMichaelisMentenPeriodicState(saturated)?.status).toBe('saturated');
     expect(solveMichaelisMentenRegimen(saturated, [0, 6, 12]).every(Number.isNaN)).toBe(true);
   });

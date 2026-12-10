@@ -104,5 +104,6 @@ describe('V2.9 Multi-Dose & Steady-State Non-Linear Elimination (Seam 2 — Real
     const linked = await openLinkedMmDosing(user);
     expectQuantity(linked, 'mg/h', 20);
     expectQuantity(linked, 'mg/L', 4);
+    expectQuantity(linked, 'L', 50);
   });
 });

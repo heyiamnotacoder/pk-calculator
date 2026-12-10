@@ -212,13 +212,8 @@ function solveHistory(
 /** Periodic steady state of a Steady-State Interval model (saturation-guarded Newton shooting). */
 export function solveMichaelisMentenPeriodicState(model: MmRegimenModel): MmPeriodicSolution | null {
   if (model.regimen.kind !== 'steady-state' || !isValidModel(model)) return null;
-  const config = buildEngineConfig(model, false);
   return solveMmPeriodicSteadyState({
-    scale: model.scale,
-    vm: model.vm,
-    km: model.km,
-    ka: config.ka,
-    impulseTarget: config.impulseTarget,
+    model: buildEngineConfig(model, false),
     breakpoints: buildSteadyStateBreakpoints(model.route, model.regimen.tau, model.infusionDuration),
     tau: model.regimen.tau,
   });

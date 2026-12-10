@@ -95,15 +95,12 @@ function periodMap(
 }
 
 export function solveMmPeriodicSteadyState(args: {
-  readonly scale: number;
-  readonly vm: number;
-  readonly km: number;
-  readonly ka: number;
-  readonly impulseTarget: MmEngineConfig['impulseTarget'];
+  readonly model: Pick<MmEngineConfig, 'scale' | 'vm' | 'km' | 'ka' | 'impulseTarget'>;
   readonly breakpoints: readonly MmScheduleBreakpoint[];
   readonly tau: number;
 }): MmPeriodicSolution {
-  const { scale, vm, km, ka, impulseTarget, breakpoints, tau } = args;
+  const { model, breakpoints, tau } = args;
+  const { scale, vm, km, ka, impulseTarget } = model;
   if (isMmSteadyStateSaturated(scale, vm, tau)) {
     return { status: 'saturated', saturationRatio: mmSteadyStateSaturationRatio(scale, vm, tau) };
   }

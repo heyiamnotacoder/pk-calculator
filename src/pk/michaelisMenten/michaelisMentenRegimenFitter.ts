@@ -1,8 +1,5 @@
 import {
   buildSkippedCandidate,
-  MIN_MM_EXTRAVASCULAR_OBSERVATIONS,
-  MIN_MM_EXTRAVASCULAR_TLAG_OBSERVATIONS,
-  MIN_MM_IV_OBSERVATIONS,
   type ModelCandidateResult,
   type ModelWarning,
 } from '../compartmental/compartmentalTypes';
@@ -24,12 +21,8 @@ import {
 } from '../kinetics/michaelisMentenRegimenOde';
 import { MM_SATURATION_MARGIN } from '../kinetics/mmPeriodicShooting';
 import { type QuantifiablePoint } from '../nca/terminalPhase';
-import {
-  type AdministrationRoute,
-  type DerivedDisplayUnits,
-  type StructuralModelId,
-  type WeightingScheme,
-} from '../core/types';
+import { type DerivedDisplayUnits, type WeightingScheme } from '../core/types';
+import { MM_MODEL_DESCRIPTORS, type MmModelId } from './mmModelDescriptors';
 import { assembleMmCandidateResult, getKmUpperLogBound } from './michaelisMentenAssembly';
 import {
   buildMmRegimenSeeds,
@@ -38,55 +31,6 @@ import {
   type MmRegimenSeed,
   type MultiDoseRegimen,
 } from './michaelisMentenRegimenSeeds';
-
-export type MmModelId = Extract<
-  StructuralModelId,
-  '1comp-mm-iv-bolus' | '1comp-mm-iv-infusion' | '1comp-mm-extravascular' | '1comp-mm-extravascular-tlag'
->;
-
-interface MmModelDescriptor {
-  readonly route: AdministrationRoute;
-  readonly label: string;
-  readonly shortLabel: string;
-  readonly paramCount: number;
-  readonly minObservations: number;
-  readonly withLag: boolean;
-}
-
-const MM_MODEL_DESCRIPTORS: Readonly<Record<MmModelId, MmModelDescriptor>> = {
-  '1comp-mm-iv-bolus': {
-    route: 'iv-bolus',
-    label: '1-Compartment Michaelis–Menten (IV Bolus)',
-    shortLabel: '1-Comp MM IV Bolus',
-    paramCount: 3,
-    minObservations: MIN_MM_IV_OBSERVATIONS,
-    withLag: false,
-  },
-  '1comp-mm-iv-infusion': {
-    route: 'iv-infusion',
-    label: '1-Compartment Michaelis–Menten (IV Infusion)',
-    shortLabel: '1-Comp MM IV Infusion',
-    paramCount: 3,
-    minObservations: MIN_MM_IV_OBSERVATIONS,
-    withLag: false,
-  },
-  '1comp-mm-extravascular': {
-    route: 'extravascular',
-    label: '1-Compartment Michaelis–Menten (Extravascular)',
-    shortLabel: '1-Comp MM Extravascular',
-    paramCount: 4,
-    minObservations: MIN_MM_EXTRAVASCULAR_OBSERVATIONS,
-    withLag: false,
-  },
-  '1comp-mm-extravascular-tlag': {
-    route: 'extravascular',
-    label: '1-Compartment Michaelis–Menten (Extravascular + t_lag)',
-    shortLabel: '1-Comp MM Extravascular (+t_lag)',
-    paramCount: 5,
-    minObservations: MIN_MM_EXTRAVASCULAR_TLAG_OBSERVATIONS,
-    withLag: true,
-  },
-};
 
 /**
  * The optimizer's coordinates for a multi-dose Michaelis–Menten fit. A Dosing History uses
@@ -104,8 +48,12 @@ interface ParameterTransform {
 }
 
 const PHI_LOWER_BOUND = Math.log(2 * MM_SATURATION_MARGIN);
-/** φ within this of its lower bound means the fit is pinned at the saturation boundary. */
-const PHI_BOUNDARY_TOLERANCE = 0.05;
+/**
+ * A fit whose elimination capacity is within this fraction of the mean input rate
+ * (v_m tau / S - 1 < 1%) is approaching the Saturation Boundary: V_max and K_m are then not
+ * identifiable from one interval, so it is flagged.
+ */
+const SATURATION_APPROACH_FRACTION = 0.01;
 
 function buildTransform(args: {
   readonly regimen: MultiDoseRegimen;
@@ -319,14 +267,14 @@ export function fitMichaelisMentenRegimen(request: MmRegimenFitRequest): ModelCa
   const lm = runRegimenLm({ seeds, transform, base, withLag, activePoints, sqrtWeights });
   const model = toModel(transform.toNatural(lm.params), base, withLag);
 
-  const check = solveMichaelisMentenRegimenWithSensitivities(
+  const finalSolve = solveMichaelisMentenRegimenWithSensitivities(
     model,
     activePoints.map((pt) => pt.timeHours),
   );
   const finite =
     Number.isFinite(lm.sse) &&
-    check.concentrations.every(Number.isFinite) &&
-    check.sensitivities.every((row) => row.every(Number.isFinite));
+    finalSolve.concentrations.every(Number.isFinite) &&
+    finalSolve.sensitivities.every((row) => row.every(Number.isFinite));
   if (!finite) {
     return skip(
       `${label} did not converge on this ${regimenLabel(regimen)}: no candidate produced a finite ${
@@ -336,12 +284,15 @@ export function fitMichaelisMentenRegimen(request: MmRegimenFitRequest): ModelCa
   }
 
   const extraWarnings: ModelWarning[] = [];
-  if (regimen.kind === 'steady-state' && lm.params[1]! <= PHI_LOWER_BOUND + PHI_BOUNDARY_TOLERANCE) {
+  if (
+    regimen.kind === 'steady-state' &&
+    (model.vm * regimen.tau) / model.scale - 1 < SATURATION_APPROACH_FRACTION
+  ) {
     extraWarnings.push({
       code: 'MM_SATURATION_BOUNDARY',
       severity: 'warning',
       message:
-        'Fitted V_max sits at the steady-state saturation boundary V_max ≈ F·D/τ, where no periodic steady state exists; V_max and K_m are not identifiable from this Steady-State Interval.',
+        'Fitted V_max is at or approaching the steady-state saturation boundary V_max = F·D/τ (within 1%), where no periodic steady state exists; V_max and K_m are not identifiable from this Steady-State Interval.',
     });
   }
   if (lagWindow && model.tLag !== undefined) {

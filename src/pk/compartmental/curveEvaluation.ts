@@ -286,12 +286,14 @@ function estimateDosingHistoryPeak(
     .reduce((gap, dose, i) => Math.max(gap, dose.time - doses[i]!.time), 0);
   const times = doses.flatMap((dose, i) => {
     const width = (doses[i + 1]?.time ?? dose.time + widestGap) - dose.time;
-    return Array.from(
-      { length: HISTORY_PEAK_GRID_STEPS },
-      (_, k) => dose.time + width * ((k + 1) / HISTORY_PEAK_GRID_STEPS) ** 2,
-    );
+    return packedGrid(dose.time, width, HISTORY_PEAK_GRID_STEPS);
   });
   return finitePeak(evaluateCurveParametersAtTimes(curve, times));
+}
+
+/** `steps` times on (start, start + width], packed quadratically toward `start` (where doses act). */
+function packedGrid(start: number, width: number, steps: number): number[] {
+  return Array.from({ length: steps }, (_, k) => start + width * ((k + 1) / steps) ** 2);
 }
 
 function finitePeak(values: readonly number[]): number | null {
@@ -303,13 +305,7 @@ const STEADY_STATE_MM_PEAK_GRID_STEPS = 128;
 
 /** Largest periodic Michaelis–Menten concentration on [0, tau] (grid packed toward the dose). */
 function estimateSteadyStateMmPeak(curve: MmCurve, tau: number): number | null {
-  const times = [
-    postDoseInstant(0),
-    ...Array.from(
-      { length: STEADY_STATE_MM_PEAK_GRID_STEPS },
-      (_, k) => tau * ((k + 1) / STEADY_STATE_MM_PEAK_GRID_STEPS) ** 2,
-    ),
-  ];
+  const times = [postDoseInstant(0), ...packedGrid(0, tau, STEADY_STATE_MM_PEAK_GRID_STEPS)];
   return finitePeak(evaluateCurveParametersAtTimes(curve, times));
 }
 

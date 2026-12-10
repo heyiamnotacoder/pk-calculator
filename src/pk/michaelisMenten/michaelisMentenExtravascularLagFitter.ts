@@ -1,4 +1,5 @@
 import { SINGLE_DOSE_REGIMEN } from '../kinetics/dosingRegimen';
+import { MM_MODEL_DESCRIPTORS } from './mmModelDescriptors';
 import {
   buildSkippedCandidate,
   MIN_MM_EXTRAVASCULAR_TLAG_OBSERVATIONS,
@@ -154,8 +155,7 @@ export function fitExtravascularMichaelisMentenWithLag(args: {
     displayUnits,
   } = args;
 
-  const label = '1-Compartment Michaelis–Menten (Extravascular + t_lag)';
-  const shortLabel = '1-Comp MM Extravascular (+t_lag)';
+  const { label, shortLabel } = MM_MODEL_DESCRIPTORS['1comp-mm-extravascular-tlag'];
   const apparentParameters = bioavailability === null;
   const effectiveDoseMg = doseMg * (bioavailability ?? 1);
 

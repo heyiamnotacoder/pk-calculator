@@ -286,6 +286,24 @@ describe('Steady-State Interval 1-Compartment Michaelis–Menten fitting (Seam 1
   });
 });
 
+describe('Steady-State Interval linear profiles (Seam 1)', () => {
+  it('does not let Michaelis–Menten beat the linear model on a truly linear Steady-State Interval', () => {
+    const [vd, ke, tau, dose] = [50, 0.08, 12, 300];
+    const times = [0, 0.5, 1, 2, 4, 6, 8, 10, 12];
+    const concentrations = times.map((t) => {
+      const tEff = t === 0 ? tau : t;
+      return ((dose / vd) * Math.exp(-ke * tEff)) / (1 - Math.exp(-ke * tau));
+    });
+    const result = identifyModels(
+      steadyStateProfile({ id: 'ss-linear', route: 'iv-bolus', dose, tau, times, concentrations }),
+    );
+    const mm = result.candidates.find((c) => c.modelId === '1comp-mm-iv-bolus')!;
+
+    expect(result.recommendedModelId).toBe('1comp-iv-bolus');
+    expect(mm.status === 'skipped' || mm.identifiable === false).toBe(true);
+  });
+});
+
 describe('Steady-State Interval saturation-boundary guard (Seam 1)', () => {
   it('flags a still-accumulating "steady-state" profile (no periodic orbit) unidentifiable at V_max ≈ F·D/τ', () => {
     // Interval 6 of a saturated regimen (F·D/τ = 1.25 V_max): C(τ) > C(0), so no periodic steady state fits.
