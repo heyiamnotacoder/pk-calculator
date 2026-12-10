@@ -29,7 +29,7 @@ function buildNcaRows(nca: NcaResult): readonly CsvRow[] {
       : 'Terminal phase unavailable';
 
   if (multiDose) {
-    const ivLabel = `${multiDose.activeInterval.label} [${multiDose.activeInterval.startTimeDisplay}-${multiDose.activeInterval.endTimeDisplay}]`;
+    // The active interval itself is reported once, in the Profile 'Active NCA Interval' row
     const ssNote = multiDose.steadyStateConfirmed
       ? `Steady state confirmed (${multiDose.steadyStateStatus})`
       : 'Withheld: steady state unconfirmed';
@@ -43,11 +43,11 @@ function buildNcaRows(nca: NcaResult): readonly CsvRow[] {
         name: 'Dosing-interval area under curve',
         symbol: 'AUC0-tau',
         metric: metrics.aucTau,
-        note: `${ivLabel}; Trapezoidal Rule: ${nca.trapezoidalRule}; tau boundary: ${multiDose.tauBoundaryMethod}`,
+        note: `Trapezoidal Rule: ${nca.trapezoidalRule}; tau boundary: ${multiDose.tauBoundaryMethod}`,
       },
-      { name: 'Interval peak concentration', symbol: 'Cmax', metric: metrics.cMax, note: ivLabel },
-      { name: 'Relative time of peak', symbol: 'Tmax', metric: metrics.tMax, note: `${ivLabel} (relative to dose time)` },
-      { name: 'Interval minimum observed concentration', symbol: 'Cmin', metric: metrics.cMin, note: ivLabel },
+      { name: 'Interval peak concentration', symbol: 'Cmax', metric: metrics.cMax, note: '' },
+      { name: 'Relative time of peak', symbol: 'Tmax', metric: metrics.tMax, note: 'Relative to the interval dose time' },
+      { name: 'Interval minimum observed concentration', symbol: 'Cmin', metric: metrics.cMin, note: '' },
       { name: 'Trough concentration', symbol: 'Ctrough', metric: metrics.cTrough, note: `Source: ${multiDose.troughSource}` },
       { name: 'Average interval concentration', symbol: 'Cavg', metric: metrics.cAvg, note: 'AUC0-tau / tau' },
       { name: 'Peak-to-trough fluctuation', symbol: '%PTF', metric: metrics.ptf, note: '100 * (Cmax - Cmin) / Cavg' },

@@ -28,19 +28,22 @@ function stageNav() {
 }
 
 describe('V2 Exports, Snapshot Migration, Print Report & Preset Grouping (Seam 2 — Real PK Engine)', () => {
-  it('groups the Preset Selector into V1 Single-Dose and V2 Multi-Dose & Higher-Order presets', async () => {
+  it('groups the Preset Selector into V1 Single-Dose, V2 Higher-Order & Lag Time, and V2 Multi-Dose & Steady State presets', async () => {
     const { user } = renderWorkbench();
 
     await selectObservationInputMode(user, /presets/i);
     const presets = screen.getByRole('group', { name: /textbook verification presets/i });
     const v1 = within(presets).getByRole('group', { name: /v1 single-dose/i });
-    const v2 = within(presets).getByRole('group', { name: /v2 multi-dose & higher-order/i });
+    const higherOrder = within(presets).getByRole('group', { name: /v2 higher-order & lag time/i });
+    const multiDose = within(presets).getByRole('group', { name: /v2 multi-dose & steady state/i });
 
     expect(within(v1).getAllByRole('button')).toHaveLength(5);
     expect(within(v1).getByRole('button', { name: /1-comp iv bolus/i })).toBeInTheDocument();
-    expect(within(v2).getAllByRole('button')).toHaveLength(9);
-    expect(within(v2).getByRole('button', { name: /multi-dose history/i })).toBeInTheDocument();
-    expect(within(v2).getByRole('button', { name: /3-comp iv bolus/i })).toBeInTheDocument();
+    expect(within(higherOrder).getAllByRole('button')).toHaveLength(5);
+    expect(within(higherOrder).getByRole('button', { name: /3-comp iv bolus/i })).toBeInTheDocument();
+    expect(within(higherOrder).getByRole('button', { name: /delayed oral/i })).toBeInTheDocument();
+    expect(within(multiDose).getAllByRole('button')).toHaveLength(4);
+    expect(within(multiDose).getByRole('button', { name: /multi-dose history/i })).toBeInTheDocument();
   });
 
   it('round-trips a Dosing History workspace with a user-selected NCA interval through Export / Import JSON and exports its regimen in CSV', async () => {
@@ -122,6 +125,7 @@ describe('V2 Exports, Snapshot Migration, Print Report & Preset Grouping (Seam 2
     await user.click(screen.getByRole('button', { name: /print \/ pdf report/i }));
     await waitForLazyContent();
     const ssReport = screen.getByTestId('printable-report');
+    expect(within(ssReport).getByRole('region', { name: /profile dosing/i })).toBeInTheDocument();
     expect(within(ssReport).getByTestId('print-dosing-mode')).toHaveTextContent(
       /steady-state interval/i,
     );
@@ -134,6 +138,8 @@ describe('V2 Exports, Snapshot Migration, Print Report & Preset Grouping (Seam 2
     await user.click(screen.getByRole('button', { name: /print \/ pdf report/i }));
     await waitForLazyContent();
     const lagReport = screen.getByTestId('printable-report');
+    // A single-dose profile has no regimen to show beyond the Administered Dose
+    expect(within(lagReport).queryByRole('region', { name: /profile dosing/i })).not.toBeInTheDocument();
     expect(within(lagReport).getByTestId('comp-param-tLag')).toHaveTextContent('h');
     await user.click(within(lagReport).getByRole('button', { name: /back to workbench/i }));
 

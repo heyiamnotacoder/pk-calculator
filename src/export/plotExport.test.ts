@@ -146,4 +146,15 @@ describe('plotExport (Seam 1 — Standalone Vector SVG & High-DPI PNG)', () => {
     expect(result.markup).not.toContain('pk-plot-dose-marker-hit');
     expect(result.markup).toContain('.pk-plot-dose-marker-line { stroke: #d0bcff;');
   });
+
+  it('rasterizes the same marker- and AUC-preserving markup for a high-DPI PNG of a multi-dose plot', async () => {
+    const adapter = createMemoryExportAdapter();
+
+    const result = await exportPlotAsPng(createMultiDosePlotSvg(), 'pk-plot-linear-DH', adapter);
+
+    expect(result.markup).toContain('data-testid="active-nca-interval-auc-fill"');
+    expect(result.markup).toContain('>D2</text>');
+    expect(adapter.downloads[0]?.filename).toBe('pk-plot-linear-DH.png');
+    expect(adapter.pngRenderCalls).toEqual([{ width: 580, height: 340, scale: 3 }]);
+  });
 });

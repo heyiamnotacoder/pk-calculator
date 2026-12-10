@@ -7,7 +7,7 @@ import {
 } from '../../pk';
 import { formatNumericValue } from '../format';
 
-export interface PrintDosingRegimenProps {
+export interface PrintProfileDosingProps {
   readonly profile: ConcentrationTimeProfile;
   /** Route resolved by Model Identification, shown for Dosing Events that carry none. */
   readonly resolvedRoute: AdministrationRoute | null;
@@ -19,15 +19,22 @@ function formatQuantity(value: number | null | undefined, unit: string): string 
     : '—';
 }
 
-/** Printable Report section: Dosing Mode, Steady-State Interval τ, and the Dosing History table. */
-export function PrintDosingRegimen({ profile, resolvedRoute }: PrintDosingRegimenProps) {
+/**
+ * Printable Report section for multi-dose profiles: Dosing Mode, Steady-State Interval τ, and the
+ * Dosing History table. Single-dose profiles render nothing (the report header shows the dose).
+ * Named "Profile Dosing", not "Dosage Regimen", which is the Clinical Dosing plan (GLOSSARY).
+ */
+export function PrintProfileDosing({ profile, resolvedRoute }: PrintProfileDosingProps) {
   const dosingMode = profile.dosingMode ?? DEFAULT_DOSING_MODE;
   const { time: timeUnit, dose: doseUnit } = profile.units;
   const hasInfusions = profile.dosingEvents.some((event) => event.infusionDuration !== undefined);
+  if (dosingMode === 'single') {
+    return null;
+  }
 
   return (
-    <section className="md-surface-card pk-print-regimen-card" aria-label="Dosing Regimen">
-      <h3 className="pk-card-title">Dosing Regimen</h3>
+    <section className="md-surface-card pk-print-regimen-card" aria-label="Profile Dosing">
+      <h3 className="pk-card-title">Profile Dosing</h3>
       <dl className="pk-print-meta-grid">
         <div className="pk-print-meta-item">
           <dt>Dosing Mode</dt>

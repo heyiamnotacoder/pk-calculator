@@ -22,12 +22,13 @@ function relativeErrorPct(actual: number | null | undefined, expected: number): 
 }
 
 describe('Built-In Textbook Verification Presets (Seam 1)', () => {
-  it('groups presets into the 5 V1 Single-Dose presets then every V2 Multi-Dose & Higher-Order preset', () => {
+  it('groups presets into V1 Single-Dose, V2 Higher-Order & Lag Time, and V2 Multi-Dose & Steady State', () => {
     const groups = groupTextbookPresets();
 
     expect(groups.map((group) => group.label)).toEqual([
       'V1 Single-Dose',
-      'V2 Multi-Dose & Higher-Order',
+      'V2 Higher-Order & Lag Time',
+      'V2 Multi-Dose & Steady State',
     ]);
     expect(groups[0]?.presets.map((preset) => preset.id)).toEqual([
       '1comp-iv-bolus',
@@ -42,6 +43,8 @@ describe('Built-In Textbook Verification Presets (Seam 1)', () => {
       '3comp-iv-infusion',
       '2comp-oral',
       '1comp-oral-tlag',
+    ]);
+    expect(groups[2]?.presets.map((preset) => preset.id)).toEqual([
       'steady-state-oral',
       'multi-dose-oral',
       'multi-dose-michaelis-menten',

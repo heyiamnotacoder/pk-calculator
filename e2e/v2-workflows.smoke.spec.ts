@@ -50,6 +50,13 @@ test.describe('PK Calculator V2 Browser Smoke Suite', () => {
     expect(linearSvg.text).toContain('>D4</text>');
     expect(linearSvg.text).toContain('active-nca-interval-auc-fill');
     expect(linearSvg.text).not.toContain('var(--');
+    const [pngDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      linearFigure.getByRole('button', { name: /export .* as png/i }).click(),
+    ]);
+    const pngBytes = await readFile(await pngDownload.path());
+    expect(pngBytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).toBe(true);
+    expect(pngBytes.byteLength).toBeGreaterThan(2000);
 
     // Multi-Dose NCA and KaTeX Derivation Trace; CSV carries the Dosing History
     await openStage(page, /parameters & proof/i);
@@ -63,6 +70,20 @@ test.describe('PK Calculator V2 Browser Smoke Suite', () => {
     );
     expect(csv.text).toContain('Dosing History,Dosing Event,Dose 4,D4,300,mg');
     expect(csv.text).toContain('AUC0-tau');
+
+    // JSON Workspace Snapshot (schemaVersion 2) restores a user-selected NCA interval after Reset
+    await ncaPanel.getByRole('group', { name: /nca dosing interval/i }).getByRole('button', { name: 'D1' }).click();
+    await expect(ncaPanel.getByTestId('nca-active-interval-pill')).toContainText('D1');
+    const [jsonDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: /^export json$/i }).click(),
+    ]);
+    const snapshotPath = await jsonDownload.path();
+    const snapshot = JSON.parse(await readFile(snapshotPath, 'utf8')) as { schemaVersion: number };
+    expect(snapshot.schemaVersion).toBe(2);
+    await page.getByRole('button', { name: /reset \/ new profile/i }).click();
+    await page.getByLabel(/import json snapshot/i).setInputFiles(snapshotPath);
+    await expect(page.getByTestId('nca-active-interval-pill')).toContainText('D1');
 
     // Steady-State Interval: semi-log steady-state Feathering overlay renders and exports
     await openStage(page, /input & dose/i);
@@ -85,7 +106,7 @@ test.describe('PK Calculator V2 Browser Smoke Suite', () => {
     await expectKatexTraceRendered(page, 'print-derivation-trace');
     await page.emulateMedia({ media: 'print' });
     await expect(page.locator('.pk-print-toolbar')).toBeHidden();
-    await expect(report.getByRole('region', { name: /dosing regimen/i })).toBeVisible();
+    await expect(report.getByRole('region', { name: /profile dosing/i })).toBeVisible();
   });
 
   test('renders a higher-order workflow: absorption lag time and 3-Compartment parameters, KaTeX, and CSV export', async ({

@@ -2,7 +2,7 @@ import { type ModelCandidateResult } from '../compartmental/compartmentalTypes';
 import { type FeatheringResult } from '../feathering/feathering';
 import { type ModelIdentificationResult } from './modelIdentification';
 import { type DerivationTraceSection } from '../core/derivationTraceTypes';
-import { type StructuralModelId } from '../core/types';
+import { type AdministrationRoute, type StructuralModelId } from '../core/types';
 import { type NcaResult } from '../nca/ncaTypes';
 
 function getRankingScore(candidate: ModelCandidateResult): number {
@@ -42,6 +42,14 @@ export function compareCandidates(a: ModelCandidateResult, b: ModelCandidateResu
  * Pure selector deriving the active fitted Structural Model candidate given an optional manual override.
  * Falls back cleanly to the auto-recommended model if the overridden model was skipped or unavailable.
  */
+/** Pure selector: the active candidate's route, else Model Identification's resolved route. */
+export function selectResolvedRoute(
+  modeling: ModelIdentificationResult | null,
+  activeCandidate: ModelCandidateResult | null,
+): AdministrationRoute | null {
+  return activeCandidate?.route ?? modeling?.routeInference.resolvedRoute ?? null;
+}
+
 export function selectActiveModelCandidate(
   modeling: ModelIdentificationResult | null,
   override: StructuralModelId | null,

@@ -3,6 +3,7 @@ import {
   DEFAULT_DOSING_MODE,
   DEFAULT_LAG_TIME_MODE,
   DOSING_MODE_LABELS,
+  selectResolvedRoute,
   type AdministrationRoute,
   type ConcentrationTimeProfile,
   type ModelCandidateResult,
@@ -106,7 +107,7 @@ export function buildProfileRows({
   activeCandidate,
 }: ParameterCsvExportInput): readonly CsvRow[] {
   const primaryDose = profile.dosingEvents[0];
-  const resolvedRoute = activeCandidate?.route ?? modeling?.routeInference.resolvedRoute ?? null;
+  const resolvedRoute = selectResolvedRoute(modeling, activeCandidate);
 
   return [
     metadataRow('Subject ID', 'ID', profile.subjectId),

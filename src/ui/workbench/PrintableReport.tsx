@@ -6,6 +6,7 @@ import {
   extractLinkedLinearParameters,
   extractLinkedMichaelisMentenParameters,
   isManualModelOverride,
+  selectResolvedRoute,
   type ConcentrationTimeProfile,
   type NcaResult,
 } from '../../pk';
@@ -17,7 +18,7 @@ import { formatNumericValue } from '../format';
 import { CompartmentalParametersPanel } from './parametersProof/CompartmentalParametersPanel';
 import { DerivationTracePanel } from './derivationTrace/DerivationTracePanel';
 import { NcaSummaryPanel } from './parametersProof/NcaSummaryPanel';
-import { PrintDosingRegimen } from './PrintDosingRegimen';
+import { PrintProfileDosing } from './PrintProfileDosing';
 import { buildModelingPlotOverlay, type ModelingViewContext } from './plotModelId/PlotModelIdStage';
 import { selectActiveClinicalDosingView } from './state/clinicalDosingViewSelector';
 import { selectActiveMmClinicalDosingView } from './state/mmClinicalDosingViewSelector';
@@ -73,7 +74,7 @@ export function PrintableReport({
   );
 
   const primaryDose = profile.dosingEvents[0];
-  const resolvedRoute = activeCandidate?.route ?? modeling?.routeInference.resolvedRoute ?? null;
+  const resolvedRoute = selectResolvedRoute(modeling, activeCandidate);
   const activeWeighting = modeling?.weightingScheme ?? profile.weightingScheme ?? '1/c2';
 
   return (
@@ -183,7 +184,7 @@ export function PrintableReport({
         <p className="pk-print-disclaimer">{CLINICAL_DOSING_DISCLAIMER}</p>
       </header>
 
-      <PrintDosingRegimen profile={profile} resolvedRoute={resolvedRoute} />
+      <PrintProfileDosing profile={profile} resolvedRoute={resolvedRoute} />
 
       <section className="pk-print-plots-section" aria-label="Report Concentration-Time Plots">
         <div className="pk-plots-dual-wide">
