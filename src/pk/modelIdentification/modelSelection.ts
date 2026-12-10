@@ -2,7 +2,7 @@ import { type ModelCandidateResult } from '../compartmental/compartmentalTypes';
 import { type FeatheringResult } from '../feathering/feathering';
 import { type ModelIdentificationResult } from './modelIdentification';
 import { type DerivationTraceSection } from '../core/derivationTraceTypes';
-import { type StructuralModelId } from '../core/types';
+import { type AdministrationRoute, type StructuralModelId } from '../core/types';
 import { type NcaResult } from '../nca/ncaTypes';
 
 function getRankingScore(candidate: ModelCandidateResult): number {
@@ -36,6 +36,14 @@ export function compareCandidates(a: ModelCandidateResult, b: ModelCandidateResu
 
   // Parsimony tie-breaker: prefer fewer parameters
   return a.parameterCount - b.parameterCount;
+}
+
+/** Pure selector: the active candidate's route, else Model Identification's resolved route. */
+export function selectResolvedRoute(
+  modeling: ModelIdentificationResult | null,
+  activeCandidate: ModelCandidateResult | null,
+): AdministrationRoute | null {
+  return activeCandidate?.route ?? modeling?.routeInference.resolvedRoute ?? null;
 }
 
 /**

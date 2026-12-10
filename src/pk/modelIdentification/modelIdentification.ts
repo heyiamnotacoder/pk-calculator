@@ -18,6 +18,7 @@ import {
   isManualModelOverride,
   selectActiveFeathering,
   selectActiveModelCandidate,
+  selectResolvedRoute,
 } from './modelSelection';
 import { normalizeProfile } from '../profile/profile';
 import { resolveProfileRegimen } from '../kinetics/dosingRegimen';
@@ -51,6 +52,7 @@ export {
   isManualModelOverride,
   selectActiveFeathering,
   selectActiveModelCandidate,
+  selectResolvedRoute,
 };
 
 export interface IdentifyModelsOptions {

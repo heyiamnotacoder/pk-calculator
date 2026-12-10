@@ -146,7 +146,8 @@ export function createWorkbenchStateFromSnapshot(snapshot: WorkspaceSnapshot): W
     activeImport: null,
     selectedModelOverride: overrides.selectedModelOverride,
     showFeatheringOverlay: overrides.showFeatheringOverlay,
-    ...DEFAULT_NCA_UI_STATE,
+    selectedNcaIntervalIndex: overrides.selectedNcaIntervalIndex,
+    confirmNcaSteadyState: overrides.confirmNcaSteadyState,
     clinicalDosing,
     printReportOpen: false,
     snapshotFeedback: {

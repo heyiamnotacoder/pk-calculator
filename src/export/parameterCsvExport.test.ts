@@ -140,4 +140,84 @@ describe('parameterCsvExport (Seam 1 — CSV Parameter Table Export)', () => {
     expect(symbols).toContain('CLss');
     expect(symbols).not.toContain('AUC0-inf');
   });
+
+  function exportPresetCsv(presetId: Parameters<typeof loadPresetProfile>[0]) {
+    const profile = loadPresetProfile(presetId);
+    const modeling = identifyModels(profile);
+    const activeCandidate = selectActiveModelCandidate(modeling, null);
+    const nca = computeNca(profile, {
+      inferredRoute: activeCandidate?.route ?? modeling.routeInference.resolvedRoute,
+    });
+    return parseDelimitedTable(buildParametersCsv({ profile, nca, modeling, activeCandidate }));
+  }
+
+  it('exports the Dosing Mode and every Dosing History event (time, amount, route) as Profile metadata', () => {
+    const parsed = exportPresetCsv('multi-dose-oral');
+
+    const modeRow = parsed.rows.find((row) => row[0] === 'Profile' && row[3] === 'dosingMode');
+    expect(modeRow?.[4]).toBe('dosing-history');
+
+    const eventRows = parsed.rows.filter((row) => row[0] === 'Dosing History');
+    expect(eventRows.map((row) => [row[3], row[4], row[5]])).toEqual([
+      ['D1', '600', 'mg'],
+      ['D2', '300', 'mg'],
+      ['D3', '300', 'mg'],
+      ['D4', '300', 'mg'],
+    ]);
+    expect(eventRows.map((row) => row[10])).toEqual([
+      expect.stringContaining('t=0 h'),
+      expect.stringContaining('t=12 h'),
+      expect.stringContaining('t=24 h'),
+      expect.stringContaining('t=36 h'),
+    ]);
+  });
+
+  it('exports the active Multi-Dose NCA interval as Profile metadata', () => {
+    const parsed = exportPresetCsv('multi-dose-oral');
+
+    const intervalRow = parsed.rows.find(
+      (row) => row[0] === 'Profile' && row[2] === 'Active NCA Interval',
+    );
+    // The last well-sampled interval (D4, 36–48 h) is the automatic default
+    expect(intervalRow?.[4]).toBe('D4');
+    expect(intervalRow?.[10]).toContain('36-48 h');
+  });
+
+  it('exports the Steady-State Interval tau with its time unit', () => {
+    const parsed = exportPresetCsv('steady-state-oral');
+
+    const modeRow = parsed.rows.find((row) => row[0] === 'Profile' && row[3] === 'dosingMode');
+    expect(modeRow?.[4]).toBe('steady-state-interval');
+    const tauRow = parsed.rows.find((row) => row[0] === 'Profile' && row[3] === 'tau');
+    expect(tauRow?.[4]).toBe('12');
+    expect(tauRow?.[5]).toBe('h');
+    expect(parsed.rows.some((row) => row[0] === 'Dosing History')).toBe(false);
+  });
+
+  it('exports extended 3-Compartment parameters (C, gamma, V3, Q3, k13, k31, Vd,gamma, t1/2,gamma)', () => {
+    const parsed = exportPresetCsv('3comp-iv-bolus');
+
+    const symbols = parsed.rows.filter((row) => row[0] === 'Structural Model').map((row) => row[3]);
+    for (const symbol of ['C', 'γ', 'V₃', 'Q₃', 'k₁₃', 'k₃₁', 'Vd,γ', 't½,γ']) {
+      expect(symbols).toContain(symbol);
+    }
+  });
+
+  it('exports extended 2-Compartment Extravascular parameters (V2/F, Q/F)', () => {
+    const parsed = exportPresetCsv('2comp-oral');
+
+    const symbols = parsed.rows.filter((row) => row[0] === 'Structural Model').map((row) => row[3]);
+    expect(symbols).toEqual(expect.arrayContaining(['V₂/F', 'Q/F', 'k₁₂', 'k₂₁']));
+  });
+
+  it('exports the fitted absorption lag time when the active model includes t_lag', () => {
+    const parsed = exportPresetCsv('1comp-oral-tlag');
+
+    const lagRow = parsed.rows.find(
+      (row) => row[0] === 'Structural Model' && (row[2] ?? '').toLowerCase().includes('lag'),
+    );
+    expect(lagRow).toBeDefined();
+    expect(Number(lagRow?.[4])).toBeGreaterThan(0);
+    expect(lagRow?.[5]).toBe('h');
+  });
 });

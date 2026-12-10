@@ -1,14 +1,29 @@
 import { createObservation, parseConcentrationInput } from './observation';
 import { createBlankProfile } from './profile';
 import { MULTI_DOSE_MICHAELIS_MENTEN_PRESETS, MULTI_DOSE_PRESETS } from './multiDosePresets';
-import { type PresetId, type TextbookPreset } from './presetTypes';
+import {
+  PRESET_GROUP_BY_ID,
+  PRESET_GROUP_IDS,
+  PRESET_GROUP_LABELS,
+  type PresetGroupId,
+  type PresetId,
+  type TextbookPreset,
+} from './presetTypes';
 import {
   DEFAULT_BLQ_POLICY,
   DEFAULT_DOSING_MODE,
   type ConcentrationTimeProfile,
 } from '../core/types';
 
-export { PRESET_IDS, isPresetId, type PresetId, type TextbookPreset } from './presetTypes';
+export {
+  PRESET_GROUP_IDS,
+  PRESET_GROUP_LABELS,
+  PRESET_IDS,
+  isPresetId,
+  type PresetGroupId,
+  type PresetId,
+  type TextbookPreset,
+} from './presetTypes';
 
 export const TEXTBOOK_PRESETS: readonly TextbookPreset[] = [
   {
@@ -316,6 +331,21 @@ function resolvePresetDosing(
         })),
       };
   }
+}
+
+export interface TextbookPresetGroup {
+  readonly id: PresetGroupId;
+  readonly label: string;
+  readonly presets: readonly TextbookPreset[];
+}
+
+/** Pure selector grouping the presets for the Preset Selector, keeping catalog order within a group. */
+export function groupTextbookPresets(): readonly TextbookPresetGroup[] {
+  return PRESET_GROUP_IDS.map((id) => ({
+    id,
+    label: PRESET_GROUP_LABELS[id],
+    presets: TEXTBOOK_PRESETS.filter((preset) => PRESET_GROUP_BY_ID[preset.id] === id),
+  }));
 }
 
 export function loadPresetProfile(id: PresetId): ConcentrationTimeProfile {

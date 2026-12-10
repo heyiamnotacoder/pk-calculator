@@ -9,7 +9,7 @@
 - Regulatory-grade NCA (Linear-Up / Log-Down default + Linear Trapezoidal) and two-stage deterministic modeling (Feathering → weighted Levenberg–Marquardt + RK4 Michaelis–Menten ODEs).
 - Interactive Material Design 3 + D3/SVG workbench with KaTeX Derivation Trace, linked + standalone Target-to-Dose Clinical Dosing, and reproducible SVG/PNG/CSV/PDF/JSON snapshot export.
 
-## V2 — Multi-Dose Curves & Higher-Order Compartments *(In Progress — Spec: Issue #37)*
+## V2 — Multi-Dose Curves & Higher-Order Compartments *(Complete — Spec: Issue #37)*
 
 ### Completed on `main`
 - **2-Compartment Extravascular Structural Model (#38):** Double Feathering, weighted LM refinement, $V_2/Q$ micro/physiological parameters, Derivation Trace, and 2-Comp Oral preset.
@@ -23,8 +23,10 @@
 - **Multi-Dose & Steady-State Non-Linear Elimination (#46):** 1-Compartment Michaelis–Menten over a Dosing History by piecewise RK4 across Dosing Events (bolus jumps, overlapping per-event infusions, lagged gut additions; pre-dose troughs at dose times) and over a Steady-State Interval by damped Newton periodic shooting on the trough ($|C(\tau) - C(0)| / C(0) < 10^{-7}$, closed-form periodic gut amount) under the saturation constraint $V_{\max} > F D / \tau$, enforced inside weighted LM by the reparameterization $\varphi = \ln(v_m \tau / S - 1)$ (fits pinned at the Saturation Boundary are flagged `MM_SATURATION_BOUNDARY` / unidentifiable), across IV Bolus, IV Infusion and Extravascular $\pm t_{\text{lag}}$. Exact forward sensitivities include the implicit trough dependence; ADR-0006 proof tests show shooting agrees with a 120-dose RK4 burn-in to $< 10^{-6}$. KaTeX Derivation Traces document the piecewise / shooting steps, fitted $(V_{\max}, K_m, V_d[, k_a])$ link into Michaelis–Menten Clinical Dosing, and two built-in **Multi-Dose Michaelis–Menten (IV Loading + Maintenance)** and **Steady-State Michaelis–Menten ($[0, \tau]$ Oral)** verification presets ship (14 built-in verification presets total).
 - **Workbench UI & Diagnostics upgrades (#28, #30–#33, #48, #52):** Material 3 Expressive primitives (`ConnectedButtonGroup`) & motion tokens, `% Prediction Error` residuals, `ObservationsPane` pill switcher with live preset table preview, Compartmental Model Schematic diagram, collapsible Trapezoidal Audit, and centered-to-split Input & Clinical Dosing layouts.
 
+- **V2 Exports, Preset Grouping & Browser E2E Smoke Suite (#47):** CSV Parameter Export adds the Dosing Mode, Steady-State Interval $\tau$, per-event Dosing History rows and the active Multi-Dose NCA interval (alongside existing $AUC_{0\to\tau}$, $C_{\min}$, $C_{\text{avg}}$, $\%PTF$, Swing, $CL_{ss}$, $R_{\text{ac}}$, 2-/3-Comp and $t_{\text{lag}}$ rows); JSON Workspace Snapshot `schemaVersion` 2 persists the active NCA interval and steady-state confirmation and migrates V1 snapshots automatically; SVG/PNG export keeps Dosing Event markers and active-interval AUC shading; the Printable Report gains a Profile Dosing section for multi-dose profiles (Dosing Mode, $\tau$, Dosing History table); the Preset Selector groups the 14 presets into V1 Single-Dose (5), V2 Higher-Order & Lag Time (5) and V2 Multi-Dose & Steady State (4); and 2 Playwright smoke tests cover a multi-dose / steady-state workflow and a $t_{\text{lag}}$ / 3-Comp workflow.
+
 ### Remaining in V2
-- V2 Exports (CSV, V1→V2 JSON snapshot migration, Print/PDF) & end-to-end verification (#47).
+- None: every Issue #37 ticket (#38–#47) has shipped; next is cutting the `v2.0.0` release.
 
 ## Post-V2 — Validation Benchmark & Research Publication
 
