@@ -1,7 +1,11 @@
 import { type ModelWarning } from './compartmentalTypes';
 import { formatDisplayNumber } from '../core/numericFormat';
 import { wrapSteadyStateLagTime } from '../kinetics/steadyStateMath';
-import { type LinearDosingRegimen } from '../kinetics/dosingRegimen';
+import {
+  findRegimenDoseIndexBefore,
+  type LinearDosingRegimen,
+  type RegimenDose,
+} from '../kinetics/dosingRegimen';
 import { summarizeTrajectoryPeak } from '../profile/trajectoryPeak';
 import { type QuantifiablePoint, type TerminalPhaseResult } from '../nca/terminalPhase';
 import { type DerivedDisplayUnits } from '../core/types';
@@ -289,7 +293,9 @@ export function detectLagTimeBoundaryWarning(
 /**
  * The window an Absorption Lag Time is constrained to under a dosing regimen: t_lag in [0, boundRef).
  * Single dose bounds it by the first quantifiable Observation; a Steady-State Interval by the
- * post-dose peak (pre-dose carryover makes early samples quantifiable before onset).
+ * post-dose peak (pre-dose carryover makes early samples quantifiable before onset). A Dosing
+ * History uses the first interval's first quantifiable Observation when Dose 1 is sampled (no
+ * carryover there), otherwise the earliest within-interval peak across sampled intervals.
  */
 export interface LagTimeWindow {
   readonly boundRefBase: number;
@@ -315,7 +321,40 @@ export function resolveLagTimeWindow(
         boundLabel: 'Tmax',
         missingRequirement: 'a positive post-dose peak at t > 0',
       };
+    case 'history':
+      return resolveDosingHistoryLagWindow(activePoints, regimen.doses);
   }
+}
+
+function resolveDosingHistoryLagWindow(
+  activePoints: readonly QuantifiablePoint[],
+  doses: readonly RegimenDose[],
+): LagTimeWindow {
+  const firstDose = doses[0];
+  const firstIntervalPoint = activePoints.find(
+    (pt) => findRegimenDoseIndexBefore(doses, pt.timeHours) === 0,
+  );
+  if (firstDose && firstIntervalPoint) {
+    return {
+      boundRefBase: firstIntervalPoint.timeHours - firstDose.time,
+      boundLabel: 't_first,quant',
+      missingRequirement: 'a first-interval quantifiable Observation after Dose 1',
+    };
+  }
+  const peakByInterval = new Map<number, QuantifiablePoint>();
+  for (const pt of activePoints) {
+    const index = findRegimenDoseIndexBefore(doses, pt.timeHours);
+    const current = peakByInterval.get(index);
+    if (index >= 0 && (!current || pt.concentrationBase > current.concentrationBase)) {
+      peakByInterval.set(index, pt);
+    }
+  }
+  const postDosePeaks = [...peakByInterval].map(([index, pt]) => pt.timeHours - doses[index]!.time);
+  return {
+    boundRefBase: postDosePeaks.length > 0 ? Math.min(...postDosePeaks) : 0,
+    boundLabel: 'Tmax',
+    missingRequirement: 'a positive post-dose peak in a sampled dosing interval',
+  };
 }
 
 /** Deterministic t_lag starting seeds inside the regimen's lag window. */
@@ -343,5 +382,18 @@ export function buildRegimenLagTimeSeeds(args: {
         hintTLagBase,
         maxSeeds,
       });
+    case 'history': {
+      const window = resolveDosingHistoryLagWindow(activePoints, regimen.doses);
+      const firstDoseTime = regimen.doses[0]?.time ?? 0;
+      return buildLagTimeSeeds({
+        tFirstQuantBase: window.boundRefBase,
+        lastLeadingBlqTimeBase:
+          window.boundLabel === 't_first,quant' && lastLeadingBlqTimeBase !== null
+            ? lastLeadingBlqTimeBase - firstDoseTime
+            : null,
+        hintTLagBase,
+        maxSeeds,
+      });
+    }
   }
 }

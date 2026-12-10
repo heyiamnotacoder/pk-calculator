@@ -68,6 +68,14 @@ _Avoid_: compartment guesser, auto-detect, classifier
 The method-of-residuals graphical peeling procedure on a semi-log plot that isolates one or more earlier exponential phases (distribution, deep-tissue, and/or absorption) by fitting the Terminal Phase and sequentially subtracting extrapolated values from earlier Observations.
 _Avoid_: curve peeling, back-projection, stripping
 
+**Linear Superposition**:
+The exact Dosing History concentration of a linear Structural Model: the sum over every Dosing Event strictly before $t$ of its single-dose unit response, scaled by its amount relative to Dose 1 and using its own $T_{\text{inf}}$, $C(t) = \sum_{t_j < t} \frac{D_j}{D_1} C_{\text{unit}}(t - t_j)$. Because the sum is strict, an Observation recorded at a dose time is the pre-dose trough $C(t_j^-)$.
+_Avoid_: accumulation curve, multi-dose overlay, dose stacking
+
+**Superposition QR Seeding**:
+The deterministic Stage 1 fallback for a Dosing History whose first dosing interval holds fewer than three quantifiable Observations, so Feathering cannot peel it: rate constants are anchored on the Terminal Phase $\lambda_z$ and scanned over fixed grids, and each grid point's amplitudes are solved by weighted Householder-QR least squares against the Linear Superposition design matrix. It draws no semi-log Feathering overlay.
+_Avoid_: random restarts, multi-start, grid search seed
+
 **Weighting Scheme**:
 The variance weight applied to each Observation during nonlinear least-squares regression: Uniform ($1$), Inverse ($1/C$), or Inverse-Squared ($1/C^2$, default).
 _Avoid_: error model, scaling factor

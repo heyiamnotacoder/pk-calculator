@@ -21,7 +21,11 @@ import {
   type ParameterEstimate,
 } from '../fitting/parameterUncertainty';
 import { type AdministrationRoute, type StructuralModelId } from '../core/types';
-import { getRegimenSteadyStateInterval } from '../kinetics/dosingRegimen';
+import {
+  getRegimenHistoryDoses,
+  getRegimenSteadyStateInterval,
+  type RegimenDose,
+} from '../kinetics/dosingRegimen';
 
 export {
   deriveTwoCompExtravascularMacro,
@@ -185,6 +189,17 @@ export function getCandidateSteadyStateIntervalDisplay(
   candidate: ModelCandidateResult | null,
 ): number | null {
   return getCurveSteadyStateInterval(candidate?.curveDisplay);
+}
+
+/**
+ * Pure selector returning the display-unit Dosing History doses a candidate was fitted over
+ * (empty unless its curve is a superposed Dosing History).
+ */
+export function getCandidateDosingHistoryDisplay(
+  candidate: ModelCandidateResult | null,
+): readonly RegimenDose[] {
+  const curve = candidate?.curveDisplay;
+  return curve && 'regimen' in curve && curve.regimen ? getRegimenHistoryDoses(curve.regimen) : [];
 }
 
 /** Pure selector returning a candidate's parameters in canonical display order. */

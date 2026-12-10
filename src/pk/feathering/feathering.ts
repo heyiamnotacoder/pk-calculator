@@ -51,6 +51,11 @@ export interface FeatheringResult {
   readonly peeledPoints: readonly PeeledResidualPoint[];
   readonly oneCompInitialBase: { readonly A: number; readonly alpha: number } | null;
   readonly steadyStateIntervalHours?: number | null;
+  /**
+   * How Stage 1 seeded a Dosing History profile (ADR-0006): peeled on the first dosing interval,
+   * or Terminal Phase λz + superposition QR projection (no semi-log overlay). Absent otherwise.
+   */
+  readonly stage1Method?: 'first-interval-feathering' | 'superposition-qr';
   readonly derivationTrace: DerivationTrace;
 }
 

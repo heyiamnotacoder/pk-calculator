@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PRESET_IDS,
+  computeNca,
   TEXTBOOK_PRESETS,
   deriveThreeCompMicroFromMacro,
   evaluateProfileGate,
@@ -20,7 +21,7 @@ function relativeErrorPct(actual: number | null | undefined, expected: number): 
 }
 
 describe('Built-In Textbook Verification Presets (Seam 1)', () => {
-  it('exposes the eleven required textbook verification presets with unique IDs', () => {
+  it('exposes the twelve required textbook verification presets with unique IDs', () => {
     expect(PRESET_IDS).toEqual([
       '1comp-iv-bolus',
       '2comp-iv-bolus',
@@ -32,9 +33,10 @@ describe('Built-In Textbook Verification Presets (Seam 1)', () => {
       '2comp-oral',
       '1comp-oral-tlag',
       'steady-state-oral',
+      'multi-dose-oral',
       '1comp-michaelis-menten',
     ]);
-    expect(TEXTBOOK_PRESETS).toHaveLength(11);
+    expect(TEXTBOOK_PRESETS).toHaveLength(12);
     expect(TEXTBOOK_PRESETS.map((p) => p.id)).toEqual(PRESET_IDS);
   });
 
@@ -219,5 +221,39 @@ describe('Built-In Textbook Verification Presets (Seam 1)', () => {
     expect(relativeErrorPct(p.k10.display, 0.12)).toBeLessThan(0.5);
     expect(relativeErrorPct(p.vd.display, 30)).toBeLessThan(0.5);
     expect(relativeErrorPct(p.cl.display, 3.6)).toBeLessThan(0.5);
+  });
+
+  it('loads the Multi-Dose Dosing History preset as a loading + maintenance schedule', () => {
+    const profile = loadPresetProfile('multi-dose-oral');
+
+    expect(profile.dosingMode).toBe('dosing-history');
+    expect(profile.dosingEvents.map((dose) => [dose.time, dose.amount])).toEqual([
+      [0, 600],
+      [12, 300],
+      [24, 300],
+      [36, 300],
+    ]);
+  });
+
+  it('auto-identifies the Multi-Dose Dosing History preset and recovers the true parameters within 1%', () => {
+    const result = identifyModels(loadPresetProfile('multi-dose-oral'));
+    const fitted = result.candidates.find((c) => c.modelId === '1comp-extravascular')!;
+    const p = fitted.parameters!;
+
+    expect(result.routeInference.resolvedRoute).toBe('extravascular');
+    expect(result.recommendedModelId).toBe('1comp-extravascular');
+    expect(result.feathering.stage1Method).toBe('first-interval-feathering');
+    expect(relativeErrorPct(p.ka.display, 1.2)).toBeLessThan(1);
+    expect(relativeErrorPct(p.k10.display, 0.1)).toBeLessThan(1);
+    expect(relativeErrorPct(p.vd.display, 40)).toBeLessThan(1);
+    expect(relativeErrorPct(p.cl.display, 4)).toBeLessThan(1);
+  });
+
+  it('reports multi-interval NCA accumulation (R_ac) for the Multi-Dose Dosing History preset', () => {
+    const nca = computeNca(loadPresetProfile('multi-dose-oral'), { inferredRoute: 'extravascular' });
+
+    expect(nca.multiDose?.activeInterval.label).toBe('D4');
+    expect(nca.multiDose?.accumulation?.doseMismatch).toBe(true);
+    expect(nca.metrics.racAuc.display).toBeGreaterThan(0);
   });
 });

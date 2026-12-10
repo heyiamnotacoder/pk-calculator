@@ -3,15 +3,11 @@ import {
   getCandidateMacroBase,
   type ModelCandidateResult,
 } from '../compartmental/compartmentalTypes';
-import { areTimesEqual } from '../profile/dosingHistory';
 import { type FeatheringResult } from '../feathering/feathering';
+import { computeLinearStage1 } from '../feathering/linearStage1';
 import { fitIvBolusOneCompartment } from '../iv/ivBolusOneComp';
 import { fitIvBolusThreeCompartment } from '../iv/ivBolusThreeComp';
 import { fitIvBolusTwoCompartment } from '../iv/ivBolusTwoComp';
-import {
-  computeIvBolusDoubleFeathering,
-  computeIvInfusionDoubleFeathering,
-} from '../feathering/ivDoubleFeathering';
 import { fitIvInfusionOneCompartment } from '../iv/ivInfusionOneComp';
 import { fitIvInfusionThreeCompartment } from '../iv/ivInfusionThreeComp';
 import { fitIvInfusionTwoCompartment } from '../iv/ivInfusionTwoComp';
@@ -20,10 +16,7 @@ import {
   fitIvInfusionMichaelisMenten,
 } from '../michaelisMenten/michaelisMentenIvFitters';
 import { type QuantifiablePoint, type TerminalPhaseResult } from '../nca/terminalPhase';
-import {
-  getRegimenSteadyStateInterval,
-  type LinearDosingRegimen,
-} from '../kinetics/dosingRegimen';
+import { type LinearDosingRegimen } from '../kinetics/dosingRegimen';
 import {
   type AdministrationRoute,
   type DerivedDisplayUnits,
@@ -31,11 +24,28 @@ import {
   type WeightingScheme,
 } from '../core/types';
 
-export const STEADY_STATE_MM_SKIP_REASON =
-  'Steady-State Interval Non-Linear Elimination (Michaelis–Menten periodic shooting) is not yet enabled; evaluating exact linear steady-state models.';
+const MULTI_DOSE_MM_SKIP_REASONS: Readonly<
+  Record<Exclude<LinearDosingRegimen['kind'], 'single'>, string>
+> = {
+  'steady-state':
+    'Steady-State Interval Non-Linear Elimination (Michaelis–Menten periodic shooting) is not yet enabled; evaluating exact linear steady-state models.',
+  history:
+    'Dosing History Non-Linear Elimination (piecewise RK4 Michaelis–Menten) is not yet enabled; evaluating exact linear superposition models.',
+};
 
-/** Shared helper for skipping non-linear Michaelis–Menten candidates on Steady-State Interval profiles (until V2.9). */
-export function buildSteadyStateSkippedMmCandidate(args: {
+/**
+ * Michaelis–Menten candidates run only on single-dose profiles until multi-dose Non-Linear
+ * Elimination lands (#46): any other regimen yields a skipped candidate saying why.
+ */
+export function isMichaelisMentenSupportedRegimen(
+  regimen: LinearDosingRegimen,
+): regimen is Extract<LinearDosingRegimen, { readonly kind: 'single' }> {
+  return regimen.kind === 'single';
+}
+
+/** Skipped Michaelis–Menten candidate for a multi-dose regimen (until #46). */
+export function buildMultiDoseSkippedMmCandidate(args: {
+  readonly regimen: Exclude<LinearDosingRegimen, { readonly kind: 'single' }>;
   readonly modelId: StructuralModelId;
   readonly route: AdministrationRoute;
   readonly label: string;
@@ -45,7 +55,7 @@ export function buildSteadyStateSkippedMmCandidate(args: {
 }): ModelCandidateResult {
   return buildSkippedCandidate({
     ...args,
-    skipReason: STEADY_STATE_MM_SKIP_REASON,
+    skipReason: MULTI_DOSE_MM_SKIP_REASONS[args.regimen.kind],
   });
 }
 
@@ -65,19 +75,15 @@ export function evaluateIvBolusCandidates(args: {
     regimen,
     displayUnits,
   } = args;
-  const steadyStateIntervalHours = getRegimenSteadyStateInterval(regimen);
 
-  const bolusFeatheringPoints =
-    steadyStateIntervalHours !== null
-      ? activePoints.filter((pt) => !areTimesEqual(pt.timeHours, 0))
-      : activePoints;
-
-  const feathering = computeIvBolusDoubleFeathering(
-    bolusFeatheringPoints,
+  const feathering = computeLinearStage1({
+    route: 'iv-bolus',
+    regimen,
+    activePoints,
     terminalPhase,
+    weightingScheme,
     displayUnits,
-    steadyStateIntervalHours,
-  );
+  });
 
   const oneComp = fitIvBolusOneCompartment({
     activePoints,
@@ -108,8 +114,9 @@ export function evaluateIvBolusCandidates(args: {
     displayUnits,
   });
   const mmBolus =
-    regimen.kind !== 'single'
-      ? buildSteadyStateSkippedMmCandidate({
+    !isMichaelisMentenSupportedRegimen(regimen)
+      ? buildMultiDoseSkippedMmCandidate({
+          regimen,
           modelId: '1comp-mm-iv-bolus',
           route: 'iv-bolus',
           label: '1-Compartment Michaelis–Menten (IV Bolus)',
@@ -150,15 +157,16 @@ export function evaluateIvInfusionCandidates(args: {
     regimen,
     displayUnits,
   } = args;
-  const steadyStateIntervalHours = getRegimenSteadyStateInterval(regimen);
 
-  const feathering = computeIvInfusionDoubleFeathering(
+  const feathering = computeLinearStage1({
+    route: 'iv-infusion',
+    regimen,
     activePoints,
     terminalPhase,
     tInfBase,
+    weightingScheme,
     displayUnits,
-    steadyStateIntervalHours,
-  );
+  });
 
   const oneCompInf = fitIvInfusionOneCompartment({
     activePoints,
@@ -195,8 +203,9 @@ export function evaluateIvInfusionCandidates(args: {
     displayUnits,
   });
   const mmInf =
-    regimen.kind !== 'single'
-      ? buildSteadyStateSkippedMmCandidate({
+    !isMichaelisMentenSupportedRegimen(regimen)
+      ? buildMultiDoseSkippedMmCandidate({
+          regimen,
           modelId: '1comp-mm-iv-infusion',
           route: 'iv-infusion',
           label: '1-Compartment Michaelis–Menten (IV Infusion)',

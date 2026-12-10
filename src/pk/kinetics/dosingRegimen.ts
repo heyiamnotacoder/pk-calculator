@@ -21,7 +21,12 @@ import {
   evaluateSteadyStateTwoCompExtravascularTimeDerivative,
   evaluateSteadyStateTwoCompExtravascularUnit,
 } from './steadyStateExtravascularMath';
-import { resolveValidSteadyStateInterval } from '../core/types';
+import { areTimesEqual } from '../profile/dosingHistory';
+import {
+  resolveValidSteadyStateInterval,
+  type NormalizedDosingEvent,
+  type NormalizedProfile,
+} from '../core/types';
 
 /**
  * The dosing regimen a linear Structural Model is evaluated under (ADR-0006). Every linear basis
@@ -33,12 +38,148 @@ import { resolveValidSteadyStateInterval } from '../core/types';
  *
  * - `single`: one dose at t = 0 (the V1 semantics).
  * - `steady-state`: the closed-form repeating interval [0, tau] (Steady-State Interval mode).
+ * - `history`: exact linear superposition over an explicit Dosing History (ADR-0006):
+ *   C(t) = sum over doses with t_j < t of scale_j * C_unit(t - t_j). The sum is strict, so an
+ *   Observation at a dose timestamp evaluates as the pre-dose trough C(t_j^-).
  */
 export type LinearDosingRegimen =
   | { readonly kind: 'single' }
-  | { readonly kind: 'steady-state'; readonly tau: number };
+  | { readonly kind: 'steady-state'; readonly tau: number }
+  | { readonly kind: 'history'; readonly doses: readonly RegimenDose[] };
+
+/**
+ * One Dosing Event of a `history` regimen. `scale` is its amount relative to the reference dose
+ * (the first Dosing Event) that the fitted intercepts describe; `infusionDuration`, when present,
+ * overrides the model's T_inf for this event only.
+ */
+export interface RegimenDose {
+  readonly time: number;
+  readonly scale: number;
+  readonly infusionDuration?: number;
+}
 
 export const SINGLE_DOSE_REGIMEN: LinearDosingRegimen = { kind: 'single' };
+
+/**
+ * Build a Dosing History regimen (base hours) from a profile's Dosing Events, scaling every dose
+ * against the first event's amount. Per-event T_inf is kept unless `ignoreEventInfusionDurations`
+ * (a post-plot T_inf override applies one duration to every event).
+ */
+export function buildDosingHistoryRegimen(
+  events: readonly Pick<NormalizedDosingEvent, 'timeHours' | 'amountMg' | 'infusionDurationHours'>[],
+  options?: { readonly ignoreEventInfusionDurations?: boolean },
+): LinearDosingRegimen {
+  const sorted = [...events].sort((a, b) => a.timeHours - b.timeHours);
+  const referenceMg = sorted[0]?.amountMg ?? 0;
+  if (!(referenceMg > 0)) {
+    return SINGLE_DOSE_REGIMEN;
+  }
+  return {
+    kind: 'history',
+    doses: sorted.map((event) => ({
+      time: event.timeHours,
+      scale: event.amountMg / referenceMg,
+      ...(!options?.ignoreEventInfusionDurations &&
+      event.infusionDurationHours !== undefined &&
+      event.infusionDurationHours > 0
+        ? { infusionDuration: event.infusionDurationHours }
+        : {}),
+    })),
+  };
+}
+
+/**
+ * The regimen a normalized profile is modeled under, from its DosingMode: Single Dose, the
+ * Steady-State Interval [0, tau], or exact superposition over its Dosing History.
+ */
+export function resolveProfileRegimen(
+  profile: Pick<NormalizedProfile, 'dosingMode' | 'steadyStateIntervalHours' | 'dosingEvents'>,
+  options?: { readonly infusionDurationOverridden?: boolean },
+): LinearDosingRegimen {
+  switch (profile.dosingMode) {
+    case 'single':
+      return SINGLE_DOSE_REGIMEN;
+    case 'steady-state-interval':
+      return resolveSteadyStateRegimen(profile.steadyStateIntervalHours);
+    case 'dosing-history':
+      return profile.dosingEvents.length >= 2
+        ? buildDosingHistoryRegimen(profile.dosingEvents, {
+            ignoreEventInfusionDurations: options?.infusionDurationOverridden ?? false,
+          })
+        : SINGLE_DOSE_REGIMEN;
+  }
+}
+
+/** Pure selector returning the regimen's Dosing History doses (empty for other regimens). */
+export function getRegimenHistoryDoses(regimen: LinearDosingRegimen): readonly RegimenDose[] {
+  return regimen.kind === 'history' ? regimen.doses : [];
+}
+
+/**
+ * Index of the dose whose interval contains `time` (the last dose strictly before it), or -1
+ * before the first dose. A sample at a dose timestamp belongs to the previous interval (trough).
+ */
+export function findRegimenDoseIndexBefore(doses: readonly RegimenDose[], time: number): number {
+  let index = -1;
+  for (let j = 0; j < doses.length; j += 1) {
+    const dose = doses[j]!;
+    if (!(dose.time < time) || areTimesEqual(dose.time, time)) {
+      break;
+    }
+    index = j;
+  }
+  return index;
+}
+
+/** Shift every dose of a regimen later by `offset` (an Absorption Lag Time is exactly such a shift). */
+export function delayRegimenDoses(regimen: LinearDosingRegimen, offset: number): LinearDosingRegimen {
+  if (regimen.kind !== 'history' || !(offset > 0)) {
+    return regimen;
+  }
+  return {
+    kind: 'history',
+    doses: regimen.doses.map((dose) => ({ ...dose, time: dose.time + offset })),
+  };
+}
+
+/**
+ * Exact linear superposition sum over doses strictly before `time` (doses sorted ascending):
+ * sum of scale_j * unit(time - t_j, dose_j). A dose at `time` itself is excluded (pre-dose trough).
+ */
+function superpose(
+  doses: readonly RegimenDose[],
+  time: number,
+  unit: (elapsed: number, dose: RegimenDose) => number,
+): number {
+  let sum = 0;
+  for (const dose of doses) {
+    if (!(dose.time < time) || areTimesEqual(dose.time, time)) {
+      break;
+    }
+    sum += dose.scale * unit(time - dose.time, dose);
+  }
+  return sum;
+}
+
+/** Element-wise superposition for derivative tuples. */
+function superposeTuple<T extends readonly number[]>(
+  doses: readonly RegimenDose[],
+  time: number,
+  zero: T,
+  unit: (elapsed: number, dose: RegimenDose) => T,
+): T {
+  const sum = [...zero];
+  for (const dose of doses) {
+    if (!(dose.time < time) || areTimesEqual(dose.time, time)) {
+      break;
+    }
+    const term = unit(time - dose.time, dose);
+    for (let i = 0; i < sum.length; i += 1) {
+      sum[i] = sum[i]! + dose.scale * term[i]!;
+    }
+  }
+  return sum as unknown as T;
+}
 
 /** A Steady-State Interval regimen when tau is a valid positive interval, otherwise a single dose. */
 export function resolveSteadyStateRegimen(tau: number | null | undefined): LinearDosingRegimen {
@@ -61,6 +202,17 @@ export function convertRegimenTime(
       return regimen;
     case 'steady-state':
       return { kind: 'steady-state', tau: convertTime(regimen.tau) };
+    case 'history':
+      return {
+        kind: 'history',
+        doses: regimen.doses.map((dose) => ({
+          time: convertTime(dose.time),
+          scale: dose.scale,
+          ...(dose.infusionDuration !== undefined
+            ? { infusionDuration: convertTime(dose.infusionDuration) }
+            : {}),
+        })),
+      };
   }
 }
 
@@ -89,6 +241,8 @@ export function evaluateRegimenBolusBasis(
       return Math.exp(-rate * time);
     case 'steady-state':
       return steadyStateExpBasis(rate, time, regimen.tau, true);
+    case 'history':
+      return superpose(regimen.doses, time, (elapsed) => Math.exp(-rate * elapsed));
   }
 }
 
@@ -103,6 +257,8 @@ export function evaluateRegimenBolusBasisDerivative(
       return -time * Math.exp(-rate * time);
     case 'steady-state':
       return steadyStateExpBasisDerivative(rate, time, regimen.tau, true);
+    case 'history':
+      return superpose(regimen.doses, time, (elapsed) => -elapsed * Math.exp(-rate * elapsed));
   }
 }
 
@@ -118,6 +274,10 @@ export function evaluateRegimenInfusionBasis(
       return evaluateInfusionBasis(rate, time, tInf);
     case 'steady-state':
       return evaluateSteadyStateInfusionBasis(rate, time, tInf, regimen.tau);
+    case 'history':
+      return superpose(regimen.doses, time, (elapsed, dose) =>
+        evaluateInfusionBasis(rate, elapsed, dose.infusionDuration ?? tInf),
+      );
   }
 }
 
@@ -133,6 +293,10 @@ export function evaluateRegimenInfusionBasisDerivative(
       return evaluateInfusionBasisDerivative(rate, time, tInf);
     case 'steady-state':
       return evaluateSteadyStateInfusionBasisDerivative(rate, time, tInf, regimen.tau);
+    case 'history':
+      return superpose(regimen.doses, time, (elapsed, dose) =>
+        evaluateInfusionBasisDerivative(rate, elapsed, dose.infusionDuration ?? tInf),
+      );
   }
 }
 
@@ -149,6 +313,8 @@ export function evaluateRegimenBatemanFactor(
       return evaluateBatemanFactor(ka, ke, time - tLag);
     case 'steady-state':
       return evaluateSteadyStateBatemanFactor(ka, ke, time, regimen.tau, tLag);
+    case 'history':
+      return superpose(regimen.doses, time, (elapsed) => evaluateBatemanFactor(ka, ke, elapsed - tLag));
   }
 }
 
@@ -166,6 +332,10 @@ export function evaluateRegimenBatemanDerivatives(
       return evaluateBatemanDerivatives(scale, ka, ke, time - tLag);
     case 'steady-state':
       return evaluateSteadyStateBatemanDerivatives(scale, ka, ke, time, regimen.tau, tLag);
+    case 'history':
+      return superposeTuple(regimen.doses, time, [0, 0, 0] as const, (elapsed) =>
+        evaluateBatemanDerivatives(scale, ka, ke, elapsed - tLag),
+      );
   }
 }
 
@@ -182,6 +352,10 @@ export function evaluateRegimenBatemanTimeDerivative(
       return evaluateBatemanTimeDerivative(ka, ke, time - tLag);
     case 'steady-state':
       return evaluateSteadyStateBatemanTimeDerivative(ka, ke, time, regimen.tau, tLag);
+    case 'history':
+      return superpose(regimen.doses, time, (elapsed) =>
+        evaluateBatemanTimeDerivative(ka, ke, elapsed - tLag),
+      );
   }
 }
 
@@ -200,6 +374,10 @@ export function evaluateRegimenTwoCompExtravascularUnit(
       return evaluateTwoCompExtravascularUnit(k10, k12, k21, ka, time - tLag);
     case 'steady-state':
       return evaluateSteadyStateTwoCompExtravascularUnit(k10, k12, k21, ka, time, regimen.tau, tLag);
+    case 'history':
+      return superpose(regimen.doses, time, (elapsed) =>
+        evaluateTwoCompExtravascularUnit(k10, k12, k21, ka, elapsed - tLag),
+      );
   }
 }
 
@@ -226,6 +404,10 @@ export function evaluateRegimenTwoCompExtravascularTimeDerivative(
         regimen.tau,
         tLag,
       );
+    case 'history':
+      return superpose(regimen.doses, time, (elapsed) =>
+        evaluateTwoCompExtravascularTimeDerivative(k10, k12, k21, ka, elapsed - tLag),
+      );
   }
 }
 
@@ -238,5 +420,14 @@ export function isRegimenBeforeOnset(
   regimen: LinearDosingRegimen,
   tLag = 0,
 ): boolean {
-  return regimen.kind === 'single' && time - tLag <= 0;
+  switch (regimen.kind) {
+    case 'single':
+      return time - tLag <= 0;
+    case 'steady-state':
+      return false;
+    case 'history': {
+      const first = regimen.doses[0];
+      return first === undefined || time - first.time - tLag <= 0;
+    }
+  }
 }

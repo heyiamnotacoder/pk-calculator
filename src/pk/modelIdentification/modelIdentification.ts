@@ -20,7 +20,8 @@ import {
   selectActiveModelCandidate,
 } from './modelSelection';
 import { normalizeProfile } from '../profile/profile';
-import { resolveSteadyStateRegimen } from '../kinetics/dosingRegimen';
+import { resolveProfileRegimen } from '../kinetics/dosingRegimen';
+import { selectDosingHistoryTerminalPhase } from './dosingHistoryTerminalPhase';
 import {
   buildRouteRationale,
   estimateInfusionDurationBase,
@@ -115,14 +116,23 @@ export function identifyModels(
     normalized.dosingMode === 'steady-state-interval'
       ? normalized.steadyStateIntervalHours
       : null;
-  const regimen = resolveSteadyStateRegimen(steadyStateIntervalHours);
+  const regimen = resolveProfileRegimen(normalized, {
+    infusionDurationOverridden: options?.infusionDurationHours !== undefined,
+  });
   const activePoints = extractQuantifiablePoints(normalized.observations);
   const routeTrajectory = summarizeWithinIntervalTrajectories(normalized, activePoints);
   const peak = routeTrajectory.peak;
 
   const terminalPhase =
     options?.terminalPhase ??
-    selectTerminalPhase(activePoints, peak.tMaxBase, displayUnits).terminalPhase;
+    (regimen.kind === 'history'
+      ? selectDosingHistoryTerminalPhase({
+          activePoints,
+          intervals: routeTrajectory.intervals,
+          doseTimesBase: regimen.doses.map((dose) => dose.time),
+          displayUnits,
+        })
+      : selectTerminalPhase(activePoints, peak.tMaxBase, displayUnits).terminalPhase);
 
   const manualRoute = options?.routeOverride ?? primaryDose.route ?? null;
   const manualInfusionBase = resolveValidInfusionDuration(

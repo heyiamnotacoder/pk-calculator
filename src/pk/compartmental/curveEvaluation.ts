@@ -20,6 +20,8 @@ import {
   getRegimenSteadyStateInterval,
   SINGLE_DOSE_REGIMEN,
   type LinearDosingRegimen,
+  getRegimenHistoryDoses,
+  type RegimenDose,
 } from '../kinetics/dosingRegimen';
 
 export {
@@ -203,7 +205,37 @@ export function evaluateCurveParameters(curve: ModelCurveParameters, time: numbe
   }
 }
 
+const HISTORY_PEAK_GRID_STEPS = 64;
+
+/**
+ * Largest superposed concentration over a Dosing History: each interval [t_j, t_{j+1}] (the last
+ * one as wide as the widest gap) is scanned on a grid packed toward the dose, where bolus jumps,
+ * infusion ends and absorption peaks sit.
+ */
+function estimateDosingHistoryPeak(
+  curve: ModelCurveParameters,
+  doses: readonly RegimenDose[],
+): number | null {
+  const widestGap = doses
+    .slice(1)
+    .reduce((gap, dose, i) => Math.max(gap, dose.time - doses[i]!.time), 0);
+  let peak = 0;
+  doses.forEach((dose, i) => {
+    const width = (doses[i + 1]?.time ?? dose.time + widestGap) - dose.time;
+    for (let k = 1; k <= HISTORY_PEAK_GRID_STEPS; k += 1) {
+      const fraction = (k / HISTORY_PEAK_GRID_STEPS) ** 2;
+      peak = Math.max(peak, evaluateCurveParameters(curve, dose.time + width * fraction));
+    }
+  });
+  return Number.isFinite(peak) && peak > 0 ? peak : null;
+}
+
 export function evaluateCurvePeakHint(curve: ModelCurveParameters): number | null {
+  const historyDoses =
+    'regimen' in curve && curve.regimen ? getRegimenHistoryDoses(curve.regimen) : [];
+  if (historyDoses.length > 0) {
+    return estimateDosingHistoryPeak(curve, historyDoses);
+  }
   switch (curve.kind) {
     case 'iv-bolus': {
       const tau = getRegimenSteadyStateInterval(curve.regimen ?? SINGLE_DOSE_REGIMEN);

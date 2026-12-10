@@ -4,6 +4,7 @@ import {
   type ModelCandidateResult,
 } from '../compartmental/compartmentalTypes';
 import { computeExtravascularDoubleFeathering } from '../feathering/doubleFeathering';
+import { type FeatheringResult } from '../feathering/feathering';
 import {
   assembleExtravascularTwoCompCandidate,
   evaluateMicroNaturalDerivatives,
@@ -32,7 +33,7 @@ import { summarizeTrajectoryPeak } from '../profile/trajectoryPeak';
 import {
   evaluateRegimenTwoCompExtravascularTimeDerivative,
   evaluateRegimenTwoCompExtravascularUnit,
-  getRegimenSteadyStateInterval,
+  delayRegimenDoses,
   SINGLE_DOSE_REGIMEN,
   type LinearDosingRegimen,
 } from '../kinetics/dosingRegimen';
@@ -46,29 +47,42 @@ import { type DerivedDisplayUnits, type WeightingScheme } from '../core/types';
 type TwoCompLagSeed = readonly [number, number, number, number, number, number];
 
 /**
- * Move a lagged profile onto an unlagged time origin for Stage 1 re-Feathering at a candidate
- * t_lag: single dose shifts left by t_lag; a Steady-State Interval wraps (t - t_lag) mod tau.
+ * Stage 1 inputs for 2-Comp micro seeds at a candidate t_lag, per regimen: single dose shifts the
+ * profile left by t_lag and re-feathers; a Steady-State Interval wraps (t - t_lag) mod tau and
+ * re-feathers; a Dosing History keeps its Stage 1 (first-interval Feathering or λz + QR) and
+ * delays every dose by t_lag, which is exactly what a lag does under superposition.
  */
-function alignPointsForLagSeeding(args: {
+function prepareLagSeedingStage1(args: {
   readonly activePoints: readonly QuantifiablePoint[];
   readonly sqrtWeights: readonly number[];
   readonly terminalPhase: TerminalPhaseResult;
+  readonly stage1Feathering: FeatheringResult;
   readonly tLag: number;
   readonly regimen: LinearDosingRegimen;
   readonly displayUnits: DerivedDisplayUnits;
 }): {
   readonly activePoints: readonly QuantifiablePoint[];
   readonly sqrtWeights: readonly number[];
-  readonly terminalPhase: TerminalPhaseResult;
+  readonly feathering: FeatheringResult;
+  readonly seedRegimen: LinearDosingRegimen;
 } {
   const { activePoints, sqrtWeights, terminalPhase, tLag, regimen, displayUnits } = args;
   switch (regimen.kind) {
-    case 'single':
+    case 'single': {
+      const shifted = shiftPointsByLag(activePoints, tLag);
       return {
-        activePoints: shiftPointsByLag(activePoints, tLag),
+        activePoints: shifted,
         sqrtWeights,
-        terminalPhase: shiftTerminalPhaseByLag(terminalPhase, tLag, displayUnits),
+        feathering: computeExtravascularDoubleFeathering(
+          shifted,
+          shiftTerminalPhaseByLag(terminalPhase, tLag, displayUnits),
+          summarizeTrajectoryPeak(shifted).tMaxBase,
+          displayUnits,
+          null,
+        ),
+        seedRegimen: regimen,
       };
+    }
     case 'steady-state': {
       const wrapped = wrapPointsWithWeightsBySteadyStateLag(
         activePoints,
@@ -79,10 +93,23 @@ function alignPointsForLagSeeding(args: {
       const wrappedPeak = summarizeTrajectoryPeak(wrapped.activePoints);
       return {
         ...wrapped,
-        terminalPhase: selectTerminalPhase(wrapped.activePoints, wrappedPeak.tMaxBase, displayUnits)
-          .terminalPhase,
+        feathering: computeExtravascularDoubleFeathering(
+          wrapped.activePoints,
+          selectTerminalPhase(wrapped.activePoints, wrappedPeak.tMaxBase, displayUnits).terminalPhase,
+          wrappedPeak.tMaxBase,
+          displayUnits,
+          regimen.tau,
+        ),
+        seedRegimen: regimen,
       };
     }
+    case 'history':
+      return {
+        activePoints,
+        sqrtWeights,
+        feathering: args.stage1Feathering,
+        seedRegimen: delayRegimenDoses(regimen, tLag),
+      };
   }
 }
 
@@ -93,6 +120,7 @@ function buildTwoCompLagSeeds(args: {
   readonly flipFlop: boolean;
   readonly lastLeadingBlqTimeBase: number | null;
   readonly hintTLagBase: number | null;
+  readonly stage1Feathering: FeatheringResult;
   readonly regimen: LinearDosingRegimen;
   readonly displayUnits: DerivedDisplayUnits;
 }): readonly TwoCompLagSeed[] {
@@ -103,6 +131,7 @@ function buildTwoCompLagSeeds(args: {
     flipFlop,
     lastLeadingBlqTimeBase,
     hintTLagBase,
+    stage1Feathering,
     regimen,
     displayUnits,
   } = args;
@@ -118,28 +147,21 @@ function buildTwoCompLagSeeds(args: {
 
   for (let i = 0; i < lagSeeds.length; i += 1) {
     const tLag = lagSeeds[i]!;
-    const aligned = alignPointsForLagSeeding({
+    const stage1 = prepareLagSeedingStage1({
       activePoints,
       sqrtWeights,
       terminalPhase,
+      stage1Feathering,
       tLag,
       regimen,
       displayUnits,
     });
-    const shifted = aligned.activePoints;
-    const shiftedFeathering = computeExtravascularDoubleFeathering(
-      shifted,
-      aligned.terminalPhase,
-      summarizeTrajectoryPeak(shifted).tMaxBase,
-      displayUnits,
-      getRegimenSteadyStateInterval(regimen),
-    );
     const microSeeds = buildExtravascularTwoCompSeeds({
-      activePoints: shifted,
-      feathering: shiftedFeathering,
-      sqrtWeights: aligned.sqrtWeights,
+      activePoints: stage1.activePoints,
+      feathering: stage1.feathering,
+      sqrtWeights: stage1.sqrtWeights,
       flipFlop,
-      regimen,
+      regimen: stage1.seedRegimen,
     });
     const cap = i === 0 ? microSeeds.length : Math.min(4, microSeeds.length);
     for (let j = 0; j < cap; j += 1) {
@@ -240,6 +262,8 @@ export function fitExtravascularTwoCompartmentWithLag(args: {
   readonly flipFlop: boolean;
   readonly weightingScheme: WeightingScheme;
   readonly terminalPhase: TerminalPhaseResult;
+  /** Stage 1 Feathering (or Dosing History λz + QR seeding) of the unlagged profile. */
+  readonly stage1Feathering: FeatheringResult;
   readonly lastLeadingBlqTimeBase: number | null;
   readonly hintTLagBase: number | null;
   readonly regimen?: LinearDosingRegimen;
@@ -253,6 +277,7 @@ export function fitExtravascularTwoCompartmentWithLag(args: {
     flipFlop,
     weightingScheme,
     terminalPhase,
+    stage1Feathering,
     lastLeadingBlqTimeBase,
     hintTLagBase,
     regimen = SINGLE_DOSE_REGIMEN,
@@ -300,6 +325,7 @@ export function fitExtravascularTwoCompartmentWithLag(args: {
     flipFlop,
     lastLeadingBlqTimeBase,
     hintTLagBase,
+    stage1Feathering,
     regimen,
     displayUnits,
   });

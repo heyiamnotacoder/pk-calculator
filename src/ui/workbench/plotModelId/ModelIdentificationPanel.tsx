@@ -1,10 +1,10 @@
 import { type Dispatch } from 'react';
 import {
   deriveNonLinearEliminationAlert,
-  hasPeeledFeathering,
   isCandidateFlipFlop,
   isManualModelOverride,
   selectActiveFeathering,
+  summarizeStage1,
   type ModelCandidateResult,
   type ModelIdentificationResult,
   type SemiLogCurvatureDiagnostic,
@@ -101,6 +101,7 @@ export function ModelIdentificationPanel({
   const isAbsorptionFeathering = feathering.status === 'valid-absorption';
   const isDoubleFeathering = feathering.status === 'valid-2comp-absorption';
   const isTriExpFeathering = feathering.status === 'valid-3comp';
+  const stage1 = summarizeStage1(feathering);
   const isFlipFlop = isCandidateFlipFlop(activeCandidate);
   const nonLinearAlert = deriveNonLinearEliminationAlert(modeling);
 
@@ -137,6 +138,12 @@ export function ModelIdentificationPanel({
                 ? 'md-btn md-btn-tonal pk-feather-toggle-active'
                 : 'md-btn md-btn-outlined'
             }
+            disabled={!stage1.overlayAvailable}
+            title={
+              stage1.overlayAvailable
+                ? undefined
+                : 'Stage 1 used superposition QR seeding: there are no peeled semi-log lines to overlay.'
+            }
             onClick={() => dispatch({ type: 'TOGGLE_FEATHERING_OVERLAY' })}
           >
             Feathering Overlay
@@ -169,23 +176,12 @@ export function ModelIdentificationPanel({
         <div className="pk-terminal-bar-meta">
           <span
             className={
-              hasPeeledFeathering(feathering)
+              stage1.resolvedPhases
                 ? 'pk-meta-pill pk-meta-pill-auto'
                 : 'pk-meta-pill pk-meta-pill-manual'
             }
           >
-            Stage 1 {feathering.steadyStateIntervalHours ? 'Steady-State ' : ''}Feathering:{' '}
-            {feathering.status === 'valid-3comp'
-              ? 'Double Peeled (γ → β → α)'
-              : feathering.status === 'valid-2comp-absorption'
-                ? 'Double Peeled (α & ka)'
-                : feathering.status === 'valid-2comp'
-                  ? 'Biexponential Peeled'
-                  : feathering.status === 'valid-absorption'
-                    ? 'Absorption Peeled'
-                    : feathering.status === 'terminal-only'
-                      ? 'Terminal Line Only'
-                      : 'Unavailable'}
+            {stage1.title}: {stage1.statusLabel}
           </span>
 
           {feathering.terminalLineDisplay && (

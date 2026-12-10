@@ -1,4 +1,5 @@
 import { type ModelCurveParameters } from './compartmentalTypes';
+import { buildRegimenSuperpositionStep } from './superpositionTrace';
 import {
   buildDoseDenominatorScale,
   formatLatexNumber,
@@ -138,8 +139,21 @@ export function buildCompartmentalDerivationTrace(
   });
 
   const modelSteps = buildModelSteps({ numeratorLatex, scaleTerm });
-  const badges: string[] = [label, `Weighting: ${weightingScheme}`, ...modelSteps.badges];
-  const steps = [...modelSteps.steps, buildPrecisionStep(weightingScheme, metrics, p)];
+  const superpositionStep =
+    'regimen' in curveDisplay
+      ? buildRegimenSuperpositionStep(curveDisplay.regimen, displayUnits)
+      : null;
+  const badges: string[] = [
+    label,
+    `Weighting: ${weightingScheme}`,
+    ...(superpositionStep ? ['Dosing History superposition'] : []),
+    ...modelSteps.badges,
+  ];
+  const steps = [
+    ...modelSteps.steps,
+    ...(superpositionStep ? [superpositionStep] : []),
+    buildPrecisionStep(weightingScheme, metrics, p),
+  ];
 
   return {
     sections: [
