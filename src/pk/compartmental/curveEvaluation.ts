@@ -1,12 +1,10 @@
 import { deriveTwoCompExtravascularMacro, maximizePeakOnInterval } from '../kinetics/linearBasis';
+import { estimateMmExtravascularPeak } from '../kinetics/michaelisMentenExtravascularOde';
 import {
-  estimateMmExtravascularPeak,
-  solveMichaelisMentenExtravascular,
-} from '../kinetics/michaelisMentenExtravascularOde';
-import {
-  solveMichaelisMentenIvBolus,
-  solveMichaelisMentenIvInfusion,
-} from '../kinetics/michaelisMentenIvOde';
+  solveMichaelisMentenRegimen,
+  type MmRegimenModel,
+} from '../kinetics/michaelisMentenRegimenOde';
+import { postDoseInstant } from '../profile/dosingHistory';
 import {
   estimateSteadyStateOneCompEvPeak,
   estimateSteadyStateTwoCompEvPeak,
@@ -18,7 +16,6 @@ import {
   evaluateRegimenInfusionBasis,
   evaluateRegimenTwoCompExtravascularUnit,
   getRegimenSteadyStateInterval,
-  SINGLE_DOSE_REGIMEN,
   type LinearDosingRegimen,
   getRegimenHistoryDoses,
   type RegimenDose,
@@ -81,6 +78,7 @@ export type ModelCurveParameters =
       readonly c0: number;
       readonly vm: number;
       readonly km: number;
+      readonly regimen: LinearDosingRegimen;
     }
   | {
       readonly kind: 'mm-iv-infusion';
@@ -88,6 +86,7 @@ export type ModelCurveParameters =
       readonly vm: number;
       readonly km: number;
       readonly infusionDuration: number;
+      readonly regimen: LinearDosingRegimen;
     }
   | {
       readonly kind: 'mm-extravascular';
@@ -96,11 +95,76 @@ export type ModelCurveParameters =
       readonly km: number;
       readonly ka: number;
       readonly tLag?: number;
+      readonly regimen: LinearDosingRegimen;
     };
 
-/** The dosing regimen a curve is evaluated under (Michaelis–Menten curves are single-dose). */
+/** The dosing regimen a curve is evaluated under. */
 export function getCurveRegimen(curve: ModelCurveParameters): LinearDosingRegimen {
-  return 'regimen' in curve ? curve.regimen : SINGLE_DOSE_REGIMEN;
+  return curve.regimen;
+}
+
+export type MmCurve = Extract<
+  ModelCurveParameters,
+  { readonly kind: 'mm-iv-bolus' | 'mm-iv-infusion' | 'mm-extravascular' }
+>;
+
+/** The curve a regimen-aware Michaelis–Menten ODE model is drawn and stored as. */
+export function toMmCurve(model: MmRegimenModel): MmCurve {
+  const { scale, vm, km, regimen } = model;
+  switch (model.route) {
+    case 'iv-bolus':
+      return { kind: 'mm-iv-bolus', c0: scale, vm, km, regimen };
+    case 'iv-infusion':
+      return {
+        kind: 'mm-iv-infusion',
+        doseOverVd: scale,
+        vm,
+        km,
+        infusionDuration: model.infusionDuration ?? 0,
+        regimen,
+      };
+    case 'extravascular':
+      return {
+        kind: 'mm-extravascular',
+        doseOverVd: scale,
+        vm,
+        km,
+        ka: model.ka ?? 0,
+        ...(model.tLag !== undefined ? { tLag: model.tLag } : {}),
+        regimen,
+      };
+  }
+}
+
+/** The regimen-aware Michaelis–Menten ODE model a fitted curve describes. */
+export function toMmRegimenModel(curve: MmCurve): MmRegimenModel {
+  switch (curve.kind) {
+    case 'mm-iv-bolus':
+      return { route: 'iv-bolus', scale: curve.c0, vm: curve.vm, km: curve.km, regimen: curve.regimen };
+    case 'mm-iv-infusion':
+      return {
+        route: 'iv-infusion',
+        scale: curve.doseOverVd,
+        vm: curve.vm,
+        km: curve.km,
+        infusionDuration: curve.infusionDuration,
+        regimen: curve.regimen,
+      };
+    case 'mm-extravascular':
+      return {
+        route: 'extravascular',
+        scale: curve.doseOverVd,
+        vm: curve.vm,
+        km: curve.km,
+        ka: curve.ka,
+        ...(curve.tLag !== undefined ? { tLag: curve.tLag } : {}),
+        regimen: curve.regimen,
+      };
+  }
+}
+
+export function isMmCurve(curve: ModelCurveParameters): curve is MmCurve {
+  return curve.kind === 'mm-iv-bolus' || curve.kind === 'mm-iv-infusion' || curve.kind === 'mm-extravascular';
 }
 
 type MacroCurve = Extract<ModelCurveParameters, { readonly kind: 'iv-bolus' | 'iv-infusion' }>;
@@ -149,11 +213,9 @@ export function evaluateCurveParametersAtTimes(
   }
   switch (curve.kind) {
     case 'mm-iv-bolus':
-      return solveMichaelisMentenIvBolus(curve, times);
     case 'mm-iv-infusion':
-      return solveMichaelisMentenIvInfusion(curve, times);
     case 'mm-extravascular':
-      return solveMichaelisMentenExtravascular(curve, times);
+      return solveMichaelisMentenRegimen(toMmRegimenModel(curve), times);
     case 'iv-bolus':
     case 'iv-infusion':
     case 'extravascular-1comp':
@@ -202,11 +264,9 @@ export function evaluateCurveParameters(curve: ModelCurveParameters, time: numbe
         )
       );
     case 'mm-iv-bolus':
-      return solveMichaelisMentenIvBolus(curve, [time])[0]!;
     case 'mm-iv-infusion':
-      return solveMichaelisMentenIvInfusion(curve, [time])[0]!;
     case 'mm-extravascular':
-      return solveMichaelisMentenExtravascular(curve, [time])[0]!;
+      return solveMichaelisMentenRegimen(toMmRegimenModel(curve), [time])[0]!;
   }
 }
 
@@ -224,21 +284,39 @@ function estimateDosingHistoryPeak(
   const widestGap = doses
     .slice(1)
     .reduce((gap, dose, i) => Math.max(gap, dose.time - doses[i]!.time), 0);
-  let peak = 0;
-  doses.forEach((dose, i) => {
+  const times = doses.flatMap((dose, i) => {
     const width = (doses[i + 1]?.time ?? dose.time + widestGap) - dose.time;
-    for (let k = 1; k <= HISTORY_PEAK_GRID_STEPS; k += 1) {
-      const fraction = (k / HISTORY_PEAK_GRID_STEPS) ** 2;
-      peak = Math.max(peak, evaluateCurveParameters(curve, dose.time + width * fraction));
-    }
+    return packedGrid(dose.time, width, HISTORY_PEAK_GRID_STEPS);
   });
-  return Number.isFinite(peak) && peak > 0 ? peak : null;
+  return finitePeak(evaluateCurveParametersAtTimes(curve, times));
+}
+
+/** `steps` times on (start, start + width], packed quadratically toward `start` (where doses act). */
+function packedGrid(start: number, width: number, steps: number): number[] {
+  return Array.from({ length: steps }, (_, k) => start + width * ((k + 1) / steps) ** 2);
+}
+
+function finitePeak(values: readonly number[]): number | null {
+  const peak = values.reduce((max, v) => (Number.isFinite(v) && v > max ? v : max), 0);
+  return peak > 0 ? peak : null;
+}
+
+const STEADY_STATE_MM_PEAK_GRID_STEPS = 128;
+
+/** Largest periodic Michaelis–Menten concentration on [0, tau] (grid packed toward the dose). */
+function estimateSteadyStateMmPeak(curve: MmCurve, tau: number): number | null {
+  const times = [postDoseInstant(0), ...packedGrid(0, tau, STEADY_STATE_MM_PEAK_GRID_STEPS)];
+  return finitePeak(evaluateCurveParametersAtTimes(curve, times));
 }
 
 export function evaluateCurvePeakHint(curve: ModelCurveParameters): number | null {
   const historyDoses = getRegimenHistoryDoses(getCurveRegimen(curve));
   if (historyDoses.length > 0) {
     return estimateDosingHistoryPeak(curve, historyDoses);
+  }
+  const ssTau = getRegimenSteadyStateInterval(curve.regimen);
+  if (ssTau !== null && isMmCurve(curve)) {
+    return estimateSteadyStateMmPeak(curve, ssTau);
   }
   switch (curve.kind) {
     case 'iv-bolus': {

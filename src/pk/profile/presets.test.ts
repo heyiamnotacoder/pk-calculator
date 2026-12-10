@@ -21,7 +21,7 @@ function relativeErrorPct(actual: number | null | undefined, expected: number): 
 }
 
 describe('Built-In Textbook Verification Presets (Seam 1)', () => {
-  it('exposes the twelve required textbook verification presets with unique IDs', () => {
+  it('exposes the fourteen required textbook verification presets with unique IDs', () => {
     expect(PRESET_IDS).toEqual([
       '1comp-iv-bolus',
       '2comp-iv-bolus',
@@ -35,8 +35,10 @@ describe('Built-In Textbook Verification Presets (Seam 1)', () => {
       'steady-state-oral',
       'multi-dose-oral',
       '1comp-michaelis-menten',
+      'multi-dose-michaelis-menten',
+      'steady-state-michaelis-menten',
     ]);
-    expect(TEXTBOOK_PRESETS).toHaveLength(12);
+    expect(TEXTBOOK_PRESETS).toHaveLength(14);
     expect(TEXTBOOK_PRESETS.map((p) => p.id)).toEqual(PRESET_IDS);
   });
 
@@ -273,4 +275,21 @@ describe('Built-In Textbook Verification Presets (Seam 1)', () => {
 
     expect(nca.multiDose?.accumulation?.doseMismatch).toBe(true);
   });
+
+  it.each([
+    ['multi-dose-michaelis-menten', '1comp-mm-iv-bolus', null],
+    ['steady-state-michaelis-menten', '1comp-mm-extravascular', 1.2],
+  ] as const)(
+    'auto-identifies the %s preset as %s and recovers (Vd, Vmax, Km[, ka]) within 1%%',
+    (presetId, modelId, ka) => {
+      const result = identifyModels(loadPresetProfile(presetId));
+      const p = result.candidates.find((c) => c.modelId === modelId)!.parameters!;
+
+      expect(result.recommendedModelId).toBe(modelId);
+      expect(relativeErrorPct(p.vd.display, 50)).toBeLessThan(1);
+      expect(relativeErrorPct(p.vmax.display, 20)).toBeLessThan(1);
+      expect(relativeErrorPct(p.km.display, 4)).toBeLessThan(1);
+      if (ka !== null) expect(relativeErrorPct(p.ka.display, ka)).toBeLessThan(1);
+    },
+  );
 });

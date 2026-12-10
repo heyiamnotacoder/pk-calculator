@@ -68,3 +68,78 @@ export const MULTI_DOSE_PRESETS: readonly TextbookPreset[] = [
     ],
   },
 ];
+
+/**
+ * Non-Linear Elimination (1-Compartment Michaelis–Menten) presets dosed more than once (#46):
+ * phenytoin-like V_d = 50 L, V_max = 20 mg/h, K_m = 4 mg/L.
+ */
+export const MULTI_DOSE_MICHAELIS_MENTEN_PRESETS: readonly TextbookPreset[] = [
+  {
+    id: 'multi-dose-michaelis-menten',
+    name: 'Multi-Dose Michaelis–Menten (IV Loading + Maintenance)',
+    shortLabel: 'Multi-Dose MM History',
+    summary:
+      '800 mg IV load then 300 mg q24h · Capacity-limited accumulation (Vmax = 20 mg/h, Km = 4 mg/L, Vd = 50 L)',
+    subjectId: 'PRESET-MM-DH',
+    dosingMode: 'dosing-history',
+    doses: [
+      { time: 0, amount: 800 },
+      { time: 24, amount: 300 },
+      { time: 48, amount: 300 },
+      { time: 72, amount: 300 },
+    ],
+    units: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+    referenceNote:
+      'Exact piecewise-RK4 1-compartment Michaelis–Menten IV bolus Dosing History: 800 mg at 0 h, 300 mg at 24, 48 and 72 h; Vd = 50 L, Vmax = 20 mg/h, Km = 4 mg/L. Observations at 24, 48 and 72 h are pre-dose troughs.',
+    observations: [
+      { time: 0.5, value: 15.84 },
+      { time: 1, value: 15.681 },
+      { time: 2, value: 15.363 },
+      { time: 4, value: 14.731 },
+      { time: 8, value: 13.484 },
+      { time: 12, value: 12.264 },
+      { time: 18, value: 10.489 },
+      { time: 24, value: 8.7941 },
+      { time: 25, value: 14.48 },
+      { time: 28, value: 13.546 },
+      { time: 36, value: 11.132 },
+      { time: 48, value: 7.7699 },
+      { time: 49, value: 13.461 },
+      { time: 52, value: 12.543 },
+      { time: 60, value: 10.179 },
+      { time: 72, value: 6.9214 },
+      { time: 73, value: 12.617 },
+      { time: 76, value: 11.714 },
+      { time: 84, value: 9.3959 },
+      { time: 96, value: 6.2357 },
+      { time: 108, value: 3.6157 },
+    ],
+  },
+  {
+    id: 'steady-state-michaelis-menten',
+    name: 'Steady-State Michaelis–Menten ([0, τ] Oral)',
+    shortLabel: 'Steady-State MM [0, τ]',
+    summary:
+      '200 mg q12h · Saturable steady-state oral interval using 83% of Vmax (ka = 1.2 h⁻¹, Km = 4 mg/L, Vd/F = 50 L)',
+    subjectId: 'PRESET-MM-SS',
+    dose: 200,
+    dosingMode: 'steady-state-interval',
+    steadyStateInterval: 12,
+    units: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+    referenceNote:
+      'Exact periodic 1-compartment Michaelis–Menten extravascular steady state (Newton shooting): D = 200 mg q12h, ka = 1.2 h⁻¹, Vd/F = 50 L, Vmax/F = 20 mg/h, Km = 4 mg/L; F·D/τ = 0.83 Vmax, C_ss(0⁻) = C_ss(12 h) = 18.321 mg/L.',
+    observations: [
+      { time: 0, value: 18.321 },
+      { time: 0.5, value: 19.96 },
+      { time: 1, value: 20.783 },
+      { time: 1.5, value: 21.159 },
+      { time: 2, value: 21.289 },
+      { time: 3, value: 21.206 },
+      { time: 4, value: 20.946 },
+      { time: 6, value: 20.306 },
+      { time: 8, value: 19.642 },
+      { time: 10, value: 18.98 },
+      { time: 12, value: 18.321 },
+    ],
+  },
+];

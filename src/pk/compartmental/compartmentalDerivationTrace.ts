@@ -1,5 +1,5 @@
 import { type ModelCurveParameters } from './compartmentalTypes';
-import { getCurveRegimen } from './curveEvaluation';
+import { getCurveRegimen, isMmCurve } from './curveEvaluation';
 import { buildRegimenSuperpositionStep } from './superpositionTrace';
 import {
   buildDoseDenominatorScale,
@@ -140,7 +140,10 @@ export function buildCompartmentalDerivationTrace(
   });
 
   const modelSteps = buildModelSteps({ numeratorLatex, scaleTerm });
-  const superpositionStep = buildRegimenSuperpositionStep(getCurveRegimen(curveDisplay), displayUnits);
+  // Michaelis–Menten curves never superpose (ADR-0006); their model steps describe piecewise RK4.
+  const superpositionStep = isMmCurve(curveDisplay)
+    ? null
+    : buildRegimenSuperpositionStep(getCurveRegimen(curveDisplay), displayUnits);
   const badges: string[] = [
     label,
     `Weighting: ${weightingScheme}`,

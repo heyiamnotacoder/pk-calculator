@@ -1,3 +1,5 @@
+import { SINGLE_DOSE_REGIMEN } from '../kinetics/dosingRegimen';
+import { MM_MODEL_DESCRIPTORS } from './mmModelDescriptors';
 import {
   buildSkippedCandidate,
   MIN_MM_EXTRAVASCULAR_TLAG_OBSERVATIONS,
@@ -17,7 +19,6 @@ import {
 } from '../fitting/levenbergMarquardt';
 import {
   assembleMmCandidateResult,
-  convertVmBaseToDisplay,
   getKmUpperLogBound,
 } from './michaelisMentenAssembly';
 import {
@@ -154,8 +155,7 @@ export function fitExtravascularMichaelisMentenWithLag(args: {
     displayUnits,
   } = args;
 
-  const label = '1-Compartment Michaelis–Menten (Extravascular + t_lag)';
-  const shortLabel = '1-Comp MM Extravascular (+t_lag)';
+  const { label, shortLabel } = MM_MODEL_DESCRIPTORS['1comp-mm-extravascular-tlag'];
   const apparentParameters = bioavailability === null;
   const effectiveDoseMg = doseMg * (bioavailability ?? 1);
 
@@ -238,26 +238,17 @@ export function fitExtravascularMichaelisMentenWithLag(args: {
       cMax,
     },
     {
-      scale: doseOverVd,
-      vm,
-      km,
-      ka,
-      tLag,
+      model: {
+        route: 'extravascular',
+        scale: doseOverVd,
+        vm,
+        km,
+        ka,
+        tLag,
+        regimen: SINGLE_DOSE_REGIMEN,
+      },
       extraWarnings: lagWarning ? [lagWarning] : [],
       lm: bestLm,
-      curveBase: { kind: 'mm-extravascular', doseOverVd, vm, km, ka, tLag },
-      curveDisplay: {
-        kind: 'mm-extravascular',
-        doseOverVd: displayUnits.concentration.fromBase(doseOverVd),
-        vm: convertVmBaseToDisplay(vm, displayUnits),
-        km: displayUnits.concentration.fromBase(km),
-        ka: displayUnits.rateConstant.fromBase(ka),
-        tLag: displayUnits.time.fromBase(tLag),
-      },
-      solved: solveMichaelisMentenExtravascularWithSensitivities(
-        { doseOverVd, vm, km, ka, tLag },
-        times,
-      ),
     },
   );
 }

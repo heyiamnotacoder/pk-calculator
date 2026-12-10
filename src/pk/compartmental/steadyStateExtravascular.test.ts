@@ -78,9 +78,9 @@ describe('Steady-State Interval Extravascular, +t_lag, Overrides & Linkage (Seam
     assertAllLatexStrictlyValid(result.feathering.derivationTrace);
     assertAllLatexStrictlyValid(fit.derivationTrace);
 
-    // Non-linear MM Extravascular cleanly skipped until #46
+    // Non-linear MM Extravascular (#46) never claims identifiability on linear steady-state data
     const mmEv = result.candidates.find((c) => c.modelId === '1comp-mm-extravascular')!;
-    expect(mmEv.status).toBe('skipped');
+    expect(mmEv.status === 'skipped' || !mmEv.identifiable).toBe(true);
   });
 
   it('recovers 2-Comp Extravascular steady-state parameters within < 1% and runs exact steady-state Double Feathering', () => {

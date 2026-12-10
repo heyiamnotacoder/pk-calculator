@@ -4,10 +4,6 @@ import { fitExtravascularOneCompartmentWithLag } from '../extravascular/extravas
 import { fitExtravascularTwoCompartment } from '../extravascular/extravascularTwoComp';
 import { fitExtravascularTwoCompartmentWithLag } from '../extravascular/extravascularTwoCompLag';
 import { type FeatheringResult } from '../feathering/feathering';
-import {
-  buildMultiDoseSkippedMmCandidate,
-  isMichaelisMentenSupportedRegimen,
-} from './ivEvaluation';
 import { computeLinearStage1 } from '../feathering/linearStage1';
 import {
   buildExtravascularLagSummary,
@@ -18,6 +14,8 @@ import {
 } from './lagTimeDetection';
 import { fitExtravascularMichaelisMenten } from '../michaelisMenten/michaelisMentenExtravascularFitter';
 import { fitExtravascularMichaelisMentenWithLag } from '../michaelisMenten/michaelisMentenExtravascularLagFitter';
+import { fitMichaelisMentenRegimen } from '../michaelisMenten/michaelisMentenRegimenFitter';
+import { getMmLinearSeed } from '../michaelisMenten/michaelisMentenRegimenSeeds';
 import { computeObservationWeight } from '../fitting/modelDiagnostics';
 import { type PeakSummary } from '../profile/trajectoryPeak';
 import { type QuantifiablePoint, type TerminalPhaseResult } from '../nca/terminalPhase';
@@ -84,7 +82,6 @@ export function evaluateExtravascularCandidates(args: {
   } = args;
 
   const steadyStateIntervalHours = getRegimenSteadyStateInterval(regimen);
-  const apparentParameters = bioavailability === null;
 
   const feathering = computeLinearStage1({
     route: 'extravascular',
@@ -117,25 +114,28 @@ export function evaluateExtravascularCandidates(args: {
     regimen,
     displayUnits,
   });
-  const mmEv = !isMichaelisMentenSupportedRegimen(regimen)
-    ? buildMultiDoseSkippedMmCandidate({
-        regimen,
-        modelId: '1comp-mm-extravascular',
-        route: 'extravascular',
-        label: '1-Compartment Michaelis–Menten (Extravascular)',
-        shortLabel: '1-Comp MM (Extravascular)',
-        parameterCount: 4,
-        apparentParameters,
-      })
-    : fitExtravascularMichaelisMenten({
-        activePoints,
-        doseMg,
-        bioavailability,
-        peak,
-        weightingScheme,
-        feathering,
-        displayUnits,
-      });
+  const mmLinearSeed = getMmLinearSeed(oneCompEv);
+  const mmEv =
+    regimen.kind === 'single'
+      ? fitExtravascularMichaelisMenten({
+          activePoints,
+          doseMg,
+          bioavailability,
+          peak,
+          weightingScheme,
+          feathering,
+          displayUnits,
+        })
+      : fitMichaelisMentenRegimen({
+          modelId: '1comp-mm-extravascular',
+          regimen,
+          activePoints,
+          weightingScheme,
+          displayUnits,
+          doseMg,
+          bioavailability,
+          linearSeed: mmLinearSeed,
+        });
 
   const baselineCandidates: readonly ModelCandidateResult[] = [oneCompEv, twoCompEv, mmEv];
   const tFirstQuantBase = peak.tFirstBase;
@@ -177,15 +177,21 @@ export function evaluateExtravascularCandidates(args: {
         hintTLagBase,
       });
     }
-    if (!isMichaelisMentenSupportedRegimen(regimen)) {
-      return buildMultiDoseSkippedMmCandidate({
-        regimen,
+    if (regimen.kind !== 'single') {
+      return fitMichaelisMentenRegimen({
         modelId: '1comp-mm-extravascular-tlag',
-        route: 'extravascular',
-        label: '1-Compartment Michaelis–Menten (Extravascular + t_lag)',
-        shortLabel: '1-Comp MM (+t_lag)',
-        parameterCount: 5,
-        apparentParameters,
+        regimen,
+        activePoints,
+        weightingScheme,
+        displayUnits,
+        doseMg,
+        bioavailability,
+        lag: {
+          lastLeadingBlqTimeBase: leadingBlq.lastBlqTimeBase,
+          hintTLagBase,
+          lagTimeRationale,
+        },
+        linearSeed: mmLinearSeed,
       });
     }
     return fitExtravascularMichaelisMentenWithLag({

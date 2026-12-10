@@ -305,7 +305,7 @@ export function estimateInfusionDurationBase(args: {
     }
   }
 
-  // Single-dose 1-Comp MM IV Infusion cusp probe (steady-state periodic MM shooting deferred to #46)
+  // Single-dose 1-Comp MM IV Infusion cusp probe (multi-dose MM fits use the linear-estimated T_inf)
   if (regimen.kind === 'single') {
     const mmCusp = refineInfusionCuspCandidate({
       tPeak,
