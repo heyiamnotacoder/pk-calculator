@@ -1,4 +1,5 @@
 import { buildCompartmentalDerivationTrace } from '../compartmental/compartmentalDerivationTrace';
+import { buildMmCompartmentalSteps } from './mmCompartmentalTrace';
 import {
   buildMichaelisMentenParameterList,
   detectUnsaturatedMmCollapse,
@@ -101,6 +102,11 @@ export interface MmCandidateFitContext {
   readonly cMax: number;
 }
 
+type MmCurveParameters = Extract<
+  ModelCurveParameters,
+  { readonly kind: 'mm-iv-bolus' | 'mm-iv-infusion' | 'mm-extravascular' }
+>;
+
 export interface MmCandidateSolution {
   readonly scale: number;
   readonly vm: number;
@@ -110,7 +116,7 @@ export interface MmCandidateSolution {
   readonly extraWarnings?: readonly ModelWarning[];
   readonly lm: LevenbergMarquardtResult;
   readonly curveBase: ModelCurveParameters;
-  readonly curveDisplay: ModelCurveParameters;
+  readonly curveDisplay: MmCurveParameters;
   readonly solved: MmSensitivityResult;
 }
 
@@ -189,13 +195,22 @@ export function assembleMmCandidateResult(
     rawDoseMg: context.rawDoseMg ?? effectiveDoseMg,
     effectiveDoseMg,
     bioavailability: context.bioavailability,
-    tInfAutoEstimated: context.tInfAutoEstimated,
-    lagTimeRationale: context.lagTimeRationale,
     weightingScheme,
     curveDisplay,
     parameters,
     metrics,
     displayUnits,
+    buildModelSteps: (scale) =>
+      buildMmCompartmentalSteps({
+        curveDisplay,
+        parameters,
+        apparentParameters,
+        bioavailability: context.bioavailability,
+        tInfAutoEstimated: context.tInfAutoEstimated,
+        lagTimeRationale: context.lagTimeRationale,
+        ...scale,
+        displayUnits,
+      }),
   });
 
   return {

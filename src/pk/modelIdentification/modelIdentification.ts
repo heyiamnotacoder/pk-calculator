@@ -24,8 +24,8 @@ import {
   estimateInfusionDurationBase,
   getCandidateRoutesForProfile,
   summarizeWithinIntervalTrajectories,
-  type TrajectoryShape,
 } from './routeInference';
+import { type TrajectoryShape } from '../profile/trajectoryPeak';
 import {
   extractQuantifiablePoints,
   selectTerminalPhase,
