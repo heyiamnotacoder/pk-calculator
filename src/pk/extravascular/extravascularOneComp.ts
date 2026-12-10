@@ -1,4 +1,5 @@
 import { buildCompartmentalDerivationTrace } from '../compartmental/compartmentalDerivationTrace';
+import { buildExtravascularOneCompSteps } from './extravascularOneCompTrace';
 import { buildExtravascularOneCompParameterList } from '../compartmental/compartmentalParams';
 import {
   buildDiagnosticWarnings,
@@ -25,7 +26,7 @@ import {
   computeRunsTest,
 } from '../fitting/modelDiagnostics';
 import { computeParameterCovariance, toParameterMap } from '../fitting/parameterUncertainty';
-import { summarizeTrajectoryPeak } from '../modelIdentification/routeInference';
+import { summarizeTrajectoryPeak } from '../profile/trajectoryPeak';
 import {
   evaluateSteadyStateBatemanDerivatives,
   evaluateSteadyStateBatemanFactor,
@@ -96,7 +97,7 @@ export function assembleExtravascularOneCompCandidate(
     ...(tLag !== undefined ? { tLag } : {}),
     ...(tau !== null ? { steadyStateInterval: tau } : {}),
   };
-  const curveDisplay: ModelCurveParameters = {
+  const curveDisplay: Extract<ModelCurveParameters, { readonly kind: 'extravascular-1comp' }> = {
     kind: 'extravascular-1comp',
     doseOverVd: displayUnits.concentration.fromBase(doseOverVd),
     ka: displayUnits.rateConstant.fromBase(ka),
@@ -161,12 +162,21 @@ export function assembleExtravascularOneCompCandidate(
     rawDoseMg: doseMg,
     effectiveDoseMg,
     bioavailability,
-    lagTimeRationale,
     weightingScheme,
     curveDisplay,
     parameters,
     metrics,
     displayUnits,
+    buildModelSteps: (scale) =>
+      buildExtravascularOneCompSteps({
+        curveDisplay,
+        parameters,
+        apparentParameters,
+        bioavailability,
+        lagTimeRationale,
+        ...scale,
+        displayUnits,
+      }),
   });
 
   return {

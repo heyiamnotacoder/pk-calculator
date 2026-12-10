@@ -5,7 +5,7 @@ import {
 } from '../compartmental/compartmentalTypes';
 import { computeNormalEquations, invertMatrix } from '../fitting/linearAlgebra';
 import { type ModelIdentificationResult } from './modelIdentification';
-import { type PeakSummary } from './routeInference';
+import { type PeakSummary } from '../profile/trajectoryPeak';
 import { studentTCritical95 } from '../fitting/statistics';
 import { fitLogLinearRegression, type QuantifiablePoint } from '../nca/terminalPhase';
 import { type AdministrationRoute, type DerivedDisplayUnits } from '../core/types';

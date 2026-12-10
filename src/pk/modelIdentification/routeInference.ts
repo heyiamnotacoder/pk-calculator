@@ -14,22 +14,17 @@ import { resolveValidSteadyStateInterval, type WeightingScheme } from '../core/t
 import {
   buildRouteRationale,
   getCandidateRoutesForProfile,
-  summarizeTrajectoryPeak,
   summarizeWithinIntervalTrajectories,
   type IntervalTrajectorySummary,
-  type PeakSummary,
-  type TrajectoryShape,
   type WithinIntervalRouteSummary,
 } from './withinIntervalRoute';
+import { type PeakSummary } from '../profile/trajectoryPeak';
 
 export {
   buildRouteRationale,
   getCandidateRoutesForProfile,
-  summarizeTrajectoryPeak,
   summarizeWithinIntervalTrajectories,
   type IntervalTrajectorySummary,
-  type PeakSummary,
-  type TrajectoryShape,
   type WithinIntervalRouteSummary,
 };
 

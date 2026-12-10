@@ -4,7 +4,7 @@ import {
 } from '../compartmental/compartmentalTypes';
 import { type FeatheringResult } from '../feathering/feathering';
 import { estimateWeightedLinearScale } from '../fitting/levenbergMarquardt';
-import { summarizeTrajectoryPeak } from '../modelIdentification/routeInference';
+import { summarizeTrajectoryPeak } from '../profile/trajectoryPeak';
 import {
   backScaleSteadyStateIntercept,
   evaluateSteadyStateTwoCompExtravascularUnit,

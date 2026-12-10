@@ -1,4 +1,5 @@
 import { buildCompartmentalDerivationTrace } from '../compartmental/compartmentalDerivationTrace';
+import { buildIvThreeCompCompartmentalSteps } from './ivThreeCompTrace';
 import {
   buildDiagnosticWarnings,
   buildSkippedCandidate,
@@ -205,7 +206,7 @@ export function fitIvInfusionThreeCompartment(args: {
     infusionDuration: tInfBase,
     ...(tau !== null ? { steadyStateInterval: tau } : {}),
   };
-  const curveDisplay: ModelCurveParameters = {
+  const curveDisplay: Extract<ModelCurveParameters, { readonly kind: 'iv-infusion' }> = {
     kind: 'iv-infusion',
     A: displayUnits.concentration.fromBase(A),
     alpha: displayUnits.rateConstant.fromBase(alpha),
@@ -278,12 +279,20 @@ export function fitIvInfusionThreeCompartment(args: {
     apparentParameters: false,
     rawDoseMg: effectiveDoseMg,
     effectiveDoseMg,
-    tInfAutoEstimated,
     weightingScheme,
     curveDisplay,
     parameters,
     metrics,
     displayUnits,
+    buildModelSteps: (scale) =>
+      buildIvThreeCompCompartmentalSteps({
+        modelId: '3comp-iv-infusion',
+        curveDisplay,
+        parameters,
+        tInfAutoEstimated,
+        ...scale,
+        displayUnits,
+      }),
   });
 
   return {
