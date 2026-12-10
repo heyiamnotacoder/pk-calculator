@@ -158,7 +158,7 @@ docs/                # Architecture Decision Records (ADRs), roadmap, release pr
 - [GLOSSARY.md](GLOSSARY.md) — Canonical pharmacokinetic domain language used across code and UI.
 - [docs/roadmap.md](docs/roadmap.md) — Multi-milestone roadmap (V1–V5).
 - [docs/release-process.md](docs/release-process.md) — Branching model (`main` → `production`), CI checks, and Vercel release workflow.
-- [docs/adr/](docs/adr/) — Architecture Decision Records covering the client-side TS engine, two-stage fitting, design tokens, higher-order compartments, multi-dose modeling, and off-main-thread fitting in a Web Worker.
+- [docs/adr/](docs/adr/) — Architecture Decision Records covering the client-side TS engine, two-stage fitting, design tokens, higher-order compartments, multi-dose modeling, off-main-thread fitting in a Web Worker, and the `src/pk` domain-folder layout with its file and folder size checks.
 
 ---
 
