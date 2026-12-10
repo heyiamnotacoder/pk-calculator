@@ -27,6 +27,15 @@ export default tseslint.config(
     },
   },
   {
+    // AGENTS.md "Code Structure Rules": split a source file by responsibility before it passes
+    // 400 lines of code. Tests are exempt; blank lines and comments don't count.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
+    },
+  },
+  {
     // ADR-0008: expensive fitting runs only through the PkEngine seam (src/engine), never on the
     // UI thread. Add new expensive engine entry points to importNames.
     files: ['src/ui/**/*.{ts,tsx}'],
@@ -37,7 +46,7 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['**/pk', '**/pk/*'],
+              group: ['**/pk', '**/pk/**'],
               importNames: ['identifyModels'],
               message:
                 'Run Structural Model fitting through PkEngine (src/engine, usePkModeling), not on the UI thread. See ADR-0008.',

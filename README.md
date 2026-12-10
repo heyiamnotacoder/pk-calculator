@@ -75,7 +75,7 @@ The landing page provides two entry paths—**Analyze a Concentration–Time Pro
 
 The numerical engine and end-to-end UI workflows are verified against both analytical presets and openly published clinical/pharmacometrics datasets:
 
-- **11 built-in textbook verification presets** (`src/pk/presets.ts`): 1-Comp IV Bolus, 2-Comp IV Bolus, 3-Comp IV Bolus, 1-Comp IV Infusion, 2-Comp IV Infusion, 3-Comp IV Infusion, 1-Comp Oral, 2-Comp Oral, Delayed-Absorption Oral ($+t_{\text{lag}}$), Steady-State Interval ($[0, \tau]$ Oral), and 1-Comp Michaelis–Menten.
+- **11 built-in textbook verification presets** (`src/pk/profile/presets.ts`): 1-Comp IV Bolus, 2-Comp IV Bolus, 3-Comp IV Bolus, 1-Comp IV Infusion, 2-Comp IV Infusion, 3-Comp IV Infusion, 1-Comp Oral, 2-Comp Oral, Delayed-Absorption Oral ($+t_{\text{lag}}$), Steady-State Interval ($[0, \tau]$ Oral), and 1-Comp Michaelis–Menten.
 - **6 published-study CSV benchmarks** (documented in [src/pk/publishedStudies/PROVENANCE.md](src/pk/publishedStudies/PROVENANCE.md)):
   - Schoemaker et al. (2019), *CPT: Pharmacometrics & Systems Pharmacology* (`nlmixr2data` ACOP 2016 benchmarks: 1-Comp IV Bolus, 1-Comp IV Infusion, 1-Comp Michaelis–Menten)
   - Kwan et al. (1976), *J Pharmacokinet Biopharm* / R `datasets::Indometh` (2-Comp IV Bolus Indomethacin)
@@ -124,7 +124,20 @@ Open the local Vite URL printed in the terminal (typically `http://localhost:517
 
 ```text
 src/
-├── pk/              # Pure deterministic PK engine (NCA, Feathering, LM, RK4 ODEs, dosing, traces, presets)
+├── pk/              # Pure deterministic PK engine; index.ts is its public surface
+│   ├── core/            # Shared types, units, numeric formatting, Derivation Trace types
+│   ├── profile/         # Observations, Dosing History, BLQ, Profile validation, presets
+│   ├── io/              # Delimited/tabular import and column mapping
+│   ├── nca/             # Non-Compartmental Analysis (single-dose, multi-dose, steady state), terminal phase
+│   ├── fitting/         # Levenberg–Marquardt, linear algebra, RK4, statistics, model diagnostics
+│   ├── kinetics/        # Closed-form linear PK basis and steady-state superposition
+│   ├── feathering/      # Feathering / double feathering seeds and their traces
+│   ├── compartmental/   # Shared Structural Model types, parameters, curve evaluation, traces
+│   ├── iv/              # 1/2/3-Comp IV Bolus and IV Infusion Structural Models
+│   ├── extravascular/   # 1/2-Comp extravascular Structural Models (with and without lag time)
+│   ├── michaelisMenten/ # Michaelis–Menten ODEs, seeds and fitters
+│   ├── modelIdentification/ # Route inference, lag detection, candidate ranking
+│   ├── clinicalDosing/  # Linear and Michaelis–Menten Clinical Dosing and regimen simulation
 │   └── publishedStudies/  # Published benchmark CSV fixtures & provenance
 ├── engine/          # PkEngine seam: runs Structural Model fitting in a Web Worker (ADR-0008)
 ├── ui/
