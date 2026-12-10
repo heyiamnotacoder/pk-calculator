@@ -1,4 +1,9 @@
-import { type ModelingOutcome, type ModelingRequest, type PkEngine } from './pkEngine';
+import {
+  failedOutcome,
+  type ModelingOutcome,
+  type ModelingRequest,
+  type PkEngine,
+} from './pkEngine';
 import { type WorkerRequestMessage, type WorkerResponseMessage } from './workerProtocol';
 
 /** The part of `Worker` the engine uses, so tests can pass a fake. */
@@ -13,10 +18,6 @@ interface Job {
   readonly id: number;
   readonly request: ModelingRequest;
   readonly onResult: (outcome: ModelingOutcome) => void;
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /**
@@ -49,7 +50,7 @@ export function createWorkerPkEngine(createWorker: () => WorkerLike): PkEngine {
     try {
       getWorker().postMessage({ id: job.id, request: job.request });
     } catch (error) {
-      finish(job, { ok: false, message: errorMessage(error) });
+      finish(job, failedOutcome(error));
     }
   };
 
