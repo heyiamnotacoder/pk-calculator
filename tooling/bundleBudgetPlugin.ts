@@ -1,6 +1,11 @@
 import { gzipSync } from 'node:zlib';
 import { type Plugin } from 'vite';
-import { checkBundleBudget, measureInitialLoad, type BudgetChunk } from './bundleBudget';
+import {
+  checkBundleBudget,
+  formatKib,
+  measureInitialLoad,
+  type BudgetChunk,
+} from './bundleBudget';
 
 export interface BundleBudgetOptions {
   /** Largest allowed gzip size of the entry chunk plus its static imports. */
@@ -31,8 +36,7 @@ export function bundleBudget({ maxInitialJsGzipBytes }: BundleBudgetOptions): Pl
         this.error(verdict.message);
       }
       this.info(
-        `Initial JS load ${(report.gzipBytes / 1024).toFixed(1)} KiB gzip ` +
-          `(budget ${(maxInitialJsGzipBytes / 1024).toFixed(1)} KiB).`,
+        `Initial JS load ${formatKib(report.gzipBytes)} gzip (budget ${formatKib(maxInitialJsGzipBytes)}).`,
       );
     },
   };

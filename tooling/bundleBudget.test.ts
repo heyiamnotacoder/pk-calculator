@@ -17,7 +17,6 @@ describe('measureInitialLoad', () => {
     ];
 
     expect(measureInitialLoad(chunks, lengthSizer)).toEqual({
-      entryFileName: 'index.js',
       fileNames: ['index.js', 'vendor.js'],
       gzipBytes: 6,
     });
@@ -36,7 +35,7 @@ describe('measureInitialLoad', () => {
 });
 
 describe('checkBundleBudget', () => {
-  const report = { entryFileName: 'index.js', fileNames: ['index.js', 'vendor.js'], gzipBytes: 204_800 };
+  const report = { fileNames: ['index.js', 'vendor.js'], gzipBytes: 204_800 };
 
   it('passes when the initial load is within the budget', () => {
     expect(checkBundleBudget(report, 204_800)).toEqual({ ok: true });

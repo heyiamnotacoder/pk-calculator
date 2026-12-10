@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import {
   ADMINISTRATION_ROUTE_LABELS,
   CLINICAL_DOSING_DISCLAIMER,
+  collectProfileDerivationTraceSections,
   extractLinkedLinearParameters,
   extractLinkedMichaelisMentenParameters,
   isManualModelOverride,
@@ -16,7 +17,6 @@ import { formatNumericValue } from '../format';
 import { CompartmentalParametersPanel } from './CompartmentalParametersPanel';
 import { DerivationTracePanel } from './DerivationTracePanel';
 import { NcaSummaryPanel } from './NcaSummaryPanel';
-import { collectProfileDerivationTraceSections } from './ParametersProofStage';
 import { buildModelingPlotOverlay, type ModelingViewContext } from './PlotModelIdStage';
 import { selectActiveClinicalDosingView } from './clinicalDosingViewSelector';
 import { selectActiveMmClinicalDosingView } from './mmClinicalDosingViewSelector';

@@ -1,28 +1,22 @@
 import { lazy, Suspense } from 'react';
-import { katexClassName, type KatexFormulaProps } from './katexFormulaProps';
+import { LoadErrorBoundary } from '../LoadErrorBoundary';
+import { loadKatexMarkup } from './katexLoader';
+import { KatexSlot, type KatexFormulaProps } from './KatexSlot';
 
-export type { KatexFormulaProps } from './katexFormulaProps';
+export type { KatexFormulaProps } from './KatexSlot';
 
-const KatexMarkup = lazy(() => import('./KatexMarkup'));
+const KatexMarkup = lazy(loadKatexMarkup);
 
 /**
  * KaTeX math renderer. KaTeX (~260 kB) is fetched the first time any formula mounts; until then
- * an empty, busy placeholder with the same class keeps the layout slot.
+ * an empty, busy slot keeps the layout. If KaTeX cannot be fetched, the LaTeX source is shown.
  */
 export function KatexFormula(props: KatexFormulaProps) {
-  const { latex, displayMode = false, className, ariaLabel } = props;
   return (
-    <Suspense
-      fallback={
-        <span
-          className={katexClassName(displayMode, className)}
-          data-latex={latex}
-          aria-label={ariaLabel}
-          aria-busy="true"
-        />
-      }
-    >
-      <KatexMarkup {...props} />
-    </Suspense>
+    <LoadErrorBoundary fallback={<KatexSlot {...props} content={{ kind: 'source' }} />}>
+      <Suspense fallback={<KatexSlot {...props} content={{ kind: 'loading' }} />}>
+        <KatexMarkup {...props} />
+      </Suspense>
+    </LoadErrorBoundary>
   );
 }

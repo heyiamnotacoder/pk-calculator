@@ -8,8 +8,7 @@ export interface BudgetChunk {
 }
 
 export interface InitialLoadReport {
-  readonly entryFileName: string;
-  /** The entry chunk plus every chunk it pulls in through static imports, in visit order. */
+  /** The entry chunk, then every chunk it pulls in through static imports, in visit order. */
   readonly fileNames: readonly string[];
   readonly gzipBytes: number;
 }
@@ -39,7 +38,6 @@ export function measureInitialLoad(
   };
   visit(entry.fileName);
   return {
-    entryFileName: entry.fileName,
     fileNames: visited,
     gzipBytes: visited.reduce((sum, name) => sum + gzipSize(byFileName.get(name)!.code), 0),
   };
@@ -47,7 +45,7 @@ export function measureInitialLoad(
 
 export type BudgetVerdict = { readonly ok: true } | { readonly ok: false; readonly message: string };
 
-const kib = (bytes: number): string => `${(bytes / 1024).toFixed(1)} KiB`;
+export const formatKib = (bytes: number): string => `${(bytes / 1024).toFixed(1)} KiB`;
 
 export function checkBundleBudget(report: InitialLoadReport, maxGzipBytes: number): BudgetVerdict {
   if (report.gzipBytes <= maxGzipBytes) {
@@ -56,7 +54,7 @@ export function checkBundleBudget(report: InitialLoadReport, maxGzipBytes: numbe
   return {
     ok: false,
     message:
-      `Initial JS load is ${kib(report.gzipBytes)} gzip, over the ${kib(maxGzipBytes)} budget ` +
+      `Initial JS load is ${formatKib(report.gzipBytes)} gzip, over the ${formatKib(maxGzipBytes)} budget ` +
       `(${report.fileNames.join(', ')}). ` +
       'Code-split the new code (React.lazy / dynamic import) or raise the budget in vite.config.ts.',
   };

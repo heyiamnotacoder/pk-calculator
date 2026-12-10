@@ -28,8 +28,10 @@ import {
   ClinicalDosingStage,
   ParametersProofStage,
   PrintableReport,
+  StageLoadErrorFallback,
   StageLoadingFallback,
 } from './lazyStages';
+import { LoadErrorBoundary } from './LoadErrorBoundary';
 import { ThemeProvider } from './theme/ThemeProvider';
 import { selectProfilePersistence } from './workbench/actionPersistence';
 import { InputDoseStage } from './workbench/InputDoseStage';
@@ -291,6 +293,7 @@ export function App({ storage, exportAdapter, engine, initialView = 'landing' }:
   );
 
   const showPrintReport = state.printReportOpen && gate.ready && nca !== null;
+  const viewKey = showPrintReport ? 'print-report' : state.showLanding ? 'landing' : state.activeStage;
 
   return (
     <ExportProvider adapter={activeExportAdapter}>
@@ -305,68 +308,70 @@ export function App({ storage, exportAdapter, engine, initialView = 'landing' }:
           onResetProfile={() => dispatch({ type: 'RESET_PROFILE' })}
           exportControls={exportControls}
         >
-          <Suspense fallback={<StageLoadingFallback />}>
-            {showPrintReport ? (
-              <PrintableReport
-                profile={profile}
-                nca={nca}
-                modelingContext={modelingContext}
-                clinicalDosing={state.clinicalDosing}
-                actions={printableReportActions}
-              />
-            ) : state.showLanding ? (
-              <LandingStage
-                onStartProfileFlow={() => dispatch({ type: 'SELECT_STAGE', stage: 'input-dose' })}
-                onStartDirectDosing={() =>
-                  dispatch({ type: 'SELECT_STAGE', stage: 'clinical-dosing' })
-                }
-              />
-            ) : (
-              <>
-                {state.activeStage === 'input-dose' && (
-                  <InputDoseStage
-                    state={state}
-                    profile={profile}
-                    gate={gate}
-                    nca={nca}
-                    tabularImport={tabularImport}
-                    dispatch={dispatch}
-                  />
-                )}
+          <LoadErrorBoundary resetKey={viewKey} fallback={<StageLoadErrorFallback />}>
+            <Suspense fallback={<StageLoadingFallback />}>
+              {showPrintReport ? (
+                <PrintableReport
+                  profile={profile}
+                  nca={nca}
+                  modelingContext={modelingContext}
+                  clinicalDosing={state.clinicalDosing}
+                  actions={printableReportActions}
+                />
+              ) : state.showLanding ? (
+                <LandingStage
+                  onStartProfileFlow={() => dispatch({ type: 'SELECT_STAGE', stage: 'input-dose' })}
+                  onStartDirectDosing={() =>
+                    dispatch({ type: 'SELECT_STAGE', stage: 'clinical-dosing' })
+                  }
+                />
+              ) : (
+                <>
+                  {state.activeStage === 'input-dose' && (
+                    <InputDoseStage
+                      state={state}
+                      profile={profile}
+                      gate={gate}
+                      nca={nca}
+                      tabularImport={tabularImport}
+                      dispatch={dispatch}
+                    />
+                  )}
 
-                {state.activeStage === 'plot-model-id' && (
-                  <PlotModelIdStage
-                    profile={profile}
-                    gate={gate}
-                    nca={nca}
-                    modelingContext={modelingContext}
-                    dispatch={dispatch}
-                  />
-                )}
+                  {state.activeStage === 'plot-model-id' && (
+                    <PlotModelIdStage
+                      profile={profile}
+                      gate={gate}
+                      nca={nca}
+                      modelingContext={modelingContext}
+                      dispatch={dispatch}
+                    />
+                  )}
 
-                {state.activeStage === 'parameters-proof' && (
-                  <ParametersProofStage
-                    profile={profile}
-                    gate={gate}
-                    nca={nca}
-                    modelingContext={modelingContext}
-                    exportActions={parametersExportActions}
-                    dispatch={dispatch}
-                  />
-                )}
+                  {state.activeStage === 'parameters-proof' && (
+                    <ParametersProofStage
+                      profile={profile}
+                      gate={gate}
+                      nca={nca}
+                      modelingContext={modelingContext}
+                      exportActions={parametersExportActions}
+                      dispatch={dispatch}
+                    />
+                  )}
 
-                {state.activeStage === 'clinical-dosing' && (
-                  <ClinicalDosingStage
-                    profile={profile}
-                    hasReadyProfile={gate.ready}
-                    activeCandidate={activeCandidate}
-                    clinicalDosing={state.clinicalDosing}
-                    dispatch={dispatch}
-                  />
-                )}
-              </>
-            )}
-          </Suspense>
+                  {state.activeStage === 'clinical-dosing' && (
+                    <ClinicalDosingStage
+                      profile={profile}
+                      hasReadyProfile={gate.ready}
+                      activeCandidate={activeCandidate}
+                      clinicalDosing={state.clinicalDosing}
+                      dispatch={dispatch}
+                    />
+                  )}
+                </>
+              )}
+            </Suspense>
+          </LoadErrorBoundary>
         </WorkbenchShell>
       </ThemeProvider>
     </ExportProvider>

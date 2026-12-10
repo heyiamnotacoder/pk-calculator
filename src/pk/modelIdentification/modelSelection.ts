@@ -1,7 +1,9 @@
 import { type ModelCandidateResult } from '../compartmental/compartmentalTypes';
 import { type FeatheringResult } from '../feathering/feathering';
 import { type ModelIdentificationResult } from './modelIdentification';
+import { type DerivationTraceSection } from '../core/derivationTraceTypes';
 import { type StructuralModelId } from '../core/types';
+import { type NcaResult } from '../nca/ncaTypes';
 
 function getRankingScore(candidate: ModelCandidateResult): number {
   if (candidate.status !== 'fitted' || !candidate.metrics) {
@@ -94,4 +96,24 @@ export function selectActiveFeathering(
     return modeling.featheringByRoute[activeCandidate.route] ?? modeling.feathering;
   }
   return modeling.feathering;
+}
+
+/**
+ * Every Derivation Trace section for one profile analysis, in reading order: NCA, then the
+ * active route's Feathering, Structural Model identification, and the active candidate's fit.
+ */
+export function collectProfileDerivationTraceSections(
+  nca: NcaResult,
+  { modeling, activeCandidate }: {
+    readonly modeling: ModelIdentificationResult | null;
+    readonly activeCandidate: ModelCandidateResult | null;
+  },
+): DerivationTraceSection[] {
+  const activeFeathering = selectActiveFeathering(modeling, activeCandidate);
+  return [
+    ...nca.derivationTrace.sections,
+    ...(activeFeathering ? activeFeathering.derivationTrace.sections : []),
+    ...(modeling ? modeling.derivationTrace.sections : []),
+    ...(activeCandidate ? activeCandidate.derivationTrace.sections : []),
+  ];
 }
