@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../../storage/profileStorage';
-import { selectObservationInputMode } from '../../../test/workbenchHelpers';
+import { selectObservationInputMode, waitForLazyContent } from '../../../test/workbenchHelpers';
 import { App } from '../../App';
 
 function oneCompIvMultiDoseConc(
@@ -152,8 +152,10 @@ describe('V2.6 Multi-Dose & Steady-State NCA Workbench (Seam 2 — Real PK Engin
 
     // Navigate to Stage 3 (Parameters & Proof) -> verify Multi-Dose NCA Derivation Trace & Trapezoidal Audit for D3
     await user.click(screen.getByRole('button', { name: /continue to parameters & proof/i }));
+    await waitForLazyContent();
     const tracePanel = screen.getByTestId('parameters-derivation-trace');
     await user.click(within(tracePanel).getByRole('button', { name: /expand all/i }));
+    await waitForLazyContent();
 
     expect(tracePanel).toHaveTextContent(/Multi-Dose NCA \(D3\)/);
     expect(tracePanel).toHaveTextContent(/Peak-to-Trough Fluctuation \(%PTF\)/);
@@ -220,8 +222,10 @@ describe('V2.6 Multi-Dose & Steady-State NCA Workbench (Seam 2 — Real PK Engin
 
     // Open Parameters & Proof and verify extrapolation step to exact tau = 12 in Derivation Trace
     await user.click(screen.getByRole('button', { name: /continue to parameters & proof/i }));
+    await waitForLazyContent();
     const tracePanel = screen.getByTestId('parameters-derivation-trace');
     await user.click(within(tracePanel).getByRole('button', { name: /expand all/i }));
+    await waitForLazyContent();
     expect(tracePanel).toHaveTextContent(/Interval End Boundary Extrapolation to Exact τ/i);
   });
 });

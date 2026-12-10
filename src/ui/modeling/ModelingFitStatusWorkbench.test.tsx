@@ -8,7 +8,7 @@ import {
   type PkEngine,
 } from '../../engine/pkEngine';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
-import { selectPreset } from '../../test/workbenchHelpers';
+import { selectPreset, waitForLazyContent } from '../../test/workbenchHelpers';
 import { App } from '../App';
 
 /** Engine whose requests stay pending until the test resolves them, like a busy Web Worker. */
@@ -83,6 +83,7 @@ describe('Structural Model fitting off the main thread (Seam 2 — controlled Pk
     await user.click(within(postPlotPanel).getByRole('button', { name: /flip-flop kinetics/i }));
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
     await user.click(within(nav).getByRole('button', { name: /parameters & proof/i }));
+    await waitForLazyContent();
 
     const exportCsv = screen.getByRole('button', { name: /export parameters csv/i });
     const print = screen.getByRole('button', { name: /print \/ save as pdf/i });

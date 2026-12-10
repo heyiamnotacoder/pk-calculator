@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../../storage/profileStorage';
-import { selectPreset } from '../../../test/workbenchHelpers';
+import { selectPreset, waitForLazyContent } from '../../../test/workbenchHelpers';
 import { App } from '../../App';
 
 describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Real PK Engine)', () => {
@@ -17,6 +17,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
 
     // Navigate directly to Stage 4: Clinical Dosing
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
+    await waitForLazyContent();
 
     const linkedSummary = screen.getByTestId('clinical-dosing-linked-summary');
     expect(linkedSummary).toHaveTextContent(/3\.75\s*L\/h/i);
@@ -80,6 +81,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
 
     // Jump straight to Clinical Dosing on a blank workbench (no Concentration–Time Profile uploaded)
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
+    await waitForLazyContent();
 
     const standaloneForm = screen.getByTestId('clinical-dosing-standalone-form');
     expect(standaloneForm).toBeInTheDocument();
@@ -136,6 +138,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
 
     await selectPreset(user, /1-comp oral/i);
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
+    await waitForLazyContent();
 
     const linkedSummary = screen.getByTestId('clinical-dosing-linked-summary');
     expect(linkedSummary).toHaveTextContent(/apparent \(cl\/f, vd\/f\)/i);
@@ -146,6 +149,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
     await user.type(fField, '0.8');
 
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
+    await waitForLazyContent();
     const updatedSummary = screen.getByTestId('clinical-dosing-linked-summary');
     expect(updatedSummary).not.toHaveTextContent(/apparent \(cl\/f, vd\/f\)/i);
     expect(updatedSummary).toHaveTextContent(/0\.8/);
@@ -159,6 +163,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
 
     await selectPreset(user, /michaelis–menten/i);
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
+    await waitForLazyContent();
 
     const guardrail = screen.getByTestId('clinical-dosing-nonlinear-guardrail');
     expect(guardrail).toHaveTextContent(/non-linear elimination/i);
@@ -173,6 +178,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
     render(<App storage={createMemoryStorageAdapter()} initialView="workbench" />);
     await selectPreset(user, /1-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
+    await waitForLazyContent();
 
     const comesFirst = (first: HTMLElement, second: HTMLElement) =>
       Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -202,6 +208,7 @@ describe('V1.7 Clinical Dosing (Linear Target-to-Dose) Workbench (Seam 2 — Rea
 
     await selectPreset(user, /2-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
+    await waitForLazyContent();
 
     // Initially centered with no results panel mounted
     const panel = screen.getByRole('tabpanel');

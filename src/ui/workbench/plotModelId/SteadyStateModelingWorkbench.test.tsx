@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../../storage/profileStorage';
-import { selectPreset } from '../../../test/workbenchHelpers';
+import { selectPreset, waitForLazyContent } from '../../../test/workbenchHelpers';
 import { App } from '../../App';
 
 describe('V2.7 Steady-State Interval Linear Modeling & Feathering (Seam 2 — Real PK Engine)', () => {
@@ -78,8 +78,10 @@ describe('V2.7 Steady-State Interval Linear Modeling & Feathering (Seam 2 — Re
 
     // Inspect KaTeX Derivation Trace on Parameters & Proof stage
     await user.click(screen.getByRole('button', { name: /continue to parameters & proof/i }));
+    await waitForLazyContent();
     const tracePanel = screen.getByTestId('parameters-derivation-trace');
     await user.click(within(tracePanel).getByRole('button', { name: /expand all/i }));
+    await waitForLazyContent();
     expect(tracePanel.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(8);
     expect(tracePanel.querySelectorAll('.katex-error').length).toBe(0);
     expect(tracePanel).toHaveTextContent(/steady-state intercept back-scaling/i);
@@ -88,6 +90,7 @@ describe('V2.7 Steady-State Interval Linear Modeling & Feathering (Seam 2 — Re
     // Link fitted steady-state single-dose PK parameters cleanly into Clinical Dosing
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
     await user.click(within(nav).getByRole('button', { name: /clinical dosing/i }));
+    await waitForLazyContent();
     const sourceCard = screen.getByTestId('clinical-dosing-linked-summary');
     expect(sourceCard).toHaveTextContent(/PRESET-SS/i);
     expect(sourceCard).toHaveTextContent(/1-comp extravascular/i);

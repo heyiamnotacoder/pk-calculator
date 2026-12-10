@@ -111,7 +111,7 @@ Open the local Vite URL printed in the terminal (typically `http://localhost:517
 | `npm test` | Run all Vitest unit, numerical, and UI component tests once. |
 | `npm run test:watch` | Run Vitest in watch mode. |
 | `npm run test:e2e` | Run Playwright end-to-end browser smoke tests (`npx playwright install chromium` first if needed). |
-| `npm run build` | Build the production static bundle into `dist/`. |
+| `npm run build` | Build the production static bundle into `dist/`; fails if the initial JS load exceeds its gzip budget (ADR-0010). |
 | `npm run preview` | Preview the production build locally. |
 
 ---
@@ -144,7 +144,7 @@ src/
 ├── ui/
 │   ├── charts/      # D3/SVG concentration–time plots, residuals, regimen preview, model schematics
 │   ├── components/  # Reusable Material 3 Expressive UI primitives
-│   ├── math/        # KaTeX formula renderer
+│   ├── math/        # KaTeX formula renderer (KaTeX loads on demand)
 │   ├── modeling/    # usePkModeling hook, async fit-result reducer, fitting status views
 │   ├── theme/       # Design tokens, Light/Dark ThemeProvider, print stylesheet
 │   └── workbench/   # Workbench shell, landing page, print report, shared modeling labels, and the 4 stages
@@ -157,6 +157,7 @@ src/
 ├── export/          # SVG/PNG plot export, CSV export, JSON workspace snapshots
 └── storage/         # Browser localStorage persistence
 e2e/                 # Playwright end-to-end smoke suite
+tooling/             # Build tooling: manual chunk rules and the initial JS budget plugin
 docs/                # Architecture Decision Records (ADRs), roadmap, release process
 ```
 
@@ -165,7 +166,7 @@ docs/                # Architecture Decision Records (ADRs), roadmap, release pr
 - [GLOSSARY.md](GLOSSARY.md) — Canonical pharmacokinetic domain language used across code and UI.
 - [docs/roadmap.md](docs/roadmap.md) — Multi-milestone roadmap (V1–V5).
 - [docs/release-process.md](docs/release-process.md) — Branching model (`main` → `production`), CI checks, and Vercel release workflow.
-- [docs/adr/](docs/adr/) — Architecture Decision Records covering the client-side TS engine, two-stage fitting, design tokens, higher-order compartments, multi-dose modeling, off-main-thread fitting in a Web Worker, and the `src/pk` domain-folder layout with its file and folder size checks.
+- [docs/adr/](docs/adr/) — Architecture Decision Records covering the client-side TS engine, two-stage fitting, design tokens, higher-order compartments, multi-dose modeling, off-main-thread fitting in a Web Worker, the `src/pk` domain-folder layout with its file and folder size checks, and code splitting with the initial JS budget.
 
 ---
 

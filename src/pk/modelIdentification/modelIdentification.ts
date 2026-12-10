@@ -13,6 +13,7 @@ import {
 } from './lagTimeDetection';
 import { buildModelIdentificationDerivationTrace } from './modelIdDerivationTrace';
 import {
+  collectProfileDerivationTraceSections,
   compareCandidates,
   isManualModelOverride,
   selectActiveFeathering,
@@ -43,7 +44,12 @@ import {
   type WeightingScheme,
 } from '../core/types';
 
-export { isManualModelOverride, selectActiveFeathering, selectActiveModelCandidate };
+export {
+  collectProfileDerivationTraceSections,
+  isManualModelOverride,
+  selectActiveFeathering,
+  selectActiveModelCandidate,
+};
 
 export interface IdentifyModelsOptions {
   readonly weightingScheme?: WeightingScheme;

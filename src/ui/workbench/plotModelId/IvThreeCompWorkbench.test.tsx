@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../../storage/profileStorage';
-import { selectPreset } from '../../../test/workbenchHelpers';
+import { selectPreset, waitForLazyContent } from '../../../test/workbenchHelpers';
 import { App } from '../../App';
 
 describe('V2.3 3-Compartment Linear Structural Models (Seam 2 — Real PK Engine)', () => {
@@ -52,8 +52,10 @@ describe('V2.3 3-Compartment Linear Structural Models (Seam 2 — Real PK Engine
 
     // Inspect KaTeX Derivation Trace on Parameters & Proof stage
     await user.click(screen.getByRole('button', { name: /continue to parameters & proof/i }));
+    await waitForLazyContent();
     const tracePanel = screen.getByTestId('parameters-derivation-trace');
     await user.click(within(tracePanel).getByRole('button', { name: /expand all/i }));
+    await waitForLazyContent();
     expect(tracePanel.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(10);
     expect(tracePanel.querySelectorAll('.katex-error').length).toBe(0);
     expect(tracePanel).toHaveTextContent(/tri-exponential peeling/i);
@@ -63,6 +65,7 @@ describe('V2.3 3-Compartment Linear Structural Models (Seam 2 — Real PK Engine
     // Link into Clinical Dosing -> computes Target Css with 3-Compartment 1-comp approximation notice
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
     await user.click(within(nav).getByRole('button', { name: /clinical dosing/i }));
+    await waitForLazyContent();
     const sourceCard = screen.getByTestId('clinical-dosing-linked-summary');
     expect(sourceCard).toHaveTextContent(/3-comp iv bolus/i);
 

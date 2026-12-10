@@ -1,10 +1,9 @@
 import { type Dispatch } from 'react';
 import { ArrowRight, Download, FileSpreadsheet, Printer } from 'lucide-react';
 import {
+  collectProfileDerivationTraceSections,
   isManualModelOverride,
-  selectActiveFeathering,
   type ConcentrationTimeProfile,
-  type DerivationTraceSection,
   type NcaResult,
   type ProfileGateResult,
 } from '../../../pk';
@@ -29,21 +28,6 @@ export interface ParametersProofStageProps {
   readonly modelingContext: ModelingViewContext;
   readonly exportActions: ParametersExportActions;
   readonly dispatch: Dispatch<WorkbenchAction>;
-}
-
-// eslint-disable-next-line react-refresh/only-export-components
-export function collectProfileDerivationTraceSections(
-  nca: NcaResult,
-  modelingContext: Pick<ModelingViewContext, 'modeling' | 'activeCandidate'>,
-): DerivationTraceSection[] {
-  const { modeling, activeCandidate } = modelingContext;
-  const activeFeathering = selectActiveFeathering(modeling, activeCandidate);
-  return [
-    ...nca.derivationTrace.sections,
-    ...(activeFeathering ? activeFeathering.derivationTrace.sections : []),
-    ...(modeling ? modeling.derivationTrace.sections : []),
-    ...(activeCandidate ? activeCandidate.derivationTrace.sections : []),
-  ];
 }
 
 export function ParametersProofStage({

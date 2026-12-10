@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createMemoryExportAdapter } from '../../export';
 import { parseDelimitedTable } from '../../pk';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
-import { selectObservationInputMode, selectPreset } from '../../test/workbenchHelpers';
+import { selectObservationInputMode, selectPreset, waitForLazyContent } from '../../test/workbenchHelpers';
 import { App } from '../App';
 
 describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real PK Engine)', () => {
@@ -38,6 +38,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
 
     // Navigate to Clinical Dosing, compute Target Css regimen, and export Regimen Preview plot
     await user.click(within(nav).getByRole('button', { name: /clinical dosing/i }));
+    await waitForLazyContent();
     fireEvent.change(screen.getByRole('textbox', { name: /target css,avg/i }), {
       target: { value: '10' },
     });
@@ -86,6 +87,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
     await selectPreset(user, /2-comp iv bolus/i);
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
     await user.click(within(nav).getByRole('button', { name: /parameters & proof/i }));
+    await waitForLazyContent();
 
     await user.click(screen.getByRole('button', { name: /export parameters csv/i }));
 
@@ -148,6 +150,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
 
     // Open Parameters & Proof and record active analytical outputs
     await user.click(within(nav).getByRole('button', { name: /parameters & proof/i }));
+    await waitForLazyContent();
     const originalAucText = screen.getByTestId('nca-metric-aucInf').textContent;
     const originalClText = screen.getByTestId('comp-param-cl').textContent;
 
@@ -205,6 +208,7 @@ describe('V1.10 Exports, Deterministic Snapshot & Print Report (Seam 2 — Real 
     await selectPreset(user, /1-comp iv bolus/i);
 
     await user.click(screen.getByRole('button', { name: /print \/ pdf report/i }));
+    await waitForLazyContent();
 
     const report = screen.getByTestId('printable-report');
     expect(report).toBeInTheDocument();
