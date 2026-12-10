@@ -18,9 +18,9 @@ import { DerivationTracePanel } from './derivationTrace/DerivationTracePanel';
 import { NcaSummaryPanel } from './parametersProof/NcaSummaryPanel';
 import { collectProfileDerivationTraceSections } from './parametersProof/ParametersProofStage';
 import { buildModelingPlotOverlay, type ModelingViewContext } from './plotModelId/PlotModelIdStage';
-import { selectActiveClinicalDosingView } from './clinicalDosing/clinicalDosingViewSelector';
-import { selectActiveMmClinicalDosingView } from './clinicalDosing/mmClinicalDosingViewSelector';
-import { WEIGHTING_SCHEME_LABELS } from './plotModelId/modelingLabels';
+import { selectActiveClinicalDosingView } from './state/clinicalDosingViewSelector';
+import { selectActiveMmClinicalDosingView } from './state/mmClinicalDosingViewSelector';
+import { WEIGHTING_SCHEME_LABELS } from './modelingLabels';
 import { type ClinicalDosingState } from './state/clinicalDosingReducer';
 
 export interface PrintableReportActions {

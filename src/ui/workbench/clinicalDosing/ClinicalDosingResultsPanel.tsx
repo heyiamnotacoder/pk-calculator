@@ -6,7 +6,7 @@ import { RegimenPreviewPlot } from '../../charts/RegimenPreviewPlot';
 import { formatNumericValue } from '../../format';
 import { DerivationTracePanel } from '../derivationTrace/DerivationTracePanel';
 import { type ClinicalDosingState } from '../state/clinicalDosingReducer';
-import { type ActiveClinicalDosingView } from './clinicalDosingViewSelector';
+import { type ActiveClinicalDosingView } from '../state/clinicalDosingViewSelector';
 
 export interface ClinicalDosingResultsPanelProps {
   readonly state: ClinicalDosingState;

@@ -6,7 +6,7 @@ import {
 import { RegimenPreviewPlot } from '../../charts/RegimenPreviewPlot';
 import { formatNumericValue } from '../../format';
 import { DerivationTracePanel } from '../derivationTrace/DerivationTracePanel';
-import { type ActiveMmClinicalDosingView } from './mmClinicalDosingViewSelector';
+import { type ActiveMmClinicalDosingView } from '../state/mmClinicalDosingViewSelector';
 
 export interface MmClinicalDosingResultsPanelProps {
   readonly view: ActiveMmClinicalDosingView;

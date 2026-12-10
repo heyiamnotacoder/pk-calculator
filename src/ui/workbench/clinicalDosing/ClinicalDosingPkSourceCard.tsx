@@ -7,7 +7,7 @@ import {
   type ClinicalDosingAction,
   type ClinicalDosingState,
 } from '../state/clinicalDosingReducer';
-import { type ActiveClinicalDosingView } from './clinicalDosingViewSelector';
+import { type ActiveClinicalDosingView } from '../state/clinicalDosingViewSelector';
 
 export interface ClinicalDosingPkSourceCardProps {
   readonly state: ClinicalDosingState;

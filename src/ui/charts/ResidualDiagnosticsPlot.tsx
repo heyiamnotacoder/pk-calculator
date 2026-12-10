@@ -10,7 +10,7 @@ import {
   type WeightingScheme,
 } from '../../pk';
 import { formatNumericValue } from '../format';
-import { WEIGHTING_SCHEME_LABELS } from '../workbench/plotModelId/modelingLabels';
+import { WEIGHTING_SCHEME_LABELS } from '../workbench/modelingLabels';
 import { PlotExportActions } from './PlotExportActions';
 import { formatScientificTick } from './plotScales';
 import {

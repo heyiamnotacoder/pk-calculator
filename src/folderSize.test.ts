@@ -13,6 +13,8 @@ const MAX_FILES_PER_FOLDER = 40;
  * Folders that predate the rule. Each ceiling is that folder's file count when it was recorded:
  * the folder may shrink but never grow. Delete the entry once the folder is back under the limit.
  */
+// Intentionally empty: every src/ folder is now within the limit. Never add a new entry for a
+// folder that grows past the limit; split that folder instead.
 const OVERSIZED_FOLDER_CEILINGS: Readonly<Record<string, number>> = {};
 
 const SRC_ROOT = import.meta.dirname;

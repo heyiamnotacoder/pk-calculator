@@ -13,7 +13,7 @@ import { KatexFormula } from '../../math/KatexFormula';
 import {
   STRUCTURAL_MODEL_EQUATIONS,
   WEIGHTING_SCHEME_LABELS,
-} from './modelingLabels';
+} from '../modelingLabels';
 import {
   PostPlotRouteControls,
   type PostPlotControlInputs,

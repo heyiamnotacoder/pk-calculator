@@ -14,7 +14,7 @@ import {
   type RegimenSimulationResult,
   type ResolvedMmPkParameters,
 } from '../../../pk';
-import { type ClinicalDosingState } from '../state/clinicalDosingReducer';
+import { type ClinicalDosingState } from './clinicalDosingReducer';
 import {
   hasSolutionOrInputError,
   parseStrictOptionalNumber,

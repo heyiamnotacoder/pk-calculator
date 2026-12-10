@@ -13,7 +13,7 @@ import {
 } from '../../../pk';
 import { ConnectedButtonGroup, type ConnectedButtonGroupOption } from '../../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../../format';
-import { ADMINISTRATION_ROUTE_OPTIONS } from '../plotModelId/modelingLabels';
+import { ADMINISTRATION_ROUTE_OPTIONS } from '../modelingLabels';
 import {
   getStandaloneDisplayUnits,
   type ClinicalDosingAction,

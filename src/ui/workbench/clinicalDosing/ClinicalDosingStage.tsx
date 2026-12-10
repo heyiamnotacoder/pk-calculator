@@ -14,8 +14,8 @@ import { MmClinicalDosingQueryCard } from './MmClinicalDosingQueryCard';
 import { MmClinicalDosingResultsPanel } from './MmClinicalDosingResultsPanel';
 import { MmClinicalDosingSourceCard } from './MmClinicalDosingSourceCard';
 import { type ClinicalDosingAction, type ClinicalDosingState } from '../state/clinicalDosingReducer';
-import { selectActiveClinicalDosingView } from './clinicalDosingViewSelector';
-import { selectActiveMmClinicalDosingView } from './mmClinicalDosingViewSelector';
+import { selectActiveClinicalDosingView } from '../state/clinicalDosingViewSelector';
+import { selectActiveMmClinicalDosingView } from '../state/mmClinicalDosingViewSelector';
 import { type WorkbenchAction } from '../state/workbenchReducer';
 
 export interface ClinicalDosingStageProps {

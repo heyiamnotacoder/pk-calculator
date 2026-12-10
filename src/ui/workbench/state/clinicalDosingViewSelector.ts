@@ -14,8 +14,8 @@ import {
   type TargetCssSolution,
   type TargetPeakTroughSolution,
 } from '../../../pk';
-import { type ClinicalDosingState } from '../state/clinicalDosingReducer';
-import { parseOptionalFiniteNumber } from '../state/workbenchState';
+import { type ClinicalDosingState } from './clinicalDosingReducer';
+import { parseOptionalFiniteNumber } from './workbenchState';
 
 /**
  * Parse an optional numeric field strictly: empty string returns null (truly omitted),

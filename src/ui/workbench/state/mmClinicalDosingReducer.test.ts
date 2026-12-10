@@ -12,7 +12,7 @@ import {
 import {
   selectActiveMmClinicalDosingView,
   selectEffectiveMmSourceMode,
-} from '../clinicalDosing/mmClinicalDosingViewSelector';
+} from './mmClinicalDosingViewSelector';
 import { createInitialWorkbenchState, workbenchReducer } from './workbenchReducer';
 
 function buildTwoPointPhenytoinState() {

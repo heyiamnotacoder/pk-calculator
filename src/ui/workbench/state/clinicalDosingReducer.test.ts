@@ -12,7 +12,7 @@ import {
 import {
   selectActiveClinicalDosingView,
   selectEffectiveSourceMode,
-} from '../clinicalDosing/clinicalDosingViewSelector';
+} from './clinicalDosingViewSelector';
 
 describe('clinicalDosingReducer', () => {
   it('auto-selects standalone mode when no Concentration–Time Profile is loaded', () => {

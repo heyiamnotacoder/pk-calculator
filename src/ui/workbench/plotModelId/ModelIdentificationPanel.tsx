@@ -12,7 +12,7 @@ import {
 } from '../../../pk';
 import { ConnectedButtonGroup } from '../../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../../format';
-import { WEIGHTING_SCHEME_OPTIONS } from './modelingLabels';
+import { WEIGHTING_SCHEME_OPTIONS } from '../modelingLabels';
 import { NonLinearEliminationBanner } from './NonLinearEliminationBanner';
 import { type WorkbenchAction } from '../state/workbenchReducer';
 

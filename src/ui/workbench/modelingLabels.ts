@@ -5,8 +5,8 @@ import {
   type LagTimeMode,
   type StructuralModelId,
   type WeightingScheme,
-} from '../../../pk';
-import { type ConnectedButtonGroupOption } from '../../components/ConnectedButtonGroup';
+} from '../../pk';
+import { type ConnectedButtonGroupOption } from '../components/ConnectedButtonGroup';
 
 export { ADMINISTRATION_ROUTE_LABELS };
 

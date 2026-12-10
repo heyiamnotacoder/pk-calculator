@@ -8,7 +8,7 @@ import {
   type ClinicalDosingState,
   type ClinicalDosingTextField,
 } from '../state/clinicalDosingReducer';
-import { type ActiveMmClinicalDosingView } from './mmClinicalDosingViewSelector';
+import { type ActiveMmClinicalDosingView } from '../state/mmClinicalDosingViewSelector';
 
 export interface MmClinicalDosingQueryCardProps {
   readonly state: ClinicalDosingState;

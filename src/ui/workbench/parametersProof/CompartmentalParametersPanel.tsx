@@ -12,7 +12,7 @@ import {
 } from '../../../pk';
 import { CompartmentalModelSchematic } from '../../charts/CompartmentalModelSchematic';
 import { formatNumericValue } from '../../format';
-import { WEIGHTING_SCHEME_LABELS } from '../plotModelId/modelingLabels';
+import { WEIGHTING_SCHEME_LABELS } from '../modelingLabels';
 
 export interface CompartmentalParametersPanelProps {
   readonly candidate: ModelCandidateResult | null;

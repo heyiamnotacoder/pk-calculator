@@ -17,7 +17,7 @@ import {
   ADMINISTRATION_ROUTE_LABELS,
   LAG_TIME_MODE_OPTIONS,
   ROUTE_OVERRIDE_OPTIONS,
-} from './modelingLabels';
+} from '../modelingLabels';
 import { type WorkbenchAction } from '../state/workbenchReducer';
 import {
   parseOptionalBioavailability,
