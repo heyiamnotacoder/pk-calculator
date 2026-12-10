@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { selectPreset } from './helpers';
 
 /**
  * Layout contract of every ConnectedButtonGroup on the page (ADR 0004): each label fits inside
@@ -38,14 +39,6 @@ async function partialMetricRows(page: Page): Promise<string[]> {
       return counts.every((count) => count === counts[0]) ? [] : [`${name}: ${counts.join('/')}`];
     }),
   );
-}
-
-async function selectPreset(page: Page, presetName: RegExp): Promise<void> {
-  await page
-    .getByRole('group', { name: /observation input method/i })
-    .getByRole('button', { name: /presets/i })
-    .click();
-  await page.getByRole('button', { name: presetName }).click();
 }
 
 test.describe('PK Calculator Browser Smoke Suite', () => {

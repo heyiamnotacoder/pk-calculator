@@ -17,6 +17,7 @@ import { formatNumericValue } from '../format';
 import { CompartmentalParametersPanel } from './parametersProof/CompartmentalParametersPanel';
 import { DerivationTracePanel } from './derivationTrace/DerivationTracePanel';
 import { NcaSummaryPanel } from './parametersProof/NcaSummaryPanel';
+import { PrintDosingRegimen } from './PrintDosingRegimen';
 import { buildModelingPlotOverlay, type ModelingViewContext } from './plotModelId/PlotModelIdStage';
 import { selectActiveClinicalDosingView } from './state/clinicalDosingViewSelector';
 import { selectActiveMmClinicalDosingView } from './state/mmClinicalDosingViewSelector';
@@ -181,6 +182,8 @@ export function PrintableReport({
 
         <p className="pk-print-disclaimer">{CLINICAL_DOSING_DISCLAIMER}</p>
       </header>
+
+      <PrintDosingRegimen profile={profile} resolvedRoute={resolvedRoute} />
 
       <section className="pk-print-plots-section" aria-label="Report Concentration-Time Plots">
         <div className="pk-plots-dual-wide">

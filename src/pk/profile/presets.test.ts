@@ -6,6 +6,7 @@ import {
   deriveThreeCompMicroFromMacro,
   evaluateProfileGate,
   getPresetById,
+  groupTextbookPresets,
   identifyModels,
   isQuantifiableObservation,
   loadPresetProfile,
@@ -21,6 +22,33 @@ function relativeErrorPct(actual: number | null | undefined, expected: number): 
 }
 
 describe('Built-In Textbook Verification Presets (Seam 1)', () => {
+  it('groups presets into the 5 V1 Single-Dose presets then every V2 Multi-Dose & Higher-Order preset', () => {
+    const groups = groupTextbookPresets();
+
+    expect(groups.map((group) => group.label)).toEqual([
+      'V1 Single-Dose',
+      'V2 Multi-Dose & Higher-Order',
+    ]);
+    expect(groups[0]?.presets.map((preset) => preset.id)).toEqual([
+      '1comp-iv-bolus',
+      '2comp-iv-bolus',
+      'iv-infusion',
+      '1comp-oral',
+      '1comp-michaelis-menten',
+    ]);
+    expect(groups[1]?.presets.map((preset) => preset.id)).toEqual([
+      '3comp-iv-bolus',
+      '2comp-iv-infusion',
+      '3comp-iv-infusion',
+      '2comp-oral',
+      '1comp-oral-tlag',
+      'steady-state-oral',
+      'multi-dose-oral',
+      'multi-dose-michaelis-menten',
+      'steady-state-michaelis-menten',
+    ]);
+  });
+
   it('exposes the fourteen required textbook verification presets with unique IDs', () => {
     expect(PRESET_IDS).toEqual([
       '1comp-iv-bolus',

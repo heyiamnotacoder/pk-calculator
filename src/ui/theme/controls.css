@@ -111,6 +111,26 @@
 }
 
 /* Expressive Preset Chips */
+.pk-preset-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pk-preset-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pk-preset-group-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
 .pk-preset-chips {
   display: flex;
   flex-wrap: wrap;

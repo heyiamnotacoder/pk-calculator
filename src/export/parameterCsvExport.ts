@@ -1,71 +1,22 @@
 import {
-  ADMINISTRATION_ROUTE_LABELS,
-  DEFAULT_LAG_TIME_MODE,
   getFlipFlopInequalityLabel,
   getOrderedParameters,
   isCandidateFlipFlop,
   isCandidateMichaelisMenten,
   isHighUncertaintyParameter,
-  type ConcentrationTimeProfile,
   type ModelCandidateResult,
   type ModelIdentificationResult,
   type NcaMetricValue,
   type NcaResult,
 } from '../pk';
+import { formatCsvNumber, serializeCsv, type CsvRow } from './csvFormat';
+import {
+  buildDosingHistoryRows,
+  buildProfileMetadataRows,
+  type ProfileCsvInput,
+} from './parameterCsvProfileRows';
 
-export interface ParameterCsvExportInput {
-  readonly profile: ConcentrationTimeProfile;
-  readonly nca: NcaResult;
-  readonly modeling: ModelIdentificationResult | null;
-  readonly activeCandidate: ModelCandidateResult | null;
-}
-
-const CSV_HEADERS = [
-  'Category',
-  'Model',
-  'Parameter',
-  'Symbol',
-  'Estimate',
-  'Unit',
-  'SE',
-  'CV_Percent',
-  'CI95_Lower',
-  'CI95_Upper',
-  'Notes',
-] as const;
-
-type CsvRow = readonly [
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-];
-
-function escapeCsvField(value: string): string {
-  if (
-    value.includes(',') ||
-    value.includes('"') ||
-    value.includes('\n') ||
-    value.includes('\r')
-  ) {
-    return `"${value.replace(/"/g, '""')}"`;
-  }
-  return value;
-}
-
-function formatCsvNumber(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) {
-    return '';
-  }
-  return Number(value.toPrecision(8)).toString();
-}
+export type ParameterCsvExportInput = ProfileCsvInput;
 
 function buildNcaRows(nca: NcaResult): readonly CsvRow[] {
   const {
@@ -302,68 +253,14 @@ function buildModelComparisonRows(modeling: ModelIdentificationResult | null): r
   return rows;
 }
 
-export function buildParametersCsv({
-  profile,
-  nca,
-  modeling,
-  activeCandidate,
-}: ParameterCsvExportInput): string {
-  const primaryDose = profile.dosingEvents[0];
+export function buildParametersCsv(input: ParameterCsvExportInput): string {
+  const { nca, modeling, activeCandidate, profile } = input;
   const resolvedRoute = activeCandidate?.route ?? modeling?.routeInference.resolvedRoute ?? null;
-
-  const metadataRows: readonly CsvRow[] = [
-    ['Profile', 'Metadata', 'Subject ID', 'ID', profile.subjectId, '', '', '', '', '', ''],
-    [
-      'Profile',
-      'Metadata',
-      'Administered Dose',
-      'Dose',
-      formatCsvNumber(primaryDose?.amount),
-      profile.units.dose,
-      '',
-      '',
-      '',
-      '',
-      profile.bodyWeightKg !== null ? `Body Weight=${profile.bodyWeightKg} kg` : '',
-    ],
-    [
-      'Profile',
-      'Metadata',
-      'Administration Route',
-      'Route',
-      resolvedRoute ? ADMINISTRATION_ROUTE_LABELS[resolvedRoute] : '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      primaryDose?.bioavailability !== undefined ? `F=${primaryDose.bioavailability}` : '',
-    ],
-    [
-      'Profile',
-      'Metadata',
-      'Analysis Policies',
-      'Policy',
-      `BLQ=${profile.blqPolicy}; Trapezoidal=${nca.trapezoidalRule}; Weighting=${modeling?.weightingScheme ?? profile.weightingScheme ?? '1/c2'}; LagTime=${profile.lagTimeMode ?? DEFAULT_LAG_TIME_MODE}`,
-      '',
-      '',
-      '',
-      '',
-      '',
-      activeCandidate ? `Active Model=${activeCandidate.label}` : '',
-    ],
-  ];
-
-  const allRows: readonly CsvRow[] = [
-    ...metadataRows,
+  return serializeCsv([
+    ...buildProfileMetadataRows(input),
+    ...buildDosingHistoryRows(profile, resolvedRoute),
     ...buildNcaRows(nca),
     ...buildStructuralModelRows(activeCandidate),
     ...buildModelComparisonRows(modeling),
-  ];
-
-  const lines = [
-    CSV_HEADERS.map(escapeCsvField).join(','),
-    ...allRows.map((row) => row.map(escapeCsvField).join(',')),
-  ];
-  return `${lines.join('\n')}\n`;
+  ]);
 }

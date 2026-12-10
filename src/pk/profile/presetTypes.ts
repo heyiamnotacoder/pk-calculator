@@ -23,6 +23,32 @@ export function isPresetId(value: unknown): value is PresetId {
   return typeof value === 'string' && (PRESET_IDS as readonly string[]).includes(value);
 }
 
+export const PRESET_GROUP_IDS = ['v1-single-dose', 'v2-multi-dose-higher-order'] as const;
+export type PresetGroupId = (typeof PRESET_GROUP_IDS)[number];
+
+export const PRESET_GROUP_LABELS: Readonly<Record<PresetGroupId, string>> = {
+  'v1-single-dose': 'V1 Single-Dose',
+  'v2-multi-dose-higher-order': 'V2 Multi-Dose & Higher-Order',
+};
+
+/** Exhaustive: every new preset must be assigned to a Preset Selector group. */
+export const PRESET_GROUP_BY_ID: Readonly<Record<PresetId, PresetGroupId>> = {
+  '1comp-iv-bolus': 'v1-single-dose',
+  '2comp-iv-bolus': 'v1-single-dose',
+  '3comp-iv-bolus': 'v2-multi-dose-higher-order',
+  'iv-infusion': 'v1-single-dose',
+  '2comp-iv-infusion': 'v2-multi-dose-higher-order',
+  '3comp-iv-infusion': 'v2-multi-dose-higher-order',
+  '1comp-oral': 'v1-single-dose',
+  '2comp-oral': 'v2-multi-dose-higher-order',
+  '1comp-oral-tlag': 'v2-multi-dose-higher-order',
+  'steady-state-oral': 'v2-multi-dose-higher-order',
+  'multi-dose-oral': 'v2-multi-dose-higher-order',
+  '1comp-michaelis-menten': 'v1-single-dose',
+  'multi-dose-michaelis-menten': 'v2-multi-dose-higher-order',
+  'steady-state-michaelis-menten': 'v2-multi-dose-higher-order',
+};
+
 export interface PresetDose {
   readonly time: number;
   readonly amount: number;

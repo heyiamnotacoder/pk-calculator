@@ -152,6 +152,10 @@ function buildStandalonePlotCss(p: ResolvedPlotPalette): string {
     `.pk-plot-point-blq-omitted polygon { fill: ${p.cardBg}; stroke: ${p.blq}; stroke-width: 2; }`,
     `.pk-plot-point-excluded circle { fill: ${p.cardBg}; stroke: ${p.excluded}; stroke-width: 1.75; stroke-dasharray: 2 2; }`,
     `.pk-plot-point-excluded line { stroke: ${p.excluded}; stroke-width: 1.5; }`,
+    `.pk-area-stop-linear-start { stop-color: ${p.linear}; stop-opacity: 0.2; }`,
+    `.pk-area-stop-linear-end { stop-color: ${p.linear}; stop-opacity: 0; }`,
+    `.pk-area-stop-fitted-start { stop-color: ${p.fitted}; stop-opacity: 0.2; }`,
+    `.pk-area-stop-fitted-end { stop-color: ${p.fitted}; stop-opacity: 0; }`,
     `.pk-plot-dose-marker-line { stroke: ${p.linear}; stroke-width: 1.4; stroke-dasharray: 4 3; opacity: 0.65; }`,
     `.pk-plot-dose-marker-label { fill: ${p.linear}; font-family: ${p.fontMono}; font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }`,
     `.pk-residual-zero-line { stroke: ${p.outline}; stroke-width: 1.5; stroke-dasharray: 5 4; }`,
@@ -207,6 +211,8 @@ function buildStandalonePlotCss(p: ResolvedPlotPalette): string {
   ].join('\n');
 }
 
+const ACTIVE_INTERVAL_AUC_FILL_SELECTOR = '[data-testid="active-nca-interval-auc-fill"]';
+
 function parseSvgDimensions(svg: SVGSVGElement): { readonly width: number; readonly height: number } {
   const viewBox = svg.getAttribute('viewBox');
   if (viewBox) {
@@ -252,11 +258,15 @@ export function serializeStandaloneSvg(
     clone.setAttribute('viewBox', `0 0 ${width} ${height}`);
   }
 
-  // Strip interactive-only transient overlays so exported figures stay publication-clean
+  // Strip interactive-only transient overlays and the decorative single-dose area wash so exported
+  // figures stay publication-clean; the active Multi-Dose NCA interval AUC shading is data and stays.
   const transientNodes = clone.querySelectorAll(
-    '.pk-plot-crosshair, .pk-regimen-hit-area, .pk-plot-dose-marker-hit, .pk-plot-area-fill, .pk-plot-area-gradient',
+    `.pk-plot-crosshair, .pk-regimen-hit-area, .pk-plot-dose-marker-hit, .pk-plot-area-fill:not(${ACTIVE_INTERVAL_AUC_FILL_SELECTOR})`,
   );
   transientNodes.forEach((node) => node.remove());
+  if (!clone.querySelector('.pk-plot-area-fill')) {
+    clone.querySelectorAll('.pk-plot-area-gradient').forEach((node) => node.remove());
+  }
 
   const styleEl = document.createElementNS('http://www.w3.org/2000/svg', 'style');
   styleEl.textContent = buildStandalonePlotCss(palette);
