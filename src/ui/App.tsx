@@ -25,17 +25,17 @@ import {
 import { ExportProvider } from './export/ExportProvider';
 import { usePkModeling } from './modeling/usePkModeling';
 import { ThemeProvider } from './theme/ThemeProvider';
-import { selectProfilePersistence } from './workbench/actionPersistence';
-import { ClinicalDosingStage } from './workbench/ClinicalDosingStage';
-import { InputDoseStage } from './workbench/InputDoseStage';
+import { selectProfilePersistence } from './workbench/state/actionPersistence';
+import { ClinicalDosingStage } from './workbench/clinicalDosing/ClinicalDosingStage';
+import { InputDoseStage } from './workbench/inputDose/InputDoseStage';
 import { LandingStage } from './workbench/LandingStage';
 import {
   ParametersProofStage,
   type ParametersExportActions,
-} from './workbench/ParametersProofStage';
-import { PlotModelIdStage, type ModelingViewContext } from './workbench/PlotModelIdStage';
+} from './workbench/parametersProof/ParametersProofStage';
+import { PlotModelIdStage, type ModelingViewContext } from './workbench/plotModelId/PlotModelIdStage';
 import { PrintableReport, type PrintableReportActions } from './workbench/PrintableReport';
-import { type TabularImportController } from './workbench/TabularImportPanel';
+import { type TabularImportController } from './workbench/inputDose/TabularImportPanel';
 import { WorkbenchShell, type WorkbenchExportControls } from './workbench/WorkbenchShell';
 import {
   createInitialWorkbenchState,
@@ -43,7 +43,7 @@ import {
   selectHasWorkspaceData,
   workbenchReducer,
   type WorkbenchAction,
-} from './workbench/workbenchReducer';
+} from './workbench/state/workbenchReducer';
 
 export interface AppProps {
   readonly storage?: StorageAdapter;
