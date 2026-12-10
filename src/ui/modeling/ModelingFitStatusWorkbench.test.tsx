@@ -68,4 +68,29 @@ describe('Structural Model fitting off the main thread (Seam 2 — controlled Pk
     resolveLatest();
     expect(screen.queryByRole('status', { name: /model fitting/i })).not.toBeInTheDocument();
   });
+
+  it('blocks parameter CSV and print exports until a pending refit finishes', async () => {
+    const user = userEvent.setup();
+    const { engine, resolveLatest } = createControlledEngine();
+
+    render(
+      <App storage={createMemoryStorageAdapter()} engine={engine} initialView="workbench" />,
+    );
+    await selectPreset(user, /1-comp oral/i);
+    await user.click(screen.getByRole('button', { name: /open plot & model id/i }));
+    resolveLatest();
+    const postPlotPanel = screen.getByTestId('post-plot-route-controls');
+    await user.click(within(postPlotPanel).getByRole('button', { name: /flip-flop kinetics/i }));
+    const nav = screen.getByRole('navigation', { name: /workbench stages/i });
+    await user.click(within(nav).getByRole('button', { name: /parameters & proof/i }));
+
+    const exportCsv = screen.getByRole('button', { name: /export parameters csv/i });
+    const print = screen.getByRole('button', { name: /print \/ save as pdf/i });
+    expect(exportCsv).toBeDisabled();
+    expect(print).toBeDisabled();
+
+    resolveLatest();
+    expect(exportCsv).toBeEnabled();
+    expect(print).toBeEnabled();
+  });
 });

@@ -9,7 +9,8 @@ export interface ModelingAnalysisState {
   /** Id of the request still waiting for its result, or null when nothing is pending. */
   readonly pendingRequestId: number | null;
   readonly modeling: ModelIdentificationResult | null;
-  readonly failureMessage: string | null;
+  /** The latest fit failed (the hook logs why); the stage shows a failure notice. */
+  readonly failed: boolean;
 }
 
 export type ModelingAnalysisAction =
@@ -22,7 +23,7 @@ export type ModelingFitStatus = 'idle' | 'pending' | 'ready' | 'failed';
 export const INITIAL_MODELING_ANALYSIS_STATE: ModelingAnalysisState = {
   pendingRequestId: null,
   modeling: null,
-  failureMessage: null,
+  failed: false,
 };
 
 export function modelingAnalysisReducer(
@@ -38,8 +39,8 @@ export function modelingAnalysisReducer(
         return state;
       }
       return action.outcome.ok
-        ? { pendingRequestId: null, modeling: action.outcome.modeling, failureMessage: null }
-        : { pendingRequestId: null, modeling: null, failureMessage: action.outcome.message };
+        ? { pendingRequestId: null, modeling: action.outcome.modeling, failed: false }
+        : { pendingRequestId: null, modeling: null, failed: true };
 
     case 'CLEARED':
       return INITIAL_MODELING_ANALYSIS_STATE;
@@ -50,7 +51,7 @@ export function selectModelingFitStatus(state: ModelingAnalysisState): ModelingF
   if (state.pendingRequestId !== null) {
     return 'pending';
   }
-  if (state.failureMessage !== null) {
+  if (state.failed) {
     return 'failed';
   }
   return state.modeling ? 'ready' : 'idle';

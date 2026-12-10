@@ -21,6 +21,10 @@ export type ModelingOutcome =
 export interface PkEngine {
   /** Starts a run and returns a cancel function; after cancelling, `onResult` is never called. */
   identifyModels(request: ModelingRequest, onResult: (outcome: ModelingOutcome) => void): () => void;
+  /**
+   * Stops any running work (terminating a worker) and drops pending requests. The engine stays
+   * usable: a later request starts a fresh worker, which React StrictMode's remount relies on.
+   */
   dispose(): void;
 }
 

@@ -41,7 +41,8 @@ describe('worker boundary contract', () => {
     const request = { profile: loadPresetProfile(presetId), flipFlop: false };
     const outcome = runModelingRequest(request);
 
-    expect(structuredClone(request)).toEqual(request);
-    expect(structuredClone(outcome)).toEqual(outcome);
+    // toStrictEqual also fails on class instances (structuredClone drops their prototype).
+    expect(structuredClone(request)).toStrictEqual(request);
+    expect(structuredClone(outcome)).toStrictEqual(outcome);
   });
 });

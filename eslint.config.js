@@ -42,6 +42,12 @@ export default tseslint.config(
               message:
                 'Run Structural Model fitting through PkEngine (src/engine, usePkModeling), not on the UI thread. See ADR-0008.',
             },
+            {
+              group: ['**/engine', '**/engine/*'],
+              importNames: ['runModelingRequest', 'createInProcessPkEngine'],
+              message:
+                'These run fitting synchronously. UI code gets an engine from createBrowserPkEngine or the App `engine` prop. See ADR-0008.',
+            },
           ],
         },
       ],

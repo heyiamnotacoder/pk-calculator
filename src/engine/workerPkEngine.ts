@@ -4,6 +4,7 @@ import { type WorkerRequestMessage, type WorkerResponseMessage } from './workerP
 /** The part of `Worker` the engine uses, so tests can pass a fake. */
 export interface WorkerLike {
   onmessage: ((event: MessageEvent<WorkerResponseMessage>) => void) | null;
+  onerror: ((event: ErrorEvent) => void) | null;
   postMessage(message: WorkerRequestMessage): void;
   terminate(): void;
 }
@@ -14,9 +15,14 @@ interface Job {
   readonly onResult: (outcome: ModelingOutcome) => void;
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /**
  * Worker-backed engine with latest-wins scheduling: at most one job runs in the worker and only
  * the newest waiting job is kept, so a burst of edits costs at most two fits (ADR-0008).
+ * A crashed worker fails its running job and is replaced on the next request.
  */
 export function createWorkerPkEngine(createWorker: () => WorkerLike): PkEngine {
   let worker: WorkerLike | null = null;
@@ -25,29 +31,47 @@ export function createWorkerPkEngine(createWorker: () => WorkerLike): PkEngine {
   let waiting: Job | null = null;
   const cancelled = new Set<number>();
 
+  const finish = (job: Job, outcome: ModelingOutcome) => {
+    running = null;
+    if (!cancelled.delete(job.id)) {
+      job.onResult(outcome);
+    }
+    startNext();
+  };
+
   const startNext = () => {
-    running = waiting;
+    const job = waiting;
     waiting = null;
-    if (running) {
-      getWorker().postMessage({ id: running.id, request: running.request });
+    if (!job) {
+      return;
+    }
+    running = job;
+    try {
+      getWorker().postMessage({ id: job.id, request: job.request });
+    } catch (error) {
+      finish(job, { ok: false, message: errorMessage(error) });
     }
   };
 
   const handleResponse = ({ data }: MessageEvent<WorkerResponseMessage>) => {
-    const finished = running;
-    if (!finished || finished.id !== data.id) {
-      return;
+    if (running && running.id === data.id) {
+      finish(running, data.outcome);
     }
-    if (!cancelled.delete(finished.id)) {
-      finished.onResult(data.outcome);
+  };
+
+  const handleCrash = (event: ErrorEvent) => {
+    worker?.terminate();
+    worker = null;
+    if (running) {
+      finish(running, { ok: false, message: event.message || 'PK engine worker crashed' });
     }
-    startNext();
   };
 
   const getWorker = (): WorkerLike => {
     if (!worker) {
       worker = createWorker();
       worker.onmessage = handleResponse;
+      worker.onerror = handleCrash;
     }
     return worker;
   };

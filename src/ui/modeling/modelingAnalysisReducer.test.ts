@@ -52,7 +52,7 @@ describe('modelingAnalysisReducer', () => {
     expect(state).toBe(pending);
   });
 
-  it('clears the result and records the message when the latest fit fails', () => {
+  it('clears the result and marks the fit failed when the latest fit fails', () => {
     const pending = modelingAnalysisReducer(resolvedState(), { type: 'REQUESTED', requestId: 2 });
     const state = modelingAnalysisReducer(pending, {
       type: 'RESOLVED',
@@ -61,7 +61,6 @@ describe('modelingAnalysisReducer', () => {
     });
 
     expect(state.modeling).toBeNull();
-    expect(state.failureMessage).toBe('singular Jacobian');
     expect(selectModelingFitStatus(state)).toBe('failed');
   });
 

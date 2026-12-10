@@ -112,11 +112,7 @@ export function PlotModelIdStage({
     }
   };
 
-  if (gate.ready && !nca) {
-    return <ModelingFitPlaceholder fitStatus={modelingContext.fitStatus} />;
-  }
-
-  if (!gate.ready || !nca) {
+  if (!gate.ready) {
     return (
       <section className="md-surface-card" aria-label="Plot and Model Identification">
         <h2 className="pk-card-title">Plot &amp; Model Identification Locked</h2>
@@ -149,6 +145,10 @@ export function PlotModelIdStage({
         </div>
       </section>
     );
+  }
+
+  if (!nca) {
+    return <ModelingFitPlaceholder fitStatus={modelingContext.fitStatus} />;
   }
 
   const isManualOverride = isManualModelOverride(modeling, activeCandidate, modelOverride);

@@ -234,7 +234,7 @@ export function App({ storage, exportAdapter, engine, initialView = 'landing' }:
   const exportControls: WorkbenchExportControls = useMemo(
     () => ({
       hasWorkspaceData,
-      canPrintReport: Boolean(gate.ready && nca),
+      canPrintReport: Boolean(gate.ready && nca) && fitStatus !== 'pending',
       printReportOpen: state.printReportOpen,
       snapshotFeedback: state.snapshotFeedback,
       onExportSnapshot: handleExportSnapshot,
@@ -248,6 +248,7 @@ export function App({ storage, exportAdapter, engine, initialView = 'landing' }:
       hasWorkspaceData,
       gate.ready,
       nca,
+      fitStatus,
       state.printReportOpen,
       state.snapshotFeedback,
       handleExportSnapshot,
