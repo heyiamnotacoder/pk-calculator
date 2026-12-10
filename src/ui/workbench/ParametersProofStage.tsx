@@ -8,6 +8,7 @@ import {
   type NcaResult,
   type ProfileGateResult,
 } from '../../pk';
+import { ModelingFitPlaceholder, ModelingUpdatingNotice } from '../modeling/ModelingFitStatus';
 import { CompartmentalParametersPanel } from './CompartmentalParametersPanel';
 import { DerivationTracePanel } from './DerivationTracePanel';
 import { NcaSummaryPanel } from './NcaSummaryPanel';
@@ -53,7 +54,7 @@ export function ParametersProofStage({
   exportActions,
   dispatch,
 }: ParametersProofStageProps) {
-  if (!gate.ready || !nca) {
+  if (!gate.ready) {
     return (
       <section className="md-surface-card" aria-label="Parameters and Proof">
         <h2 className="pk-card-title">Parameters &amp; Derivation Trace Locked</h2>
@@ -79,7 +80,13 @@ export function ParametersProofStage({
     );
   }
 
-  const { modeling, activeCandidate, modelOverride } = modelingContext;
+  if (!nca) {
+    return <ModelingFitPlaceholder fitStatus={modelingContext.fitStatus} />;
+  }
+
+  const { modeling, activeCandidate, modelOverride, fitStatus } = modelingContext;
+  // While a newer fit runs, the visible fit belongs to the previous profile; don't export a mix.
+  const exportsBlocked = fitStatus === 'pending';
   const isManualOverride = isManualModelOverride(modeling, activeCandidate, modelOverride);
   const traceSections = collectProfileDerivationTraceSections(nca, modelingContext);
 
@@ -92,6 +99,7 @@ export function ParametersProofStage({
             Download parameter tables (CSV), deterministic workspace snapshots (JSON), or open the
             consolidated Print / Save-as-PDF report.
           </p>
+          <ModelingUpdatingNotice fitStatus={fitStatus} />
         </div>
         <div className="pk-export-actions-row">
           <div className="pk-export-btn-group" role="group" aria-label="Export actions">
@@ -99,6 +107,7 @@ export function ParametersProofStage({
               type="button"
               className="md-btn md-btn-filled"
               onClick={exportActions.onExportCsv}
+              disabled={exportsBlocked}
             >
               <FileSpreadsheet size={15} aria-hidden="true" />
               Export Parameters CSV
@@ -115,6 +124,7 @@ export function ParametersProofStage({
               type="button"
               className="md-btn md-btn-outlined"
               onClick={exportActions.onOpenPrintReport}
+              disabled={exportsBlocked}
             >
               <Printer size={15} aria-hidden="true" />
               Print / Save as PDF

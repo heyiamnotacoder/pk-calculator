@@ -126,10 +126,12 @@ Open the local Vite URL printed in the terminal (typically `http://localhost:517
 src/
 ├── pk/              # Pure deterministic PK engine (NCA, Feathering, LM, RK4 ODEs, dosing, traces, presets)
 │   └── publishedStudies/  # Published benchmark CSV fixtures & provenance
+├── engine/          # PkEngine seam: runs Structural Model fitting in a Web Worker (ADR-0008)
 ├── ui/
 │   ├── charts/      # D3/SVG concentration–time plots, residuals, regimen preview, model schematics
 │   ├── components/  # Reusable Material 3 Expressive UI primitives
 │   ├── math/        # KaTeX formula renderer
+│   ├── modeling/    # usePkModeling hook, async fit-result reducer, fitting status views
 │   ├── theme/       # Design tokens, Light/Dark ThemeProvider, print stylesheet
 │   └── workbench/   # Pure reducers, selectors, and 4-stage workbench views
 ├── export/          # SVG/PNG plot export, CSV export, JSON workspace snapshots
@@ -143,7 +145,7 @@ docs/                # Architecture Decision Records (ADRs), roadmap, release pr
 - [GLOSSARY.md](GLOSSARY.md) — Canonical pharmacokinetic domain language used across code and UI.
 - [docs/roadmap.md](docs/roadmap.md) — Multi-milestone roadmap (V1–V5).
 - [docs/release-process.md](docs/release-process.md) — Branching model (`main` → `production`), CI checks, and Vercel release workflow.
-- [docs/adr/](docs/adr/) — Architecture Decision Records covering the client-side TS engine, two-stage fitting, design tokens, higher-order compartments, and multi-dose modeling.
+- [docs/adr/](docs/adr/) — Architecture Decision Records covering the client-side TS engine, two-stage fitting, design tokens, higher-order compartments, multi-dose modeling, and off-main-thread fitting in a Web Worker.
 
 ---
 

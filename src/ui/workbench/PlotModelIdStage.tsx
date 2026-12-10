@@ -14,6 +14,8 @@ import { ConcentrationTimePlot } from '../charts/ConcentrationTimePlot';
 import { ResidualDiagnosticsPlot } from '../charts/ResidualDiagnosticsPlot';
 import { type PlotInteractionMode, type PlotModelOverlay } from '../charts/plotScales';
 import { ConnectedButtonGroup, type ConnectedButtonGroupOption } from '../components/ConnectedButtonGroup';
+import { type ModelingFitStatus } from '../modeling/modelingAnalysisReducer';
+import { ModelingFitPlaceholder, ModelingUpdatingNotice } from '../modeling/ModelingFitStatus';
 import { CompartmentalParametersPanel } from './CompartmentalParametersPanel';
 import { ModelIdentificationPanel } from './ModelIdentificationPanel';
 import { NcaSummaryPanel } from './NcaSummaryPanel';
@@ -37,6 +39,7 @@ const PLOT_LAYOUT_OPTIONS: readonly ConnectedButtonGroupOption<PlotViewLayout>[]
 
 export interface ModelingViewContext {
   readonly modeling: ModelIdentificationResult | null;
+  readonly fitStatus: ModelingFitStatus;
   readonly activeCandidate: ModelCandidateResult | null;
   readonly modelOverride: StructuralModelId | null;
   readonly showFeatheringOverlay: boolean;
@@ -109,7 +112,7 @@ export function PlotModelIdStage({
     }
   };
 
-  if (!gate.ready || !nca) {
+  if (!gate.ready) {
     return (
       <section className="md-surface-card" aria-label="Plot and Model Identification">
         <h2 className="pk-card-title">Plot &amp; Model Identification Locked</h2>
@@ -144,6 +147,10 @@ export function PlotModelIdStage({
     );
   }
 
+  if (!nca) {
+    return <ModelingFitPlaceholder fitStatus={modelingContext.fitStatus} />;
+  }
+
   const isManualOverride = isManualModelOverride(modeling, activeCandidate, modelOverride);
 
   return (
@@ -168,6 +175,7 @@ export function PlotModelIdStage({
                 ? 'override Terminal Phase membership.'
                 : 'exclude or re-include it as an outlier.'}
             </p>
+            <ModelingUpdatingNotice fitStatus={modelingContext.fitStatus} />
           </div>
 
           <ConnectedButtonGroup
