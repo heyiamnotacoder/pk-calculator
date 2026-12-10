@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import {
   ADMINISTRATION_ROUTE_LABELS,
   CLINICAL_DOSING_DISCLAIMER,
+  DEFAULT_WEIGHTING_SCHEME,
   collectProfileDerivationTraceSections,
   extractLinkedLinearParameters,
   extractLinkedMichaelisMentenParameters,
@@ -75,7 +76,7 @@ export function PrintableReport({
 
   const primaryDose = profile.dosingEvents[0];
   const resolvedRoute = selectResolvedRoute(modeling, activeCandidate);
-  const activeWeighting = modeling?.weightingScheme ?? profile.weightingScheme ?? '1/c2';
+  const activeWeighting = modeling?.weightingScheme ?? profile.weightingScheme ?? DEFAULT_WEIGHTING_SCHEME;
 
   return (
     <article

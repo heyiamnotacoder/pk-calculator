@@ -2,6 +2,7 @@ import {
   ADMINISTRATION_ROUTE_LABELS,
   DEFAULT_DOSING_MODE,
   DEFAULT_LAG_TIME_MODE,
+  DEFAULT_WEIGHTING_SCHEME,
   DOSING_MODE_LABELS,
   selectResolvedRoute,
   type AdministrationRoute,
@@ -135,7 +136,7 @@ export function buildProfileRows({
     metadataRow(
       'Analysis Policies',
       'Policy',
-      `BLQ=${profile.blqPolicy}; Trapezoidal=${nca.trapezoidalRule}; Weighting=${modeling?.weightingScheme ?? profile.weightingScheme ?? '1/c2'}; LagTime=${profile.lagTimeMode ?? DEFAULT_LAG_TIME_MODE}`,
+      `BLQ=${profile.blqPolicy}; Trapezoidal=${nca.trapezoidalRule}; Weighting=${modeling?.weightingScheme ?? profile.weightingScheme ?? DEFAULT_WEIGHTING_SCHEME}; LagTime=${profile.lagTimeMode ?? DEFAULT_LAG_TIME_MODE}`,
       '',
       activeCandidate ? `Active Model=${activeCandidate.label}` : '',
     ),

@@ -27,13 +27,13 @@ function formatQuantity(value: number | null | undefined, unit: string): string 
 export function PrintProfileDosing({ profile, resolvedRoute }: PrintProfileDosingProps) {
   const dosingMode = profile.dosingMode ?? DEFAULT_DOSING_MODE;
   const { time: timeUnit, dose: doseUnit } = profile.units;
-  const hasInfusions = profile.dosingEvents.some((event) => event.infusionDuration !== undefined);
   if (dosingMode === 'single') {
     return null;
   }
+  const hasInfusions = profile.dosingEvents.some((event) => event.infusionDuration !== undefined);
 
   return (
-    <section className="md-surface-card pk-print-regimen-card" aria-label="Profile Dosing">
+    <section className="md-surface-card pk-print-profile-dosing-card" aria-label="Profile Dosing">
       <h3 className="pk-card-title">Profile Dosing</h3>
       <dl className="pk-print-meta-grid">
         <div className="pk-print-meta-item">

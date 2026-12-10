@@ -34,14 +34,6 @@ _Avoid_: steady-state curve, SS profile
 How a Concentration–Time Profile's dosing is described: `single` (one Dosing Event), `steady-state-interval` (a Steady-State Interval), or `dosing-history` (a Dosing History). Shown to users as Single Dose, Steady-State Interval, and Multiple Doses.
 _Avoid_: dose type, dosing kind
 
-**Verification Preset**:
-A built-in textbook Concentration–Time Profile generated from a Structural Model with known exact parameters, used to verify NCA and Model Identification. Presets belong to one **Preset Group**: V1 Single-Dose, V2 Higher-Order & Lag Time, or V2 Multi-Dose & Steady State.
-_Avoid_: sample data, demo profile, example
-
-**Workspace Snapshot**:
-A deterministic, versioned JSON export (`schemaVersion`) of the Concentration–Time Profile, analysis overrides (Structural Model, Active NCA Interval, steady-state confirmation), and Clinical Dosing inputs that reproduces the workspace exactly on import. Older schema versions are migrated on load.
-_Avoid_: save file, session export, backup
-
 **Administration Route**:
 The way the dose enters the body for a Concentration–Time Profile: IV Bolus, IV Infusion (with infusion duration $T_{\text{inf}}$, auto-estimated from the profile and editable post-plot), or Extravascular (oral/IM with first-order absorption and optional post-plot bioavailability $F$).
 _Avoid_: dosing type, input route, delivery mode
@@ -49,6 +41,18 @@ _Avoid_: dosing type, input route, delivery mode
 **BLQ Policy**:
 The deterministic rule governing Below Limit of Quantification (`BLQ`, `<LLOQ`, or `0`) Observations: either the regulatory default (treated as `0` before $T_{\max}$ for trapezoidal AUC and omitted after $T_{\max}$ / in log-linear regression) or omit-all.
 _Avoid_: zero handling, missing value filter
+
+**Verification Preset**:
+A built-in textbook Concentration–Time Profile generated from a Structural Model with known exact parameters, used to verify NCA and Model Identification. In code: `TextbookPreset`.
+_Avoid_: sample data, demo profile, example
+
+**Preset Group**:
+The Preset Selector section a Verification Preset belongs to: V1 Single-Dose, V2 Higher-Order & Lag Time, or V2 Multi-Dose & Steady State. Every preset belongs to exactly one.
+_Avoid_: preset category, preset tab
+
+**Workspace Snapshot**:
+A deterministic, versioned JSON export (`schemaVersion`) of the Concentration–Time Profile, analysis overrides (Structural Model, Active NCA Interval, steady-state confirmation), and Clinical Dosing inputs that reproduces the workspace exactly on import. Older schema versions are migrated on load.
+_Avoid_: save file, session export, backup
 
 ### Modeling & Analysis
 

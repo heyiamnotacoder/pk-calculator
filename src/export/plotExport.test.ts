@@ -96,7 +96,7 @@ describe('plotExport (Seam 1 — Standalone Vector SVG & High-DPI PNG)', () => {
 
     const g = svg.querySelector('g')!;
     const area = document.createElementNS(ns, 'path');
-    area.setAttribute('class', 'pk-plot-area-fill');
+    area.setAttribute('class', 'pk-plot-area-fill pk-plot-area-fill-active-interval');
     area.setAttribute('data-testid', 'active-nca-interval-auc-fill');
     area.setAttribute('fill', 'url(#area-grad)');
     g.appendChild(area);
@@ -130,8 +130,9 @@ describe('plotExport (Seam 1 — Standalone Vector SVG & High-DPI PNG)', () => {
 
   it('drops the decorative single-dose area fill that is not an NCA interval', () => {
     const svg = createMultiDosePlotSvg();
-    svg.querySelector('[data-testid="active-nca-interval-auc-fill"]')!
-      .setAttribute('data-testid', 'single-dose-auc-fill');
+    const area = svg.querySelector('[data-testid="active-nca-interval-auc-fill"]')!;
+    area.setAttribute('data-testid', 'single-dose-auc-fill');
+    area.setAttribute('class', 'pk-plot-area-fill');
 
     const result = serializeStandaloneSvg(svg, { theme: 'light' });
 

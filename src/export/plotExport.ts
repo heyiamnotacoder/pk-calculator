@@ -211,7 +211,8 @@ function buildStandalonePlotCss(p: ResolvedPlotPalette): string {
   ].join('\n');
 }
 
-const ACTIVE_INTERVAL_AUC_FILL_SELECTOR = '[data-testid="active-nca-interval-auc-fill"]';
+/** The active Multi-Dose NCA interval AUC shading (PlotCurveOverlays) is data, not decoration. */
+const ACTIVE_INTERVAL_AUC_FILL_SELECTOR = '.pk-plot-area-fill-active-interval';
 
 function parseSvgDimensions(svg: SVGSVGElement): { readonly width: number; readonly height: number } {
   const viewBox = svg.getAttribute('viewBox');

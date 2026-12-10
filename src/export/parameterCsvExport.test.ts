@@ -203,6 +203,13 @@ describe('parameterCsvExport (Seam 1 — CSV Parameter Table Export)', () => {
     }
   });
 
+  it('exports extended 2-Compartment Extravascular parameters (V2/F, Q/F)', () => {
+    const parsed = exportPresetCsv('2comp-oral');
+
+    const symbols = parsed.rows.filter((row) => row[0] === 'Structural Model').map((row) => row[3]);
+    expect(symbols).toEqual(expect.arrayContaining(['V₂/F', 'Q/F', 'k₁₂', 'k₂₁']));
+  });
+
   it('exports the fitted absorption lag time when the active model includes t_lag', () => {
     const parsed = exportPresetCsv('1comp-oral-tlag');
 

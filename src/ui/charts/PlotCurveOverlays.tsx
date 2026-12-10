@@ -35,7 +35,9 @@ export function PlotCurveOverlays({
     <>
       {linearAreaPath && (
         <path
-          className="pk-plot-area-fill"
+          className={
+            activeNcaAreaMeta ? 'pk-plot-area-fill pk-plot-area-fill-active-interval' : 'pk-plot-area-fill'
+          }
           data-testid={activeNcaAreaMeta ? 'active-nca-interval-auc-fill' : 'single-dose-auc-fill'}
           data-interval-label={activeNcaAreaMeta?.label}
           data-interval-start={
