@@ -2,6 +2,8 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { bundleBudget } from './tooling/bundleBudgetPlugin';
+import { manualChunks } from './tooling/chunking';
 
 const BASE_EXCLUDES = ['node_modules', 'dist', 'e2e/**'];
 const DOM_TS_TESTS = ['src/export/plotExport.test.ts'];
@@ -12,7 +14,18 @@ const SHARED_TEST_CONFIG = {
 } as const;
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    bundleBudget({
+      // Initial JS (entry + react-vendor + pk-engine) measured 235 KiB gzip when this was set
+      // (issue #67). Raise it deliberately, with the reason in the PR, never to silence a failure.
+      maxInitialJsGzipBytes: 250 * 1024,
+    }),
+  ],
+  build: {
+    rollupOptions: { output: { manualChunks } },
+  },
   test: {
     projects: [
       {
@@ -20,7 +33,7 @@ export default defineConfig({
           ...SHARED_TEST_CONFIG,
           name: 'node',
           environment: 'node',
-          include: ['src/**/*.test.ts'],
+          include: ['src/**/*.test.ts', 'tooling/**/*.test.ts'],
           exclude: [...DOM_TS_TESTS, ...BASE_EXCLUDES],
         },
       },

@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
-import { selectPreset } from '../../test/workbenchHelpers';
+import { selectPreset, waitForLazyContent } from '../../test/workbenchHelpers';
 import { App } from '../App';
 
 describe('V1.8 Clinical Dosing (Michaelis–Menten Target-to-Dose) Workbench (Seam 2 — Real PK Engine)', () => {
@@ -17,6 +17,7 @@ describe('V1.8 Clinical Dosing (Michaelis–Menten Target-to-Dose) Workbench (Se
 
     // Navigate to Clinical Dosing and open Michaelis–Menten mode via the non-linear guardrail CTA
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
+    await waitForLazyContent();
     const guardrail = screen.getByTestId('clinical-dosing-nonlinear-guardrail');
     await user.click(within(guardrail).getByRole('button', { name: /open michaelis–menten dosing/i }));
 
@@ -68,6 +69,7 @@ describe('V1.8 Clinical Dosing (Michaelis–Menten Target-to-Dose) Workbench (Se
 
     // Jump straight to Clinical Dosing on blank workbench -> Michaelis–Menten tab
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
+    await waitForLazyContent();
     await user.click(screen.getByRole('tab', { name: /michaelis–menten/i }));
 
     const form = screen.getByTestId('mm-dosing-standalone-form');
@@ -139,6 +141,7 @@ describe('V1.8 Clinical Dosing (Michaelis–Menten Target-to-Dose) Workbench (Se
     render(<App storage={storage} initialView="workbench" />);
 
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
+    await waitForLazyContent();
     await user.click(screen.getByRole('tab', { name: /michaelis–menten/i }));
 
     const form = screen.getByTestId('mm-dosing-standalone-form');

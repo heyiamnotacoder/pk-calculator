@@ -16,6 +16,7 @@
 - One behaviour per test (`it` block) for Seam 1 / pure unit tests; Seam 2 UI tests may cover one coherent user workflow per `it` block.
 - Expensive PK work (Structural Model identification, and any fitter or simulator measured above ~50 ms) runs only through the `PkEngine` seam in `src/engine/`, never synchronously in a component or `useMemo`. Enforced by `no-restricted-imports` in `eslint.config.js` (blocks `identifyModels` from `src/pk` at any depth, and `runModelingRequest`, `createInProcessPkEngine`, in `src/ui`); add new expensive entry points to that rule (ADR-0008).
 - New action types must be classified in exhaustive `Record<WorkbenchAction['type'], …>` tables (`CLEARS_ACTIVE_PRESET`, `PROFILE_PERSISTENCE_BY_ACTION`), never in hand-written allow/deny lists of action names. (Checked in review: a lint rule can't reliably spot such lists.)
+- Keep the initial JS load (entry chunk plus its static imports) within the gzip budget in `vite.config.ts`: lazy-load heavy stages and libraries (`src/ui/lazyStages.tsx`, `KatexFormula`) instead of raising it. Enforced by `tooling/bundleBudgetPlugin.ts`, which fails `npm run build` (ADR-0010).
 - Prefer a failing check (type, lint rule, or test) over a prose rule. When you add a rule to this file, add the check that enforces it, or say why it can't be checked.
 
 ## Suggestion

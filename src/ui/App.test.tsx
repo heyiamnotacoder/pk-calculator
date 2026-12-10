@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { PROFILE_STORAGE_KEY, createMemoryStorageAdapter } from '../storage/profileStorage';
+import { waitForLazyContent } from '../test/workbenchHelpers';
 import { App } from './App';
 
 describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
@@ -24,6 +25,7 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
 
     // Direct Clinical Dosing route jumps straight to Stage 4 standalone dosing
     await user.click(screen.getByRole('button', { name: /direct clinical dosing/i }));
+    await waitForLazyContent();
     expect(screen.queryByTestId('landing-page')).not.toBeInTheDocument();
     expect(screen.getByTestId('clinical-dosing-standalone-form')).toBeInTheDocument();
 

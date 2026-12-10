@@ -15,6 +15,7 @@
 3. CI (`Typecheck, Lint, Test & Build`, pinned to `ubuntu-24.04`) and Vercel Preview run automatically:
    - Docs-only PRs and pushes on `main` (`docs/**` non-code assets, Markdown, `LICENSE`, `CITATION.cff`, and `.github/` templates) take the fast path and pass without running build, Vitest, or Playwright.
    - Code PRs (and all `production` pushes/PRs) run **Typecheck & Lint**, **4-way sharded Vitest** (`node` + `ui` projects), and **Build & Browser Smoke Tests** (with version-keyed Playwright Chromium headless shell caching) in parallel before the required `Typecheck, Lint, Test & Build` gate aggregates results.
+   - **Initial JS budget:** the production build step fails when the entry chunk plus its static imports exceeds the gzip budget set in `vite.config.ts` (`bundleBudget`, ADR-0010). The build log prints the measured size. Fix a failure by lazy-loading the new code; raise the budget only deliberately, with the reason in the PR.
 4. Review, fix, and squash-merge into `main`.
 5. Merging to `main` updates the staging Preview deployment without affecting live production.
 

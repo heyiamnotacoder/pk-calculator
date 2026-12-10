@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
-import { selectObservationInputMode, selectPreset } from '../../test/workbenchHelpers';
+import { selectObservationInputMode, selectPreset, waitForLazyContent } from '../../test/workbenchHelpers';
 import { App } from '../App';
 
 describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — Real PK Engine & KaTeX)', () => {
@@ -29,6 +29,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
 
     // Navigate to Stage 3: Parameters & Proof
     await user.click(within(nav).getByRole('button', { name: /parameters & proof/i }));
+    await waitForLazyContent();
 
     const tracePanel = screen.getByTestId('parameters-derivation-trace');
     expect(tracePanel).toBeInTheDocument();
@@ -40,6 +41,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
 
     // Expand all sections and confirm real KaTeX markup renders with zero errors
     await user.click(within(tracePanel).getByRole('button', { name: /expand all/i }));
+    await waitForLazyContent();
     expect(tracePanel.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(10);
     expect(tracePanel.querySelectorAll('.katex-error').length).toBe(0);
 
@@ -78,6 +80,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     await selectPreset(user, /2-comp iv bolus/i);
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
     await user.click(within(nav).getByRole('button', { name: /parameters & proof/i }));
+    await waitForLazyContent();
 
     const tracePanel = screen.getByTestId('parameters-derivation-trace');
     const auditTile = within(tracePanel).getByTestId('derivation-section-trapezoidal-integration-audit');
@@ -111,6 +114,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     expect(within(auditTile).queryByRole('table')).not.toBeInTheDocument();
 
     await user.click(within(tracePanel).getByRole('button', { name: /expand all/i }));
+    await waitForLazyContent();
     expect(auditTrigger).toHaveAttribute('aria-expanded', 'true');
     expect(within(auditTile).getByRole('table')).toBeInTheDocument();
   });
@@ -135,8 +139,10 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
 
     // Inspect Parameters & Proof Derivation Trace
     await user.click(within(nav).getByRole('button', { name: /parameters & proof/i }));
+    await waitForLazyContent();
     const tracePanel = screen.getByTestId('parameters-derivation-trace');
     await user.click(within(tracePanel).getByRole('button', { name: /expand all/i }));
+    await waitForLazyContent();
 
     expect(
       within(tracePanel).getByTestId('derivation-step-nca-active-observations'),
@@ -164,8 +170,10 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     fireEvent.change(screen.getByLabelText(/infusion duration/i), { target: { value: '3' } });
 
     await user.click(within(nav).getByRole('button', { name: /parameters & proof/i }));
+    await waitForLazyContent();
     const infTrace = screen.getByTestId('parameters-derivation-trace');
     await user.click(within(infTrace).getByRole('button', { name: /expand all/i }));
+    await waitForLazyContent();
     expect(within(infTrace).getByTestId('derivation-step-nca-mrt')).toHaveTextContent(/1\.5/);
     expect(infTrace.querySelectorAll('.katex-error').length).toBe(0);
   });
@@ -178,6 +186,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     // Load 1-Comp IV Bolus preset and go to Clinical Dosing
     await selectPreset(user, /1-comp iv bolus/i);
     await user.click(screen.getByRole('button', { name: /clinical dosing/i }));
+    await waitForLazyContent();
 
     // Target Css,avg = 10 mg/L q8h -> MD = 300 mg
     await user.type(screen.getByRole('textbox', { name: /target css,avg/i }), '10');
@@ -189,6 +198,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     expect(linearTrace).toBeInTheDocument();
     expect(within(linearTrace).queryAllByRole('button', { expanded: true })).toEqual([]);
     await user.click(within(linearTrace).getByRole('button', { name: /expand all/i }));
+    await waitForLazyContent();
     expect(linearTrace.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(4);
     expect(linearTrace.querySelectorAll('.katex-error').length).toBe(0);
     expect(
@@ -202,6 +212,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     const updatedLinearTrace = screen.getByTestId('clinical-dosing-derivation-trace');
     // Clearing the target removed the result, so the trace came back compact
     await user.click(within(updatedLinearTrace).getByRole('button', { name: /expand all/i }));
+    await waitForLazyContent();
     expect(
       within(updatedLinearTrace).getByTestId('derivation-step-dosing-css-maintenance'),
     ).toHaveTextContent(/600/);
@@ -219,6 +230,7 @@ describe('V1.9 KaTeX Derivation Trace ("Show Your Work") Workbench (Seam 2 — R
     expect(mmTrace).toBeInTheDocument();
     expect(within(mmTrace).queryAllByRole('button', { expanded: true })).toEqual([]);
     await user.click(within(mmTrace).getByRole('button', { name: /expand all/i }));
+    await waitForLazyContent();
     expect(mmTrace.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(6);
     expect(mmTrace.querySelectorAll('.katex-error').length).toBe(0);
     expect(

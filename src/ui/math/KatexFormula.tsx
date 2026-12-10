@@ -1,44 +1,28 @@
-import katex from 'katex';
-import { useMemo } from 'react';
+import { lazy, Suspense } from 'react';
+import { katexClassName, type KatexFormulaProps } from './katexFormulaProps';
 
-export interface KatexFormulaProps {
-  readonly latex: string;
-  readonly displayMode?: boolean;
-  readonly className?: string;
-  readonly ariaLabel?: string;
-}
+export type { KatexFormulaProps } from './katexFormulaProps';
+
+const KatexMarkup = lazy(() => import('./KatexMarkup'));
 
 /**
- * Pure KaTeX math renderer producing HTML + accessible MathML from deterministic engine LaTeX.
+ * KaTeX math renderer. KaTeX (~260 kB) is fetched the first time any formula mounts; until then
+ * an empty, busy placeholder with the same class keeps the layout slot.
  */
-export function KatexFormula({
-  latex,
-  displayMode = false,
-  className,
-  ariaLabel,
-}: KatexFormulaProps) {
-  const html = useMemo(() => {
-    return katex.renderToString(latex, {
-      displayMode,
-      output: 'htmlAndMathml',
-      throwOnError: false,
-      strict: 'ignore',
-    });
-  }, [latex, displayMode]);
-
-  const combinedClass = [
-    displayMode ? 'pk-katex-display' : 'pk-katex-inline',
-    className,
-  ]
-    .filter(Boolean)
-    .join(' ');
-
+export function KatexFormula(props: KatexFormulaProps) {
+  const { latex, displayMode = false, className, ariaLabel } = props;
   return (
-    <span
-      className={combinedClass}
-      data-latex={latex}
-      aria-label={ariaLabel}
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+    <Suspense
+      fallback={
+        <span
+          className={katexClassName(displayMode, className)}
+          data-latex={latex}
+          aria-label={ariaLabel}
+          aria-busy="true"
+        />
+      }
+    >
+      <KatexMarkup {...props} />
+    </Suspense>
   );
 }

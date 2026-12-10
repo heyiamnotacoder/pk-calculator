@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
-import { selectPreset } from '../../test/workbenchHelpers';
+import { selectPreset, waitForLazyContent } from '../../test/workbenchHelpers';
 import { App } from '../App';
 
 describe('V2.1 2-Compartment Extravascular & Extended Compartmental Parameters (Seam 2 — Real PK Engine)', () => {
@@ -66,8 +66,10 @@ describe('V2.1 2-Compartment Extravascular & Extended Compartmental Parameters (
 
     // Inspect KaTeX Derivation Trace on Parameters & Proof stage
     await user.click(screen.getByRole('button', { name: /continue to parameters & proof/i }));
+    await waitForLazyContent();
     const tracePanel = screen.getByTestId('parameters-derivation-trace');
     await user.click(within(tracePanel).getByRole('button', { name: /expand all/i }));
+    await waitForLazyContent();
     expect(tracePanel.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(10);
     expect(tracePanel.querySelectorAll('.katex-error').length).toBe(0);
     expect(tracePanel).toHaveTextContent(/double feathering/i);
@@ -77,6 +79,7 @@ describe('V2.1 2-Compartment Extravascular & Extended Compartmental Parameters (
     // Link into Clinical Dosing -> accepts fitted 2-Comp Extravascular and computes Target Css with 1-comp approximation notice
     const nav = screen.getByRole('navigation', { name: /workbench stages/i });
     await user.click(within(nav).getByRole('button', { name: /clinical dosing/i }));
+    await waitForLazyContent();
     const sourceCard = screen.getByTestId('clinical-dosing-linked-summary');
     expect(sourceCard).toHaveTextContent(/2-comp extravascular/i);
     expect(sourceCard).toHaveTextContent(/2\s*L\/h/i);
