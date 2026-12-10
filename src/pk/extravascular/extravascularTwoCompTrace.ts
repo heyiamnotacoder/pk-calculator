@@ -1,3 +1,7 @@
+import {
+  type CompartmentalDoseScale,
+  type CompartmentalModelSteps,
+} from '../compartmental/compartmentalDerivationTrace';
 import { type ModelCurveParameters } from '../compartmental/compartmentalTypes';
 import {
   formatLatexNumber,
@@ -19,10 +23,8 @@ export function buildExtravascularTwoCompSteps(args: {
   readonly apparentParameters: boolean;
   readonly bioavailability?: number | null;
   readonly lagTimeRationale?: string;
-  readonly numeratorLatex: string;
-  readonly scaleTerm: string;
   readonly displayUnits: DerivedDisplayUnits;
-}): { readonly steps: readonly DerivationStep[]; readonly badges: readonly string[] } {
+} & CompartmentalDoseScale): CompartmentalModelSteps {
   const {
     curveDisplay,
     parameters: p,
