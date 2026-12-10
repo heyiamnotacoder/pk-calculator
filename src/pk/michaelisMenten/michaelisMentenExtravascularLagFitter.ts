@@ -1,3 +1,4 @@
+import { SINGLE_DOSE_REGIMEN } from '../kinetics/dosingRegimen';
 import {
   buildSkippedCandidate,
   MIN_MM_EXTRAVASCULAR_TLAG_OBSERVATIONS,
@@ -17,7 +18,6 @@ import {
 } from '../fitting/levenbergMarquardt';
 import {
   assembleMmCandidateResult,
-  convertVmBaseToDisplay,
   getKmUpperLogBound,
 } from './michaelisMentenAssembly';
 import {
@@ -238,26 +238,17 @@ export function fitExtravascularMichaelisMentenWithLag(args: {
       cMax,
     },
     {
-      scale: doseOverVd,
-      vm,
-      km,
-      ka,
-      tLag,
+      model: {
+        route: 'extravascular',
+        scale: doseOverVd,
+        vm,
+        km,
+        ka,
+        tLag,
+        regimen: SINGLE_DOSE_REGIMEN,
+      },
       extraWarnings: lagWarning ? [lagWarning] : [],
       lm: bestLm,
-      curveBase: { kind: 'mm-extravascular', doseOverVd, vm, km, ka, tLag },
-      curveDisplay: {
-        kind: 'mm-extravascular',
-        doseOverVd: displayUnits.concentration.fromBase(doseOverVd),
-        vm: convertVmBaseToDisplay(vm, displayUnits),
-        km: displayUnits.concentration.fromBase(km),
-        ka: displayUnits.rateConstant.fromBase(ka),
-        tLag: displayUnits.time.fromBase(tLag),
-      },
-      solved: solveMichaelisMentenExtravascularWithSensitivities(
-        { doseOverVd, vm, km, ka, tLag },
-        times,
-      ),
     },
   );
 }

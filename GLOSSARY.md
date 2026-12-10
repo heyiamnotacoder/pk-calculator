@@ -88,6 +88,14 @@ _Avoid_: %PE, relative residual, error %
 Capacity-limited (Michaelis–Menten) drug elimination parameterized by $V_{\max}$ and $K_m$, where clearance decreases as concentration increases and the semi-log curve bows convexly.
 _Avoid_: zero-order kinetics, saturation kinetics
 
+**Periodic Shooting**:
+How a Non-Linear Elimination Steady-State Interval is evaluated: the pre-dose trough $C(0^-)$ is solved so that one Dosing Interval of RK4 integration returns to it, $C(\tau^-) = C(0^-)$, by damped Newton iteration (the pre-dose gut amount is periodic in closed form). Linear superposition does not apply under Non-Linear Elimination.
+_Avoid_: burn-in, steady-state simulation
+
+**Saturation Boundary**:
+The Steady-State Interval limit $V_{\max} = F D / \tau$ at which the regimen's mean input rate equals the elimination capacity, so no periodic steady state exists. Michaelis–Menten Steady-State fits are constrained to $V_{\max} > F D / \tau$; a fit pinned at the boundary is reported unidentifiable.
+_Avoid_: overdose limit, toxicity threshold
+
 **Apparent Parameter**:
 An extravascular pharmacokinetic parameter scaled by unknown bioavailability $F$ (reported explicitly as $CL/F$ and $V_d/F$ rather than silently assuming $F = 1$).
 _Avoid_: estimated CL, unadjusted Vd

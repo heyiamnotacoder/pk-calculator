@@ -15,21 +15,33 @@ export interface IntegratedMmEstimate {
 export function estimateIntegratedMmFromDecay(
   points: readonly QuantifiablePoint[],
 ): IntegratedMmEstimate | null {
+  return estimateIntegratedMmFromDecaySegments([points]);
+}
+
+/**
+ * The same regression pooled over several decay segments (e.g. one per dosing interval), using
+ * only consecutive pairs within a segment so no pair straddles a dose.
+ */
+export function estimateIntegratedMmFromDecaySegments(
+  segments: readonly (readonly QuantifiablePoint[])[],
+): IntegratedMmEstimate | null {
   const xs: number[] = [];
   const ys: number[] = [];
 
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const p1 = points[i]!;
-    const p2 = points[i + 1]!;
-    const dt = p2.timeHours - p1.timeHours;
-    if (!(dt > 1e-9) || !(p1.concentrationBase > p2.concentrationBase)) {
-      continue;
-    }
-    const x = Math.log(p1.concentrationBase / p2.concentrationBase) / dt;
-    const y = (p1.concentrationBase - p2.concentrationBase) / dt;
-    if (Number.isFinite(x) && Number.isFinite(y) && x > 0 && y > 0) {
-      xs.push(x);
-      ys.push(y);
+  for (const points of segments) {
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const p1 = points[i]!;
+      const p2 = points[i + 1]!;
+      const dt = p2.timeHours - p1.timeHours;
+      if (!(dt > 1e-9) || !(p1.concentrationBase > p2.concentrationBase)) {
+        continue;
+      }
+      const x = Math.log(p1.concentrationBase / p2.concentrationBase) / dt;
+      const y = (p1.concentrationBase - p2.concentrationBase) / dt;
+      if (Number.isFinite(x) && Number.isFinite(y) && x > 0 && y > 0) {
+        xs.push(x);
+        ys.push(y);
+      }
     }
   }
 

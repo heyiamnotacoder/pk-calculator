@@ -1,8 +1,4 @@
-import {
-  buildSkippedCandidate,
-  getCandidateMacroBase,
-  type ModelCandidateResult,
-} from '../compartmental/compartmentalTypes';
+import { getCandidateMacroBase, type ModelCandidateResult } from '../compartmental/compartmentalTypes';
 import { type FeatheringResult } from '../feathering/feathering';
 import { computeLinearStage1 } from '../feathering/linearStage1';
 import { fitIvBolusOneCompartment } from '../iv/ivBolusOneComp';
@@ -15,49 +11,11 @@ import {
   fitIvBolusMichaelisMenten,
   fitIvInfusionMichaelisMenten,
 } from '../michaelisMenten/michaelisMentenIvFitters';
+import { fitMichaelisMentenRegimen } from '../michaelisMenten/michaelisMentenRegimenFitter';
+import { getMmLinearSeed } from '../michaelisMenten/michaelisMentenRegimenSeeds';
 import { type QuantifiablePoint, type TerminalPhaseResult } from '../nca/terminalPhase';
 import { type LinearDosingRegimen } from '../kinetics/dosingRegimen';
-import {
-  type AdministrationRoute,
-  type DerivedDisplayUnits,
-  type StructuralModelId,
-  type WeightingScheme,
-} from '../core/types';
-
-const MULTI_DOSE_MM_SKIP_REASONS: Readonly<
-  Record<Exclude<LinearDosingRegimen['kind'], 'single'>, string>
-> = {
-  'steady-state':
-    'Steady-State Interval Non-Linear Elimination (Michaelis–Menten periodic shooting) is not yet enabled; evaluating exact linear steady-state models.',
-  history:
-    'Dosing History Non-Linear Elimination (piecewise RK4 Michaelis–Menten) is not yet enabled; evaluating exact linear superposition models.',
-};
-
-/**
- * Michaelis–Menten candidates run only on single-dose profiles until multi-dose Non-Linear
- * Elimination lands (#46): any other regimen yields a skipped candidate saying why.
- */
-export function isMichaelisMentenSupportedRegimen(
-  regimen: LinearDosingRegimen,
-): regimen is Extract<LinearDosingRegimen, { readonly kind: 'single' }> {
-  return regimen.kind === 'single';
-}
-
-/** Skipped Michaelis–Menten candidate for a multi-dose regimen (until #46). */
-export function buildMultiDoseSkippedMmCandidate(args: {
-  readonly regimen: Exclude<LinearDosingRegimen, { readonly kind: 'single' }>;
-  readonly modelId: StructuralModelId;
-  readonly route: AdministrationRoute;
-  readonly label: string;
-  readonly shortLabel: string;
-  readonly parameterCount: number;
-  readonly apparentParameters?: boolean;
-}): ModelCandidateResult {
-  return buildSkippedCandidate({
-    ...args,
-    skipReason: MULTI_DOSE_MM_SKIP_REASONS[args.regimen.kind],
-  });
-}
+import { type DerivedDisplayUnits, type WeightingScheme } from '../core/types';
 
 export function evaluateIvBolusCandidates(args: {
   readonly activePoints: readonly QuantifiablePoint[];
@@ -114,21 +72,22 @@ export function evaluateIvBolusCandidates(args: {
     displayUnits,
   });
   const mmBolus =
-    !isMichaelisMentenSupportedRegimen(regimen)
-      ? buildMultiDoseSkippedMmCandidate({
-          regimen,
-          modelId: '1comp-mm-iv-bolus',
-          route: 'iv-bolus',
-          label: '1-Compartment Michaelis–Menten (IV Bolus)',
-          shortLabel: '1-Comp MM (IV Bolus)',
-          parameterCount: 3,
-        })
-      : fitIvBolusMichaelisMenten({
+    regimen.kind === 'single'
+      ? fitIvBolusMichaelisMenten({
           activePoints,
           effectiveDoseMg,
           weightingScheme,
           feathering,
           displayUnits,
+        })
+      : fitMichaelisMentenRegimen({
+          modelId: '1comp-mm-iv-bolus',
+          regimen,
+          activePoints,
+          weightingScheme,
+          displayUnits,
+          doseMg: effectiveDoseMg,
+          linearSeed: getMmLinearSeed(oneComp),
         });
 
   return {
@@ -203,16 +162,8 @@ export function evaluateIvInfusionCandidates(args: {
     displayUnits,
   });
   const mmInf =
-    !isMichaelisMentenSupportedRegimen(regimen)
-      ? buildMultiDoseSkippedMmCandidate({
-          regimen,
-          modelId: '1comp-mm-iv-infusion',
-          route: 'iv-infusion',
-          label: '1-Compartment Michaelis–Menten (IV Infusion)',
-          shortLabel: '1-Comp MM (IV Infusion)',
-          parameterCount: tInfAutoEstimated ? 4 : 3,
-        })
-      : fitIvInfusionMichaelisMenten({
+    regimen.kind === 'single'
+      ? fitIvInfusionMichaelisMenten({
           activePoints,
           effectiveDoseMg,
           tInfBase,
@@ -220,6 +171,16 @@ export function evaluateIvInfusionCandidates(args: {
           weightingScheme,
           feathering,
           displayUnits,
+        })
+      : fitMichaelisMentenRegimen({
+          modelId: '1comp-mm-iv-infusion',
+          regimen,
+          activePoints,
+          weightingScheme,
+          displayUnits,
+          doseMg: effectiveDoseMg,
+          infusion: { tInfBase, tInfAutoEstimated },
+          linearSeed: getMmLinearSeed(oneCompInf),
         });
 
   return {

@@ -1,3 +1,4 @@
+import { SINGLE_DOSE_REGIMEN } from '../kinetics/dosingRegimen';
 import {
   buildSkippedCandidate,
   MIN_MM_IV_OBSERVATIONS,
@@ -7,7 +8,6 @@ import { type FeatheringResult } from '../feathering/feathering';
 import { type LevenbergMarquardtResult } from '../fitting/levenbergMarquardt';
 import {
   assembleMmCandidateResult,
-  convertVmBaseToDisplay,
   getKmUpperLogBound,
   runLogSpaceMmLm,
 } from './michaelisMentenAssembly';
@@ -126,18 +126,8 @@ export function fitIvBolusMichaelisMenten(args: {
     },
     { activePoints, sqrtWeights, weightingScheme, displayUnits, effectiveDoseMg, cMax },
     {
-      scale: c0,
-      vm,
-      km,
+      model: { route: 'iv-bolus', scale: c0, vm, km, regimen: SINGLE_DOSE_REGIMEN },
       lm: bestLm,
-      curveBase: { kind: 'mm-iv-bolus', c0, vm, km },
-      curveDisplay: {
-        kind: 'mm-iv-bolus',
-        c0: displayUnits.concentration.fromBase(c0),
-        vm: convertVmBaseToDisplay(vm, displayUnits),
-        km: displayUnits.concentration.fromBase(km),
-      },
-      solved: solveMichaelisMentenIvBolusWithSensitivities({ c0, vm, km }, times),
     },
   );
 }
@@ -175,7 +165,6 @@ export function fitIvInfusionMichaelisMenten(args: {
     });
   }
 
-  const times = activePoints.map((pt) => pt.timeHours);
   const cMax = Math.max(...activePoints.map((pt) => pt.concentrationBase));
   const sqrtWeights = activePoints.map((pt) =>
     Math.sqrt(computeObservationWeight(pt.concentrationBase, weightingScheme)),
@@ -210,22 +199,15 @@ export function fitIvInfusionMichaelisMenten(args: {
       cMax,
     },
     {
-      scale: doseOverVd,
-      vm,
-      km,
-      lm,
-      curveBase: { kind: 'mm-iv-infusion', doseOverVd, vm, km, infusionDuration: tInfBase },
-      curveDisplay: {
-        kind: 'mm-iv-infusion',
-        doseOverVd: displayUnits.concentration.fromBase(doseOverVd),
-        vm: convertVmBaseToDisplay(vm, displayUnits),
-        km: displayUnits.concentration.fromBase(km),
-        infusionDuration: displayUnits.time.fromBase(tInfBase),
+      model: {
+        route: 'iv-infusion',
+        scale: doseOverVd,
+        vm,
+        km,
+        infusionDuration: tInfBase,
+        regimen: SINGLE_DOSE_REGIMEN,
       },
-      solved: solveMichaelisMentenIvInfusionWithSensitivities(
-        { doseOverVd, vm, km, infusionDuration: tInfBase },
-        times,
-      ),
+      lm,
     },
   );
 }

@@ -1,3 +1,4 @@
+import { SINGLE_DOSE_REGIMEN } from '../kinetics/dosingRegimen';
 import {
   buildSkippedCandidate,
   MIN_MM_EXTRAVASCULAR_OBSERVATIONS,
@@ -6,7 +7,6 @@ import {
 import { type FeatheringResult } from '../feathering/feathering';
 import {
   assembleMmCandidateResult,
-  convertVmBaseToDisplay,
   getKmUpperLogBound,
   runLogSpaceMmLm,
 } from './michaelisMentenAssembly';
@@ -112,23 +112,8 @@ export function fitExtravascularMichaelisMenten(args: {
       cMax,
     },
     {
-      scale: doseOverVd,
-      vm,
-      km,
-      ka,
+      model: { route: 'extravascular', scale: doseOverVd, vm, km, ka, regimen: SINGLE_DOSE_REGIMEN },
       lm: bestLm,
-      curveBase: { kind: 'mm-extravascular', doseOverVd, vm, km, ka },
-      curveDisplay: {
-        kind: 'mm-extravascular',
-        doseOverVd: displayUnits.concentration.fromBase(doseOverVd),
-        vm: convertVmBaseToDisplay(vm, displayUnits),
-        km: displayUnits.concentration.fromBase(km),
-        ka: displayUnits.rateConstant.fromBase(ka),
-      },
-      solved: solveMichaelisMentenExtravascularWithSensitivities(
-        { doseOverVd, vm, km, ka },
-        times,
-      ),
     },
   );
 }

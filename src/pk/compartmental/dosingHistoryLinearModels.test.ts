@@ -325,11 +325,6 @@ describe('Dosing History linear Structural Models (Seam 1)', () => {
     expect(second).toEqual(first);
   });
 
-  it('skips Michaelis-Menten candidates for a Dosing History', () => {
-    const result = identifyModels(TRACE_PROFILE);
-
-    expect(result.candidates.find((c) => c.modelId === '1comp-mm-iv-bolus')!.status).toBe('skipped');
-  });
 
   it('documents the superposition sum in the fitted Structural Model Derivation Trace', () => {
     const result = identifyModels(TRACE_PROFILE);

@@ -68,7 +68,14 @@ export type ModelWarningCode =
   | 'SMALL_SAMPLE_AICC'
   | 'SYSTEMATIC_RESIDUAL_RUNS'
   | 'FLIP_FLOP_KINETICS'
-  | 'LAG_TIME_BOUNDARY';
+  | 'LAG_TIME_BOUNDARY'
+  | 'MM_SATURATION_BOUNDARY';
+
+/** Extra (model-specific) warnings that on their own make a candidate unidentifiable. */
+const IDENTIFIABILITY_BLOCKING_CODES: ReadonlySet<ModelWarningCode> = new Set([
+  'LAG_TIME_BOUNDARY',
+  'MM_SATURATION_BOUNDARY',
+]);
 
 export interface ModelWarning {
   readonly code: ModelWarningCode;
@@ -323,7 +330,7 @@ export function buildDiagnosticWarnings(
   collapseCode: 'COLLAPSED_PHASES' | 'UNSATURATED_MM_COLLAPSE' = 'COLLAPSED_PHASES',
 ): { readonly warnings: readonly ModelWarning[]; readonly identifiable: boolean } {
   const warnings: ModelWarning[] = [...extraWarnings];
-  let identifiable = !extraWarnings.some((w) => w.code === 'LAG_TIME_BOUNDARY');
+  let identifiable = !extraWarnings.some((w) => IDENTIFIABILITY_BLOCKING_CODES.has(w.code));
 
   if (collapsedPhaseReason) {
     identifiable = false;

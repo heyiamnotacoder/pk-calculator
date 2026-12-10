@@ -1,6 +1,6 @@
 import { createObservation, parseConcentrationInput } from './observation';
 import { createBlankProfile } from './profile';
-import { MULTI_DOSE_PRESETS } from './multiDosePresets';
+import { MULTI_DOSE_MICHAELIS_MENTEN_PRESETS, MULTI_DOSE_PRESETS } from './multiDosePresets';
 import { type PresetId, type TextbookPreset } from './presetTypes';
 import {
   DEFAULT_BLQ_POLICY,
@@ -278,6 +278,7 @@ export const TEXTBOOK_PRESETS: readonly TextbookPreset[] = [
       { time: 28, value: '<0.05' },
     ],
   },
+  ...MULTI_DOSE_MICHAELIS_MENTEN_PRESETS,
 ];
 
 const PRESETS_BY_ID = new Map<PresetId, TextbookPreset>(

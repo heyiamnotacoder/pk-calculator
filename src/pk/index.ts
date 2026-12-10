@@ -24,6 +24,8 @@ export * from './modelIdentification/curvatureDiagnostic';
 export { type MmSensitivityResult } from './fitting/rk4Solver';
 export * from './kinetics/michaelisMentenIvOde';
 export * from './kinetics/michaelisMentenExtravascularOde';
+export * from './kinetics/michaelisMentenRegimenOde';
+export * from './kinetics/mmPeriodicShooting';
 export * from './michaelisMenten/michaelisMentenSeeds';
 export * from './michaelisMenten/michaelisMentenIvFitters';
 export * from './michaelisMenten/michaelisMentenExtravascularFitter';

@@ -13,6 +13,8 @@ export const PRESET_IDS = [
   'steady-state-oral',
   'multi-dose-oral',
   '1comp-michaelis-menten',
+  'multi-dose-michaelis-menten',
+  'steady-state-michaelis-menten',
 ] as const;
 
 export type PresetId = (typeof PRESET_IDS)[number];

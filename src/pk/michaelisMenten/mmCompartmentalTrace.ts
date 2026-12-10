@@ -16,6 +16,8 @@ import {
   type ParameterEstimate,
 } from '../fitting/parameterUncertainty';
 import { type DerivedDisplayUnits } from '../core/types';
+import { type MmPeriodicSolution } from '../kinetics/mmPeriodicShooting';
+import { buildMmRegimenStep } from './mmRegimenTrace';
 
 export function buildMmCompartmentalSteps(args: {
   readonly curveDisplay: Extract<
@@ -27,6 +29,7 @@ export function buildMmCompartmentalSteps(args: {
   readonly bioavailability?: number | null;
   readonly tInfAutoEstimated?: boolean;
   readonly lagTimeRationale?: string;
+  readonly periodicState?: MmPeriodicSolution | null;
   readonly displayUnits: DerivedDisplayUnits;
 } & CompartmentalDoseScale): CompartmentalModelSteps {
   const {
@@ -36,6 +39,7 @@ export function buildMmCompartmentalSteps(args: {
     bioavailability,
     tInfAutoEstimated,
     lagTimeRationale,
+    periodicState = null,
     numeratorLatex,
     scaleTerm,
     displayUnits,
@@ -124,6 +128,13 @@ export function buildMmCompartmentalSteps(args: {
     );
   }
 
+  const regimenStep = buildMmRegimenStep({ curveDisplay, periodicState, displayUnits });
+  if (curveDisplay.regimen.kind === 'history') {
+    badges.push('Dosing History piecewise RK4');
+  } else if (curveDisplay.regimen.kind === 'steady-state') {
+    badges.push('Steady-State periodic shooting');
+  }
+
   return {
     badges,
     steps: [
@@ -158,6 +169,7 @@ export function buildMmCompartmentalSteps(args: {
         ],
         notes: eqNotes,
       },
+      ...(regimenStep ? [regimenStep] : []),
       {
         id: 'comp-mm-params',
         title: apparentParameters
