@@ -1,4 +1,5 @@
 import { buildCompartmentalDerivationTrace } from '../compartmental/compartmentalDerivationTrace';
+import { buildIvInfusionCompartmentalSteps } from './ivInfusionCompartmentalTrace';
 import {
   buildTwoCompIvParameterList,
   detectTwoCompCollapsedPhase,
@@ -252,7 +253,7 @@ export function fitIvInfusionTwoCompartment(args: {
     infusionDuration: tInfBase,
     ...(tau !== null ? { steadyStateInterval: tau } : {}),
   };
-  const curveDisplay: ModelCurveParameters = {
+  const curveDisplay: Extract<ModelCurveParameters, { readonly kind: 'iv-infusion' }> = {
     kind: 'iv-infusion',
     A: displayUnits.concentration.fromBase(A),
     alpha: displayUnits.rateConstant.fromBase(alpha),
@@ -310,12 +311,20 @@ export function fitIvInfusionTwoCompartment(args: {
     apparentParameters: false,
     rawDoseMg: effectiveDoseMg,
     effectiveDoseMg,
-    tInfAutoEstimated,
     weightingScheme,
     curveDisplay,
     parameters,
     metrics,
     displayUnits,
+    buildModelSteps: (scale) =>
+      buildIvInfusionCompartmentalSteps({
+        modelId: '2comp-iv-infusion',
+        curveDisplay,
+        parameters,
+        tInfAutoEstimated,
+        ...scale,
+        displayUnits,
+      }),
   });
 
   return {

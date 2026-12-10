@@ -7,11 +7,11 @@ import {
 import {
   estimateMmExtravascularPeak,
   solveMichaelisMentenExtravascular,
-} from '../michaelisMenten/michaelisMentenExtravascularOde';
+} from '../kinetics/michaelisMentenExtravascularOde';
 import {
   solveMichaelisMentenIvBolus,
   solveMichaelisMentenIvInfusion,
-} from '../michaelisMenten/michaelisMentenIvOde';
+} from '../kinetics/michaelisMentenIvOde';
 import {
   estimateSteadyStateOneCompEvPeak,
   estimateSteadyStateTwoCompEvPeak,

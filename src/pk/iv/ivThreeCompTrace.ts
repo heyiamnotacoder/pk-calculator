@@ -1,3 +1,7 @@
+import {
+  type CompartmentalDoseScale,
+  type CompartmentalModelSteps,
+} from '../compartmental/compartmentalDerivationTrace';
 import { type ModelCurveParameters } from '../compartmental/compartmentalTypes';
 import {
   formatLatexNumber,
@@ -38,10 +42,8 @@ export function buildIvThreeCompCompartmentalSteps(args: {
     | Extract<ModelCurveParameters, { readonly kind: 'iv-infusion' }>;
   readonly parameters: Readonly<Record<CompartmentalParameterKey, ParameterEstimate>>;
   readonly tInfAutoEstimated?: boolean;
-  readonly numeratorLatex: string;
-  readonly scaleTerm: string;
   readonly displayUnits: DerivedDisplayUnits;
-}): { readonly steps: readonly DerivationStep[]; readonly badges: readonly string[] } {
+} & CompartmentalDoseScale): CompartmentalModelSteps {
   const {
     modelId,
     curveDisplay,

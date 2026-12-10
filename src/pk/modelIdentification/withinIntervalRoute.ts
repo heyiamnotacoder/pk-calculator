@@ -1,21 +1,16 @@
 import { areTimesEqual } from '../profile/dosingHistory';
 import { isActiveNormalizedObservation, type QuantifiablePoint } from '../profile/observation';
 import {
+  summarizeTrajectoryPeak,
+  type PeakSummary,
+  type TrajectoryShape,
+} from '../profile/trajectoryPeak';
+import {
   ADMINISTRATION_ROUTE_LABELS,
   type AdministrationRoute,
   type DosingMode,
   type NormalizedProfile,
 } from '../core/types';
-
-export type TrajectoryShape = 'monotonically-declining' | 'rising-then-declining';
-
-export interface PeakSummary {
-  readonly peakIndex: number;
-  readonly tFirstBase: number;
-  readonly tMaxBase: number;
-  readonly cMaxBase: number;
-  readonly trajectoryShape: TrajectoryShape;
-}
 
 export interface IntervalTrajectorySummary {
   readonly intervalIndex: number;
@@ -33,33 +28,6 @@ export interface WithinIntervalRouteSummary {
   readonly intervals: readonly IntervalTrajectorySummary[];
   readonly sampledIntervalCount: number;
   readonly risingIntervalCount: number;
-}
-
-export function summarizeTrajectoryPeak(activePoints: readonly QuantifiablePoint[]): PeakSummary {
-  const first = activePoints[0]!;
-  let peakIndex = 0;
-  let cMaxBase = first.concentrationBase;
-  let tMaxBase = first.timeHours;
-
-  for (let i = 1; i < activePoints.length; i += 1) {
-    const pt = activePoints[i]!;
-    if (pt.concentrationBase > cMaxBase) {
-      cMaxBase = pt.concentrationBase;
-      tMaxBase = pt.timeHours;
-      peakIndex = i;
-    }
-  }
-
-  const trajectoryShape: TrajectoryShape =
-    tMaxBase > first.timeHours ? 'rising-then-declining' : 'monotonically-declining';
-
-  return {
-    peakIndex,
-    tFirstBase: first.timeHours,
-    tMaxBase,
-    cMaxBase,
-    trajectoryShape,
-  };
 }
 
 /**

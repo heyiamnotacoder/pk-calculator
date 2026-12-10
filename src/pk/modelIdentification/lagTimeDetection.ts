@@ -5,7 +5,7 @@ import {
 } from '../compartmental/compartmentalTypes';
 import { compareCandidates } from './modelSelection';
 import { formatDisplayNumber } from '../core/numericFormat';
-import { type PeakSummary } from './routeInference';
+import { type PeakSummary } from '../profile/trajectoryPeak';
 import { type QuantifiablePoint } from '../nca/terminalPhase';
 import {
   resolveValidSteadyStateInterval,

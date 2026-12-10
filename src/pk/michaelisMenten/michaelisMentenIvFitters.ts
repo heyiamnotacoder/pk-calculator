@@ -16,7 +16,7 @@ import {
   solveMichaelisMentenIvBolusWithSensitivities,
   solveMichaelisMentenIvInfusion,
   solveMichaelisMentenIvInfusionWithSensitivities,
-} from './michaelisMentenIvOde';
+} from '../kinetics/michaelisMentenIvOde';
 import { buildMmIvBolusSeeds, buildMmIvInfusionSeeds } from './michaelisMentenSeeds';
 import { computeObservationWeight } from '../fitting/modelDiagnostics';
 import { type QuantifiablePoint } from '../nca/terminalPhase';

@@ -16,7 +16,7 @@ import {
 import { fitExtravascularMichaelisMenten } from '../michaelisMenten/michaelisMentenExtravascularFitter';
 import { fitExtravascularMichaelisMentenWithLag } from '../michaelisMenten/michaelisMentenExtravascularLagFitter';
 import { computeObservationWeight } from '../fitting/modelDiagnostics';
-import { type PeakSummary } from './routeInference';
+import { type PeakSummary } from '../profile/trajectoryPeak';
 import { type QuantifiablePoint, type TerminalPhaseResult } from '../nca/terminalPhase';
 import {
   resolveValidSteadyStateInterval,

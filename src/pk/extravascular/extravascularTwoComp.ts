@@ -1,4 +1,5 @@
 import { buildCompartmentalDerivationTrace } from '../compartmental/compartmentalDerivationTrace';
+import { buildExtravascularTwoCompSteps } from './extravascularTwoCompTrace';
 import {
   buildDiagnosticWarnings,
   buildSkippedCandidate,
@@ -105,7 +106,7 @@ export function assembleExtravascularTwoCompCandidate(
     ...(tLag !== undefined ? { tLag } : {}),
     ...(tau !== null ? { steadyStateInterval: tau } : {}),
   };
-  const curveDisplay: ModelCurveParameters = {
+  const curveDisplay: Extract<ModelCurveParameters, { readonly kind: 'extravascular-2comp' }> = {
     kind: 'extravascular-2comp',
     doseOverVc: displayUnits.concentration.fromBase(doseOverVc),
     k10: displayUnits.rateConstant.fromBase(k10),
@@ -177,12 +178,21 @@ export function assembleExtravascularTwoCompCandidate(
     rawDoseMg: doseMg,
     effectiveDoseMg,
     bioavailability,
-    lagTimeRationale,
     weightingScheme,
     curveDisplay,
     parameters,
     metrics,
     displayUnits,
+    buildModelSteps: (scale) =>
+      buildExtravascularTwoCompSteps({
+        curveDisplay,
+        parameters,
+        apparentParameters,
+        bioavailability,
+        lagTimeRationale,
+        ...scale,
+        displayUnits,
+      }),
   });
 
   return {
