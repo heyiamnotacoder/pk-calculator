@@ -6,12 +6,15 @@ import { getRegimenHistoryDoses, type LinearDosingRegimen } from '../kinetics/do
 export const SUPERPOSITION_SYMBOLIC_LATEX =
   'C(t) = \\sum_{j:\\, t_j < t} \\frac{D_j}{D_1}\\, C_{\\text{unit}}\\!\\left(t - t_j;\\, D_1\\right)';
 
-export function buildSuperpositionStep(args: {
+/** What a Derivation Trace needs to state the superposition identity for one Dosing History. */
+export interface SuperpositionTraceContext {
   readonly doseCount: number;
   readonly firstDoseTimeDisplay: number;
   readonly displayUnits: DerivedDisplayUnits;
-}): DerivationStep {
-  const { doseCount, firstDoseTimeDisplay, displayUnits } = args;
+}
+
+export function buildSuperpositionStep(context: SuperpositionTraceContext): DerivationStep {
+  const { doseCount, firstDoseTimeDisplay, displayUnits } = context;
   return {
     id: 'dosing-history-superposition',
     title: 'Dosing History Linear Superposition',
@@ -33,10 +36,10 @@ export function buildSuperpositionStep(args: {
 
 /** The superposition step for a curve fitted over a Dosing History, or null for other regimens. */
 export function buildRegimenSuperpositionStep(
-  regimenDisplay: LinearDosingRegimen | undefined,
+  regimenDisplay: LinearDosingRegimen,
   displayUnits: DerivedDisplayUnits,
 ): DerivationStep | null {
-  const doses = regimenDisplay ? getRegimenHistoryDoses(regimenDisplay) : [];
+  const doses = getRegimenHistoryDoses(regimenDisplay);
   if (doses.length === 0) return null;
   return buildSuperpositionStep({
     doseCount: doses.length,

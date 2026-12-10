@@ -1,3 +1,4 @@
+import { summarizeTrajectoryPeak } from '../profile/trajectoryPeak';
 import { solveLeastSquaresQr } from '../fitting/linearAlgebra';
 import { evaluateInfusionBasis } from '../kinetics/linearBasis';
 import {
@@ -42,14 +43,18 @@ export interface SuperpositionQrFit {
   readonly weightedSse: number;
 }
 
-export interface SuperpositionQrSeeding {
-  readonly lambdaZ: number;
-  readonly lambdaZSource: 'terminal-phase' | 'last-interval-regression' | 'default';
+/** The QR fits per model order over the rate grid. */
+export interface SuperpositionQrProjection {
   /** The single-exponential (or 1-Comp Extravascular) fit; always attempted. */
   readonly oneExponential: SuperpositionQrFit | null;
   readonly twoExponential: SuperpositionQrFit | null;
   readonly threeExponential: SuperpositionQrFit | null;
   readonly gridSize: number;
+}
+
+export interface SuperpositionQrSeeding extends SuperpositionQrProjection {
+  readonly lambdaZ: number;
+  readonly lambdaZSource: 'terminal-phase' | 'last-interval-regression' | 'default';
 }
 
 /** Terminal Phase λz for the grid anchor: the profile's Terminal Phase, else the last interval's decline. */
@@ -69,11 +74,10 @@ export function resolveSeedingLambdaZ(
   const lastInterval = activePoints.filter(
     (pt) => findRegimenDoseIndexBefore(doses, pt.timeHours) === lastIndex,
   );
-  const peakIndex = lastInterval.reduce(
-    (best, pt, i) => (pt.concentrationBase > lastInterval[best]!.concentrationBase ? i : best),
-    0,
-  );
-  const decline = lastInterval.slice(peakIndex);
+  const decline =
+    lastInterval.length >= 2
+      ? lastInterval.slice(summarizeTrajectoryPeak(lastInterval).peakIndex)
+      : [];
   const fit = decline.length >= 2 ? fitLogLinearRegression(decline) : null;
   if (fit && fit.validSlope && fit.slope < 0) {
     return { lambdaZ: -fit.slope, lambdaZSource: 'last-interval-regression' };
@@ -157,7 +161,7 @@ export function projectIvSuperposition(args: {
   readonly regimen: LinearDosingRegimen;
   readonly tInfBase: number;
   readonly allowThreeExponential: boolean;
-}): Pick<SuperpositionQrSeeding, 'oneExponential' | 'twoExponential' | 'threeExponential' | 'gridSize'> {
+}): SuperpositionQrProjection {
   const { route, activePoints, sqrtWeights, lambdaZ, regimen, tInfBase } = args;
   const basis = (rate: number, time: number) =>
     route === 'iv-bolus'
@@ -197,7 +201,7 @@ export function projectExtravascularSuperposition(args: {
   readonly regimen: LinearDosingRegimen;
   readonly flipFlop: boolean;
   readonly allowTwoCompartment: boolean;
-}): Pick<SuperpositionQrSeeding, 'oneExponential' | 'twoExponential' | 'threeExponential' | 'gridSize'> {
+}): SuperpositionQrProjection {
   const { activePoints, sqrtWeights, lambdaZ, regimen, flipFlop } = args;
   const oneCompGrid = cartesian(TWO_EXP_TERMINAL_FACTORS, FAST_RATE_RATIOS).map(([f, r]) => {
     const slow = lambdaZ * f!;

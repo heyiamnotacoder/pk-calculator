@@ -1,4 +1,4 @@
-import { type DosingMode, type ProfileUnits } from '../core/types';
+import { type ProfileUnits } from '../core/types';
 
 export const PRESET_IDS = [
   '1comp-iv-bolus',
@@ -37,16 +37,22 @@ interface PresetCommon {
   readonly shortLabel: string;
   readonly summary: string;
   readonly subjectId: string;
-  readonly dosingMode?: DosingMode;
-  readonly steadyStateInterval?: number;
   readonly units: ProfileUnits;
   readonly referenceNote: string;
   readonly observations: readonly RawPresetObservation[];
 }
 
-/** A preset is dosed once at t = 0 (`dose`) or over a Dosing History (`doses`), never both. */
+/** A preset's dosing follows its DosingMode: one dose, a Steady-State Interval, or a Dosing History. */
 export type TextbookPreset = PresetCommon &
   (
-    | { readonly dose: number; readonly doses?: never }
-    | { readonly doses: readonly [PresetDose, ...PresetDose[]]; readonly dose?: never }
+    | { readonly dosingMode?: 'single'; readonly dose: number }
+    | {
+        readonly dosingMode: 'steady-state-interval';
+        readonly dose: number;
+        readonly steadyStateInterval: number;
+      }
+    | {
+        readonly dosingMode: 'dosing-history';
+        readonly doses: readonly [PresetDose, ...PresetDose[]];
+      }
   );

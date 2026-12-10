@@ -235,25 +235,42 @@ describe('Built-In Textbook Verification Presets (Seam 1)', () => {
     ]);
   });
 
-  it('auto-identifies the Multi-Dose Dosing History preset and recovers the true parameters within 1%', () => {
+  it('auto-identifies the Multi-Dose Dosing History preset as 1-Comp Extravascular', () => {
     const result = identifyModels(loadPresetProfile('multi-dose-oral'));
-    const fitted = result.candidates.find((c) => c.modelId === '1comp-extravascular')!;
-    const p = fitted.parameters!;
 
     expect(result.routeInference.resolvedRoute).toBe('extravascular');
     expect(result.recommendedModelId).toBe('1comp-extravascular');
+  });
+
+  it('seeds the Multi-Dose Dosing History preset by first-interval Feathering', () => {
+    const result = identifyModels(loadPresetProfile('multi-dose-oral'));
+
     expect(result.feathering.stage1Method).toBe('first-interval-feathering');
+  });
+
+  it('recovers the Multi-Dose Dosing History preset parameters within 1%', () => {
+    const fitted = identifyModels(loadPresetProfile('multi-dose-oral')).candidates.find(
+      (c) => c.modelId === '1comp-extravascular',
+    )!;
+    const p = fitted.parameters!;
+
     expect(relativeErrorPct(p.ka.display, 1.2)).toBeLessThan(1);
     expect(relativeErrorPct(p.k10.display, 0.1)).toBeLessThan(1);
     expect(relativeErrorPct(p.vd.display, 40)).toBeLessThan(1);
     expect(relativeErrorPct(p.cl.display, 4)).toBeLessThan(1);
   });
 
-  it('reports multi-interval NCA accumulation (R_ac) for the Multi-Dose Dosing History preset', () => {
+  it('reports the multi-interval NCA AUC accumulation ratio (D4 vs. D1) near its exact value', () => {
+    // Exact AUC_{36→48} / AUC_{0→12} = 75.889 / 100.714 under the preset's true parameters.
     const nca = computeNca(loadPresetProfile('multi-dose-oral'), { inferredRoute: 'extravascular' });
 
     expect(nca.multiDose?.activeInterval.label).toBe('D4');
+    expect(relativeErrorPct(nca.metrics.racAuc.display, 0.75351)).toBeLessThan(3);
+  });
+
+  it('flags the loading-dose mismatch in the Multi-Dose Dosing History accumulation ratio', () => {
+    const nca = computeNca(loadPresetProfile('multi-dose-oral'), { inferredRoute: 'extravascular' });
+
     expect(nca.multiDose?.accumulation?.doseMismatch).toBe(true);
-    expect(nca.metrics.racAuc.display).toBeGreaterThan(0);
   });
 });

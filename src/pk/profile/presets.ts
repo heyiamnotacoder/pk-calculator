@@ -288,6 +288,35 @@ export function getPresetById(id: PresetId): TextbookPreset | undefined {
   return PRESETS_BY_ID.get(id);
 }
 
+/** The profile dosing fields a preset's DosingMode implies. */
+function resolvePresetDosing(
+  preset: TextbookPreset,
+): Pick<ConcentrationTimeProfile, 'dosingMode' | 'steadyStateInterval' | 'dosingEvents'> {
+  switch (preset.dosingMode) {
+    case undefined:
+    case 'single':
+      return {
+        dosingMode: DEFAULT_DOSING_MODE,
+        dosingEvents: [{ id: 'dose-1', time: 0, amount: preset.dose }],
+      };
+    case 'steady-state-interval':
+      return {
+        dosingMode: 'steady-state-interval',
+        steadyStateInterval: preset.steadyStateInterval,
+        dosingEvents: [{ id: 'dose-1', time: 0, amount: preset.dose }],
+      };
+    case 'dosing-history':
+      return {
+        dosingMode: 'dosing-history',
+        dosingEvents: preset.doses.map((dose, idx) => ({
+          id: `dose-${idx + 1}`,
+          time: dose.time,
+          amount: dose.amount,
+        })),
+      };
+  }
+}
+
 export function loadPresetProfile(id: PresetId): ConcentrationTimeProfile {
   const preset = PRESETS_BY_ID.get(id);
   if (!preset) {
@@ -313,15 +342,7 @@ export function loadPresetProfile(id: PresetId): ConcentrationTimeProfile {
     label: preset.name,
     units: { ...preset.units },
     blqPolicy: DEFAULT_BLQ_POLICY,
-    dosingMode: preset.dosingMode ?? DEFAULT_DOSING_MODE,
-    ...(preset.steadyStateInterval !== undefined
-      ? { steadyStateInterval: preset.steadyStateInterval }
-      : {}),
-    dosingEvents: (preset.doses ?? [{ time: 0, amount: preset.dose }]).map((dose, idx) => ({
-      id: `dose-${idx + 1}`,
-      time: dose.time,
-      amount: dose.amount,
-    })),
+    ...resolvePresetDosing(preset),
     bodyWeightKg: null,
     observations,
   });

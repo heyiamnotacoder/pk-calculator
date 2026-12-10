@@ -21,7 +21,7 @@ import {
   evaluateSteadyStateTwoCompExtravascularTimeDerivative,
   evaluateSteadyStateTwoCompExtravascularUnit,
 } from './steadyStateExtravascularMath';
-import { areTimesEqual } from '../profile/dosingHistory';
+import { isStrictlyAfterDose } from '../profile/dosingHistory';
 import {
   resolveValidSteadyStateInterval,
   type NormalizedDosingEvent,
@@ -123,7 +123,7 @@ export function findRegimenDoseIndexBefore(doses: readonly RegimenDose[], time: 
   let index = -1;
   for (let j = 0; j < doses.length; j += 1) {
     const dose = doses[j]!;
-    if (!(dose.time < time) || areTimesEqual(dose.time, time)) {
+    if (!isStrictlyAfterDose(time, dose.time)) {
       break;
     }
     index = j;
@@ -153,7 +153,7 @@ function superpose(
 ): number {
   let sum = 0;
   for (const dose of doses) {
-    if (!(dose.time < time) || areTimesEqual(dose.time, time)) {
+    if (!isStrictlyAfterDose(time, dose.time)) {
       break;
     }
     sum += dose.scale * unit(time - dose.time, dose);
@@ -170,7 +170,7 @@ function superposeTuple<T extends readonly number[]>(
 ): T {
   const sum = [...zero];
   for (const dose of doses) {
-    if (!(dose.time < time) || areTimesEqual(dose.time, time)) {
+    if (!isStrictlyAfterDose(time, dose.time)) {
       break;
     }
     const term = unit(time - dose.time, dose);

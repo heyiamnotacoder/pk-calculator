@@ -11,14 +11,14 @@ import {
   type DerivedDisplayUnits,
   type WeightingScheme,
 } from '../core/types';
-import { computeExtravascularDoubleFeathering } from './doubleFeathering';
+import { type SuperpositionTraceContext } from '../compartmental/superpositionTrace';
 import { buildSuperpositionQrTrace, withFirstIntervalFeatheringNote } from './dosingHistoryStage1Trace';
 import {
   type ExponentialLineBase,
   type FeatheringLineDisplay,
   type FeatheringResult,
 } from './feathering';
-import { computeIvBolusDoubleFeathering, computeIvInfusionDoubleFeathering } from './ivDoubleFeathering';
+import { featherLinearRoute } from './routeFeathering';
 import {
   projectExtravascularSuperposition,
   projectIvSuperposition,
@@ -40,6 +40,14 @@ export function selectFirstIntervalPoints(
   doses: readonly RegimenDose[],
 ): readonly QuantifiablePoint[] {
   return activePoints.filter((pt) => findRegimenDoseIndexBefore(doses, pt.timeHours) === 0);
+}
+
+/** Why first-interval Feathering did not seed Stage 1 (too few points, or peeling failed). */
+function describeQrFallback(firstIntervalCount: number): string {
+  const plural = firstIntervalCount === 1 ? '' : 's';
+  return firstIntervalCount >= MIN_FIRST_INTERVAL_FEATHERING_POINTS
+    ? `First-interval Feathering could not peel the ${firstIntervalCount} first-interval Observations, so semi-log Feathering does not apply.`
+    : `First dosing interval has ${firstIntervalCount} quantifiable Observation${plural} (fewer than ${MIN_FIRST_INTERVAL_FEATHERING_POINTS}), so semi-log Feathering does not apply.`;
 }
 
 /**
@@ -64,7 +72,7 @@ export function computeDosingHistoryStage1(args: {
   const { route, activePoints, regimen, displayUnits } = args;
   const firstDose = regimen.doses[0]!;
   const tInfBase = firstDose.infusionDuration ?? args.tInfBase ?? 0;
-  const traceContext = {
+  const traceContext: SuperpositionTraceContext = {
     doseCount: regimen.doses.length,
     firstDoseTimeDisplay: displayUnits.time.fromBase(firstDose.time),
     displayUnits,
@@ -107,9 +115,10 @@ export function computeDosingHistoryStage1(args: {
           allowThreeExponential: activePoints.length >= MIN_THREE_EXPONENTIAL_POINTS,
         });
   const seeding: SuperpositionQrSeeding = { ...anchor, ...projection };
+  const fallbackReason = describeQrFallback(firstInterval.length);
   return {
     ...buildQrFeatheringLines(route, seeding, tInfBase),
-    reason: `First dosing interval has ${firstInterval.length} quantifiable Observation(s); Stage 1 seeded by Terminal Phase λz + superposition QR projection (semi-log Feathering overlay not applicable).`,
+    reason: `${fallbackReason} Stage 1 seeded by Terminal Phase λz + superposition QR projection.`,
     terminalObservationIds: args.terminalPhase.selectedIds,
     terminalLineDisplay: null,
     intermediateLineDisplay: null,
@@ -117,11 +126,7 @@ export function computeDosingHistoryStage1(args: {
     absorptionLineDisplay: null,
     peeledPoints: [],
     stage1Method: 'superposition-qr',
-    derivationTrace: buildSuperpositionQrTrace({
-      seeding,
-      firstIntervalCount: firstInterval.length,
-      ...traceContext,
-    }),
+    derivationTrace: buildSuperpositionQrTrace({ seeding, fallbackReason, context: traceContext }),
   };
 }
 
@@ -133,14 +138,15 @@ function featherFirstInterval(
 ): FeatheringResult {
   const tMaxBase = summarizeTrajectoryPeak(relativePoints).tMaxBase;
   const terminalPhase = selectTerminalPhase(relativePoints, tMaxBase, displayUnits).terminalPhase;
-  switch (route) {
-    case 'iv-bolus':
-      return computeIvBolusDoubleFeathering(relativePoints, terminalPhase, displayUnits, null);
-    case 'iv-infusion':
-      return computeIvInfusionDoubleFeathering(relativePoints, terminalPhase, tInfBase, displayUnits, null);
-    case 'extravascular':
-      return computeExtravascularDoubleFeathering(relativePoints, terminalPhase, tMaxBase, displayUnits, null);
-  }
+  return featherLinearRoute({
+    route,
+    activePoints: relativePoints,
+    terminalPhase,
+    tInfBase,
+    tMaxBase,
+    tau: null,
+    displayUnits,
+  });
 }
 
 type QrFeatheringLines = Pick<

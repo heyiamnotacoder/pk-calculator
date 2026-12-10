@@ -11,6 +11,9 @@ describe('LinearDosingRegimen', () => {
   it('resolves a missing or invalid tau to the single-dose regimen', () => {
     expect(resolveSteadyStateRegimen(null)).toEqual(SINGLE_DOSE_REGIMEN);
     expect(resolveSteadyStateRegimen(-4)).toEqual(SINGLE_DOSE_REGIMEN);
+  });
+
+  it('resolves a valid tau to a steady-state regimen', () => {
     expect(resolveSteadyStateRegimen(12)).toEqual({ kind: 'steady-state', tau: 12 });
   });
 

@@ -6,6 +6,7 @@ import {
   getCandidateInfusionDurationDisplay,
   getCandidateLagTimeDisplay,
   getCandidatePeakHintDisplay,
+  postDoseInstant,
   getCandidateSteadyStateIntervalDisplay,
   hasPeeledFeathering,
   type FeatheringLineDisplay,
@@ -144,12 +145,11 @@ function buildDosingHistorySampleTimes(maxTime: number, candidate: ModelCandidat
   const doses = getCandidateDosingHistoryDisplay(candidate);
   const modelTInf = getCandidateInfusionDurationDisplay(candidate);
   const tLag = getCandidateLagTimeDisplay(candidate) ?? 0;
-  const jump = Math.min(1e-6 * maxTime, 1e-6);
   const times: number[] = [];
   doses.forEach((dose, i) => {
     const end = Math.min(doses[i + 1]?.time ?? maxTime, maxTime);
     if (dose.time >= maxTime) return;
-    times.push(dose.time, dose.time + jump);
+    times.push(dose.time, postDoseInstant(dose.time));
     const tInf = dose.infusionDuration ?? modelTInf;
     if (tInf !== null && dose.time + tInf < end) times.push(dose.time + tInf);
     if (tLag > 0 && dose.time + tLag < end) times.push(dose.time + tLag);
@@ -161,7 +161,11 @@ function buildDosingHistorySampleTimes(maxTime: number, candidate: ModelCandidat
   return times;
 }
 
-function buildSampleTimes(maxTime: number, candidate: ModelCandidateResult): readonly number[] {
+/** Display times at which the fitted curve is sampled for drawing. */
+export function buildSampleTimes(
+  maxTime: number,
+  candidate: ModelCandidateResult,
+): readonly number[] {
   const sampleCount = 96;
   const times: number[] = [];
   for (let i = 0; i < sampleCount; i += 1) {

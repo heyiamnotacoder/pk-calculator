@@ -40,6 +40,49 @@ function bolusTwoComp(a: number, alpha: number, b: number, beta: number, refDose
     (dose.amount / refDose) * (a * Math.exp(-alpha * dt) + b * Math.exp(-beta * dt));
 }
 
+function bolusMultiExp(terms: readonly (readonly [number, number])[], refDose: number) {
+  return (dose: Dose, dt: number) =>
+    (dose.amount / refDose) * terms.reduce((sum, [a, rate]) => sum + a * Math.exp(-rate * dt), 0);
+}
+
+function infusionMultiExp(terms: readonly (readonly [number, number])[], refDose: number) {
+  return (dose: Dose, dt: number) => {
+    const tInf = dose.infusionDuration!;
+    return (
+      (dose.amount / refDose) *
+      terms.reduce((sum, [a, rate]) => {
+        const during = (1 - Math.exp(-rate * Math.min(dt, tInf))) / (rate * tInf);
+        return sum + a * during * Math.exp(-rate * Math.max(dt - tInf, 0));
+      }, 0)
+    );
+  };
+}
+
+function extravascularTwoComp(
+  vc: number,
+  ka: number,
+  k10: number,
+  k12: number,
+  k21: number,
+  tLag = 0,
+) {
+  const sum = k10 + k12 + k21;
+  const disc = Math.sqrt(sum * sum - 4 * k10 * k21);
+  const alpha = (sum + disc) / 2;
+  const beta = (sum - disc) / 2;
+  return (dose: Dose, dt: number) => {
+    const t = dt - tLag;
+    if (t <= 0) return 0;
+    const scale = (dose.amount * ka) / vc;
+    return (
+      scale *
+      (((k21 - alpha) / ((ka - alpha) * (beta - alpha))) * Math.exp(-alpha * t) +
+        ((k21 - beta) / ((ka - beta) * (alpha - beta))) * Math.exp(-beta * t) +
+        ((k21 - ka) / ((alpha - ka) * (beta - ka))) * Math.exp(-ka * t))
+    );
+  };
+}
+
 function infusionOneComp(vd: number, ke: number) {
   return (dose: Dose, dt: number) => {
     const tInf = dose.infusionDuration!;
@@ -91,6 +134,14 @@ const LOADING_MAINTENANCE: readonly Dose[] = [
   { time: 24, amount: 500 },
   { time: 36, amount: 500 },
 ];
+
+const TRACE_PROFILE = historyProfile({
+  id: 'dh-trace',
+  route: 'iv-bolus',
+  doses: LOADING_MAINTENANCE,
+  times: [0.5, 1, 2, 4, 8, 12, 13, 18, 24, 36, 37, 48],
+  unit: bolusOneComp(25, 0.12),
+});
 
 describe('Dosing History linear Structural Models (Seam 1)', () => {
   it('recovers 1-Comp IV Bolus parameters for a loading + maintenance regimen via first-interval Feathering', () => {
@@ -274,23 +325,140 @@ describe('Dosing History linear Structural Models (Seam 1)', () => {
     expect(second).toEqual(first);
   });
 
-  it('skips Michaelis-Menten candidates and documents superposition in the Derivation Trace', () => {
-    const profile = historyProfile({
-      id: 'dh-trace',
-      route: 'iv-bolus',
-      doses: LOADING_MAINTENANCE,
-      times: [0.5, 1, 2, 4, 8, 12, 13, 18, 24, 36, 37, 48],
-      unit: bolusOneComp(25, 0.12),
-    });
+  it('skips Michaelis-Menten candidates for a Dosing History', () => {
+    const result = identifyModels(TRACE_PROFILE);
 
-    const result = identifyModels(profile);
+    expect(result.candidates.find((c) => c.modelId === '1comp-mm-iv-bolus')!.status).toBe('skipped');
+  });
+
+  it('documents the superposition sum in the fitted Structural Model Derivation Trace', () => {
+    const result = identifyModels(TRACE_PROFILE);
     const fit = result.candidates.find((c) => c.modelId === '1comp-iv-bolus')!;
     const allStepIds = fit.derivationTrace.sections.flatMap((s) => s.steps.map((step) => step.id));
 
-    expect(result.candidates.find((c) => c.modelId === '1comp-mm-iv-bolus')!.status).toBe('skipped');
     expect(allStepIds).toContain('dosing-history-superposition');
     assertAllLatexStrictlyValid(fit.derivationTrace);
     assertAllLatexStrictlyValid(result.feathering.derivationTrace);
     assertAllLatexStrictlyValid(result.derivationTrace);
+  });
+
+  it('recovers 3-Comp IV Bolus parameters from sparse late-interval samples via superposition QR', () => {
+    const terms = [
+      [40, 3],
+      [12, 0.6],
+      [5, 0.05],
+    ] as const;
+    const doses: Dose[] = [
+      { time: 0, amount: 500 },
+      { time: 24, amount: 500 },
+      { time: 48, amount: 500 },
+    ];
+    const profile = historyProfile({
+      id: 'dh-3c-bolus-qr',
+      route: 'iv-bolus',
+      doses,
+      times: [23, 48.1, 48.25, 48.5, 48.75, 49, 49.5, 50, 51, 52, 54, 57, 60, 66, 72, 84, 96, 120],
+      unit: bolusMultiExp(terms, 500),
+    });
+
+    const result = identifyModels(profile, { routeOverride: 'iv-bolus' });
+    const p = result.candidates.find((c) => c.modelId === '3comp-iv-bolus')!.parameters!;
+
+    expect(result.feathering.stage1Method).toBe('superposition-qr');
+    expect(relativeErrorPct(p.A.display, 40)).toBeLessThan(1);
+    expect(relativeErrorPct(p.alpha.display, 3)).toBeLessThan(1);
+    expect(relativeErrorPct(p.B.display, 12)).toBeLessThan(1);
+    expect(relativeErrorPct(p.beta.display, 0.6)).toBeLessThan(1);
+    expect(relativeErrorPct(p.C.display, 5)).toBeLessThan(1);
+    expect(relativeErrorPct(p.gamma.display, 0.05)).toBeLessThan(1);
+  });
+
+  it('recovers 2-Comp IV Infusion parameters over a loading + maintenance Dosing History', () => {
+    const terms = [
+      [45, 1.5],
+      [15, 0.1],
+    ] as const;
+    const doses: Dose[] = [
+      { time: 0, amount: 2000, infusionDuration: 1 },
+      { time: 12, amount: 1000, infusionDuration: 1 },
+      { time: 24, amount: 1000, infusionDuration: 1 },
+    ];
+    const profile = historyProfile({
+      id: 'dh-2c-infusion',
+      route: 'iv-infusion',
+      doses,
+      times: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8, 12, 13, 18, 24, 25, 27, 30, 36],
+      unit: infusionMultiExp(terms, 2000),
+    });
+
+    const p = identifyModels(profile).candidates.find((c) => c.modelId === '2comp-iv-infusion')!
+      .parameters!;
+
+    expect(relativeErrorPct(p.A.display, 45)).toBeLessThan(1);
+    expect(relativeErrorPct(p.alpha.display, 1.5)).toBeLessThan(1);
+    expect(relativeErrorPct(p.B.display, 15)).toBeLessThan(1);
+    expect(relativeErrorPct(p.beta.display, 0.1)).toBeLessThan(1);
+  });
+
+  it('recovers 2-Comp IV Bolus parameters from sparse late-interval samples via superposition QR', () => {
+    const doses: Dose[] = [
+      { time: 0, amount: 500 },
+      { time: 12, amount: 500 },
+      { time: 24, amount: 500 },
+    ];
+    const profile = historyProfile({
+      id: 'dh-2c-bolus-qr',
+      route: 'iv-bolus',
+      doses,
+      times: [11, 24.25, 24.5, 25, 26, 27, 29, 31, 34, 36, 42, 48, 60],
+      unit: bolusTwoComp(30, 1.2, 8, 0.1, 500),
+    });
+
+    const result = identifyModels(profile);
+    const p = result.candidates.find((c) => c.modelId === '2comp-iv-bolus')!.parameters!;
+
+    expect(result.feathering.stage1Method).toBe('superposition-qr');
+    expect(relativeErrorPct(p.alpha.display, 1.2)).toBeLessThan(1);
+    expect(relativeErrorPct(p.beta.display, 0.1)).toBeLessThan(1);
+  });
+
+  it('recovers 2-Comp Extravascular parameters over a Dosing History', () => {
+    const [vc, ka, k10, k12, k21] = [20, 1.8, 0.15, 0.4, 0.2];
+    const profile = historyProfile({
+      id: 'dh-2c-ev',
+      route: 'extravascular',
+      doses: LOADING_MAINTENANCE,
+      times: [0.25, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 10, 12, 24, 36, 36.5, 37, 38, 40, 42, 44, 48, 60, 72],
+      unit: extravascularTwoComp(vc, ka, k10, k12, k21),
+    });
+
+    const p = identifyModels(profile).candidates.find((c) => c.modelId === '2comp-extravascular')!
+      .parameters!;
+
+    expect(relativeErrorPct(p.ka.display, ka)).toBeLessThan(1);
+    expect(relativeErrorPct(p.k10.display, k10)).toBeLessThan(1);
+    expect(relativeErrorPct(p.k12.display, k12)).toBeLessThan(1);
+    expect(relativeErrorPct(p.k21.display, k21)).toBeLessThan(1);
+    expect(relativeErrorPct(p.vc.display, vc)).toBeLessThan(1);
+  });
+
+  it('recovers 2-Comp Extravascular + t_lag parameters over a Dosing History', () => {
+    const [vc, ka, k10, k12, k21, tLag] = [20, 1.8, 0.15, 0.4, 0.2, 0.5];
+    const profile = historyProfile({
+      id: 'dh-2c-ev-tlag',
+      route: 'extravascular',
+      doses: LOADING_MAINTENANCE,
+      times: [0.25, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 10, 12, 24, 36, 36.75, 37, 38, 40, 42, 44, 48, 60, 72],
+      unit: extravascularTwoComp(vc, ka, k10, k12, k21, tLag),
+    });
+
+    const p = identifyModels(profile, { lagTimeMode: 'include' }).candidates.find(
+      (c) => c.modelId === '2comp-extravascular-tlag',
+    )!.parameters!;
+
+    expect(relativeErrorPct(p.tLag.display, tLag)).toBeLessThan(1);
+    expect(relativeErrorPct(p.ka.display, ka)).toBeLessThan(1);
+    expect(relativeErrorPct(p.k10.display, k10)).toBeLessThan(1);
+    expect(relativeErrorPct(p.vc.display, vc)).toBeLessThan(1);
   });
 });

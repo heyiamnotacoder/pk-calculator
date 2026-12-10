@@ -3,6 +3,7 @@ import {
   evaluateCurveParameters,
   evaluateCurveParametersAtTimes,
   evaluateCurvePeakHint,
+  getCurveRegimen,
   type ModelCurveParameters,
 } from './curveEvaluation';
 import {
@@ -171,17 +172,7 @@ export function getCandidateLagTimeDisplay(candidate: ModelCandidateResult | nul
 export function getCurveSteadyStateInterval(
   curve: ModelCurveParameters | null | undefined,
 ): number | null {
-  if (
-    curve &&
-    (curve.kind === 'iv-bolus' ||
-      curve.kind === 'iv-infusion' ||
-      curve.kind === 'extravascular-1comp' ||
-      curve.kind === 'extravascular-2comp') &&
-    curve.regimen !== undefined
-  ) {
-    return getRegimenSteadyStateInterval(curve.regimen);
-  }
-  return null;
+  return curve ? getRegimenSteadyStateInterval(getCurveRegimen(curve)) : null;
 }
 
 /** Pure selector deriving steady-state Dosing Interval (tau) in display units when fitted at steady state. */
@@ -199,7 +190,7 @@ export function getCandidateDosingHistoryDisplay(
   candidate: ModelCandidateResult | null,
 ): readonly RegimenDose[] {
   const curve = candidate?.curveDisplay;
-  return curve && 'regimen' in curve && curve.regimen ? getRegimenHistoryDoses(curve.regimen) : [];
+  return curve ? getRegimenHistoryDoses(getCurveRegimen(curve)) : [];
 }
 
 /** Pure selector returning a candidate's parameters in canonical display order. */

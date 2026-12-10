@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorageAdapter } from '../../../storage/profileStorage';
@@ -47,14 +47,24 @@ describe('V2.8 Dosing History Linear Modeling (Seam 2 — Real PK Engine)', () =
       within(controlTable).getByRole('button', { name: /exclude observation 18 at t=48/i }),
     );
     expect(within(semiLogPlot).getByTestId('obs-point-excluded-obs-18')).toBeInTheDocument();
+    const modelPanel = screen.getByTestId('model-identification-panel');
+    await waitFor(() =>
+      expect(modelPanel).toHaveTextContent(/across\s+17 positive observations/i),
+    );
     await user.click(
       within(controlTable).getByRole('button', { name: /re-include observation 18 at t=48/i }),
     );
+    await waitFor(() =>
+      expect(modelPanel).toHaveTextContent(/across\s+18 positive observations/i),
+    );
+    const ncaPanel = screen.getByTestId('nca-metrics-panel');
+    const initialLambdaZ = within(ncaPanel).getByTestId('nca-metric-lambdaZ').textContent;
     await user.click(
       within(controlTable).getByRole('button', {
         name: /include observation 14 in terminal phase/i,
       }),
     );
+    expect(within(ncaPanel).getByTestId('nca-metric-lambdaZ').textContent).not.toBe(initialLambdaZ);
     expect(within(semiLogPlot).getByTestId('obs-point-active-obs-14')).toHaveAttribute(
       'data-terminal',
       'true',

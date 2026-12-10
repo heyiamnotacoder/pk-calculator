@@ -5,7 +5,10 @@ import {
 } from '../core/derivationTraceTypes';
 import { formatDisplayNumber } from '../core/numericFormat';
 import { type DerivedDisplayUnits } from '../core/types';
-import { buildSuperpositionStep } from '../compartmental/superpositionTrace';
+import {
+  buildSuperpositionStep,
+  type SuperpositionTraceContext,
+} from '../compartmental/superpositionTrace';
 import { type SuperpositionQrFit, type SuperpositionQrSeeding } from './superpositionQrSeeding';
 
 function describeFit(fit: SuperpositionQrFit, displayUnits: DerivedDisplayUnits): string {
@@ -21,12 +24,12 @@ function describeFit(fit: SuperpositionQrFit, displayUnits: DerivedDisplayUnits)
 /** Trace for the λz + superposition QR fallback used when the first interval cannot be peeled. */
 export function buildSuperpositionQrTrace(args: {
   readonly seeding: SuperpositionQrSeeding;
-  readonly firstIntervalCount: number;
-  readonly doseCount: number;
-  readonly firstDoseTimeDisplay: number;
-  readonly displayUnits: DerivedDisplayUnits;
+  /** Why first-interval Feathering did not apply. */
+  readonly fallbackReason: string;
+  readonly context: SuperpositionTraceContext;
 }): DerivationTrace {
-  const { seeding, firstIntervalCount, displayUnits } = args;
+  const { seeding, fallbackReason, context } = args;
+  const { displayUnits } = context;
   const lambdaZDisplay = displayUnits.rateConstant.fromBase(seeding.lambdaZ);
   const fits = [seeding.oneExponential, seeding.twoExponential, seeding.threeExponential];
   const fitLines = fits
@@ -44,10 +47,10 @@ export function buildSuperpositionQrTrace(args: {
         id: 'feathering-dosing-history-qr',
         stage: 'feathering',
         title: 'Stage 1 — Dosing History Seeding (λz + Superposition QR)',
-        subtitle: `First dosing interval has ${firstIntervalCount} quantifiable Observation${firstIntervalCount === 1 ? '' : 's'} (< 3), so semi-log Feathering does not apply.`,
+        subtitle: fallbackReason,
         badges: ['Dosing History', 'Feathering overlay not applicable'],
         steps: [
-          buildSuperpositionStep(args),
+          buildSuperpositionStep(context),
           {
             id: 'dosing-history-qr-projection',
             title: 'Deterministic Rate Grid + Closed-Form QR Amplitudes',
@@ -80,11 +83,7 @@ export function buildSuperpositionQrTrace(args: {
 /** Prepend the superposition identity to a first-interval Feathering trace. */
 export function withFirstIntervalFeatheringNote(
   trace: DerivationTrace,
-  args: {
-    readonly doseCount: number;
-    readonly firstDoseTimeDisplay: number;
-    readonly displayUnits: DerivedDisplayUnits;
-  },
+  context: SuperpositionTraceContext,
 ): DerivationTrace {
   const [first, ...rest] = trace.sections;
   if (!first) {
@@ -96,7 +95,7 @@ export function withFirstIntervalFeatheringNote(
         ...first,
         subtitle: `${first.subtitle} Peeled on the first dosing interval (only Dose 1 contributes there), so the intercepts are exact single-dose values.`,
         badges: [...(first.badges ?? []), 'Dosing History · Interval 1'],
-        steps: [buildSuperpositionStep(args), ...first.steps],
+        steps: [buildSuperpositionStep(context), ...first.steps],
       },
       ...rest,
     ],
