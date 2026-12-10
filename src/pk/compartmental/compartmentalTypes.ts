@@ -21,6 +21,7 @@ import {
   type ParameterEstimate,
 } from '../fitting/parameterUncertainty';
 import { type AdministrationRoute, type StructuralModelId } from '../core/types';
+import { getRegimenSteadyStateInterval } from '../kinetics/dosingRegimen';
 
 export {
   deriveTwoCompExtravascularMacro,
@@ -162,7 +163,8 @@ export function getCandidateLagTimeDisplay(candidate: ModelCandidateResult | nul
   return extractCurveLagTime(candidate?.curveDisplay);
 }
 
-function extractCurveSteadyStateInterval(
+/** Pure selector returning a fitted curve's steady-state Dosing Interval tau (null when not steady state). */
+export function getCurveSteadyStateInterval(
   curve: ModelCurveParameters | null | undefined,
 ): number | null {
   if (
@@ -171,10 +173,9 @@ function extractCurveSteadyStateInterval(
       curve.kind === 'iv-infusion' ||
       curve.kind === 'extravascular-1comp' ||
       curve.kind === 'extravascular-2comp') &&
-    curve.steadyStateInterval !== undefined &&
-    curve.steadyStateInterval > 0
+    curve.regimen !== undefined
   ) {
-    return curve.steadyStateInterval;
+    return getRegimenSteadyStateInterval(curve.regimen);
   }
   return null;
 }
@@ -183,7 +184,7 @@ function extractCurveSteadyStateInterval(
 export function getCandidateSteadyStateIntervalDisplay(
   candidate: ModelCandidateResult | null,
 ): number | null {
-  return extractCurveSteadyStateInterval(candidate?.curveDisplay);
+  return getCurveSteadyStateInterval(candidate?.curveDisplay);
 }
 
 /** Pure selector returning a candidate's parameters in canonical display order. */

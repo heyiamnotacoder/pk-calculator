@@ -10,7 +10,11 @@ import { buildThreeCompInfusionSeeds } from '../iv/ivThreeCompSeeds';
 import { solveIvInfusionMichaelisMentenCore } from '../michaelisMenten/michaelisMentenIvFitters';
 import { computeObservationWeight } from '../fitting/modelDiagnostics';
 import { type QuantifiablePoint, type TerminalPhaseResult } from '../nca/terminalPhase';
-import { resolveValidSteadyStateInterval, type WeightingScheme } from '../core/types';
+import { type WeightingScheme } from '../core/types';
+import {
+  getRegimenSteadyStateInterval,
+  type LinearDosingRegimen,
+} from '../kinetics/dosingRegimen';
 import {
   buildRouteRationale,
   getCandidateRoutesForProfile,
@@ -143,16 +147,10 @@ export function estimateInfusionDurationBase(args: {
   readonly peak: PeakSummary;
   readonly terminalPhase: TerminalPhaseResult;
   readonly weightingScheme: WeightingScheme;
-  readonly steadyStateIntervalHours?: number | null;
+  readonly regimen: LinearDosingRegimen;
 }): number {
-  const {
-    activePoints,
-    peak,
-    terminalPhase,
-    weightingScheme,
-    steadyStateIntervalHours = null,
-  } = args;
-  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
+  const { activePoints, peak, terminalPhase, weightingScheme, regimen } = args;
+  const tau = getRegimenSteadyStateInterval(regimen);
   const tPeak = peak.tMaxBase > 0 ? peak.tMaxBase : Math.max(activePoints[1]?.timeHours ?? 1, 0.5) * 0.5;
   if (activePoints.length < 3) {
     return tPeak;
@@ -172,7 +170,7 @@ export function estimateInfusionDurationBase(args: {
       tInfBase: tInf,
       kInitial: kInit,
       sqrtWeights,
-      steadyStateIntervalHours: tau,
+      regimen,
       maxIterations: 80,
     });
 
@@ -245,14 +243,14 @@ export function estimateInfusionDurationBase(args: {
           feathering: null,
           oneCompBase: { A: best1cFit.A, alpha: best1cFit.k, B: null, beta: null },
           tInfBase: tInf,
-          steadyStateIntervalHours: tau,
+          regimen,
         });
         return solveIvInfusionTwoCompCore({
           activePoints,
           tInfBase: tInf,
           sqrtWeights,
           seeds,
-          steadyStateIntervalHours: tau,
+          regimen,
           maxIterations: 90,
         }).lm.sse;
       },
@@ -286,14 +284,14 @@ export function estimateInfusionDurationBase(args: {
           feathering: null,
           oneCompBase: { A: best1cFit.A, alpha: best1cFit.k, B: null, beta: null },
           twoCompBase: null,
-          steadyStateIntervalHours: tau,
+          regimen,
         });
         return solveIvInfusionThreeCompCore({
           activePoints,
           tInfBase: tInf,
           sqrtWeights,
           seeds,
-          steadyStateIntervalHours: tau,
+          regimen,
           maxIterations: 90,
         }).lm.sse;
       },
@@ -308,7 +306,7 @@ export function estimateInfusionDurationBase(args: {
   }
 
   // Single-dose 1-Comp MM IV Infusion cusp probe (steady-state periodic MM shooting deferred to #46)
-  if (tau === null) {
+  if (regimen.kind === 'single') {
     const mmCusp = refineInfusionCuspCandidate({
       tPeak,
       tInf1c,

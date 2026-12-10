@@ -1,7 +1,5 @@
 import {
   buildSkippedCandidate,
-  evaluateTwoCompExtravascularTimeDerivative,
-  evaluateTwoCompExtravascularUnit,
   MIN_TWO_COMP_EXTRAVASCULAR_TLAG_OBSERVATIONS,
   type ModelCandidateResult,
 } from '../compartmental/compartmentalTypes';
@@ -16,10 +14,10 @@ import {
   type TwoCompExtravascularMicroSeed,
 } from './extravascularTwoCompSeeds';
 import {
-  buildLagTimeSeeds,
-  buildSteadyStateLagTimeSeeds,
+  buildRegimenLagTimeSeeds,
   detectLagTimeBoundaryWarning,
   getLagTimeUpperBound,
+  resolveLagTimeWindow,
   shiftPointsByLag,
   shiftTerminalPhaseByLag,
   wrapPointsWithWeightsBySteadyStateLag,
@@ -32,21 +30,61 @@ import {
 import { computeObservationWeight } from '../fitting/modelDiagnostics';
 import { summarizeTrajectoryPeak } from '../profile/trajectoryPeak';
 import {
-  evaluateSteadyStateTwoCompExtravascularTimeDerivative,
-  evaluateSteadyStateTwoCompExtravascularUnit,
-} from '../kinetics/steadyStateMath';
+  evaluateRegimenTwoCompExtravascularTimeDerivative,
+  evaluateRegimenTwoCompExtravascularUnit,
+  getRegimenSteadyStateInterval,
+  SINGLE_DOSE_REGIMEN,
+  type LinearDosingRegimen,
+} from '../kinetics/dosingRegimen';
 import {
   selectTerminalPhase,
   type QuantifiablePoint,
   type TerminalPhaseResult,
 } from '../nca/terminalPhase';
-import {
-  resolveValidSteadyStateInterval,
-  type DerivedDisplayUnits,
-  type WeightingScheme,
-} from '../core/types';
+import { type DerivedDisplayUnits, type WeightingScheme } from '../core/types';
 
 type TwoCompLagSeed = readonly [number, number, number, number, number, number];
+
+/**
+ * Move a lagged profile onto an unlagged time origin for Stage 1 re-Feathering at a candidate
+ * t_lag: single dose shifts left by t_lag; a Steady-State Interval wraps (t - t_lag) mod tau.
+ */
+function alignPointsForLagSeeding(args: {
+  readonly activePoints: readonly QuantifiablePoint[];
+  readonly sqrtWeights: readonly number[];
+  readonly terminalPhase: TerminalPhaseResult;
+  readonly tLag: number;
+  readonly regimen: LinearDosingRegimen;
+  readonly displayUnits: DerivedDisplayUnits;
+}): {
+  readonly activePoints: readonly QuantifiablePoint[];
+  readonly sqrtWeights: readonly number[];
+  readonly terminalPhase: TerminalPhaseResult;
+} {
+  const { activePoints, sqrtWeights, terminalPhase, tLag, regimen, displayUnits } = args;
+  switch (regimen.kind) {
+    case 'single':
+      return {
+        activePoints: shiftPointsByLag(activePoints, tLag),
+        sqrtWeights,
+        terminalPhase: shiftTerminalPhaseByLag(terminalPhase, tLag, displayUnits),
+      };
+    case 'steady-state': {
+      const wrapped = wrapPointsWithWeightsBySteadyStateLag(
+        activePoints,
+        sqrtWeights,
+        tLag,
+        regimen.tau,
+      );
+      const wrappedPeak = summarizeTrajectoryPeak(wrapped.activePoints);
+      return {
+        ...wrapped,
+        terminalPhase: selectTerminalPhase(wrapped.activePoints, wrappedPeak.tMaxBase, displayUnits)
+          .terminalPhase,
+      };
+    }
+  }
+}
 
 function buildTwoCompLagSeeds(args: {
   readonly activePoints: readonly QuantifiablePoint[];
@@ -55,7 +93,7 @@ function buildTwoCompLagSeeds(args: {
   readonly flipFlop: boolean;
   readonly lastLeadingBlqTimeBase: number | null;
   readonly hintTLagBase: number | null;
-  readonly tau: number | null;
+  readonly regimen: LinearDosingRegimen;
   readonly displayUnits: DerivedDisplayUnits;
 }): readonly TwoCompLagSeed[] {
   const {
@@ -65,54 +103,43 @@ function buildTwoCompLagSeeds(args: {
     flipFlop,
     lastLeadingBlqTimeBase,
     hintTLagBase,
-    tau,
+    regimen,
     displayUnits,
   } = args;
 
-  const { tMaxBase } = summarizeTrajectoryPeak(activePoints);
-  const tFirst = activePoints[0]!.timeHours;
-  const lagSeeds =
-    tau !== null
-      ? buildSteadyStateLagTimeSeeds({
-          activePoints,
-          tMaxBase,
-          tauBase: tau,
-          hintTLagBase,
-          maxSeeds: 3,
-        })
-      : buildLagTimeSeeds({
-          tFirstQuantBase: tFirst,
-          lastLeadingBlqTimeBase,
-          hintTLagBase,
-          maxSeeds: 3,
-        });
+  const lagSeeds = buildRegimenLagTimeSeeds({
+    activePoints,
+    regimen,
+    lastLeadingBlqTimeBase,
+    hintTLagBase,
+    maxSeeds: 3,
+  });
   const seeds: TwoCompLagSeed[] = [];
 
   for (let i = 0; i < lagSeeds.length; i += 1) {
     const tLag = lagSeeds[i]!;
-    const wrapped =
-      tau !== null
-        ? wrapPointsWithWeightsBySteadyStateLag(activePoints, sqrtWeights, tLag, tau)
-        : { activePoints: shiftPointsByLag(activePoints, tLag), sqrtWeights };
-    const shifted = wrapped.activePoints;
-    const shiftedPeak = summarizeTrajectoryPeak(shifted);
-    const shiftedTerminal =
-      tau !== null
-        ? selectTerminalPhase(shifted, shiftedPeak.tMaxBase, displayUnits).terminalPhase
-        : shiftTerminalPhaseByLag(terminalPhase, tLag, displayUnits);
+    const aligned = alignPointsForLagSeeding({
+      activePoints,
+      sqrtWeights,
+      terminalPhase,
+      tLag,
+      regimen,
+      displayUnits,
+    });
+    const shifted = aligned.activePoints;
     const shiftedFeathering = computeExtravascularDoubleFeathering(
       shifted,
-      shiftedTerminal,
-      shiftedPeak.tMaxBase,
+      aligned.terminalPhase,
+      summarizeTrajectoryPeak(shifted).tMaxBase,
       displayUnits,
-      tau,
+      getRegimenSteadyStateInterval(regimen),
     );
     const microSeeds = buildExtravascularTwoCompSeeds({
       activePoints: shifted,
       feathering: shiftedFeathering,
-      sqrtWeights: wrapped.sqrtWeights,
+      sqrtWeights: aligned.sqrtWeights,
       flipFlop,
-      steadyStateIntervalHours: tau,
+      regimen,
     });
     const cap = i === 0 ? microSeeds.length : Math.min(4, microSeeds.length);
     for (let j = 0; j < cap; j += 1) {
@@ -129,7 +156,7 @@ function runTwoCompLagLm(
   activePoints: readonly QuantifiablePoint[],
   sqrtWeights: readonly number[],
   tLagUpper: number,
-  tau: number | null,
+  regimen: LinearDosingRegimen,
 ): LevenbergMarquardtResult {
   return solveLevenbergMarquardt({
     initialParams: [
@@ -151,10 +178,15 @@ function runTwoCompLagLm(
       const ka = Math.exp(lnKa!);
       const lag = tLag!;
       return activePoints.map((pt, i) => {
-        const unit =
-          tau !== null
-            ? evaluateSteadyStateTwoCompExtravascularUnit(k10, k12, k21, ka, pt.timeHours, tau, lag)
-            : evaluateTwoCompExtravascularUnit(k10, k12, k21, ka, pt.timeHours - lag);
+        const unit = evaluateRegimenTwoCompExtravascularUnit(
+          k10,
+          k12,
+          k21,
+          ka,
+          pt.timeHours,
+          regimen,
+          lag,
+        );
         return sqrtWeights[i]! * (pt.concentrationBase - s0 * unit);
       });
     },
@@ -174,22 +206,20 @@ function runTwoCompLagLm(
           k21,
           ka,
           pt.timeHours,
-          tau,
+          regimen,
           lag,
         );
         const dTLag =
           -s0 *
-          (tau !== null
-            ? evaluateSteadyStateTwoCompExtravascularTimeDerivative(
-                k10,
-                k12,
-                k21,
-                ka,
-                pt.timeHours,
-                tau,
-                lag,
-              )
-            : evaluateTwoCompExtravascularTimeDerivative(k10, k12, k21, ka, pt.timeHours - lag));
+          evaluateRegimenTwoCompExtravascularTimeDerivative(
+            k10,
+            k12,
+            k21,
+            ka,
+            pt.timeHours,
+            regimen,
+            lag,
+          );
         return [
           -sw * s0 * dS0,
           -sw * k10 * dK10,
@@ -212,7 +242,7 @@ export function fitExtravascularTwoCompartmentWithLag(args: {
   readonly terminalPhase: TerminalPhaseResult;
   readonly lastLeadingBlqTimeBase: number | null;
   readonly hintTLagBase: number | null;
-  readonly steadyStateIntervalHours?: number | null;
+  readonly regimen?: LinearDosingRegimen;
   readonly lagTimeRationale?: string;
   readonly displayUnits: DerivedDisplayUnits;
 }): ModelCandidateResult {
@@ -225,7 +255,7 @@ export function fitExtravascularTwoCompartmentWithLag(args: {
     terminalPhase,
     lastLeadingBlqTimeBase,
     hintTLagBase,
-    steadyStateIntervalHours = null,
+    regimen = SINGLE_DOSE_REGIMEN,
     lagTimeRationale,
     displayUnits,
   } = args;
@@ -233,7 +263,6 @@ export function fitExtravascularTwoCompartmentWithLag(args: {
   const label = '2-Compartment Linear (Extravascular + t_lag)';
   const shortLabel = '2-Comp Extravascular (+t_lag)';
   const apparentParameters = bioavailability === null;
-  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   if (activePoints.length < MIN_TWO_COMP_EXTRAVASCULAR_TLAG_OBSERVATIONS) {
     return buildSkippedCandidate({
@@ -247,9 +276,8 @@ export function fitExtravascularTwoCompartmentWithLag(args: {
     });
   }
 
-  const { tMaxBase } = summarizeTrajectoryPeak(activePoints);
-  const tBoundRef = tau !== null ? Math.min(tMaxBase, tau) : activePoints[0]!.timeHours;
-  const tLagUpper = getLagTimeUpperBound(tBoundRef);
+  const lagWindow = resolveLagTimeWindow(activePoints, regimen);
+  const tLagUpper = getLagTimeUpperBound(lagWindow.boundRefBase);
   if (!(tLagUpper > 0)) {
     return buildSkippedCandidate({
       modelId: '2comp-extravascular-tlag',
@@ -258,10 +286,7 @@ export function fitExtravascularTwoCompartmentWithLag(args: {
       shortLabel,
       parameterCount: 6,
       apparentParameters,
-      skipReason:
-        tau !== null
-          ? '2-Compartment Extravascular (+t_lag) model skipped: Absorption Lag Time requires a positive post-dose peak at t > 0.'
-          : '2-Compartment Extravascular (+t_lag) model skipped: Absorption Lag Time requires first quantifiable Observation at t > 0.',
+      skipReason: `2-Compartment Extravascular (+t_lag) model skipped: Absorption Lag Time requires ${lagWindow.missingRequirement}.`,
     });
   }
 
@@ -275,12 +300,12 @@ export function fitExtravascularTwoCompartmentWithLag(args: {
     flipFlop,
     lastLeadingBlqTimeBase,
     hintTLagBase,
-    tau,
+    regimen,
     displayUnits,
   });
 
   let bestLm = runMultiSeedLevenbergMarquardt(seeds, (seed) =>
-    runTwoCompLagLm(seed, activePoints, sqrtWeights, tLagUpper, tau),
+    runTwoCompLagLm(seed, activePoints, sqrtWeights, tLagUpper, regimen),
   );
 
   const rawMicro: TwoCompExtravascularMicroSeed = [
@@ -300,7 +325,7 @@ export function fitExtravascularTwoCompartmentWithLag(args: {
       activePoints,
       sqrtWeights,
       tLagUpper,
-      tau,
+      regimen,
     );
     if (polished.sse <= bestLm.sse * (1 + 1e-6)) {
       bestLm = polished;
@@ -322,30 +347,28 @@ export function fitExtravascularTwoCompartmentWithLag(args: {
       k21,
       ka,
       pt.timeHours,
-      tau,
+      regimen,
       tLag,
     );
     const dTLag =
       -doseOverVc *
-      (tau !== null
-        ? evaluateSteadyStateTwoCompExtravascularTimeDerivative(
-            k10,
-            k12,
-            k21,
-            ka,
-            pt.timeHours,
-            tau,
-            tLag,
-          )
-        : evaluateTwoCompExtravascularTimeDerivative(k10, k12, k21, ka, pt.timeHours - tLag));
+      evaluateRegimenTwoCompExtravascularTimeDerivative(
+        k10,
+        k12,
+        k21,
+        ka,
+        pt.timeHours,
+        regimen,
+        tLag,
+      );
     return [sw * dS0, sw * dK10, sw * dK12, sw * dK21, sw * dKa, sw * dTLag];
   });
 
   const lagWarning = detectLagTimeBoundaryWarning(
     tLag,
-    tBoundRef,
+    lagWindow.boundRefBase,
     displayUnits,
-    tau !== null ? 'Tmax' : 't_first,quant',
+    lagWindow.boundLabel,
   );
 
   return assembleExtravascularTwoCompCandidate({
@@ -363,7 +386,7 @@ export function fitExtravascularTwoCompartmentWithLag(args: {
     k21,
     ka,
     tLag,
-    steadyStateIntervalHours: tau,
+    regimen,
     lm: bestLm,
     weightedNaturalJacobian,
     extraWarnings: lagWarning ? [lagWarning] : [],

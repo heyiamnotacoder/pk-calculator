@@ -5,9 +5,8 @@ import {
   deriveThreeCompMacroFromMicro,
   type ThreeCompMacroTuple,
 } from './ivThreeCompMath';
-import { backScaleSteadyStateIntercept } from '../kinetics/steadyStateMath';
+import { backScaleRegimenIntercept, SINGLE_DOSE_REGIMEN, type LinearDosingRegimen } from '../kinetics/dosingRegimen';
 import { type QuantifiablePoint } from '../nca/terminalPhase';
-import { resolveValidSteadyStateInterval } from '../core/types';
 
 function buildMicroFallbackSeeds(args: {
   readonly baseC0: number;
@@ -61,11 +60,10 @@ export function buildThreeCompBolusSeeds(args: {
   readonly feathering: FeatheringResult;
   readonly oneCompBase: ModelMacroParameters | null;
   readonly twoCompBase: ModelMacroParameters | null;
-  readonly steadyStateIntervalHours?: number | null;
+  readonly regimen?: LinearDosingRegimen;
 }): readonly ThreeCompMacroTuple[] {
-  const { activePoints, feathering, oneCompBase, twoCompBase, steadyStateIntervalHours = null } =
+  const { activePoints, feathering, oneCompBase, twoCompBase, regimen = SINGLE_DOSE_REGIMEN } =
     args;
-  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
   const seeds: ThreeCompMacroTuple[] = [];
 
   if (
@@ -74,30 +72,9 @@ export function buildThreeCompBolusSeeds(args: {
     feathering.intermediateLineBase &&
     feathering.terminalLineBase
   ) {
-    const aSeed =
-      tau !== null
-        ? backScaleSteadyStateIntercept(
-            feathering.distributionLineBase.intercept,
-            feathering.distributionLineBase.rate,
-            tau,
-          )
-        : feathering.distributionLineBase.intercept;
-    const bSeed =
-      tau !== null
-        ? backScaleSteadyStateIntercept(
-            feathering.intermediateLineBase.intercept,
-            feathering.intermediateLineBase.rate,
-            tau,
-          )
-        : feathering.intermediateLineBase.intercept;
-    const cSeed =
-      tau !== null
-        ? backScaleSteadyStateIntercept(
-            feathering.terminalLineBase.intercept,
-            feathering.terminalLineBase.rate,
-            tau,
-          )
-        : feathering.terminalLineBase.intercept;
+    const aSeed = backScaleRegimenIntercept(feathering.distributionLineBase.intercept, feathering.distributionLineBase.rate, regimen);
+    const bSeed = backScaleRegimenIntercept(feathering.intermediateLineBase.intercept, feathering.intermediateLineBase.rate, regimen);
+    const cSeed = backScaleRegimenIntercept(feathering.terminalLineBase.intercept, feathering.terminalLineBase.rate, regimen);
     seeds.push([
       aSeed,
       feathering.distributionLineBase.rate,
@@ -134,7 +111,7 @@ export function buildThreeCompInfusionSeeds(args: {
   readonly feathering: FeatheringResult | null;
   readonly oneCompBase: ModelMacroParameters | null;
   readonly twoCompBase: ModelMacroParameters | null;
-  readonly steadyStateIntervalHours?: number | null;
+  readonly regimen?: LinearDosingRegimen;
 }): readonly ThreeCompMacroTuple[] {
   const {
     activePoints,
@@ -142,9 +119,8 @@ export function buildThreeCompInfusionSeeds(args: {
     feathering,
     oneCompBase,
     twoCompBase,
-    steadyStateIntervalHours = null,
+    regimen = SINGLE_DOSE_REGIMEN,
   } = args;
-  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
   const seeds: ThreeCompMacroTuple[] = [];
 
   if (
@@ -168,18 +144,9 @@ export function buildThreeCompInfusionSeeds(args: {
       feathering.terminalLineBase.rate,
       tInfBase,
     );
-    const aBolus =
-      tau !== null
-        ? backScaleSteadyStateIntercept(aBolusRaw, feathering.distributionLineBase.rate, tau)
-        : aBolusRaw;
-    const bBolus =
-      tau !== null
-        ? backScaleSteadyStateIntercept(bBolusRaw, feathering.intermediateLineBase.rate, tau)
-        : bBolusRaw;
-    const cBolus =
-      tau !== null
-        ? backScaleSteadyStateIntercept(cBolusRaw, feathering.terminalLineBase.rate, tau)
-        : cBolusRaw;
+    const aBolus = backScaleRegimenIntercept(aBolusRaw, feathering.distributionLineBase.rate, regimen);
+    const bBolus = backScaleRegimenIntercept(bBolusRaw, feathering.intermediateLineBase.rate, regimen);
+    const cBolus = backScaleRegimenIntercept(cBolusRaw, feathering.terminalLineBase.rate, regimen);
     if (aBolus > 0 && bBolus > 0 && cBolus > 0) {
       seeds.push([
         aBolus,

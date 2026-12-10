@@ -1,7 +1,5 @@
 export {
   backScaleSteadyStateIntercept,
-  evaluateInfusionBasisDerivativeForInterval,
-  evaluateInfusionBasisForInterval,
   evaluateSteadyStateInfusionBasis,
   evaluateSteadyStateInfusionBasisDerivative,
   steadyStateAccumulationFactor,

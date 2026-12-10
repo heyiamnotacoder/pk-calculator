@@ -82,6 +82,48 @@ export function evaluateBatemanTimeDerivative(ka: number, ke: number, time: numb
   return (ka / delta) * (ka * Math.exp(-ka * time) - ke * Math.exp(-ke * time));
 }
 
+/**
+ * Exact natural-parameter derivatives [dC/d(doseOverVd), dC/d(ka), dC/d(ke)] of the single-dose
+ * 1-Compartment Extravascular concentration doseOverVd * Bateman(ka, ke, t) (0 for t <= 0).
+ */
+export function evaluateBatemanDerivatives(
+  doseOverVd: number,
+  ka: number,
+  ke: number,
+  time: number,
+): readonly [number, number, number] {
+  if (time <= 0) {
+    return [0, 0, 0];
+  }
+  const factor = evaluateBatemanFactor(ka, ke, time);
+  const delta = ka - ke;
+  const maxRate = Math.max(ka, ke);
+
+  if (Math.abs(delta) > 1e-5 * maxRate) {
+    const expKe = Math.exp(-ke * time);
+    const expKa = Math.exp(-ka * time);
+    const diff = expKe - expKa;
+    const invDelta = 1 / delta;
+    const invDelta2 = invDelta * invDelta;
+
+    const dCdKa = doseOverVd * (-ke * diff * invDelta2 + ka * time * expKa * invDelta);
+    const dCdKe = doseOverVd * ka * (diff * invDelta2 - time * expKe * invDelta);
+    return [factor, dCdKa, dCdKe];
+  }
+
+  const hKa = 1e-6 * Math.max(ka, 1e-4);
+  const hKe = 1e-6 * Math.max(ke, 1e-4);
+  const dCdKa =
+    (doseOverVd *
+      (evaluateBatemanFactor(ka + hKa, ke, time) - evaluateBatemanFactor(ka - hKa, ke, time))) /
+    (2 * hKa);
+  const dCdKe =
+    (doseOverVd *
+      (evaluateBatemanFactor(ka, ke + hKe, time) - evaluateBatemanFactor(ka, ke - hKe, time))) /
+    (2 * hKe);
+  return [factor, dCdKa, dCdKe];
+}
+
 export interface TwoCompExtravascularMicroParams {
   readonly doseOverVc: number;
   readonly k10: number;

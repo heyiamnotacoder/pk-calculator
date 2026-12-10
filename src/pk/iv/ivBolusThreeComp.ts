@@ -29,19 +29,21 @@ import {
   computeRunsTest,
 } from '../fitting/modelDiagnostics';
 import { computeParameterCovariance, toParameterMap } from '../fitting/parameterUncertainty';
-import { steadyStateExpBasis, steadyStateExpBasisDerivative } from '../kinetics/steadyStateMath';
-import { type QuantifiablePoint } from '../nca/terminalPhase';
 import {
-  resolveValidSteadyStateInterval,
-  type DerivedDisplayUnits,
-  type WeightingScheme,
-} from '../core/types';
+  convertRegimenTime,
+  evaluateRegimenBolusBasis,
+  evaluateRegimenBolusBasisDerivative,
+  SINGLE_DOSE_REGIMEN,
+  type LinearDosingRegimen,
+} from '../kinetics/dosingRegimen';
+import { type QuantifiablePoint } from '../nca/terminalPhase';
+import { type DerivedDisplayUnits, type WeightingScheme } from '../core/types';
 
 function runThreeCompBolusLm(
   seed: ThreeCompMacroTuple,
   activePoints: readonly QuantifiablePoint[],
   sqrtWeights: readonly number[],
-  tau: number | null,
+  regimen: LinearDosingRegimen,
 ): LevenbergMarquardtResult {
   return solveLevenbergMarquardt({
     initialParams: seed.map((v) => Math.log(Math.max(v, 1e-10))),
@@ -57,13 +59,9 @@ function runThreeCompBolusLm(
       const gamma = Math.exp(lnGamma!);
       return activePoints.map((pt, i) => {
         const pred =
-          tau !== null
-            ? A * steadyStateExpBasis(alpha, pt.timeHours, tau, true) +
-              B * steadyStateExpBasis(beta, pt.timeHours, tau, true) +
-              C * steadyStateExpBasis(gamma, pt.timeHours, tau, true)
-            : A * Math.exp(-alpha * pt.timeHours) +
-              B * Math.exp(-beta * pt.timeHours) +
-              C * Math.exp(-gamma * pt.timeHours);
+          A * evaluateRegimenBolusBasis(alpha, pt.timeHours, regimen) +
+          B * evaluateRegimenBolusBasis(beta, pt.timeHours, regimen) +
+          C * evaluateRegimenBolusBasis(gamma, pt.timeHours, regimen);
         return sqrtWeights[i]! * (pt.concentrationBase - pred);
       });
     },
@@ -76,32 +74,19 @@ function runThreeCompBolusLm(
       const gamma = Math.exp(lnGamma!);
       return activePoints.map((pt, i) => {
         const sw = sqrtWeights[i]!;
-        if (tau !== null) {
-          const bA = steadyStateExpBasis(alpha, pt.timeHours, tau, true);
-          const dbA = steadyStateExpBasisDerivative(alpha, pt.timeHours, tau, true);
-          const bB = steadyStateExpBasis(beta, pt.timeHours, tau, true);
-          const dbB = steadyStateExpBasisDerivative(beta, pt.timeHours, tau, true);
-          const bC = steadyStateExpBasis(gamma, pt.timeHours, tau, true);
-          const dbC = steadyStateExpBasisDerivative(gamma, pt.timeHours, tau, true);
-          return [
-            -sw * A * bA,
-            -sw * A * alpha * dbA,
-            -sw * B * bB,
-            -sw * B * beta * dbB,
-            -sw * C * bC,
-            -sw * C * gamma * dbC,
-          ];
-        }
-        const termA = A * Math.exp(-alpha * pt.timeHours);
-        const termB = B * Math.exp(-beta * pt.timeHours);
-        const termC = C * Math.exp(-gamma * pt.timeHours);
+        const bA = evaluateRegimenBolusBasis(alpha, pt.timeHours, regimen);
+        const dbA = evaluateRegimenBolusBasisDerivative(alpha, pt.timeHours, regimen);
+        const bB = evaluateRegimenBolusBasis(beta, pt.timeHours, regimen);
+        const dbB = evaluateRegimenBolusBasisDerivative(beta, pt.timeHours, regimen);
+        const bC = evaluateRegimenBolusBasis(gamma, pt.timeHours, regimen);
+        const dbC = evaluateRegimenBolusBasisDerivative(gamma, pt.timeHours, regimen);
         return [
-          -sw * termA,
-          sw * termA * alpha * pt.timeHours,
-          -sw * termB,
-          sw * termB * beta * pt.timeHours,
-          -sw * termC,
-          sw * termC * gamma * pt.timeHours,
+          -sw * A * bA,
+          -sw * A * alpha * dbA,
+          -sw * B * bB,
+          -sw * B * beta * dbB,
+          -sw * C * bC,
+          -sw * C * gamma * dbC,
         ];
       });
     },
@@ -115,7 +100,7 @@ export function fitIvBolusThreeCompartment(args: {
   readonly feathering: FeatheringResult;
   readonly oneCompBase: ModelMacroParameters | null;
   readonly twoCompBase: ModelMacroParameters | null;
-  readonly steadyStateIntervalHours?: number | null;
+  readonly regimen?: LinearDosingRegimen;
   readonly displayUnits: DerivedDisplayUnits;
 }): ModelCandidateResult {
   const {
@@ -125,12 +110,11 @@ export function fitIvBolusThreeCompartment(args: {
     feathering,
     oneCompBase,
     twoCompBase,
-    steadyStateIntervalHours = null,
+    regimen = SINGLE_DOSE_REGIMEN,
     displayUnits,
   } = args;
   const label = '3-Compartment Linear (IV Bolus)';
   const shortLabel = '3-Comp IV Bolus';
-  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   if (activePoints.length < MIN_THREE_COMP_IV_OBSERVATIONS) {
     return buildSkippedCandidate({
@@ -151,10 +135,10 @@ export function fitIvBolusThreeCompartment(args: {
     feathering,
     oneCompBase,
     twoCompBase,
-    steadyStateIntervalHours: tau,
+    regimen,
   });
   const bestLm = runMultiSeedLevenbergMarquardt(seeds, (seed) =>
-    runThreeCompBolusLm(seed, activePoints, sqrtWeights, tau),
+    runThreeCompBolusLm(seed, activePoints, sqrtWeights, regimen),
   );
 
   const { A, alpha, B, beta, C, gamma } = sortThreeCompMacro([
@@ -174,7 +158,7 @@ export function fitIvBolusThreeCompartment(args: {
     beta,
     C,
     gamma,
-    ...(tau !== null ? { steadyStateInterval: tau } : {}),
+    regimen,
   };
   const curveDisplay: Extract<ModelCurveParameters, { readonly kind: 'iv-bolus' }> = {
     kind: 'iv-bolus',
@@ -184,7 +168,7 @@ export function fitIvBolusThreeCompartment(args: {
     beta: displayUnits.rateConstant.fromBase(beta),
     C: displayUnits.concentration.fromBase(C),
     gamma: displayUnits.rateConstant.fromBase(gamma),
-    ...(tau !== null ? { steadyStateInterval: displayUnits.time.fromBase(tau) } : {}),
+    regimen: convertRegimenTime(regimen, displayUnits.time.fromBase),
   };
 
   const predictionsBase = activePoints.map((pt) => evaluateCurveParameters(curveBase, pt.timeHours));
@@ -194,26 +178,13 @@ export function fitIvBolusThreeCompartment(args: {
 
   const weightedNaturalJacobian = activePoints.map((pt, i) => {
     const sw = sqrtWeights[i]!;
-    if (tau !== null) {
-      return [
-        sw * steadyStateExpBasis(alpha, pt.timeHours, tau, true),
-        sw * A * steadyStateExpBasisDerivative(alpha, pt.timeHours, tau, true),
-        sw * steadyStateExpBasis(beta, pt.timeHours, tau, true),
-        sw * B * steadyStateExpBasisDerivative(beta, pt.timeHours, tau, true),
-        sw * steadyStateExpBasis(gamma, pt.timeHours, tau, true),
-        sw * C * steadyStateExpBasisDerivative(gamma, pt.timeHours, tau, true),
-      ];
-    }
-    const expA = Math.exp(-alpha * pt.timeHours);
-    const expB = Math.exp(-beta * pt.timeHours);
-    const expC = Math.exp(-gamma * pt.timeHours);
     return [
-      sw * expA,
-      -sw * A * pt.timeHours * expA,
-      sw * expB,
-      -sw * B * pt.timeHours * expB,
-      sw * expC,
-      -sw * C * pt.timeHours * expC,
+      sw * evaluateRegimenBolusBasis(alpha, pt.timeHours, regimen),
+      sw * A * evaluateRegimenBolusBasisDerivative(alpha, pt.timeHours, regimen),
+      sw * evaluateRegimenBolusBasis(beta, pt.timeHours, regimen),
+      sw * B * evaluateRegimenBolusBasisDerivative(beta, pt.timeHours, regimen),
+      sw * evaluateRegimenBolusBasis(gamma, pt.timeHours, regimen),
+      sw * C * evaluateRegimenBolusBasisDerivative(gamma, pt.timeHours, regimen),
     ];
   });
   const covAnalysis = computeParameterCovariance(
