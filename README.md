@@ -146,7 +146,13 @@ src/
 │   ├── math/        # KaTeX formula renderer
 │   ├── modeling/    # usePkModeling hook, async fit-result reducer, fitting status views
 │   ├── theme/       # Design tokens, Light/Dark ThemeProvider, print stylesheet
-│   └── workbench/   # Pure reducers, selectors, and 4-stage workbench views
+│   └── workbench/   # Workbench shell, landing page, print report, and the 4 stages
+│       ├── state/           # Pure workbench state, root and slice reducers, drafts, selectors, persistence
+│       ├── inputDose/       # Stage 1: Observations input, tabular import, presets, Dosing History
+│       ├── plotModelId/     # Stage 2: plots, Structural Model identification, post-plot route controls
+│       ├── parametersProof/ # Stage 3: NCA summary, compartmental parameters, trapezoidal audit
+│       ├── derivationTrace/ # KaTeX Derivation Trace panel shared by stages 3 and 4
+│       └── clinicalDosing/  # Stage 4: linear and Michaelis–Menten Clinical Dosing views and view selectors
 ├── export/          # SVG/PNG plot export, CSV export, JSON workspace snapshots
 └── storage/         # Browser localStorage persistence
 e2e/                 # Playwright end-to-end smoke suite
