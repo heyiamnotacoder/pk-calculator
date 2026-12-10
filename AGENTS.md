@@ -10,10 +10,11 @@
 - Store each fact once. Never keep two copies of the same data in sync by hand, and never store a value that can be derived (e.g. an observation's `active` flag). Derive it with a selector.
 - Before writing a validation, filter or predicate, search `src/pk/` for an existing one and reuse it.
 - If a component needs more than ~8 props, group them (a controller object or `dispatch`) instead of adding another callback.
-- If a file goes past ~400 lines, split it by responsibility before adding more.
+- If a file goes past ~400 lines, split it by responsibility before adding more. Enforced by ESLint `max-lines` (400, blank lines and comments excluded, tests exempt) in `eslint.config.js`.
+- Keep each folder under `src/` at or under 40 files; split it by domain before it grows past that (e.g. `src/pk/<domain>/`, re-exported from `src/pk/index.ts`). Enforced by `src/folderSize.test.ts`; folders that predate the rule have a shrink-only ceiling there.
 - Parsers for standard formats (CSV and so on) must handle the format's edge cases (quoted delimiters and newlines), each covered by a test.
 - One behaviour per test (`it` block) for Seam 1 / pure unit tests; Seam 2 UI tests may cover one coherent user workflow per `it` block.
-- Expensive PK work (Structural Model identification, and any fitter or simulator measured above ~50 ms) runs only through the `PkEngine` seam in `src/engine/`, never synchronously in a component or `useMemo`. Enforced by `no-restricted-imports` in `eslint.config.js` (blocks `identifyModels`, `runModelingRequest`, `createInProcessPkEngine` in `src/ui`); add new expensive entry points to that rule (ADR-0008).
+- Expensive PK work (Structural Model identification, and any fitter or simulator measured above ~50 ms) runs only through the `PkEngine` seam in `src/engine/`, never synchronously in a component or `useMemo`. Enforced by `no-restricted-imports` in `eslint.config.js` (blocks `identifyModels` from `src/pk` at any depth, and `runModelingRequest`, `createInProcessPkEngine`, in `src/ui`); add new expensive entry points to that rule (ADR-0008).
 - New action types must be classified in exhaustive `Record<WorkbenchAction['type'], …>` tables (`CLEARS_ACTIVE_PRESET`, `PROFILE_PERSISTENCE_BY_ACTION`), never in hand-written allow/deny lists of action names. (Checked in review: a lint rule can't reliably spot such lists.)
 - Prefer a failing check (type, lint rule, or test) over a prose rule. When you add a rule to this file, add the check that enforces it, or say why it can't be checked.
 

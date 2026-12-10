@@ -153,7 +153,7 @@ Because this basis is an **even function of $\delta$**:
 
 ### 5.2 Finite-Sample $AIC_c$ Penalty & Degrees-of-Freedom Depletion
 
-Using PK Calculator's regulatory finite-sample $AIC_c$ formulation (`src/pk/modelDiagnostics.ts`):
+Using PK Calculator's regulatory finite-sample $AIC_c$ formulation (`src/pk/fitting/modelDiagnostics.ts`):
 
 $$AIC_c = n\ln\!\left(\frac{\text{WRSS}}{n}\right) + 2k + \frac{2k(k+1)}{n - k - 1}$$
 
