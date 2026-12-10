@@ -11,9 +11,10 @@ import { preloadKatex } from './math/katexLoader';
  * Dosing shows formulas only after a calculation, so it just starts the KaTeX fetch.
  */
 export const ParametersProofStage = lazy(() =>
-  Promise.all([import('./workbench/ParametersProofStage'), preloadKatex()]).then(([m]) => ({
-    default: m.ParametersProofStage,
-  })),
+  Promise.all([
+    import('./workbench/parametersProof/ParametersProofStage'),
+    preloadKatex(),
+  ]).then(([m]) => ({ default: m.ParametersProofStage })),
 );
 
 export const PrintableReport = lazy(() =>
@@ -24,7 +25,7 @@ export const PrintableReport = lazy(() =>
 
 export const ClinicalDosingStage = lazy(() => {
   void preloadKatex();
-  return import('./workbench/ClinicalDosingStage').then((m) => ({
+  return import('./workbench/clinicalDosing/ClinicalDosingStage').then((m) => ({
     default: m.ClinicalDosingStage,
   }));
 });

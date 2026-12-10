@@ -14,14 +14,14 @@ import { RegimenPreviewPlot } from '../charts/RegimenPreviewPlot';
 import { ResidualDiagnosticsPlot } from '../charts/ResidualDiagnosticsPlot';
 import { useExportAdapter } from '../export/ExportProvider';
 import { formatNumericValue } from '../format';
-import { CompartmentalParametersPanel } from './CompartmentalParametersPanel';
-import { DerivationTracePanel } from './DerivationTracePanel';
-import { NcaSummaryPanel } from './NcaSummaryPanel';
-import { buildModelingPlotOverlay, type ModelingViewContext } from './PlotModelIdStage';
-import { selectActiveClinicalDosingView } from './clinicalDosingViewSelector';
-import { selectActiveMmClinicalDosingView } from './mmClinicalDosingViewSelector';
+import { CompartmentalParametersPanel } from './parametersProof/CompartmentalParametersPanel';
+import { DerivationTracePanel } from './derivationTrace/DerivationTracePanel';
+import { NcaSummaryPanel } from './parametersProof/NcaSummaryPanel';
+import { buildModelingPlotOverlay, type ModelingViewContext } from './plotModelId/PlotModelIdStage';
+import { selectActiveClinicalDosingView } from './state/clinicalDosingViewSelector';
+import { selectActiveMmClinicalDosingView } from './state/mmClinicalDosingViewSelector';
 import { WEIGHTING_SCHEME_LABELS } from './modelingLabels';
-import { type ClinicalDosingState } from './clinicalDosingReducer';
+import { type ClinicalDosingState } from './state/clinicalDosingReducer';
 
 export interface PrintableReportActions {
   readonly onExportCsv: () => void;

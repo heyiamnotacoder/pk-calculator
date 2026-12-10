@@ -125,17 +125,18 @@ Open the local Vite URL printed in the terminal (typically `http://localhost:517
 ```text
 src/
 ├── pk/              # Pure deterministic PK engine; index.ts is its public surface
+│   │                    # Domain folders, lowest layer first: code imports only from folders above it in this list (ADR-0009)
 │   ├── core/            # Shared types, units, numeric formatting, Derivation Trace types
-│   ├── profile/         # Observations, Dosing History, BLQ, Profile validation, presets
+│   ├── profile/         # Observations, observed peak, Dosing History, BLQ, Profile validation, presets
 │   ├── io/              # Delimited/tabular import and column mapping
 │   ├── nca/             # Non-Compartmental Analysis (single-dose, multi-dose, steady state), terminal phase
 │   ├── fitting/         # Levenberg–Marquardt, linear algebra, RK4, statistics, model diagnostics
-│   ├── kinetics/        # Closed-form linear PK basis and steady-state superposition
-│   ├── feathering/      # Feathering / double feathering seeds and their traces
+│   ├── kinetics/        # Closed-form linear PK basis, steady-state superposition, Michaelis–Menten ODEs
 │   ├── compartmental/   # Shared Structural Model types, parameters, curve evaluation, traces
+│   ├── feathering/      # Feathering / double feathering seeds and their traces
 │   ├── iv/              # 1/2/3-Comp IV Bolus and IV Infusion Structural Models
 │   ├── extravascular/   # 1/2-Comp extravascular Structural Models (with and without lag time)
-│   ├── michaelisMenten/ # Michaelis–Menten ODEs, seeds and fitters
+│   ├── michaelisMenten/ # Michaelis–Menten seeds, fitters and traces
 │   ├── modelIdentification/ # Route inference, lag detection, candidate ranking
 │   ├── clinicalDosing/  # Linear and Michaelis–Menten Clinical Dosing and regimen simulation
 │   └── publishedStudies/  # Published benchmark CSV fixtures & provenance
@@ -146,7 +147,13 @@ src/
 │   ├── math/        # KaTeX formula renderer (KaTeX loads on demand)
 │   ├── modeling/    # usePkModeling hook, async fit-result reducer, fitting status views
 │   ├── theme/       # Design tokens, Light/Dark ThemeProvider, print stylesheet
-│   └── workbench/   # Pure reducers, selectors, and 4-stage workbench views
+│   └── workbench/   # Workbench shell, landing page, print report, shared modeling labels, and the 4 stages
+│       ├── state/           # Pure workbench state, root and slice reducers, drafts, selectors (incl. Clinical Dosing view selectors), persistence
+│       ├── inputDose/       # Stage 1: Observations input, tabular import, presets, Dosing History
+│       ├── plotModelId/     # Stage 2: plots, Structural Model identification, post-plot route controls
+│       ├── parametersProof/ # Stage 3: NCA summary, compartmental parameters, trapezoidal audit
+│       ├── derivationTrace/ # KaTeX Derivation Trace panel shared by stages 3 and 4
+│       └── clinicalDosing/  # Stage 4: linear and Michaelis–Menten Clinical Dosing views
 ├── export/          # SVG/PNG plot export, CSV export, JSON workspace snapshots
 └── storage/         # Browser localStorage persistence
 e2e/                 # Playwright end-to-end smoke suite

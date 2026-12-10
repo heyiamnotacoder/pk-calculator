@@ -1,4 +1,5 @@
 import { buildCompartmentalDerivationTrace } from '../compartmental/compartmentalDerivationTrace';
+import { buildIvBolusCompartmentalSteps } from './ivBolusCompartmentalTrace';
 import {
   buildTwoCompIvParameterList,
   detectTwoCompCollapsedPhase,
@@ -202,7 +203,7 @@ export function fitIvBolusTwoCompartment(args: {
     beta,
     ...(tau !== null ? { steadyStateInterval: tau } : {}),
   };
-  const curveDisplay: ModelCurveParameters = {
+  const curveDisplay: Extract<ModelCurveParameters, { readonly kind: 'iv-bolus' }> = {
     kind: 'iv-bolus',
     A: displayUnits.concentration.fromBase(A),
     alpha: displayUnits.rateConstant.fromBase(alpha),
@@ -274,6 +275,14 @@ export function fitIvBolusTwoCompartment(args: {
     parameters,
     metrics,
     displayUnits,
+    buildModelSteps: (scale) =>
+      buildIvBolusCompartmentalSteps({
+        modelId: '2comp-iv-bolus',
+        curveDisplay,
+        parameters,
+        ...scale,
+        displayUnits,
+      }),
   });
 
   return {

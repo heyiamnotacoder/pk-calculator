@@ -1,7 +1,4 @@
-import {
-  isTwoCompExtravascularModelId,
-  type ModelCurveParameters,
-} from './compartmentalTypes';
+import { type ModelCurveParameters } from './compartmentalTypes';
 import {
   buildDoseDenominatorScale,
   formatLatexNumber,
@@ -12,12 +9,6 @@ import {
   type DerivationStep,
   type DerivationTrace,
 } from '../core/derivationTraceTypes';
-import { buildExtravascularOneCompSteps } from '../extravascular/extravascularOneCompTrace';
-import { buildExtravascularTwoCompSteps } from '../extravascular/extravascularTwoCompTrace';
-import { buildIvBolusCompartmentalSteps } from '../iv/ivBolusCompartmentalTrace';
-import { buildIvInfusionCompartmentalSteps } from '../iv/ivInfusionCompartmentalTrace';
-import { buildIvThreeCompCompartmentalSteps } from '../iv/ivThreeCompTrace';
-import { buildMmCompartmentalSteps } from '../michaelisMenten/mmCompartmentalTrace';
 import { type ModelFitMetrics } from '../fitting/modelDiagnostics';
 import { formatCvPercent, formatDisplayNumber } from '../core/numericFormat';
 import {
@@ -30,6 +21,18 @@ import {
   type WeightingScheme,
 } from '../core/types';
 
+/** The dose-over-volume LaTeX terms every Structural Model's parameter-conversion steps share. */
+export interface CompartmentalDoseScale {
+  readonly numeratorLatex: string;
+  readonly scaleTerm: string;
+}
+
+/** The model-specific part of a Structural Model Proof: its equation and parameter-conversion steps. */
+export interface CompartmentalModelSteps {
+  readonly steps: readonly DerivationStep[];
+  readonly badges: readonly string[];
+}
+
 export interface BuildCompartmentalTraceInput {
   readonly modelId: StructuralModelId;
   readonly label: string;
@@ -37,13 +40,16 @@ export interface BuildCompartmentalTraceInput {
   readonly rawDoseMg: number;
   readonly effectiveDoseMg: number;
   readonly bioavailability?: number | null;
-  readonly tInfAutoEstimated?: boolean;
-  readonly lagTimeRationale?: string;
   readonly weightingScheme: WeightingScheme;
   readonly curveDisplay: ModelCurveParameters;
   readonly parameters: Readonly<Record<CompartmentalParameterKey, ParameterEstimate>>;
   readonly metrics: ModelFitMetrics;
   readonly displayUnits: DerivedDisplayUnits;
+  /**
+   * Builds the model-specific steps. Each Structural Model's fitter passes its own step builder,
+   * so this shared layer never depends on the per-model folders (ADR-0009).
+   */
+  readonly buildModelSteps: (scale: CompartmentalDoseScale) => CompartmentalModelSteps;
 }
 
 function buildPrecisionStep(
@@ -111,13 +117,12 @@ export function buildCompartmentalDerivationTrace(
     rawDoseMg,
     effectiveDoseMg,
     bioavailability,
-    tInfAutoEstimated,
-    lagTimeRationale,
     weightingScheme,
     curveDisplay,
     parameters: p,
     metrics,
     displayUnits,
+    buildModelSteps,
   } = input;
 
   const isExtravascular =
@@ -132,106 +137,9 @@ export function buildCompartmentalDerivationTrace(
     applyBioavailabilityFactor: isExtravascular && !apparentParameters,
   });
 
-  const steps: DerivationStep[] = [];
-  const badges: string[] = [label, `Weighting: ${weightingScheme}`];
-
-  if (
-    (modelId === '1comp-iv-bolus' || modelId === '2comp-iv-bolus') &&
-    curveDisplay.kind === 'iv-bolus'
-  ) {
-    const bolusTrace = buildIvBolusCompartmentalSteps({
-      modelId,
-      curveDisplay,
-      parameters: p,
-      numeratorLatex,
-      scaleTerm,
-      displayUnits,
-    });
-    badges.push(...bolusTrace.badges);
-    steps.push(...bolusTrace.steps);
-  } else if (
-    (modelId === '3comp-iv-bolus' && curveDisplay.kind === 'iv-bolus') ||
-    (modelId === '3comp-iv-infusion' && curveDisplay.kind === 'iv-infusion')
-  ) {
-    const threeCompTrace = buildIvThreeCompCompartmentalSteps({
-      modelId,
-      curveDisplay,
-      parameters: p,
-      tInfAutoEstimated,
-      numeratorLatex,
-      scaleTerm,
-      displayUnits,
-    });
-    badges.push(...threeCompTrace.badges);
-    steps.push(...threeCompTrace.steps);
-  } else if (
-    (modelId === '1comp-iv-infusion' || modelId === '2comp-iv-infusion') &&
-    curveDisplay.kind === 'iv-infusion'
-  ) {
-    const infTrace = buildIvInfusionCompartmentalSteps({
-      modelId,
-      curveDisplay,
-      parameters: p,
-      tInfAutoEstimated,
-      numeratorLatex,
-      scaleTerm,
-      displayUnits,
-    });
-    badges.push(...infTrace.badges);
-    steps.push(...infTrace.steps);
-  } else if (
-    (modelId === '1comp-extravascular' || modelId === '1comp-extravascular-tlag') &&
-    curveDisplay.kind === 'extravascular-1comp'
-  ) {
-    const ev1Trace = buildExtravascularOneCompSteps({
-      curveDisplay,
-      parameters: p,
-      apparentParameters,
-      bioavailability,
-      lagTimeRationale,
-      numeratorLatex,
-      scaleTerm,
-      displayUnits,
-    });
-    badges.push(...ev1Trace.badges);
-    steps.push(...ev1Trace.steps);
-  } else if (
-    isTwoCompExtravascularModelId(modelId) &&
-    curveDisplay.kind === 'extravascular-2comp'
-  ) {
-    const ev2Trace = buildExtravascularTwoCompSteps({
-      curveDisplay,
-      parameters: p,
-      apparentParameters,
-      bioavailability,
-      lagTimeRationale,
-      numeratorLatex,
-      scaleTerm,
-      displayUnits,
-    });
-    badges.push(...ev2Trace.badges);
-    steps.push(...ev2Trace.steps);
-  } else if (
-    curveDisplay.kind === 'mm-iv-bolus' ||
-    curveDisplay.kind === 'mm-iv-infusion' ||
-    curveDisplay.kind === 'mm-extravascular'
-  ) {
-    const mmTrace = buildMmCompartmentalSteps({
-      curveDisplay,
-      parameters: p,
-      apparentParameters,
-      bioavailability,
-      tInfAutoEstimated,
-      lagTimeRationale,
-      numeratorLatex,
-      scaleTerm,
-      displayUnits,
-    });
-    badges.push(...mmTrace.badges);
-    steps.push(...mmTrace.steps);
-  }
-
-  steps.push(buildPrecisionStep(weightingScheme, metrics, p));
+  const modelSteps = buildModelSteps({ numeratorLatex, scaleTerm });
+  const badges: string[] = [label, `Weighting: ${weightingScheme}`, ...modelSteps.badges];
+  const steps = [...modelSteps.steps, buildPrecisionStep(weightingScheme, metrics, p)];
 
   return {
     sections: [

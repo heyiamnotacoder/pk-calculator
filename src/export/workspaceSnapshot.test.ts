@@ -5,7 +5,7 @@ import {
   selectActiveProfile,
   workbenchReducer,
   type WorkbenchState,
-} from '../ui/workbench/workbenchReducer';
+} from '../ui/workbench/state/workbenchReducer';
 import {
   SNAPSHOT_FORMAT_ID,
   SNAPSHOT_SCHEMA_VERSION,

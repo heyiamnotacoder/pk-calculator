@@ -1,9 +1,12 @@
+import {
+  type CompartmentalDoseScale,
+  type CompartmentalModelSteps,
+} from '../compartmental/compartmentalDerivationTrace';
 import { type ModelCurveParameters } from '../compartmental/compartmentalTypes';
 import {
   formatLatexNumber,
   formatLatexQuantity,
   makeNumericIntermediate,
-  type DerivationStep,
 } from '../core/derivationTraceTypes';
 import { formatDisplayNumber } from '../core/numericFormat';
 import {
@@ -17,10 +20,8 @@ export function buildIvBolusCompartmentalSteps(args: {
   readonly modelId: '1comp-iv-bolus' | '2comp-iv-bolus';
   readonly curveDisplay: Extract<ModelCurveParameters, { readonly kind: 'iv-bolus' }>;
   readonly parameters: Readonly<Record<CompartmentalParameterKey, ParameterEstimate>>;
-  readonly numeratorLatex: string;
-  readonly scaleTerm: string;
   readonly displayUnits: DerivedDisplayUnits;
-}): { readonly steps: readonly DerivationStep[]; readonly badges: readonly string[] } {
+} & CompartmentalDoseScale): CompartmentalModelSteps {
   const { modelId, curveDisplay, parameters: p, numeratorLatex, scaleTerm, displayUnits } = args;
   const cUnit = displayUnits.concentration.label;
   const rUnit = displayUnits.rateConstant.label;

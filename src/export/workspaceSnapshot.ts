@@ -23,9 +23,9 @@ import {
   createInitialClinicalDosingState,
   type ClinicalDosingState,
   type ClinicalDosingTextField,
-} from '../ui/workbench/clinicalDosingReducer';
+} from '../ui/workbench/state/clinicalDosingReducer';
 import { WORKBENCH_STAGE_IDS, type WorkbenchStageId } from '../ui/workbench/WorkbenchShell';
-import { selectActiveProfile, type WorkbenchState } from '../ui/workbench/workbenchState';
+import { selectActiveProfile, type WorkbenchState } from '../ui/workbench/state/workbenchState';
 
 export const SNAPSHOT_FORMAT_ID = 'pk-calculator-workspace-snapshot' as const;
 export const SNAPSHOT_SCHEMA_VERSION = 1 as const;

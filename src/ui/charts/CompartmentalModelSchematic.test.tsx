@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { identifyLinearIvModels, loadPresetProfile, type ModelCandidateResult } from '../../pk';
-import { CompartmentalParametersPanel } from '../workbench/CompartmentalParametersPanel';
+import { CompartmentalParametersPanel } from '../workbench/parametersProof/CompartmentalParametersPanel';
 import { CompartmentalModelSchematic } from './CompartmentalModelSchematic';
 
 function getFittedCandidate(

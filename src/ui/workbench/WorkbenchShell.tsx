@@ -15,8 +15,8 @@ import {
 import { type ConcentrationTimeProfile, type ProfileGateResult } from '../../pk';
 import { useExportAdapter } from '../export/ExportProvider';
 import { useTheme } from '../theme/ThemeProvider';
-import { describeObservationStatus } from './observationStatus';
-import { type SnapshotFeedback } from './workbenchState';
+import { describeObservationStatus } from './state/observationStatus';
+import { type SnapshotFeedback } from './state/workbenchState';
 
 export const WORKBENCH_STAGE_IDS = [
   'input-dose',

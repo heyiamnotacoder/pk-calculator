@@ -1,3 +1,7 @@
+import {
+  type CompartmentalDoseScale,
+  type CompartmentalModelSteps,
+} from '../compartmental/compartmentalDerivationTrace';
 import { type ModelCurveParameters } from '../compartmental/compartmentalTypes';
 import {
   formatLatexNumber,
@@ -5,7 +9,6 @@ import {
   getVmaxProductScaleLatex,
   makeNumericIntermediate,
   type DerivationIntermediateValue,
-  type DerivationStep,
 } from '../core/derivationTraceTypes';
 import { formatDisplayNumber } from '../core/numericFormat';
 import {
@@ -24,10 +27,8 @@ export function buildMmCompartmentalSteps(args: {
   readonly bioavailability?: number | null;
   readonly tInfAutoEstimated?: boolean;
   readonly lagTimeRationale?: string;
-  readonly numeratorLatex: string;
-  readonly scaleTerm: string;
   readonly displayUnits: DerivedDisplayUnits;
-}): { readonly steps: readonly DerivationStep[]; readonly badges: readonly string[] } {
+} & CompartmentalDoseScale): CompartmentalModelSteps {
   const {
     curveDisplay,
     parameters: p,

@@ -13,10 +13,10 @@ import {
 import {
   solveMichaelisMentenExtravascular,
   solveMichaelisMentenExtravascularWithSensitivities,
-} from './michaelisMentenExtravascularOde';
+} from '../kinetics/michaelisMentenExtravascularOde';
 import { buildMmExtravascularSeeds } from './michaelisMentenSeeds';
 import { computeObservationWeight } from '../fitting/modelDiagnostics';
-import { type PeakSummary } from '../modelIdentification/routeInference';
+import { type PeakSummary } from '../profile/trajectoryPeak';
 import { type QuantifiablePoint } from '../nca/terminalPhase';
 import { type DerivedDisplayUnits, type WeightingScheme } from '../core/types';
 

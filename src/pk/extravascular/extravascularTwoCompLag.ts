@@ -30,7 +30,7 @@ import {
   type LevenbergMarquardtResult,
 } from '../fitting/levenbergMarquardt';
 import { computeObservationWeight } from '../fitting/modelDiagnostics';
-import { summarizeTrajectoryPeak } from '../modelIdentification/routeInference';
+import { summarizeTrajectoryPeak } from '../profile/trajectoryPeak';
 import {
   evaluateSteadyStateTwoCompExtravascularTimeDerivative,
   evaluateSteadyStateTwoCompExtravascularUnit,

@@ -33,13 +33,13 @@ import {
 } from './lazyStages';
 import { LoadErrorBoundary } from './LoadErrorBoundary';
 import { ThemeProvider } from './theme/ThemeProvider';
-import { selectProfilePersistence } from './workbench/actionPersistence';
-import { InputDoseStage } from './workbench/InputDoseStage';
+import { selectProfilePersistence } from './workbench/state/actionPersistence';
+import { InputDoseStage } from './workbench/inputDose/InputDoseStage';
 import { LandingStage } from './workbench/LandingStage';
-import { type ParametersExportActions } from './workbench/ParametersProofStage';
-import { PlotModelIdStage, type ModelingViewContext } from './workbench/PlotModelIdStage';
+import { type ParametersExportActions } from './workbench/parametersProof/ParametersProofStage';
+import { PlotModelIdStage, type ModelingViewContext } from './workbench/plotModelId/PlotModelIdStage';
 import { type PrintableReportActions } from './workbench/PrintableReport';
-import { type TabularImportController } from './workbench/TabularImportPanel';
+import { type TabularImportController } from './workbench/inputDose/TabularImportPanel';
 import { WorkbenchShell, type WorkbenchExportControls } from './workbench/WorkbenchShell';
 import {
   createInitialWorkbenchState,
@@ -47,7 +47,7 @@ import {
   selectHasWorkspaceData,
   workbenchReducer,
   type WorkbenchAction,
-} from './workbench/workbenchReducer';
+} from './workbench/state/workbenchReducer';
 
 export interface AppProps {
   readonly storage?: StorageAdapter;
