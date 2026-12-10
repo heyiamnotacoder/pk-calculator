@@ -10,13 +10,9 @@ import {
   type NcaResult,
 } from '../pk';
 import { formatCsvNumber, serializeCsv, type CsvRow } from './csvFormat';
-import {
-  buildDosingHistoryRows,
-  buildProfileMetadataRows,
-  type ProfileCsvInput,
-} from './parameterCsvProfileRows';
+import { buildProfileRows, type ParameterCsvExportInput } from './parameterCsvProfileRows';
 
-export type ParameterCsvExportInput = ProfileCsvInput;
+export type { ParameterCsvExportInput } from './parameterCsvProfileRows';
 
 function buildNcaRows(nca: NcaResult): readonly CsvRow[] {
   const {
@@ -254,11 +250,9 @@ function buildModelComparisonRows(modeling: ModelIdentificationResult | null): r
 }
 
 export function buildParametersCsv(input: ParameterCsvExportInput): string {
-  const { nca, modeling, activeCandidate, profile } = input;
-  const resolvedRoute = activeCandidate?.route ?? modeling?.routeInference.resolvedRoute ?? null;
+  const { nca, modeling, activeCandidate } = input;
   return serializeCsv([
-    ...buildProfileMetadataRows(input),
-    ...buildDosingHistoryRows(profile, resolvedRoute),
+    ...buildProfileRows(input),
     ...buildNcaRows(nca),
     ...buildStructuralModelRows(activeCandidate),
     ...buildModelComparisonRows(modeling),

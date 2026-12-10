@@ -137,7 +137,7 @@ export function PrintableReport({
             <dd>{profile.subjectId}</dd>
           </div>
           <div className="pk-print-meta-item">
-            <dt>Administered Dose</dt>
+            <dt>{profile.dosingMode === 'dosing-history' ? 'First Dose' : 'Administered Dose'}</dt>
             <dd>
               {primaryDose?.amount !== null && primaryDose?.amount !== undefined
                 ? `${formatNumericValue(primaryDose.amount)} ${profile.units.dose}`

@@ -81,9 +81,13 @@ describe('V2 Exports, Snapshot Migration, Print Report & Preset Grouping (Seam 2
     );
     await waitForLazyContent();
 
-    await waitFor(() => {
-      expect(screen.getByTestId('nca-active-interval-pill')).toHaveTextContent(/D1 \[0–12 h\]/);
-    });
+    // Restoring re-runs Model Identification, which can take a few seconds under a loaded test run
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('nca-active-interval-pill')).toHaveTextContent(/D1 \[0–12 h\]/);
+      },
+      { timeout: 10_000 },
+    );
     expect(screen.getByTestId('nca-metric-aucTau').textContent).toBe(aucTauText);
   });
 
@@ -111,7 +115,7 @@ describe('V2 Exports, Snapshot Migration, Print Report & Preset Grouping (Seam 2
     expect(trace.querySelectorAll('.katex-error')).toHaveLength(0);
   });
 
-  it('renders the Steady-State Interval tau and t_lag parameters in the Printable Report', async () => {
+  it('renders the Steady-State Interval tau, t_lag, and 3-Compartment parameters in the Printable Report', async () => {
     const { user } = renderWorkbench();
 
     await selectPreset(user, /steady-state \[0, τ\]/i);
@@ -131,5 +135,15 @@ describe('V2 Exports, Snapshot Migration, Print Report & Preset Grouping (Seam 2
     await waitForLazyContent();
     const lagReport = screen.getByTestId('printable-report');
     expect(within(lagReport).getByTestId('comp-param-tLag')).toHaveTextContent('h');
+    await user.click(within(lagReport).getByRole('button', { name: /back to workbench/i }));
+
+    await user.click(within(stageNav()).getByRole('button', { name: /input & dose/i }));
+    await selectPreset(user, /3-comp iv bolus/i);
+    await user.click(screen.getByRole('button', { name: /print \/ pdf report/i }));
+    await waitForLazyContent();
+    const threeCompReport = screen.getByTestId('printable-report');
+    for (const key of ['gamma', 'v3', 'q3', 'k13', 'k31', 'tHalfGamma']) {
+      expect(within(threeCompReport).getByTestId(`comp-param-${key}`)).toBeInTheDocument();
+    }
   });
 });

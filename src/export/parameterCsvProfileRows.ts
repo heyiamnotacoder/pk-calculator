@@ -2,6 +2,7 @@ import {
   ADMINISTRATION_ROUTE_LABELS,
   DEFAULT_DOSING_MODE,
   DEFAULT_LAG_TIME_MODE,
+  DOSING_MODE_LABELS,
   type AdministrationRoute,
   type ConcentrationTimeProfile,
   type ModelCandidateResult,
@@ -10,7 +11,7 @@ import {
 } from '../pk';
 import { csvValueRow, formatCsvNumber, type CsvRow } from './csvFormat';
 
-export interface ProfileCsvInput {
+export interface ParameterCsvExportInput {
   readonly profile: ConcentrationTimeProfile;
   readonly nca: NcaResult;
   readonly modeling: ModelIdentificationResult | null;
@@ -30,7 +31,9 @@ function buildDosingModeRows(profile: ConcentrationTimeProfile): readonly CsvRow
       'dosingMode',
       dosingMode,
       '',
-      dosingMode === 'dosing-history' ? `${profile.dosingEvents.length} Dosing Events` : '',
+      dosingMode === 'dosing-history'
+        ? `${DOSING_MODE_LABELS[dosingMode]} (Dosing History, ${profile.dosingEvents.length} Dosing Events)`
+        : DOSING_MODE_LABELS[dosingMode],
     ),
   ];
   if (dosingMode === 'steady-state-interval') {
@@ -65,7 +68,7 @@ function buildActiveNcaIntervalRows(nca: NcaResult, timeUnit: string): readonly 
 }
 
 /** One row per Dosing Event (D1, D2, …) of a Dosing History; empty for other Dosing Modes. */
-export function buildDosingHistoryRows(
+function buildDosingHistoryRows(
   profile: ConcentrationTimeProfile,
   fallbackRoute: AdministrationRoute | null,
 ): readonly CsvRow[] {
@@ -95,12 +98,13 @@ export function buildDosingHistoryRows(
   });
 }
 
-export function buildProfileMetadataRows({
+/** Profile metadata rows followed by the Dosing History rows. */
+export function buildProfileRows({
   profile,
   nca,
   modeling,
   activeCandidate,
-}: ProfileCsvInput): readonly CsvRow[] {
+}: ParameterCsvExportInput): readonly CsvRow[] {
   const primaryDose = profile.dosingEvents[0];
   const resolvedRoute = activeCandidate?.route ?? modeling?.routeInference.resolvedRoute ?? null;
 
@@ -111,7 +115,12 @@ export function buildProfileMetadataRows({
       'Dose',
       formatCsvNumber(primaryDose?.amount),
       profile.units.dose,
-      profile.bodyWeightKg !== null ? `Body Weight=${profile.bodyWeightKg} kg` : '',
+      [
+        ...(profile.dosingMode === 'dosing-history'
+          ? [`First dose of ${profile.dosingEvents.length}; see Dosing History rows`]
+          : []),
+        ...(profile.bodyWeightKg !== null ? [`Body Weight=${profile.bodyWeightKg} kg`] : []),
+      ].join('; '),
     ),
     metadataRow(
       'Administration Route',
@@ -129,5 +138,6 @@ export function buildProfileMetadataRows({
       '',
       activeCandidate ? `Active Model=${activeCandidate.label}` : '',
     ),
+    ...buildDosingHistoryRows(profile, resolvedRoute),
   ];
 }
