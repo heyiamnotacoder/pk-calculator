@@ -61,7 +61,7 @@ describe('Steady-State Interval closed-form math & periodicity (Seam 1)', () => 
       beta: 0.4,
       C: 4,
       gamma: 0.08,
-      steadyStateInterval: tau,
+      regimen: { kind: 'steady-state', tau },
     };
 
     const singleDoseBolus = (s: number) =>

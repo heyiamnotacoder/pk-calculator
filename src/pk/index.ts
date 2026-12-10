@@ -13,6 +13,7 @@ export * from './profile/trajectoryPeak';
 export * from './nca/terminalPhase';
 export * from './nca/nca';
 export * from './feathering/feathering';
+export * from './feathering/stage1Summary';
 export * from './feathering/doubleFeathering';
 export * from './feathering/ivDoubleFeathering';
 export * from './fitting/modelDiagnostics';

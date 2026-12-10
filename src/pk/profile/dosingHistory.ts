@@ -26,6 +26,19 @@ export function areTimesEqual(a: number, b: number, tolerance = TIME_COMPARISON_
   return Math.abs(a - b) <= tolerance * scale;
 }
 
+/**
+ * Whether `time` falls strictly after a dose at `doseTime`, i.e. that dose has taken effect.
+ * A time equal to the dose timestamp (within tolerance) is the pre-dose trough C(t_dose⁻).
+ */
+export function isStrictlyAfterDose(time: number, doseTime: number): boolean {
+  return time > doseTime && !areTimesEqual(time, doseTime);
+}
+
+/** The earliest sampling instant after a dose that already counts as post-dose (for plotting jumps). */
+export function postDoseInstant(doseTime: number): number {
+  return doseTime + 4 * TIME_COMPARISON_TOLERANCE * Math.max(1, Math.abs(doseTime));
+}
+
 export function roundCleanTime(value: number): number {
   return Number(value.toPrecision(12));
 }
@@ -167,7 +180,7 @@ export function classifyObservationDosingContext(
   // Strictly after dose k and strictly before dose k+1 (or after the final dose)
   let intervalIndex = 0;
   for (let i = 1; i < validDoseTimes.length; i += 1) {
-    if (time > validDoseTimes[i]!) {
+    if (isStrictlyAfterDose(time, validDoseTimes[i]!)) {
       intervalIndex = i;
     } else {
       break;

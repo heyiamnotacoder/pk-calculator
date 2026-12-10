@@ -1,9 +1,4 @@
-import {
-  deriveTwoCompExtravascularMacro,
-  evaluateBatemanFactor,
-  evaluateTwoCompExtravascularUnit,
-  maximizePeakOnInterval,
-} from '../kinetics/linearBasis';
+import { deriveTwoCompExtravascularMacro, maximizePeakOnInterval } from '../kinetics/linearBasis';
 import {
   estimateMmExtravascularPeak,
   solveMichaelisMentenExtravascular,
@@ -15,13 +10,19 @@ import {
 import {
   estimateSteadyStateOneCompEvPeak,
   estimateSteadyStateTwoCompEvPeak,
-  evaluateInfusionBasisForInterval,
-  evaluateSteadyStateBatemanFactor,
-  evaluateSteadyStateTwoCompExtravascularUnit,
   steadyStateAccumulationFactor,
-  steadyStateExpBasis,
 } from '../kinetics/steadyStateMath';
-import { resolveValidSteadyStateInterval } from '../core/types';
+import {
+  evaluateRegimenBatemanFactor,
+  evaluateRegimenBolusBasis,
+  evaluateRegimenInfusionBasis,
+  evaluateRegimenTwoCompExtravascularUnit,
+  getRegimenSteadyStateInterval,
+  SINGLE_DOSE_REGIMEN,
+  type LinearDosingRegimen,
+  getRegimenHistoryDoses,
+  type RegimenDose,
+} from '../kinetics/dosingRegimen';
 
 export {
   deriveTwoCompExtravascularMacro,
@@ -44,7 +45,7 @@ export type ModelCurveParameters =
       readonly beta: number | null;
       readonly C?: number | null;
       readonly gamma?: number | null;
-      readonly steadyStateInterval?: number;
+      readonly regimen: LinearDosingRegimen;
     }
   | {
       readonly kind: 'iv-infusion';
@@ -55,7 +56,7 @@ export type ModelCurveParameters =
       readonly C?: number | null;
       readonly gamma?: number | null;
       readonly infusionDuration: number;
-      readonly steadyStateInterval?: number;
+      readonly regimen: LinearDosingRegimen;
     }
   | {
       readonly kind: 'extravascular-1comp';
@@ -63,7 +64,7 @@ export type ModelCurveParameters =
       readonly ka: number;
       readonly ke: number;
       readonly tLag?: number;
-      readonly steadyStateInterval?: number;
+      readonly regimen: LinearDosingRegimen;
     }
   | {
       readonly kind: 'extravascular-2comp';
@@ -73,7 +74,7 @@ export type ModelCurveParameters =
       readonly k21: number;
       readonly ka: number;
       readonly tLag?: number;
-      readonly steadyStateInterval?: number;
+      readonly regimen: LinearDosingRegimen;
     }
   | {
       readonly kind: 'mm-iv-bolus';
@@ -97,10 +98,29 @@ export type ModelCurveParameters =
       readonly tLag?: number;
     };
 
+/** The dosing regimen a curve is evaluated under (Michaelis–Menten curves are single-dose). */
+export function getCurveRegimen(curve: ModelCurveParameters): LinearDosingRegimen {
+  return 'regimen' in curve ? curve.regimen : SINGLE_DOSE_REGIMEN;
+}
+
+type MacroCurve = Extract<ModelCurveParameters, { readonly kind: 'iv-bolus' | 'iv-infusion' }>;
+
+/** Sum A*basis(alpha) + B*basis(beta) + C*basis(gamma) over the curve's present exponential phases. */
+function sumMacroTerms(curve: MacroCurve, basis: (rate: number) => number): number {
+  let val = curve.A * basis(curve.alpha);
+  if (curve.B !== null && curve.beta !== null) {
+    val += curve.B * basis(curve.beta);
+  }
+  if (curve.C !== undefined && curve.C !== null && curve.gamma !== undefined && curve.gamma !== null) {
+    val += curve.C * basis(curve.gamma);
+  }
+  return val;
+}
+
 function estimateTwoCompExtravascularPeak(
   curve: Extract<ModelCurveParameters, { readonly kind: 'extravascular-2comp' }>,
 ): number | null {
-  const tau = resolveValidSteadyStateInterval(curve.steadyStateInterval);
+  const tau = getRegimenSteadyStateInterval(curve.regimen);
   if (tau !== null) {
     return estimateSteadyStateTwoCompEvPeak(curve, tau);
   }
@@ -148,74 +168,39 @@ export function evaluateCurveParameters(curve: ModelCurveParameters, time: numbe
   }
   switch (curve.kind) {
     case 'iv-bolus': {
-      const tau = resolveValidSteadyStateInterval(curve.steadyStateInterval);
-      const evalExp = (rate: number) =>
-        tau !== null ? steadyStateExpBasis(rate, time, tau, true) : Math.exp(-rate * time);
-      let val = curve.A * evalExp(curve.alpha);
-      if (curve.B !== null && curve.beta !== null) {
-        val += curve.B * evalExp(curve.beta);
-      }
-      if (
-        curve.C !== undefined &&
-        curve.C !== null &&
-        curve.gamma !== undefined &&
-        curve.gamma !== null
-      ) {
-        val += curve.C * evalExp(curve.gamma);
-      }
-      return val;
+      const regimen = curve.regimen;
+      return sumMacroTerms(curve, (rate) => evaluateRegimenBolusBasis(rate, time, regimen));
     }
     case 'iv-infusion': {
-      const tau = resolveValidSteadyStateInterval(curve.steadyStateInterval);
-      let val = curve.A * evaluateInfusionBasisForInterval(curve.alpha, time, curve.infusionDuration, tau);
-      if (curve.B !== null && curve.beta !== null) {
-        val += curve.B * evaluateInfusionBasisForInterval(curve.beta, time, curve.infusionDuration, tau);
-      }
-      if (
-        curve.C !== undefined &&
-        curve.C !== null &&
-        curve.gamma !== undefined &&
-        curve.gamma !== null
-      ) {
-        val += curve.C * evaluateInfusionBasisForInterval(curve.gamma, time, curve.infusionDuration, tau);
-      }
-      return val;
+      const regimen = curve.regimen;
+      return sumMacroTerms(curve, (rate) =>
+        evaluateRegimenInfusionBasis(rate, time, curve.infusionDuration, regimen),
+      );
     }
-    case 'extravascular-1comp': {
-      const tau = resolveValidSteadyStateInterval(curve.steadyStateInterval);
-      if (tau !== null) {
-        return (
-          curve.doseOverVd *
-          evaluateSteadyStateBatemanFactor(curve.ka, curve.ke, time, tau, curve.tLag ?? 0)
-        );
-      }
-      const shiftedTime = time - (curve.tLag ?? 0);
-      return shiftedTime <= 0
-        ? 0
-        : curve.doseOverVd * evaluateBatemanFactor(curve.ka, curve.ke, shiftedTime);
-    }
-    case 'extravascular-2comp': {
-      const tau = resolveValidSteadyStateInterval(curve.steadyStateInterval);
-      if (tau !== null) {
-        return (
-          curve.doseOverVc *
-          evaluateSteadyStateTwoCompExtravascularUnit(
-            curve.k10,
-            curve.k12,
-            curve.k21,
-            curve.ka,
-            time,
-            tau,
-            curve.tLag ?? 0,
-          )
-        );
-      }
-      const shiftedTime = time - (curve.tLag ?? 0);
-      return shiftedTime <= 0
-        ? 0
-        : curve.doseOverVc *
-            evaluateTwoCompExtravascularUnit(curve.k10, curve.k12, curve.k21, curve.ka, shiftedTime);
-    }
+    case 'extravascular-1comp':
+      return (
+        curve.doseOverVd *
+        evaluateRegimenBatemanFactor(
+          curve.ka,
+          curve.ke,
+          time,
+          curve.regimen,
+          curve.tLag ?? 0,
+        )
+      );
+    case 'extravascular-2comp':
+      return (
+        curve.doseOverVc *
+        evaluateRegimenTwoCompExtravascularUnit(
+          curve.k10,
+          curve.k12,
+          curve.k21,
+          curve.ka,
+          time,
+          curve.regimen,
+          curve.tLag ?? 0,
+        )
+      );
     case 'mm-iv-bolus':
       return solveMichaelisMentenIvBolus(curve, [time])[0]!;
     case 'mm-iv-infusion':
@@ -225,34 +210,51 @@ export function evaluateCurveParameters(curve: ModelCurveParameters, time: numbe
   }
 }
 
+const HISTORY_PEAK_GRID_STEPS = 64;
+
+/**
+ * Largest superposed concentration over a Dosing History: each interval [t_j, t_{j+1}] (the last
+ * one as wide as the widest gap) is scanned on a grid packed toward the dose, where bolus jumps,
+ * infusion ends and absorption peaks sit.
+ */
+function estimateDosingHistoryPeak(
+  curve: ModelCurveParameters,
+  doses: readonly RegimenDose[],
+): number | null {
+  const widestGap = doses
+    .slice(1)
+    .reduce((gap, dose, i) => Math.max(gap, dose.time - doses[i]!.time), 0);
+  let peak = 0;
+  doses.forEach((dose, i) => {
+    const width = (doses[i + 1]?.time ?? dose.time + widestGap) - dose.time;
+    for (let k = 1; k <= HISTORY_PEAK_GRID_STEPS; k += 1) {
+      const fraction = (k / HISTORY_PEAK_GRID_STEPS) ** 2;
+      peak = Math.max(peak, evaluateCurveParameters(curve, dose.time + width * fraction));
+    }
+  });
+  return Number.isFinite(peak) && peak > 0 ? peak : null;
+}
+
 export function evaluateCurvePeakHint(curve: ModelCurveParameters): number | null {
+  const historyDoses = getRegimenHistoryDoses(getCurveRegimen(curve));
+  if (historyDoses.length > 0) {
+    return estimateDosingHistoryPeak(curve, historyDoses);
+  }
   switch (curve.kind) {
     case 'iv-bolus': {
-      const tau = resolveValidSteadyStateInterval(curve.steadyStateInterval);
+      const tau = getRegimenSteadyStateInterval(curve.regimen);
       if (tau !== null) {
-        let peak = curve.A * steadyStateAccumulationFactor(curve.alpha, tau);
-        if (curve.B !== null && curve.beta !== null) {
-          peak += curve.B * steadyStateAccumulationFactor(curve.beta, tau);
-        }
-        if (
-          curve.C !== undefined &&
-          curve.C !== null &&
-          curve.gamma !== undefined &&
-          curve.gamma !== null
-        ) {
-          peak += curve.C * steadyStateAccumulationFactor(curve.gamma, tau);
-        }
-        return peak;
+        return sumMacroTerms(curve, (rate) => steadyStateAccumulationFactor(rate, tau));
       }
       return evaluateCurveParameters(curve, 0);
     }
     case 'iv-infusion': {
-      const tau = resolveValidSteadyStateInterval(curve.steadyStateInterval);
+      const tau = getRegimenSteadyStateInterval(curve.regimen);
       const tPeak = tau !== null ? Math.min(curve.infusionDuration, tau) : curve.infusionDuration;
       return evaluateCurveParameters(curve, tPeak);
     }
     case 'extravascular-1comp': {
-      const tau = resolveValidSteadyStateInterval(curve.steadyStateInterval);
+      const tau = getRegimenSteadyStateInterval(curve.regimen);
       if (tau !== null) {
         return estimateSteadyStateOneCompEvPeak(curve.doseOverVd, curve.ka, curve.ke, tau);
       }

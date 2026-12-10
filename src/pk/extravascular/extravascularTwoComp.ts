@@ -5,7 +5,6 @@ import {
   buildSkippedCandidate,
   deriveTwoCompExtravascularMacro,
   evaluateCurveParameters,
-  evaluateTwoCompExtravascularUnit,
   MIN_TWO_COMP_EXTRAVASCULAR_OBSERVATIONS,
   type ModelCandidateResult,
   type ModelCurveParameters,
@@ -33,10 +32,15 @@ import {
   computeRunsTest,
 } from '../fitting/modelDiagnostics';
 import { computeParameterCovariance, toParameterMap } from '../fitting/parameterUncertainty';
-import { evaluateSteadyStateTwoCompExtravascularUnit } from '../kinetics/steadyStateMath';
+import {
+  convertRegimenTime,
+  evaluateRegimenTwoCompExtravascularUnit,
+  isRegimenBeforeOnset,
+  SINGLE_DOSE_REGIMEN,
+  type LinearDosingRegimen,
+} from '../kinetics/dosingRegimen';
 import { type QuantifiablePoint } from '../nca/terminalPhase';
 import {
-  resolveValidSteadyStateInterval,
   type DerivedDisplayUnits,
   type StructuralModelId,
   type WeightingScheme,
@@ -57,7 +61,7 @@ export interface AssembleTwoCompEvCandidateArgs {
   readonly k21: number;
   readonly ka: number;
   readonly tLag?: number;
-  readonly steadyStateIntervalHours?: number | null;
+  readonly regimen?: LinearDosingRegimen;
   readonly lm: LevenbergMarquardtResult;
   readonly weightedNaturalJacobian: readonly (readonly number[])[];
   readonly extraWarnings?: readonly ModelWarning[];
@@ -84,7 +88,7 @@ export function assembleExtravascularTwoCompCandidate(
     k21,
     ka,
     tLag,
-    steadyStateIntervalHours = null,
+    regimen = SINGLE_DOSE_REGIMEN,
     lm,
     weightedNaturalJacobian,
     extraWarnings = [],
@@ -94,7 +98,6 @@ export function assembleExtravascularTwoCompCandidate(
 
   const apparentParameters = bioavailability === null;
   const effectiveDoseMg = doseMg * (bioavailability ?? 1);
-  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   const curveBase: ModelCurveParameters = {
     kind: 'extravascular-2comp',
@@ -104,7 +107,7 @@ export function assembleExtravascularTwoCompCandidate(
     k21,
     ka,
     ...(tLag !== undefined ? { tLag } : {}),
-    ...(tau !== null ? { steadyStateInterval: tau } : {}),
+    regimen,
   };
   const curveDisplay: Extract<ModelCurveParameters, { readonly kind: 'extravascular-2comp' }> = {
     kind: 'extravascular-2comp',
@@ -114,7 +117,7 @@ export function assembleExtravascularTwoCompCandidate(
     k21: displayUnits.rateConstant.fromBase(k21),
     ka: displayUnits.rateConstant.fromBase(ka),
     ...(tLag !== undefined ? { tLag: displayUnits.time.fromBase(tLag) } : {}),
-    ...(tau !== null ? { steadyStateInterval: displayUnits.time.fromBase(tau) } : {}),
+    regimen: convertRegimenTime(regimen, displayUnits.time.fromBase),
   };
 
   const predictionsBase = activePoints.map((pt) => evaluateCurveParameters(curveBase, pt.timeHours));
@@ -224,15 +227,13 @@ export function evaluateMicroNaturalDerivatives(
   k21: number,
   ka: number,
   time: number,
-  tau: number | null = null,
+  regimen: LinearDosingRegimen = SINGLE_DOSE_REGIMEN,
   tLag = 0,
 ): readonly [number, number, number, number, number] {
   const evalUnit = (pK10: number, pK12: number, pK21: number, pKa: number) =>
-    tau !== null
-      ? evaluateSteadyStateTwoCompExtravascularUnit(pK10, pK12, pK21, pKa, time, tau, tLag)
-      : evaluateTwoCompExtravascularUnit(pK10, pK12, pK21, pKa, time - tLag);
+    evaluateRegimenTwoCompExtravascularUnit(pK10, pK12, pK21, pKa, time, regimen, tLag);
 
-  if (tau === null && time - tLag <= 0) {
+  if (isRegimenBeforeOnset(time, regimen, tLag)) {
     return [0, 0, 0, 0, 0];
   }
   const unit = evalUnit(k10, k12, k21, ka);
@@ -253,7 +254,7 @@ function runExtravascularTwoCompLm(
   seed: TwoCompExtravascularMicroSeed,
   activePoints: readonly QuantifiablePoint[],
   sqrtWeights: readonly number[],
-  tau: number | null,
+  regimen: LinearDosingRegimen,
 ): LevenbergMarquardtResult {
   return solveLevenbergMarquardt({
     initialParams: seed.map((v) => Math.log(Math.max(v, 1e-10))),
@@ -267,10 +268,7 @@ function runExtravascularTwoCompLm(
       const k21 = Math.exp(lnK21!);
       const ka = Math.exp(lnKa!);
       return activePoints.map((pt, i) => {
-        const unit =
-          tau !== null
-            ? evaluateSteadyStateTwoCompExtravascularUnit(k10, k12, k21, ka, pt.timeHours, tau)
-            : evaluateTwoCompExtravascularUnit(k10, k12, k21, ka, pt.timeHours);
+        const unit = evaluateRegimenTwoCompExtravascularUnit(k10, k12, k21, ka, pt.timeHours, regimen);
         return sqrtWeights[i]! * (pt.concentrationBase - s0 * unit);
       });
     },
@@ -289,7 +287,7 @@ function runExtravascularTwoCompLm(
           k21,
           ka,
           pt.timeHours,
-          tau,
+          regimen,
         );
         return [
           -sw * s0 * dS0,
@@ -310,7 +308,7 @@ export function fitExtravascularTwoCompartment(args: {
   readonly flipFlop: boolean;
   readonly weightingScheme: WeightingScheme;
   readonly feathering: FeatheringResult;
-  readonly steadyStateIntervalHours?: number | null;
+  readonly regimen?: LinearDosingRegimen;
   readonly displayUnits: DerivedDisplayUnits;
 }): ModelCandidateResult {
   const {
@@ -320,14 +318,13 @@ export function fitExtravascularTwoCompartment(args: {
     flipFlop,
     weightingScheme,
     feathering,
-    steadyStateIntervalHours = null,
+    regimen = SINGLE_DOSE_REGIMEN,
     displayUnits,
   } = args;
 
   const label = '2-Compartment Linear (Extravascular)';
   const shortLabel = '2-Comp Extravascular';
   const apparentParameters = bioavailability === null;
-  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   if (activePoints.length < MIN_TWO_COMP_EXTRAVASCULAR_OBSERVATIONS) {
     return buildSkippedCandidate({
@@ -349,11 +346,11 @@ export function fitExtravascularTwoCompartment(args: {
     feathering,
     sqrtWeights,
     flipFlop,
-    steadyStateIntervalHours: tau,
+    regimen,
   });
 
   let bestLm = runMultiSeedLevenbergMarquardt(seeds, (seed) =>
-    runExtravascularTwoCompLm(seed, activePoints, sqrtWeights, tau),
+    runExtravascularTwoCompLm(seed, activePoints, sqrtWeights, regimen),
   );
 
   const rawParams: TwoCompExtravascularMicroSeed = [
@@ -367,7 +364,7 @@ export function fitExtravascularTwoCompartment(args: {
   const canonical = canonicalizeTwoCompExtravascularBranch(rawParams, flipFlop);
   let [doseOverVc, k10, k12, k21, ka] = canonical.params;
   if (canonical.swapped) {
-    const polished = runExtravascularTwoCompLm(canonical.params, activePoints, sqrtWeights, tau);
+    const polished = runExtravascularTwoCompLm(canonical.params, activePoints, sqrtWeights, regimen);
     if (polished.sse <= bestLm.sse * (1 + 1e-6)) {
       bestLm = polished;
       doseOverVc = Math.exp(polished.params[0]!);
@@ -387,7 +384,7 @@ export function fitExtravascularTwoCompartment(args: {
       k21,
       ka,
       pt.timeHours,
-      tau,
+      regimen,
     );
     return [sw * dS0, sw * dK10, sw * dK12, sw * dK21, sw * dKa];
   });
@@ -406,7 +403,7 @@ export function fitExtravascularTwoCompartment(args: {
     k12,
     k21,
     ka,
-    steadyStateIntervalHours: tau,
+    regimen,
     lm: bestLm,
     weightedNaturalJacobian,
     displayUnits,

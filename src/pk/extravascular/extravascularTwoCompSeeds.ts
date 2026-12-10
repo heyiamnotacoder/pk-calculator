@@ -1,16 +1,14 @@
-import {
-  deriveTwoCompExtravascularMacro,
-  evaluateTwoCompExtravascularUnit,
-} from '../compartmental/compartmentalTypes';
+import { deriveTwoCompExtravascularMacro } from '../compartmental/compartmentalTypes';
 import { type FeatheringResult } from '../feathering/feathering';
 import { estimateWeightedLinearScale } from '../fitting/levenbergMarquardt';
 import { summarizeTrajectoryPeak } from '../profile/trajectoryPeak';
 import {
-  backScaleSteadyStateIntercept,
-  evaluateSteadyStateTwoCompExtravascularUnit,
-} from '../kinetics/steadyStateMath';
+  backScaleRegimenIntercept,
+  evaluateRegimenTwoCompExtravascularUnit,
+  SINGLE_DOSE_REGIMEN,
+  type LinearDosingRegimen,
+} from '../kinetics/dosingRegimen';
 import { type QuantifiablePoint } from '../nca/terminalPhase';
-import { resolveValidSteadyStateInterval } from '../core/types';
 
 export type TwoCompExtravascularMicroSeed = readonly [number, number, number, number, number];
 
@@ -19,10 +17,9 @@ export function buildExtravascularTwoCompSeeds(args: {
   readonly feathering: FeatheringResult;
   readonly sqrtWeights: readonly number[];
   readonly flipFlop: boolean;
-  readonly steadyStateIntervalHours?: number | null;
+  readonly regimen?: LinearDosingRegimen;
 }): readonly TwoCompExtravascularMicroSeed[] {
-  const { activePoints, feathering, sqrtWeights, flipFlop, steadyStateIntervalHours = null } = args;
-  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
+  const { activePoints, feathering, sqrtWeights, flipFlop, regimen = SINGLE_DOSE_REGIMEN } = args;
   const seeds: TwoCompExtravascularMicroSeed[] = [];
 
   const pushMicroSeed = (k10: number, k12: number, k21: number, ka: number) => {
@@ -40,10 +37,7 @@ export function buildExtravascularTwoCompSeeds(args: {
     }
     const s0 = estimateWeightedLinearScale(
       activePoints,
-      (t) =>
-        tau !== null
-          ? evaluateSteadyStateTwoCompExtravascularUnit(cK10, cK12, cK21, cKa, t, tau)
-          : evaluateTwoCompExtravascularUnit(cK10, cK12, cK21, cKa, t),
+      (t) => evaluateRegimenTwoCompExtravascularUnit(cK10, cK12, cK21, cKa, t, regimen),
       sqrtWeights,
     );
     if (Number.isFinite(s0) && s0 > 0) {
@@ -73,14 +67,8 @@ export function buildExtravascularTwoCompSeeds(args: {
     const alpha = feathering.distributionLineBase.rate;
     const beta = feathering.terminalLineBase.rate;
     const ka = feathering.absorptionLineBase.rate;
-    const A =
-      tau !== null
-        ? backScaleSteadyStateIntercept(feathering.distributionLineBase.intercept, alpha, tau)
-        : feathering.distributionLineBase.intercept;
-    const B =
-      tau !== null
-        ? backScaleSteadyStateIntercept(feathering.terminalLineBase.intercept, beta, tau)
-        : feathering.terminalLineBase.intercept;
+    const A = backScaleRegimenIntercept(feathering.distributionLineBase.intercept, alpha, regimen);
+    const B = backScaleRegimenIntercept(feathering.terminalLineBase.intercept, beta, regimen);
     const denom = A * (ka - alpha) + B * (ka - beta);
     const numer = A * beta * (ka - alpha) + B * alpha * (ka - beta);
     if (denom > 0 && numer > 0) {

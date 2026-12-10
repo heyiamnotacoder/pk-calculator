@@ -214,3 +214,84 @@ export function invertMatrix(
 
   return { inverse, minRelativePivot };
 }
+
+/**
+ * Linear least squares min ||A x - b|| by Householder QR (no normal equations, so conditioning is
+ * that of A, not A^T A). Deterministic; returns null when A is rank-deficient (n < p or a
+ * near-zero diagonal of R) or produces non-finite values.
+ */
+export function solveLeastSquaresQr(
+  matrix: readonly (readonly number[])[],
+  rhs: readonly number[],
+): { readonly solution: number[]; readonly residualSumOfSquares: number } | null {
+  const n = matrix.length;
+  const p = matrix[0]?.length ?? 0;
+  if (p === 0 || n < p || rhs.length !== n) {
+    return null;
+  }
+  const r = matrix.map((row) => [...row]);
+  const qtb = [...rhs];
+  let maxDiag = 0;
+
+  for (let k = 0; k < p; k += 1) {
+    let norm = 0;
+    for (let i = k; i < n; i += 1) {
+      norm += r[i]![k]! * r[i]![k]!;
+    }
+    norm = Math.sqrt(norm);
+    if (!(norm > 0)) {
+      return null;
+    }
+    const alpha = r[k]![k]! > 0 ? -norm : norm;
+    const v = new Array<number>(n).fill(0);
+    v[k] = r[k]![k]! - alpha;
+    for (let i = k + 1; i < n; i += 1) {
+      v[i] = r[i]![k]!;
+    }
+    let vNorm2 = 0;
+    for (let i = k; i < n; i += 1) {
+      vNorm2 += v[i]! * v[i]!;
+    }
+    if (vNorm2 > 0) {
+      for (let j = k; j < p; j += 1) {
+        let dot = 0;
+        for (let i = k; i < n; i += 1) {
+          dot += v[i]! * r[i]![j]!;
+        }
+        const f = (2 * dot) / vNorm2;
+        for (let i = k; i < n; i += 1) {
+          r[i]![j] = r[i]![j]! - f * v[i]!;
+        }
+      }
+      let dotB = 0;
+      for (let i = k; i < n; i += 1) {
+        dotB += v[i]! * qtb[i]!;
+      }
+      const fB = (2 * dotB) / vNorm2;
+      for (let i = k; i < n; i += 1) {
+        qtb[i] = qtb[i]! - fB * v[i]!;
+      }
+    }
+    maxDiag = Math.max(maxDiag, Math.abs(r[k]![k]!));
+  }
+
+  const solution = new Array<number>(p).fill(0);
+  for (let k = p - 1; k >= 0; k -= 1) {
+    const diag = r[k]![k]!;
+    if (Math.abs(diag) <= 1e-12 * maxDiag) {
+      return null;
+    }
+    let sum = qtb[k]!;
+    for (let j = k + 1; j < p; j += 1) {
+      sum -= r[k]![j]! * solution[j]!;
+    }
+    solution[k] = sum / diag;
+  }
+  let residualSumOfSquares = 0;
+  for (let i = p; i < n; i += 1) {
+    residualSumOfSquares += qtb[i]! * qtb[i]!;
+  }
+  return solution.every(Number.isFinite) && Number.isFinite(residualSumOfSquares)
+    ? { solution, residualSumOfSquares }
+    : null;
+}

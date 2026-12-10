@@ -3,6 +3,7 @@ import {
   evaluateCurveParameters,
   evaluateCurveParametersAtTimes,
   evaluateCurvePeakHint,
+  getCurveRegimen,
   type ModelCurveParameters,
 } from './curveEvaluation';
 import {
@@ -21,6 +22,11 @@ import {
   type ParameterEstimate,
 } from '../fitting/parameterUncertainty';
 import { type AdministrationRoute, type StructuralModelId } from '../core/types';
+import {
+  getRegimenHistoryDoses,
+  getRegimenSteadyStateInterval,
+  type RegimenDose,
+} from '../kinetics/dosingRegimen';
 
 export {
   deriveTwoCompExtravascularMacro,
@@ -162,28 +168,29 @@ export function getCandidateLagTimeDisplay(candidate: ModelCandidateResult | nul
   return extractCurveLagTime(candidate?.curveDisplay);
 }
 
-function extractCurveSteadyStateInterval(
+/** Pure selector returning a fitted curve's steady-state Dosing Interval tau (null when not steady state). */
+export function getCurveSteadyStateInterval(
   curve: ModelCurveParameters | null | undefined,
 ): number | null {
-  if (
-    curve &&
-    (curve.kind === 'iv-bolus' ||
-      curve.kind === 'iv-infusion' ||
-      curve.kind === 'extravascular-1comp' ||
-      curve.kind === 'extravascular-2comp') &&
-    curve.steadyStateInterval !== undefined &&
-    curve.steadyStateInterval > 0
-  ) {
-    return curve.steadyStateInterval;
-  }
-  return null;
+  return curve ? getRegimenSteadyStateInterval(getCurveRegimen(curve)) : null;
 }
 
 /** Pure selector deriving steady-state Dosing Interval (tau) in display units when fitted at steady state. */
 export function getCandidateSteadyStateIntervalDisplay(
   candidate: ModelCandidateResult | null,
 ): number | null {
-  return extractCurveSteadyStateInterval(candidate?.curveDisplay);
+  return getCurveSteadyStateInterval(candidate?.curveDisplay);
+}
+
+/**
+ * Pure selector returning the display-unit Dosing History doses a candidate was fitted over
+ * (empty unless its curve is a superposed Dosing History).
+ */
+export function getCandidateDosingHistoryDisplay(
+  candidate: ModelCandidateResult | null,
+): readonly RegimenDose[] {
+  const curve = candidate?.curveDisplay;
+  return curve ? getRegimenHistoryDoses(getCurveRegimen(curve)) : [];
 }
 
 /** Pure selector returning a candidate's parameters in canonical display order. */

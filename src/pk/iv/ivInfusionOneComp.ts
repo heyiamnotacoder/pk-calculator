@@ -23,15 +23,14 @@ import {
 } from '../fitting/modelDiagnostics';
 import { computeParameterCovariance, toParameterMap } from '../fitting/parameterUncertainty';
 import {
-  evaluateInfusionBasisDerivativeForInterval,
-  evaluateInfusionBasisForInterval,
-} from '../kinetics/steadyStateMath';
+  convertRegimenTime,
+  evaluateRegimenInfusionBasis,
+  evaluateRegimenInfusionBasisDerivative,
+  SINGLE_DOSE_REGIMEN,
+  type LinearDosingRegimen,
+} from '../kinetics/dosingRegimen';
 import { type QuantifiablePoint } from '../nca/terminalPhase';
-import {
-  resolveValidSteadyStateInterval,
-  type DerivedDisplayUnits,
-  type WeightingScheme,
-} from '../core/types';
+import { type DerivedDisplayUnits, type WeightingScheme } from '../core/types';
 
 export interface OneCompInfusionCoreFit {
   readonly A: number;
@@ -45,7 +44,7 @@ export function solveIvInfusionOneCompCore(args: {
   readonly tInfBase: number;
   readonly kInitial: number;
   readonly sqrtWeights: readonly number[];
-  readonly steadyStateIntervalHours?: number | null;
+  readonly regimen?: LinearDosingRegimen;
   readonly maxIterations?: number;
 }): OneCompInfusionCoreFit {
   const {
@@ -53,15 +52,14 @@ export function solveIvInfusionOneCompCore(args: {
     tInfBase,
     kInitial,
     sqrtWeights,
-    steadyStateIntervalHours = null,
+    regimen = SINGLE_DOSE_REGIMEN,
     maxIterations,
   } = args;
-  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   const kSeed = Math.max(kInitial, 1e-4);
   const aSeed = estimateWeightedLinearScale(
     activePoints,
-    (t) => evaluateInfusionBasisForInterval(kSeed, t, tInfBase, tau),
+    (t) => evaluateRegimenInfusionBasis(kSeed, t, tInfBase, regimen),
     sqrtWeights,
   );
 
@@ -74,7 +72,7 @@ export function solveIvInfusionOneCompCore(args: {
       const A = Math.exp(lnA!);
       const k = Math.exp(lnK!);
       return activePoints.map((pt, i) => {
-        const pred = A * evaluateInfusionBasisForInterval(k, pt.timeHours, tInfBase, tau);
+        const pred = A * evaluateRegimenInfusionBasis(k, pt.timeHours, tInfBase, regimen);
         return sqrtWeights[i]! * (pt.concentrationBase - pred);
       });
     },
@@ -83,8 +81,8 @@ export function solveIvInfusionOneCompCore(args: {
       const k = Math.exp(lnK!);
       return activePoints.map((pt, i) => {
         const sw = sqrtWeights[i]!;
-        const basis = evaluateInfusionBasisForInterval(k, pt.timeHours, tInfBase, tau);
-        const dBasisDk = evaluateInfusionBasisDerivativeForInterval(k, pt.timeHours, tInfBase, tau);
+        const basis = evaluateRegimenInfusionBasis(k, pt.timeHours, tInfBase, regimen);
+        const dBasisDk = evaluateRegimenInfusionBasisDerivative(k, pt.timeHours, tInfBase, regimen);
         return [-sw * A * basis, -sw * A * k * dBasisDk];
       });
     },
@@ -104,7 +102,7 @@ export function fitIvInfusionOneCompartment(args: {
   readonly tInfAutoEstimated?: boolean;
   readonly weightingScheme: WeightingScheme;
   readonly feathering: FeatheringResult;
-  readonly steadyStateIntervalHours?: number | null;
+  readonly regimen?: LinearDosingRegimen;
   readonly displayUnits: DerivedDisplayUnits;
 }): ModelCandidateResult {
   const {
@@ -114,12 +112,11 @@ export function fitIvInfusionOneCompartment(args: {
     tInfAutoEstimated = false,
     weightingScheme,
     feathering,
-    steadyStateIntervalHours = null,
+    regimen = SINGLE_DOSE_REGIMEN,
     displayUnits,
   } = args;
   const label = '1-Compartment Linear (IV Infusion)';
   const shortLabel = '1-Comp IV Infusion';
-  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
   const tInfDisplay = displayUnits.time.fromBase(tInfBase);
   const icParamCount = tInfAutoEstimated ? 3 : 2;
 
@@ -145,7 +142,7 @@ export function fitIvInfusionOneCompartment(args: {
     tInfBase,
     kInitial,
     sqrtWeights,
-    steadyStateIntervalHours: tau,
+    regimen,
   });
 
   const curveBase: ModelCurveParameters = {
@@ -155,7 +152,7 @@ export function fitIvInfusionOneCompartment(args: {
     B: null,
     beta: null,
     infusionDuration: tInfBase,
-    ...(tau !== null ? { steadyStateInterval: tau } : {}),
+    regimen,
   };
   const curveDisplay: Extract<ModelCurveParameters, { readonly kind: 'iv-infusion' }> = {
     kind: 'iv-infusion',
@@ -164,7 +161,7 @@ export function fitIvInfusionOneCompartment(args: {
     B: null,
     beta: null,
     infusionDuration: tInfDisplay,
-    ...(tau !== null ? { steadyStateInterval: displayUnits.time.fromBase(tau) } : {}),
+    regimen: convertRegimenTime(regimen, displayUnits.time.fromBase),
   };
 
   const predictionsBase = activePoints.map((pt) => evaluateCurveParameters(curveBase, pt.timeHours));
@@ -174,8 +171,8 @@ export function fitIvInfusionOneCompartment(args: {
 
   const weightedNaturalJacobian = activePoints.map((pt, i) => {
     const sw = sqrtWeights[i]!;
-    const basis = evaluateInfusionBasisForInterval(k, pt.timeHours, tInfBase, tau);
-    const dBasisDk = evaluateInfusionBasisDerivativeForInterval(k, pt.timeHours, tInfBase, tau);
+    const basis = evaluateRegimenInfusionBasis(k, pt.timeHours, tInfBase, regimen);
+    const dBasisDk = evaluateRegimenInfusionBasisDerivative(k, pt.timeHours, tInfBase, regimen);
     return [sw * basis, sw * A * dBasisDk];
   });
   const covAnalysis = computeParameterCovariance(

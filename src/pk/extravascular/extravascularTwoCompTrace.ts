@@ -2,7 +2,9 @@ import {
   type CompartmentalDoseScale,
   type CompartmentalModelSteps,
 } from '../compartmental/compartmentalDerivationTrace';
-import { type ModelCurveParameters } from '../compartmental/compartmentalTypes';
+import { type ModelCurveParameters,
+  getCurveSteadyStateInterval,
+} from '../compartmental/compartmentalTypes';
 import {
   formatLatexNumber,
   formatLatexQuantity,
@@ -62,7 +64,7 @@ export function buildExtravascularTwoCompSteps(args: {
   const tHalfBeta = p.tHalfBeta.display!;
   const s0 = curveDisplay.doseOverVc;
   const tLag = curveDisplay.tLag;
-  const tau = curveDisplay.steadyStateInterval;
+  const tau = getCurveSteadyStateInterval(curveDisplay) ?? undefined;
   const isSteadyState = tau !== undefined && tau > 0;
   const flipFlop = ka < beta;
 

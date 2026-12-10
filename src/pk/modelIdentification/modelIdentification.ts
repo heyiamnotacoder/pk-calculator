@@ -20,6 +20,8 @@ import {
   selectActiveModelCandidate,
 } from './modelSelection';
 import { normalizeProfile } from '../profile/profile';
+import { resolveProfileRegimen } from '../kinetics/dosingRegimen';
+import { selectDosingHistoryTerminalPhase } from './dosingHistoryTerminalPhase';
 import {
   buildRouteRationale,
   estimateInfusionDurationBase,
@@ -114,13 +116,23 @@ export function identifyModels(
     normalized.dosingMode === 'steady-state-interval'
       ? normalized.steadyStateIntervalHours
       : null;
+  const regimen = resolveProfileRegimen(normalized, {
+    infusionDurationOverridden: options?.infusionDurationHours !== undefined,
+  });
   const activePoints = extractQuantifiablePoints(normalized.observations);
   const routeTrajectory = summarizeWithinIntervalTrajectories(normalized, activePoints);
   const peak = routeTrajectory.peak;
 
   const terminalPhase =
     options?.terminalPhase ??
-    selectTerminalPhase(activePoints, peak.tMaxBase, displayUnits).terminalPhase;
+    (regimen.kind === 'history'
+      ? selectDosingHistoryTerminalPhase({
+          activePoints,
+          intervals: routeTrajectory.intervals,
+          doseTimesBase: regimen.doses.map((dose) => dose.time),
+          displayUnits,
+        })
+      : selectTerminalPhase(activePoints, peak.tMaxBase, displayUnits).terminalPhase);
 
   const manualRoute = options?.routeOverride ?? primaryDose.route ?? null;
   const manualInfusionBase = resolveValidInfusionDuration(
@@ -144,7 +156,7 @@ export function identifyModels(
         peak,
         terminalPhase,
         weightingScheme,
-        steadyStateIntervalHours,
+        regimen,
       })
     : null;
   const effectiveInfusionDurationBase = evaluatesInfusion
@@ -165,7 +177,7 @@ export function identifyModels(
       effectiveDoseMg: primaryDose.amountMg,
       weightingScheme,
       terminalPhase,
-      steadyStateIntervalHours,
+      regimen,
       displayUnits,
     });
     featheringByRoute['iv-bolus'] = ivBolusResult.feathering;
@@ -180,7 +192,7 @@ export function identifyModels(
       tInfAutoEstimated: infusionDurationMode === 'auto',
       weightingScheme,
       terminalPhase,
-      steadyStateIntervalHours,
+      regimen,
       displayUnits,
     });
     featheringByRoute['iv-infusion'] = ivInfusionResult.feathering;
@@ -200,7 +212,7 @@ export function identifyModels(
       activePoints,
       peak,
       terminalPhase,
-      steadyStateIntervalHours,
+      regimen,
       displayUnits,
     });
     featheringByRoute.extravascular = evResult.feathering;

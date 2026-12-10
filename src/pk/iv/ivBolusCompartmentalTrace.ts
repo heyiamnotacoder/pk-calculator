@@ -2,7 +2,9 @@ import {
   type CompartmentalDoseScale,
   type CompartmentalModelSteps,
 } from '../compartmental/compartmentalDerivationTrace';
-import { type ModelCurveParameters } from '../compartmental/compartmentalTypes';
+import { type ModelCurveParameters,
+  getCurveSteadyStateInterval,
+} from '../compartmental/compartmentalTypes';
 import {
   formatLatexNumber,
   formatLatexQuantity,
@@ -29,7 +31,7 @@ export function buildIvBolusCompartmentalSteps(args: {
   const vUnit = displayUnits.volume.label;
   const hlUnit = displayUnits.halfLife.label;
   const tUnit = displayUnits.time.label;
-  const tau = curveDisplay.steadyStateInterval;
+  const tau = getCurveSteadyStateInterval(curveDisplay) ?? undefined;
   const isSteadyState = tau !== undefined && tau > 0;
   const badges = isSteadyState ? [`Steady-State (τ = ${formatDisplayNumber(tau)} ${tUnit})`] : [];
 

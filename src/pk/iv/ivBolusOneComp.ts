@@ -19,23 +19,22 @@ import {
 } from '../fitting/modelDiagnostics';
 import { computeParameterCovariance, toParameterMap } from '../fitting/parameterUncertainty';
 import {
-  backScaleSteadyStateIntercept,
-  steadyStateExpBasis,
-  steadyStateExpBasisDerivative,
-} from '../kinetics/steadyStateMath';
+  backScaleRegimenIntercept,
+  convertRegimenTime,
+  evaluateRegimenBolusBasis,
+  evaluateRegimenBolusBasisDerivative,
+  SINGLE_DOSE_REGIMEN,
+  type LinearDosingRegimen,
+} from '../kinetics/dosingRegimen';
 import { type QuantifiablePoint } from '../nca/terminalPhase';
-import {
-  resolveValidSteadyStateInterval,
-  type DerivedDisplayUnits,
-  type WeightingScheme,
-} from '../core/types';
+import { type DerivedDisplayUnits, type WeightingScheme } from '../core/types';
 
 export function fitIvBolusOneCompartment(args: {
   readonly activePoints: readonly QuantifiablePoint[];
   readonly effectiveDoseMg: number;
   readonly weightingScheme: WeightingScheme;
   readonly feathering: FeatheringResult;
-  readonly steadyStateIntervalHours?: number | null;
+  readonly regimen?: LinearDosingRegimen;
   readonly displayUnits: DerivedDisplayUnits;
 }): ModelCandidateResult {
   const {
@@ -43,12 +42,11 @@ export function fitIvBolusOneCompartment(args: {
     effectiveDoseMg,
     weightingScheme,
     feathering,
-    steadyStateIntervalHours = null,
+    regimen = SINGLE_DOSE_REGIMEN,
     displayUnits,
   } = args;
   const label = '1-Compartment Linear (IV Bolus)';
   const shortLabel = '1-Comp IV Bolus';
-  const tau = resolveValidSteadyStateInterval(steadyStateIntervalHours);
 
   if (activePoints.length < MIN_ONE_COMP_OBSERVATIONS) {
     return buildSkippedCandidate({
@@ -65,13 +63,10 @@ export function fitIvBolusOneCompartment(args: {
     A: activePoints[0]!.concentrationBase,
     alpha: 0.1,
   };
-  const init =
-    tau !== null
-      ? {
-          A: backScaleSteadyStateIntercept(rawInit.A, rawInit.alpha, tau),
-          alpha: rawInit.alpha,
-        }
-      : rawInit;
+  const init = {
+    A: backScaleRegimenIntercept(rawInit.A, rawInit.alpha, regimen),
+    alpha: rawInit.alpha,
+  };
   const sqrtWeights = activePoints.map((pt) =>
     Math.sqrt(computeObservationWeight(pt.concentrationBase, weightingScheme)),
   );
@@ -84,10 +79,7 @@ export function fitIvBolusOneCompartment(args: {
       const A = Math.exp(lnA!);
       const alpha = Math.exp(lnAlpha!);
       return activePoints.map((pt, i) => {
-        const basis =
-          tau !== null
-            ? steadyStateExpBasis(alpha, pt.timeHours, tau, true)
-            : Math.exp(-alpha * pt.timeHours);
+        const basis = evaluateRegimenBolusBasis(alpha, pt.timeHours, regimen);
         return sqrtWeights[i]! * (pt.concentrationBase - A * basis);
       });
     },
@@ -96,13 +88,9 @@ export function fitIvBolusOneCompartment(args: {
       const alpha = Math.exp(lnAlpha!);
       return activePoints.map((pt, i) => {
         const sw = sqrtWeights[i]!;
-        if (tau !== null) {
-          const basis = steadyStateExpBasis(alpha, pt.timeHours, tau, true);
-          const dBasis = steadyStateExpBasisDerivative(alpha, pt.timeHours, tau, true);
-          return [-sw * A * basis, -sw * A * alpha * dBasis];
-        }
-        const pred = A * Math.exp(-alpha * pt.timeHours);
-        return [-sw * pred, sw * pred * alpha * pt.timeHours];
+        const basis = evaluateRegimenBolusBasis(alpha, pt.timeHours, regimen);
+        const dBasis = evaluateRegimenBolusBasisDerivative(alpha, pt.timeHours, regimen);
+        return [-sw * A * basis, -sw * A * alpha * dBasis];
       });
     },
   });
@@ -115,7 +103,7 @@ export function fitIvBolusOneCompartment(args: {
     alpha,
     B: null,
     beta: null,
-    ...(tau !== null ? { steadyStateInterval: tau } : {}),
+    regimen,
   };
   const curveDisplay: Extract<ModelCurveParameters, { readonly kind: 'iv-bolus' }> = {
     kind: 'iv-bolus',
@@ -123,7 +111,7 @@ export function fitIvBolusOneCompartment(args: {
     alpha: displayUnits.rateConstant.fromBase(alpha),
     B: null,
     beta: null,
-    ...(tau !== null ? { steadyStateInterval: displayUnits.time.fromBase(tau) } : {}),
+    regimen: convertRegimenTime(regimen, displayUnits.time.fromBase),
   };
 
   const predictionsBase = activePoints.map((pt) => evaluateCurveParameters(curveBase, pt.timeHours));
@@ -133,13 +121,9 @@ export function fitIvBolusOneCompartment(args: {
 
   const weightedNaturalJacobian = activePoints.map((pt, i) => {
     const sw = sqrtWeights[i]!;
-    if (tau !== null) {
-      const basis = steadyStateExpBasis(alpha, pt.timeHours, tau, true);
-      const dBasis = steadyStateExpBasisDerivative(alpha, pt.timeHours, tau, true);
-      return [sw * basis, sw * A * dBasis];
-    }
-    const expTerm = Math.exp(-alpha * pt.timeHours);
-    return [sw * expTerm, -sw * A * pt.timeHours * expTerm];
+    const basis = evaluateRegimenBolusBasis(alpha, pt.timeHours, regimen);
+    const dBasis = evaluateRegimenBolusBasisDerivative(alpha, pt.timeHours, regimen);
+    return [sw * basis, sw * A * dBasis];
   });
   const covAnalysis = computeParameterCovariance(
     weightedNaturalJacobian,

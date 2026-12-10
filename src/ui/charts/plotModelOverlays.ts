@@ -2,9 +2,11 @@ import { type ScaleLinear, type ScaleLogarithmic } from 'd3-scale';
 import { line } from 'd3-shape';
 import {
   evaluateCandidateCurveDisplay,
+  getCandidateDosingHistoryDisplay,
   getCandidateInfusionDurationDisplay,
   getCandidateLagTimeDisplay,
   getCandidatePeakHintDisplay,
+  postDoseInstant,
   getCandidateSteadyStateIntervalDisplay,
   hasPeeledFeathering,
   type FeatheringLineDisplay,
@@ -132,11 +134,46 @@ export function getOverlaySemiLogBounds(
   return { minConc, maxConc };
 }
 
-function buildSampleTimes(maxTime: number, candidate: ModelCandidateResult): readonly number[] {
+const HISTORY_INTERVAL_SAMPLES = 24;
+
+/**
+ * Dosing History breakpoints of the superposed curve: each dose timestamp (pre-dose trough) and the
+ * instant after (bolus jump), its infusion end, its absorption onset, and a dense grid packed toward
+ * the dose so every interval's rise is drawn.
+ */
+function buildDosingHistorySampleTimes(maxTime: number, candidate: ModelCandidateResult): number[] {
+  const doses = getCandidateDosingHistoryDisplay(candidate);
+  const modelTInf = getCandidateInfusionDurationDisplay(candidate);
+  const tLag = getCandidateLagTimeDisplay(candidate) ?? 0;
+  const times: number[] = [];
+  doses.forEach((dose, i) => {
+    const end = Math.min(doses[i + 1]?.time ?? maxTime, maxTime);
+    if (dose.time >= maxTime) return;
+    times.push(dose.time, postDoseInstant(dose.time));
+    const tInf = dose.infusionDuration ?? modelTInf;
+    if (tInf !== null && dose.time + tInf < end) times.push(dose.time + tInf);
+    if (tLag > 0 && dose.time + tLag < end) times.push(dose.time + tLag);
+    const onset = dose.time + tLag;
+    for (let k = 1; k <= HISTORY_INTERVAL_SAMPLES; k += 1) {
+      times.push(onset + (end - onset) * (k / HISTORY_INTERVAL_SAMPLES) ** 2);
+    }
+  });
+  return times;
+}
+
+/** Display times at which the fitted curve is sampled for drawing. */
+export function buildSampleTimes(
+  maxTime: number,
+  candidate: ModelCandidateResult,
+): readonly number[] {
   const sampleCount = 96;
   const times: number[] = [];
   for (let i = 0; i < sampleCount; i += 1) {
     times.push((i / (sampleCount - 1)) * maxTime);
+  }
+  const historyTimes = buildDosingHistorySampleTimes(maxTime, candidate);
+  if (historyTimes.length > 0) {
+    return [...times, ...historyTimes].sort((a, b) => a - b);
   }
   let needsSort = false;
   // For steady-state IV Bolus, sample immediately after t = 0 so the fitted curve renders the exact
