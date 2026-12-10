@@ -13,6 +13,9 @@
 - If a file goes past ~400 lines, split it by responsibility before adding more.
 - Parsers for standard formats (CSV and so on) must handle the format's edge cases (quoted delimiters and newlines), each covered by a test.
 - One behaviour per test (`it` block) for Seam 1 / pure unit tests; Seam 2 UI tests may cover one coherent user workflow per `it` block.
+- Expensive PK work (Structural Model identification, and any fitter or simulator measured above ~50 ms) runs only through the `PkEngine` seam in `src/engine/`, never synchronously in a component or `useMemo`. Enforced by `no-restricted-imports` in `eslint.config.js`; add new expensive entry points to that rule (ADR-0008).
+- New action types must be classified in exhaustive `Record<WorkbenchAction['type'], …>` tables (`CLEARS_ACTIVE_PRESET`, `PROFILE_PERSISTENCE_BY_ACTION`), never in hand-written allow/deny lists of action names.
+- Prefer a failing check (type, lint rule, or test) over a prose rule. When you add a rule to this file, add the check that enforces it, or say why it can't be checked.
 
 ## Suggestion
 - For web searches and scraping live public sites, use Firecrawl MCP (`firecrawl-local` with `FIRECRAWL_CLOUD=search`: scrapes/crawls run locally for 0 credits, web searches use cloud).

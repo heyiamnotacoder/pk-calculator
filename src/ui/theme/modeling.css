@@ -453,3 +453,25 @@
   font-size: 0.8rem;
   line-height: 1.45;
 }
+
+/* Structural Model fitting status (ADR-0008): first-fit placeholder and "Updating model fit…" notice */
+.pk-fit-status-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-fit-status-card .pk-card-description {
+  margin: 0;
+}
+
+.pk-fit-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--md-sys-color-primary);
+}

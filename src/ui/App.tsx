@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { createBrowserPkEngine, type ModelingRequest, type PkEngine } from '../engine';
 import {
   buildParametersCsv,
   createBrowserExportAdapter,
@@ -12,7 +13,6 @@ import {
   DEFAULT_LAG_TIME_MODE,
   evaluateProfileGate,
   getCandidateInfusionDurationBase,
-  identifyModels,
   selectActiveModelCandidate,
 } from '../pk';
 import {
@@ -23,7 +23,9 @@ import {
   type StorageAdapter,
 } from '../storage/profileStorage';
 import { ExportProvider } from './export/ExportProvider';
+import { usePkModeling } from './modeling/usePkModeling';
 import { ThemeProvider } from './theme/ThemeProvider';
+import { selectProfilePersistence } from './workbench/actionPersistence';
 import { ClinicalDosingStage } from './workbench/ClinicalDosingStage';
 import { InputDoseStage } from './workbench/InputDoseStage';
 import { LandingStage } from './workbench/LandingStage';
@@ -46,14 +48,21 @@ import {
 export interface AppProps {
   readonly storage?: StorageAdapter;
   readonly exportAdapter?: ExportAdapter;
+  readonly engine?: PkEngine;
   readonly initialView?: 'landing' | 'workbench';
 }
 
-export function App({ storage, exportAdapter, initialView = 'landing' }: AppProps) {
+export function App({ storage, exportAdapter, engine, initialView = 'landing' }: AppProps) {
   const activeStorage = useMemo(() => storage ?? createBrowserStorageAdapter(), [storage]);
   const activeExportAdapter = useMemo(
     () => exportAdapter ?? createBrowserExportAdapter(),
     [exportAdapter],
+  );
+  // The worker starts lazily on the first request, so a discarded StrictMode instance costs nothing.
+  const activeEngine = useMemo(() => engine ?? createBrowserPkEngine(), [engine]);
+  useEffect(
+    () => (engine ? undefined : () => activeEngine.dispose()),
+    [engine, activeEngine],
   );
   const [state, rawDispatch] = useReducer(
     workbenchReducer,
@@ -67,25 +76,11 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
 
   const dispatch = useCallback(
     (action: WorkbenchAction) => {
-      if (action.type === 'RESET_PROFILE') {
+      const persistence = selectProfilePersistence(action);
+      if (persistence === 'clear') {
         shouldPersistRef.current = false;
         clearPersistedProfile(activeStorage);
-      } else if (
-        action.type !== 'OPEN_LANDING' &&
-        action.type !== 'SELECT_STAGE' &&
-        action.type !== 'SET_OBSERVATION_INPUT_MODE' &&
-        action.type !== 'DISMISS_IMPORT' &&
-        action.type !== 'SET_MODEL_OVERRIDE' &&
-        action.type !== 'SET_NCA_INTERVAL_INDEX' &&
-        action.type !== 'TOGGLE_NCA_STEADY_STATE_CONFIRMATION' &&
-        action.type !== 'TOGGLE_FEATHERING_OVERLAY' &&
-        action.type !== 'TOGGLE_FLIP_FLOP_MODE' &&
-        action.type !== 'UPDATE_QUICK_REPEAT_DRAFT' &&
-        action.type !== 'CLINICAL_DOSING' &&
-        action.type !== 'SET_PRINT_REPORT_OPEN' &&
-        action.type !== 'TOGGLE_PRINT_REPORT' &&
-        action.type !== 'SET_SNAPSHOT_FEEDBACK'
-      ) {
+      } else if (persistence === 'persist') {
         shouldPersistRef.current = true;
       }
       rawDispatch(action);
@@ -117,10 +112,12 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
     ],
   );
   const gate = useMemo(() => evaluateProfileGate(profile), [profile]);
-  const modeling = useMemo(
-    () => (gate.ready ? identifyModels(profile, { flipFlop: state.flipFlopMode }) : null),
+  const modelingRequest = useMemo<ModelingRequest | null>(
+    () => (gate.ready ? { profile, flipFlop: state.flipFlopMode } : null),
     [gate.ready, profile, state.flipFlopMode],
   );
+  const { modeling: latestModeling, fitStatus } = usePkModeling(activeEngine, modelingRequest);
+  const modeling = gate.ready ? latestModeling : null;
   const activeCandidate = useMemo(
     () => selectActiveModelCandidate(modeling, state.selectedModelOverride),
     [modeling, state.selectedModelOverride],
@@ -154,6 +151,7 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
   const modelingContext: ModelingViewContext = useMemo(
     () => ({
       modeling,
+      fitStatus,
       activeCandidate,
       modelOverride: state.selectedModelOverride,
       showFeatheringOverlay: state.showFeatheringOverlay,
@@ -167,6 +165,7 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
     }),
     [
       modeling,
+      fitStatus,
       activeCandidate,
       state.selectedModelOverride,
       state.showFeatheringOverlay,

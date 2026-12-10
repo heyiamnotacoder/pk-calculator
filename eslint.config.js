@@ -26,4 +26,25 @@ export default tseslint.config(
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
   },
+  {
+    // ADR-0008: expensive fitting runs only through the PkEngine seam (src/engine), never on the
+    // UI thread. Add new expensive engine entry points to importNames.
+    files: ['src/ui/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/pk', '**/pk/*'],
+              importNames: ['identifyModels'],
+              message:
+                'Run Structural Model fitting through PkEngine (src/engine, usePkModeling), not on the UI thread. See ADR-0008.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

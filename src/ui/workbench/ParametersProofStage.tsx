@@ -8,6 +8,7 @@ import {
   type NcaResult,
   type ProfileGateResult,
 } from '../../pk';
+import { ModelingFitPlaceholder, ModelingUpdatingNotice } from '../modeling/ModelingFitStatus';
 import { CompartmentalParametersPanel } from './CompartmentalParametersPanel';
 import { DerivationTracePanel } from './DerivationTracePanel';
 import { NcaSummaryPanel } from './NcaSummaryPanel';
@@ -53,6 +54,10 @@ export function ParametersProofStage({
   exportActions,
   dispatch,
 }: ParametersProofStageProps) {
+  if (gate.ready && !nca) {
+    return <ModelingFitPlaceholder fitStatus={modelingContext.fitStatus} />;
+  }
+
   if (!gate.ready || !nca) {
     return (
       <section className="md-surface-card" aria-label="Parameters and Proof">
@@ -92,6 +97,7 @@ export function ParametersProofStage({
             Download parameter tables (CSV), deterministic workspace snapshots (JSON), or open the
             consolidated Print / Save-as-PDF report.
           </p>
+          <ModelingUpdatingNotice fitStatus={modelingContext.fitStatus} />
         </div>
         <div className="pk-export-actions-row">
           <div className="pk-export-btn-group" role="group" aria-label="Export actions">
