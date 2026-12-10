@@ -1,8 +1,4 @@
-import {
-  identifyModels,
-  type ConcentrationTimeProfile,
-  type ModelIdentificationResult,
-} from '../pk';
+import { type ConcentrationTimeProfile, type ModelIdentificationResult } from '../pk';
 
 /** Input for one Structural Model identification run. Must survive `structuredClone` (ADR-0008). */
 export interface ModelingRequest {
@@ -13,6 +9,11 @@ export interface ModelingRequest {
 export type ModelingOutcome =
   | { readonly ok: true; readonly modeling: ModelIdentificationResult }
   | { readonly ok: false; readonly message: string };
+
+/** The failed outcome for anything thrown while fitting, posting to a worker or loading an engine. */
+export function failedOutcome(error: unknown): ModelingOutcome {
+  return { ok: false, message: error instanceof Error ? error.message : String(error) };
+}
 
 /**
  * Seam for running expensive PK fitting (ADR-0008). The browser runs it in a Web Worker;
@@ -26,28 +27,4 @@ export interface PkEngine {
    * usable: a later request starts a fresh worker, which React StrictMode's remount relies on.
    */
   dispose(): void;
-}
-
-type IdentifyModelsFn = typeof identifyModels;
-
-export function runModelingRequest(
-  request: ModelingRequest,
-  identify: IdentifyModelsFn = identifyModels,
-): ModelingOutcome {
-  try {
-    return { ok: true, modeling: identify(request.profile, { flipFlop: request.flipFlop }) };
-  } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : String(error) };
-  }
-}
-
-/** Runs fitting on the calling thread and reports the outcome synchronously. */
-export function createInProcessPkEngine(): PkEngine {
-  return {
-    identifyModels(request, onResult) {
-      onResult(runModelingRequest(request));
-      return () => {};
-    },
-    dispose() {},
-  };
 }

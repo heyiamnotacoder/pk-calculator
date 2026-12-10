@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { identifyModels, loadPresetProfile, PRESET_IDS } from '../pk';
-import { createInProcessPkEngine, runModelingRequest, type ModelingOutcome } from './pkEngine';
+import { createInProcessPkEngine, runModelingRequest } from './inProcessPkEngine';
+import { type ModelingOutcome } from './pkEngine';
 
 const ORAL_REQUEST = { profile: loadPresetProfile('1comp-oral'), flipFlop: false } as const;
 

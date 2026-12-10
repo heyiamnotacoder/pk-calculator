@@ -1,12 +1,8 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import {
-  runModelingRequest,
-  type ModelingOutcome,
-  type ModelingRequest,
-  type PkEngine,
-} from '../../engine/pkEngine';
+import { runModelingRequest } from '../../engine/inProcessPkEngine';
+import { type ModelingOutcome, type ModelingRequest, type PkEngine } from '../../engine/pkEngine';
 import { createMemoryStorageAdapter } from '../../storage/profileStorage';
 import { selectPreset, waitForLazyContent } from '../../test/workbenchHelpers';
 import { App } from '../App';

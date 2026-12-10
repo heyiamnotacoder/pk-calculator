@@ -18,9 +18,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
     bundleBudget({
-      // Initial JS (entry + react-vendor + pk-engine) measured 236 KiB gzip when this was set
-      // (issue #67). Raise it deliberately, with the reason in the PR, never to silence a failure.
-      maxInitialJsGzipBytes: 250 * 1024,
+      // Initial JS (entry + react-vendor) measured 179.9 KiB gzip when this was set (issue #73),
+      // ~6% headroom. Raise it deliberately, with the reason in the PR, never to silence a failure.
+      maxInitialJsGzipBytes: 191 * 1024,
     }),
   ],
   build: {

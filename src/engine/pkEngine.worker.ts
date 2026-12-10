@@ -1,4 +1,4 @@
-import { runModelingRequest } from './pkEngine';
+import { runModelingRequest } from './inProcessPkEngine';
 import { type WorkerRequestMessage, type WorkerResponseMessage } from './workerProtocol';
 
 /** The worker-global API this file uses. The project compiles against the DOM lib, not WebWorker. */

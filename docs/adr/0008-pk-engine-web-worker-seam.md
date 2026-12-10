@@ -6,6 +6,8 @@ Extends ADR-0001 (client-side TypeScript PK engine): the engine and its determin
 
 Structural Model identification now runs through a `PkEngine` seam (`src/engine/`) injected into `App` like `StorageAdapter` and `ExportAdapter`. The browser uses a Web Worker adapter; tests and browsers without `Worker` use an in-process adapter.
 
+*(Extended by #73.)* `src/engine/pkEngine.ts` holds only the contract (types and the shared `failedOutcome` helper); the in-process adapter lives in `inProcessPkEngine.ts`, which the worker imports and the barrel does not re-export. Browsers without `Worker` get it through `createLazyPkEngine`, which fetches it with dynamic `import()` on the first request, so the fitters stay out of the initial JS (ADR-0010).
+
 ## Considered Options
 
 - **Keep synchronous, debounce edits**: Smallest change, but still freezes the page for the whole fit once the debounce fires, and gets worse as #45/#46 land.
@@ -21,6 +23,7 @@ Structural Model identification now runs through a `PkEngine` seam (`src/engine/
 - **While a newer fit is pending, the last completed result stays on screen** with an "Updating model fit…" status, so plots and parameter tables don't flash empty on each keystroke. Before the first result arrives, stages show a "Fitting Structural Models…" state instead of the Locked state.
 - **Exports wait for the fit.** While a fit is pending, the visible fit belongs to the previous profile, so Parameters CSV and Print / Save as PDF are disabled until it finishes. JSON snapshots stay enabled; they store inputs only.
 - **The in-process engine calls `onResult` synchronously.** Inside React Testing Library's `act`, effects and their state updates flush before assertions, so Seam 2 UI tests keep their synchronous style. Pending and latest-wins behaviour is covered by dedicated tests with a controllable fake engine.
+- *(Added by #73.)* jsdom has no `Worker`, and `createBrowserPkEngine`'s no-Worker fallback answers asynchronously because it fetches the in-process engine first. The `ui` Vitest setup (`src/test/setup.ts`) therefore replaces `createBrowserPkEngine` with `createInProcessPkEngine`, so Seam 2 tests keep the synchronous engine. The lazy fallback is covered at the engine seam (`lazyPkEngine.test.ts`, and `index.test.ts` with the real `import()` in Node). `createLazyPkEngine` keeps this contract before the engine arrives: cancel and `dispose` drop waiting requests, and a failed load is a failed outcome, retried on the next request.
 
 ## Consequences
 
