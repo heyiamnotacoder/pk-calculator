@@ -4,16 +4,17 @@ import { createLazyPkEngine } from './lazyPkEngine';
 import { type ModelingOutcome, type ModelingRequest, type PkEngine } from './pkEngine';
 
 const REQUEST: ModelingRequest = { profile: loadPresetProfile('1comp-oral'), flipFlop: false };
-const FAILED: ModelingOutcome = { ok: false, message: 'from the loaded engine' };
+/** Whatever the loaded engine answers; a failed outcome only because it is short to build. */
+const ENGINE_OUTCOME: ModelingOutcome = { ok: false, message: 'from the loaded engine' };
 
-/** Synchronous engine that answers every request with `FAILED`, recording what it was asked. */
+/** Synchronous engine that answers every request with `ENGINE_OUTCOME`, recording what it was asked. */
 function createRecordingEngine() {
   const requests: ModelingRequest[] = [];
   const dispose = vi.fn();
   const engine: PkEngine = {
     identifyModels(request, onResult) {
       requests.push(request);
-      onResult(FAILED);
+      onResult(ENGINE_OUTCOME);
       return () => {};
     },
     dispose,
@@ -39,7 +40,7 @@ describe('createLazyPkEngine', () => {
 
     lazy.identifyModels(REQUEST, onResult);
 
-    await vi.waitFor(() => expect(onResult).toHaveBeenCalledWith(FAILED));
+    await vi.waitFor(() => expect(onResult).toHaveBeenCalledWith(ENGINE_OUTCOME));
   });
 
   it('loads the engine once and reuses it for later requests', async () => {
@@ -108,24 +109,36 @@ describe('createLazyPkEngine', () => {
     await vi.waitFor(() => expect(first).toHaveBeenCalled());
     lazy.identifyModels(REQUEST, second);
 
-    await vi.waitFor(() => expect(second).toHaveBeenCalledWith(FAILED));
+    await vi.waitFor(() => expect(second).toHaveBeenCalledWith(ENGINE_OUTCOME));
   });
 
-  it('drops requests still waiting for the engine when disposed, and stays usable', async () => {
+  it('drops requests still waiting for the engine when disposed', async () => {
     const { engine, requests } = createRecordingEngine();
     const loading = deferred<PkEngine>();
     const lazy = createLazyPkEngine(() => loading.promise);
     const dropped = vi.fn();
-    const later = vi.fn();
 
     lazy.identifyModels(REQUEST, dropped);
+    lazy.dispose();
+    loading.resolve(engine);
+    await loading.promise;
+    await Promise.resolve();
+
+    expect(dropped).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(0);
+  });
+
+  it('answers requests made after dispose', async () => {
+    const { engine } = createRecordingEngine();
+    const loading = deferred<PkEngine>();
+    const lazy = createLazyPkEngine(() => loading.promise);
+    const later = vi.fn();
+
     lazy.dispose();
     lazy.identifyModels(REQUEST, later);
     loading.resolve(engine);
 
-    await vi.waitFor(() => expect(later).toHaveBeenCalledWith(FAILED));
-    expect(dropped).not.toHaveBeenCalled();
-    expect(requests).toHaveLength(1);
+    await vi.waitFor(() => expect(later).toHaveBeenCalledWith(ENGINE_OUTCOME));
   });
 
   it('disposes the loaded engine when disposed', async () => {

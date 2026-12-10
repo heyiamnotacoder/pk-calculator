@@ -6,7 +6,7 @@ Extends ADR-0001 (client-side TypeScript PK engine): the engine and its determin
 
 Structural Model identification now runs through a `PkEngine` seam (`src/engine/`) injected into `App` like `StorageAdapter` and `ExportAdapter`. The browser uses a Web Worker adapter; tests and browsers without `Worker` use an in-process adapter.
 
-*(Extended by #73.)* `src/engine/pkEngine.ts` holds only the contract; the in-process adapter lives in `inProcessPkEngine.ts`, which the worker imports and the barrel does not re-export. Browsers without `Worker` get it through `createLazyPkEngine`, which fetches it with dynamic `import()` on the first request, so the fitters stay out of the initial JS (ADR-0010).
+*(Extended by #73.)* `src/engine/pkEngine.ts` holds only the contract (types and the shared `failedOutcome` helper); the in-process adapter lives in `inProcessPkEngine.ts`, which the worker imports and the barrel does not re-export. Browsers without `Worker` get it through `createLazyPkEngine`, which fetches it with dynamic `import()` on the first request, so the fitters stay out of the initial JS (ADR-0010).
 
 ## Considered Options
 
