@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   PRESET_IDS,
+  computeNca,
   TEXTBOOK_PRESETS,
   deriveThreeCompMicroFromMacro,
   evaluateProfileGate,
   getPresetById,
+  groupTextbookPresets,
   identifyModels,
   isQuantifiableObservation,
   loadPresetProfile,
@@ -20,7 +22,37 @@ function relativeErrorPct(actual: number | null | undefined, expected: number): 
 }
 
 describe('Built-In Textbook Verification Presets (Seam 1)', () => {
-  it('exposes the eleven required textbook verification presets with unique IDs', () => {
+  it('groups presets into V1 Single-Dose, V2 Higher-Order & Lag Time, and V2 Multi-Dose & Steady State', () => {
+    const groups = groupTextbookPresets();
+
+    expect(groups.map((group) => group.label)).toEqual([
+      'V1 Single-Dose',
+      'V2 Higher-Order & Lag Time',
+      'V2 Multi-Dose & Steady State',
+    ]);
+    expect(groups[0]?.presets.map((preset) => preset.id)).toEqual([
+      '1comp-iv-bolus',
+      '2comp-iv-bolus',
+      'iv-infusion',
+      '1comp-oral',
+      '1comp-michaelis-menten',
+    ]);
+    expect(groups[1]?.presets.map((preset) => preset.id)).toEqual([
+      '3comp-iv-bolus',
+      '2comp-iv-infusion',
+      '3comp-iv-infusion',
+      '2comp-oral',
+      '1comp-oral-tlag',
+    ]);
+    expect(groups[2]?.presets.map((preset) => preset.id)).toEqual([
+      'steady-state-oral',
+      'multi-dose-oral',
+      'multi-dose-michaelis-menten',
+      'steady-state-michaelis-menten',
+    ]);
+  });
+
+  it('exposes the fourteen required textbook verification presets with unique IDs', () => {
     expect(PRESET_IDS).toEqual([
       '1comp-iv-bolus',
       '2comp-iv-bolus',
@@ -32,9 +64,12 @@ describe('Built-In Textbook Verification Presets (Seam 1)', () => {
       '2comp-oral',
       '1comp-oral-tlag',
       'steady-state-oral',
+      'multi-dose-oral',
       '1comp-michaelis-menten',
+      'multi-dose-michaelis-menten',
+      'steady-state-michaelis-menten',
     ]);
-    expect(TEXTBOOK_PRESETS).toHaveLength(11);
+    expect(TEXTBOOK_PRESETS).toHaveLength(14);
     expect(TEXTBOOK_PRESETS.map((p) => p.id)).toEqual(PRESET_IDS);
   });
 
@@ -220,4 +255,72 @@ describe('Built-In Textbook Verification Presets (Seam 1)', () => {
     expect(relativeErrorPct(p.vd.display, 30)).toBeLessThan(0.5);
     expect(relativeErrorPct(p.cl.display, 3.6)).toBeLessThan(0.5);
   });
+
+  it('loads the Multi-Dose Dosing History preset as a loading + maintenance schedule', () => {
+    const profile = loadPresetProfile('multi-dose-oral');
+
+    expect(profile.dosingMode).toBe('dosing-history');
+    expect(profile.dosingEvents.map((dose) => [dose.time, dose.amount])).toEqual([
+      [0, 600],
+      [12, 300],
+      [24, 300],
+      [36, 300],
+    ]);
+  });
+
+  it('auto-identifies the Multi-Dose Dosing History preset as 1-Comp Extravascular', () => {
+    const result = identifyModels(loadPresetProfile('multi-dose-oral'));
+
+    expect(result.routeInference.resolvedRoute).toBe('extravascular');
+    expect(result.recommendedModelId).toBe('1comp-extravascular');
+  });
+
+  it('seeds the Multi-Dose Dosing History preset by first-interval Feathering', () => {
+    const result = identifyModels(loadPresetProfile('multi-dose-oral'));
+
+    expect(result.feathering.stage1Method).toBe('first-interval-feathering');
+  });
+
+  it('recovers the Multi-Dose Dosing History preset parameters within 1%', () => {
+    const fitted = identifyModels(loadPresetProfile('multi-dose-oral')).candidates.find(
+      (c) => c.modelId === '1comp-extravascular',
+    )!;
+    const p = fitted.parameters!;
+
+    expect(relativeErrorPct(p.ka.display, 1.2)).toBeLessThan(1);
+    expect(relativeErrorPct(p.k10.display, 0.1)).toBeLessThan(1);
+    expect(relativeErrorPct(p.vd.display, 40)).toBeLessThan(1);
+    expect(relativeErrorPct(p.cl.display, 4)).toBeLessThan(1);
+  });
+
+  it('reports the multi-interval NCA AUC accumulation ratio (D4 vs. D1) near its exact value', () => {
+    // Exact AUC_{36→48} / AUC_{0→12} = 75.889 / 100.714 under the preset's true parameters.
+    const nca = computeNca(loadPresetProfile('multi-dose-oral'), { inferredRoute: 'extravascular' });
+
+    expect(nca.multiDose?.activeInterval.label).toBe('D4');
+    expect(relativeErrorPct(nca.metrics.racAuc.display, 0.75351)).toBeLessThan(3);
+  });
+
+  it('flags the loading-dose mismatch in the Multi-Dose Dosing History accumulation ratio', () => {
+    const nca = computeNca(loadPresetProfile('multi-dose-oral'), { inferredRoute: 'extravascular' });
+
+    expect(nca.multiDose?.accumulation?.doseMismatch).toBe(true);
+  });
+
+  it.each([
+    ['multi-dose-michaelis-menten', '1comp-mm-iv-bolus', null],
+    ['steady-state-michaelis-menten', '1comp-mm-extravascular', 1.2],
+  ] as const)(
+    'auto-identifies the %s preset as %s and recovers (Vd, Vmax, Km[, ka]) within 1%%',
+    (presetId, modelId, ka) => {
+      const result = identifyModels(loadPresetProfile(presetId));
+      const p = result.candidates.find((c) => c.modelId === modelId)!.parameters!;
+
+      expect(result.recommendedModelId).toBe(modelId);
+      expect(relativeErrorPct(p.vd.display, 50)).toBeLessThan(1);
+      expect(relativeErrorPct(p.vmax.display, 20)).toBeLessThan(1);
+      expect(relativeErrorPct(p.km.display, 4)).toBeLessThan(1);
+      if (ka !== null) expect(relativeErrorPct(p.ka.display, ka)).toBeLessThan(1);
+    },
+  );
 });

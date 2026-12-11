@@ -301,6 +301,9 @@ export function buildModelIdentificationDerivationTrace(
   if (steadyStateIntervalDisplay !== null && steadyStateIntervalDisplay > 0) {
     badges.push(`Steady-State [0, τ = ${formatDisplayNumber(steadyStateIntervalDisplay)} ${tUnit}]`);
   }
+  if (dosingMode === 'dosing-history') {
+    badges.push('Dosing History superposition');
+  }
   if (recommended) {
     badges.push(`Winner: ${recommended.shortLabel}`);
   }

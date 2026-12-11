@@ -40,6 +40,18 @@ describe('extractLinkedLinearParameters', () => {
     expect(extracted.params!.infusionDurationBase).toBeCloseTo(2.0, 1);
   });
 
+  it('links CL/F and Vd/F fitted over a Dosing History into Clinical Dosing', () => {
+    const profile = loadPresetProfile('multi-dose-oral');
+    const candidate = selectActiveModelCandidate(identifyModels(profile), null);
+
+    const extracted = extractLinkedLinearParameters(profile, candidate);
+
+    expect(extracted.status).toBe('ready');
+    expect(extracted.params!.route).toBe('extravascular');
+    expect(extracted.params!.clBase).toBeCloseTo(4, 2);
+    expect(extracted.params!.vdBase).toBeCloseTo(40, 1);
+  });
+
   it('preserves Apparent Parameters (CL/F, Vd/F) and effective F=1 for an Extravascular profile without bioavailability', () => {
     const profile = loadPresetProfile('1comp-oral');
     const modeling = identifyModels(profile);

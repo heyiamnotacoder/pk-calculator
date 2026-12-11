@@ -7,7 +7,6 @@ import {
 import {
   buildDiagnosticWarnings,
   type ModelCandidateResult,
-  type ModelCurveParameters,
   type ModelWarning,
 } from '../compartmental/compartmentalTypes';
 import {
@@ -18,6 +17,13 @@ import {
 import { buildResiduals, computeFitMetrics, computeRunsTest } from '../fitting/modelDiagnostics';
 import { computeParameterCovariance, toParameterMap } from '../fitting/parameterUncertainty';
 import { type MmSensitivityResult } from '../fitting/rk4Solver';
+import { toMmCurve } from '../compartmental/curveEvaluation';
+import { convertRegimenTime } from '../kinetics/dosingRegimen';
+import {
+  solveMichaelisMentenPeriodicState,
+  solveMichaelisMentenRegimenWithSensitivities,
+  type MmRegimenModel,
+} from '../kinetics/michaelisMentenRegimenOde';
 import { type QuantifiablePoint } from '../nca/terminalPhase';
 import {
   type AdministrationRoute,
@@ -102,22 +108,31 @@ export interface MmCandidateFitContext {
   readonly cMax: number;
 }
 
-type MmCurveParameters = Extract<
-  ModelCurveParameters,
-  { readonly kind: 'mm-iv-bolus' | 'mm-iv-infusion' | 'mm-extravascular' }
->;
-
+/** A fitted Michaelis–Menten model (base units) plus the optimizer run that produced it. */
 export interface MmCandidateSolution {
-  readonly scale: number;
-  readonly vm: number;
-  readonly km: number;
-  readonly ka?: number;
-  readonly tLag?: number;
+  readonly model: MmRegimenModel;
   readonly extraWarnings?: readonly ModelWarning[];
   readonly lm: LevenbergMarquardtResult;
-  readonly curveBase: ModelCurveParameters;
-  readonly curveDisplay: MmCurveParameters;
-  readonly solved: MmSensitivityResult;
+}
+
+/** Convert a base-unit Michaelis–Menten model to display units (curve parameters and regimen). */
+export function convertMmModelToDisplay(
+  model: MmRegimenModel,
+  displayUnits: DerivedDisplayUnits,
+): MmRegimenModel {
+  const time = (t: number) => displayUnits.time.fromBase(t);
+  return {
+    route: model.route,
+    scale: displayUnits.concentration.fromBase(model.scale),
+    vm: convertVmBaseToDisplay(model.vm, displayUnits),
+    km: displayUnits.concentration.fromBase(model.km),
+    ...(model.ka !== undefined ? { ka: displayUnits.rateConstant.fromBase(model.ka) } : {}),
+    ...(model.tLag !== undefined ? { tLag: time(model.tLag) } : {}),
+    ...(model.infusionDuration !== undefined
+      ? { infusionDuration: time(model.infusionDuration) }
+      : {}),
+    regimen: convertRegimenTime(model.regimen, time),
+  };
 }
 
 export function assembleMmCandidateResult(
@@ -136,8 +151,15 @@ export function assembleMmCandidateResult(
   } = descriptor;
   const { activePoints, sqrtWeights, weightingScheme, displayUnits, effectiveDoseMg, cMax } =
     context;
-  const { scale, vm, km, ka, tLag, extraWarnings = [], lm, curveBase, curveDisplay, solved } =
-    solution;
+  const { model, extraWarnings = [], lm } = solution;
+  const { scale, vm, km, ka, tLag } = model;
+  const curveBase = toMmCurve(model);
+  const curveDisplay = toMmCurve(convertMmModelToDisplay(model, displayUnits));
+  const solved = solveMichaelisMentenRegimenWithSensitivities(
+    model,
+    activePoints.map((pt) => pt.timeHours),
+  );
+  const periodicState = solveMichaelisMentenPeriodicState(model);
 
   const residuals = buildResiduals(
     activePoints,
@@ -208,6 +230,7 @@ export function assembleMmCandidateResult(
         bioavailability: context.bioavailability,
         tInfAutoEstimated: context.tInfAutoEstimated,
         lagTimeRationale: context.lagTimeRationale,
+        periodicState,
         ...scale,
         displayUnits,
       }),

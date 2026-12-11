@@ -117,6 +117,114 @@ describe('workspaceSnapshot (Seam 1 — Deterministic JSON Snapshot)', () => {
     expect(restoredNca).toEqual(originalNca);
   });
 
+  it('round-trips V2 multi-dose profile fields, the active NCA interval, and a higher-order model override losslessly', () => {
+    let original = createInitialWorkbenchState(null);
+    original = workbenchReducer(original, { type: 'SELECT_PRESET', presetId: 'multi-dose-oral' });
+    original = workbenchReducer(original, { type: 'SET_LAG_TIME_MODE', lagTimeMode: 'include' });
+    original = workbenchReducer(original, { type: 'SET_NCA_INTERVAL_INDEX', intervalIndex: 0 });
+    original = workbenchReducer(original, { type: 'TOGGLE_NCA_STEADY_STATE_CONFIRMATION' });
+    original = workbenchReducer(original, {
+      type: 'SET_MODEL_OVERRIDE',
+      modelId: '2comp-extravascular-tlag',
+    });
+
+    const parsed = parseWorkspaceSnapshot(serializeWorkspaceSnapshot(original));
+    if (!parsed.ok) {
+      throw new Error(parsed.error);
+    }
+    const restored = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'RESTORE_SNAPSHOT',
+      snapshot: parsed.snapshot,
+    });
+
+    const restoredProfile = selectActiveProfile(restored);
+    expect(restoredProfile).toEqual(selectActiveProfile(original));
+    expect(restoredProfile.dosingMode).toBe('dosing-history');
+    expect(restoredProfile.lagTimeMode).toBe('include');
+    expect(restoredProfile.dosingEvents.map((event) => [event.time, event.amount])).toEqual([
+      [0, 600],
+      [12, 300],
+      [24, 300],
+      [36, 300],
+    ]);
+    expect(restored.selectedNcaIntervalIndex).toBe(0);
+    expect(restored.confirmNcaSteadyState).toBe(true);
+    expect(restored.selectedModelOverride).toBe('2comp-extravascular-tlag');
+    expect(restored.activePresetId).toBe('multi-dose-oral');
+  });
+
+  it('round-trips a Steady-State Interval profile with its tau', () => {
+    const original = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'SELECT_PRESET',
+      presetId: 'steady-state-oral',
+    });
+
+    const parsed = parseWorkspaceSnapshot(serializeWorkspaceSnapshot(original));
+    if (!parsed.ok) {
+      throw new Error(parsed.error);
+    }
+    const restoredProfile = selectActiveProfile(
+      workbenchReducer(createInitialWorkbenchState(null), {
+        type: 'RESTORE_SNAPSHOT',
+        snapshot: parsed.snapshot,
+      }),
+    );
+
+    expect(restoredProfile.dosingMode).toBe('steady-state-interval');
+    expect(restoredProfile.steadyStateInterval).toBe(12);
+  });
+
+  it('migrates a V1 snapshot (schemaVersion 1, single-dose V1 profile) to the current schema with V2 defaults', () => {
+    const v1Snapshot = {
+      format: SNAPSHOT_FORMAT_ID,
+      schemaVersion: 1,
+      profile: {
+        schemaVersion: 1,
+        id: 'legacy-1',
+        subjectId: 'LEGACY-01',
+        units: { time: 'h', concentration: 'mg/L', dose: 'mg' },
+        blqPolicy: 'regulatory',
+        trapezoidalRule: 'linear-up-log-down',
+        weightingScheme: '1/c2',
+        dosingEvents: [{ id: 'dose-1', time: 0, amount: 500, route: 'iv-bolus' }],
+        bodyWeightKg: null,
+        observations: [
+          { id: 'obs-1', time: 1, concentration: 10, flags: { blq: false, excluded: false, terminalOverride: null, active: true } },
+          { id: 'obs-2', time: 4, concentration: 5, flags: { blq: false, excluded: false, terminalOverride: null, active: true } },
+        ],
+        covariates: {},
+      },
+      overrides: {
+        activeStage: 'plot-model-id',
+        activePresetId: null,
+        selectedModelOverride: '1comp-iv-bolus',
+        flipFlopMode: false,
+        showFeatheringOverlay: true,
+      },
+      clinicalDosing: {},
+    };
+
+    const parsed = parseWorkspaceSnapshot(JSON.stringify(v1Snapshot));
+    if (!parsed.ok) {
+      throw new Error(parsed.error);
+    }
+
+    expect(parsed.snapshot.schemaVersion).toBe(SNAPSHOT_SCHEMA_VERSION);
+    expect(parsed.snapshot.profile.dosingMode).toBe('single');
+    expect(parsed.snapshot.profile.lagTimeMode).toBe('auto');
+    expect(parsed.snapshot.overrides.selectedNcaIntervalIndex).toBeNull();
+    expect(parsed.snapshot.overrides.confirmNcaSteadyState).toBe(false);
+    expect(parsed.snapshot.overrides.selectedModelOverride).toBe('1comp-iv-bolus');
+    expect(parsed.snapshot.overrides.showFeatheringOverlay).toBe(true);
+    // Re-serializing a migrated V1 snapshot writes the current schema version
+    const restored = workbenchReducer(createInitialWorkbenchState(null), {
+      type: 'RESTORE_SNAPSHOT',
+      snapshot: parsed.snapshot,
+    });
+    const reserialized = JSON.parse(serializeWorkspaceSnapshot(restored)) as Record<string, unknown>;
+    expect(reserialized.schemaVersion).toBe(SNAPSHOT_SCHEMA_VERSION);
+  });
+
   it('toggles print report state and closes print report cleanly when selecting a stage', () => {
     let state = createInitialWorkbenchState(null);
     state = workbenchReducer(state, { type: 'TOGGLE_PRINT_REPORT' });

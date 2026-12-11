@@ -1,17 +1,9 @@
-import {
-  buildSkippedCandidate,
-  getCandidateMacroBase,
-  type ModelCandidateResult,
-} from '../compartmental/compartmentalTypes';
-import { areTimesEqual } from '../profile/dosingHistory';
+import { getCandidateMacroBase, type ModelCandidateResult } from '../compartmental/compartmentalTypes';
 import { type FeatheringResult } from '../feathering/feathering';
+import { computeLinearStage1 } from '../feathering/linearStage1';
 import { fitIvBolusOneCompartment } from '../iv/ivBolusOneComp';
 import { fitIvBolusThreeCompartment } from '../iv/ivBolusThreeComp';
 import { fitIvBolusTwoCompartment } from '../iv/ivBolusTwoComp';
-import {
-  computeIvBolusDoubleFeathering,
-  computeIvInfusionDoubleFeathering,
-} from '../feathering/ivDoubleFeathering';
 import { fitIvInfusionOneCompartment } from '../iv/ivInfusionOneComp';
 import { fitIvInfusionThreeCompartment } from '../iv/ivInfusionThreeComp';
 import { fitIvInfusionTwoCompartment } from '../iv/ivInfusionTwoComp';
@@ -19,38 +11,18 @@ import {
   fitIvBolusMichaelisMenten,
   fitIvInfusionMichaelisMenten,
 } from '../michaelisMenten/michaelisMentenIvFitters';
+import { fitMichaelisMentenRegimen } from '../michaelisMenten/michaelisMentenRegimenFitter';
+import { getMmLinearSeed } from '../michaelisMenten/michaelisMentenRegimenSeeds';
 import { type QuantifiablePoint, type TerminalPhaseResult } from '../nca/terminalPhase';
-import {
-  type AdministrationRoute,
-  type DerivedDisplayUnits,
-  type StructuralModelId,
-  type WeightingScheme,
-} from '../core/types';
-
-export const STEADY_STATE_MM_SKIP_REASON =
-  'Steady-State Interval Non-Linear Elimination (Michaelis–Menten periodic shooting) is not yet enabled; evaluating exact linear steady-state models.';
-
-/** Shared helper for skipping non-linear Michaelis–Menten candidates on Steady-State Interval profiles (until V2.9). */
-export function buildSteadyStateSkippedMmCandidate(args: {
-  readonly modelId: StructuralModelId;
-  readonly route: AdministrationRoute;
-  readonly label: string;
-  readonly shortLabel: string;
-  readonly parameterCount: number;
-  readonly apparentParameters?: boolean;
-}): ModelCandidateResult {
-  return buildSkippedCandidate({
-    ...args,
-    skipReason: STEADY_STATE_MM_SKIP_REASON,
-  });
-}
+import { type LinearDosingRegimen } from '../kinetics/dosingRegimen';
+import { type DerivedDisplayUnits, type WeightingScheme } from '../core/types';
 
 export function evaluateIvBolusCandidates(args: {
   readonly activePoints: readonly QuantifiablePoint[];
   readonly effectiveDoseMg: number;
   readonly weightingScheme: WeightingScheme;
   readonly terminalPhase: TerminalPhaseResult;
-  readonly steadyStateIntervalHours: number | null;
+  readonly regimen: LinearDosingRegimen;
   readonly displayUnits: DerivedDisplayUnits;
 }): { readonly feathering: FeatheringResult; readonly candidates: readonly ModelCandidateResult[] } {
   const {
@@ -58,28 +30,25 @@ export function evaluateIvBolusCandidates(args: {
     effectiveDoseMg,
     weightingScheme,
     terminalPhase,
-    steadyStateIntervalHours,
+    regimen,
     displayUnits,
   } = args;
 
-  const bolusFeatheringPoints =
-    steadyStateIntervalHours !== null
-      ? activePoints.filter((pt) => !areTimesEqual(pt.timeHours, 0))
-      : activePoints;
-
-  const feathering = computeIvBolusDoubleFeathering(
-    bolusFeatheringPoints,
+  const feathering = computeLinearStage1({
+    route: 'iv-bolus',
+    regimen,
+    activePoints,
     terminalPhase,
+    weightingScheme,
     displayUnits,
-    steadyStateIntervalHours,
-  );
+  });
 
   const oneComp = fitIvBolusOneCompartment({
     activePoints,
     effectiveDoseMg,
     weightingScheme,
     feathering,
-    steadyStateIntervalHours,
+    regimen,
     displayUnits,
   });
   const oneCompBase = getCandidateMacroBase(oneComp);
@@ -89,7 +58,7 @@ export function evaluateIvBolusCandidates(args: {
     weightingScheme,
     feathering,
     oneCompBase,
-    steadyStateIntervalHours,
+    regimen,
     displayUnits,
   });
   const threeComp = fitIvBolusThreeCompartment({
@@ -99,24 +68,26 @@ export function evaluateIvBolusCandidates(args: {
     feathering,
     oneCompBase,
     twoCompBase: getCandidateMacroBase(twoComp),
-    steadyStateIntervalHours,
+    regimen,
     displayUnits,
   });
   const mmBolus =
-    steadyStateIntervalHours !== null
-      ? buildSteadyStateSkippedMmCandidate({
-          modelId: '1comp-mm-iv-bolus',
-          route: 'iv-bolus',
-          label: '1-Compartment Michaelis–Menten (IV Bolus)',
-          shortLabel: '1-Comp MM (IV Bolus)',
-          parameterCount: 3,
-        })
-      : fitIvBolusMichaelisMenten({
+    regimen.kind === 'single'
+      ? fitIvBolusMichaelisMenten({
           activePoints,
           effectiveDoseMg,
           weightingScheme,
           feathering,
           displayUnits,
+        })
+      : fitMichaelisMentenRegimen({
+          modelId: '1comp-mm-iv-bolus',
+          regimen,
+          activePoints,
+          weightingScheme,
+          displayUnits,
+          doseMg: effectiveDoseMg,
+          linearSeed: getMmLinearSeed(oneComp),
         });
 
   return {
@@ -132,7 +103,7 @@ export function evaluateIvInfusionCandidates(args: {
   readonly tInfAutoEstimated: boolean;
   readonly weightingScheme: WeightingScheme;
   readonly terminalPhase: TerminalPhaseResult;
-  readonly steadyStateIntervalHours: number | null;
+  readonly regimen: LinearDosingRegimen;
   readonly displayUnits: DerivedDisplayUnits;
 }): { readonly feathering: FeatheringResult; readonly candidates: readonly ModelCandidateResult[] } {
   const {
@@ -142,17 +113,19 @@ export function evaluateIvInfusionCandidates(args: {
     tInfAutoEstimated,
     weightingScheme,
     terminalPhase,
-    steadyStateIntervalHours,
+    regimen,
     displayUnits,
   } = args;
 
-  const feathering = computeIvInfusionDoubleFeathering(
+  const feathering = computeLinearStage1({
+    route: 'iv-infusion',
+    regimen,
     activePoints,
     terminalPhase,
     tInfBase,
+    weightingScheme,
     displayUnits,
-    steadyStateIntervalHours,
-  );
+  });
 
   const oneCompInf = fitIvInfusionOneCompartment({
     activePoints,
@@ -161,7 +134,7 @@ export function evaluateIvInfusionCandidates(args: {
     tInfAutoEstimated,
     weightingScheme,
     feathering,
-    steadyStateIntervalHours,
+    regimen,
     displayUnits,
   });
   const oneCompInfBase = getCandidateMacroBase(oneCompInf);
@@ -173,7 +146,7 @@ export function evaluateIvInfusionCandidates(args: {
     weightingScheme,
     feathering,
     oneCompBase: oneCompInfBase,
-    steadyStateIntervalHours,
+    regimen,
     displayUnits,
   });
   const threeCompInf = fitIvInfusionThreeCompartment({
@@ -185,19 +158,12 @@ export function evaluateIvInfusionCandidates(args: {
     feathering,
     oneCompBase: oneCompInfBase,
     twoCompBase: getCandidateMacroBase(twoCompInf),
-    steadyStateIntervalHours,
+    regimen,
     displayUnits,
   });
   const mmInf =
-    steadyStateIntervalHours !== null
-      ? buildSteadyStateSkippedMmCandidate({
-          modelId: '1comp-mm-iv-infusion',
-          route: 'iv-infusion',
-          label: '1-Compartment Michaelis–Menten (IV Infusion)',
-          shortLabel: '1-Comp MM (IV Infusion)',
-          parameterCount: tInfAutoEstimated ? 4 : 3,
-        })
-      : fitIvInfusionMichaelisMenten({
+    regimen.kind === 'single'
+      ? fitIvInfusionMichaelisMenten({
           activePoints,
           effectiveDoseMg,
           tInfBase,
@@ -205,6 +171,16 @@ export function evaluateIvInfusionCandidates(args: {
           weightingScheme,
           feathering,
           displayUnits,
+        })
+      : fitMichaelisMentenRegimen({
+          modelId: '1comp-mm-iv-infusion',
+          regimen,
+          activePoints,
+          weightingScheme,
+          displayUnits,
+          doseMg: effectiveDoseMg,
+          infusion: { tInfBase, tInfAutoEstimated },
+          linearSeed: getMmLinearSeed(oneCompInf),
         });
 
   return {

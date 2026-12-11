@@ -1,51 +1,29 @@
 import { createObservation, parseConcentrationInput } from './observation';
 import { createBlankProfile } from './profile';
+import { MULTI_DOSE_MICHAELIS_MENTEN_PRESETS, MULTI_DOSE_PRESETS } from './multiDosePresets';
+import {
+  PRESET_GROUP_BY_ID,
+  PRESET_GROUP_IDS,
+  PRESET_GROUP_LABELS,
+  type PresetGroupId,
+  type PresetId,
+  type TextbookPreset,
+} from './presetTypes';
 import {
   DEFAULT_BLQ_POLICY,
   DEFAULT_DOSING_MODE,
   type ConcentrationTimeProfile,
-  type DosingMode,
-  type ProfileUnits,
 } from '../core/types';
 
-export const PRESET_IDS = [
-  '1comp-iv-bolus',
-  '2comp-iv-bolus',
-  '3comp-iv-bolus',
-  'iv-infusion',
-  '2comp-iv-infusion',
-  '3comp-iv-infusion',
-  '1comp-oral',
-  '2comp-oral',
-  '1comp-oral-tlag',
-  'steady-state-oral',
-  '1comp-michaelis-menten',
-] as const;
-
-export type PresetId = (typeof PRESET_IDS)[number];
-
-export function isPresetId(value: unknown): value is PresetId {
-  return typeof value === 'string' && (PRESET_IDS as readonly string[]).includes(value);
-}
-
-interface RawPresetObservation {
-  readonly time: number;
-  readonly value: number | string;
-}
-
-export interface TextbookPreset {
-  readonly id: PresetId;
-  readonly name: string;
-  readonly shortLabel: string;
-  readonly summary: string;
-  readonly subjectId: string;
-  readonly dose: number;
-  readonly dosingMode?: DosingMode;
-  readonly steadyStateInterval?: number;
-  readonly units: ProfileUnits;
-  readonly referenceNote: string;
-  readonly observations: readonly RawPresetObservation[];
-}
+export {
+  PRESET_GROUP_IDS,
+  PRESET_GROUP_LABELS,
+  PRESET_IDS,
+  isPresetId,
+  type PresetGroupId,
+  type PresetId,
+  type TextbookPreset,
+} from './presetTypes';
 
 export const TEXTBOOK_PRESETS: readonly TextbookPreset[] = [
   {
@@ -288,33 +266,7 @@ export const TEXTBOOK_PRESETS: readonly TextbookPreset[] = [
       { time: 24, value: 1.4267 },
     ],
   },
-  {
-    id: 'steady-state-oral',
-    name: 'Steady-State Interval ([0, τ] Oral)',
-    shortLabel: 'Steady-State [0, τ]',
-    summary: '300 mg q12h · Repeating [0, 12 h] steady-state oral interval (ka = 1.5, ke = 0.12 h⁻¹, Vd/F = 30 L)',
-    subjectId: 'PRESET-SS',
-    dose: 300,
-    dosingMode: 'steady-state-interval',
-    steadyStateInterval: 12,
-    units: { time: 'h', concentration: 'mg/L', dose: 'mg' },
-    referenceNote:
-      'Exact 1-compartment extravascular steady-state interval: D = 300 mg q12h (τ = 12 h), ka = 1.5 h⁻¹, ke = 0.12 h⁻¹, Vd/F = 30 L, CL/F = 3.6 L/h, C_ss(0⁻) = C_ss(12 h) = 3.3749 mg/L.',
-    observations: [
-      { time: 0, value: 3.3749 },
-      { time: 0.25, value: 6.353 },
-      { time: 0.5, value: 8.2805 },
-      { time: 1, value: 10.208 },
-      { time: 1.5, value: 10.752 },
-      { time: 2, value: 10.664 },
-      { time: 3, value: 9.8173 },
-      { time: 4, value: 8.7873 },
-      { time: 6, value: 6.9322 },
-      { time: 8, value: 5.454 },
-      { time: 10, value: 4.2904 },
-      { time: 12, value: 3.3749 },
-    ],
-  },
+  ...MULTI_DOSE_PRESETS,
   {
     id: '1comp-michaelis-menten',
     name: '1-Compartment Michaelis–Menten',
@@ -341,6 +293,7 @@ export const TEXTBOOK_PRESETS: readonly TextbookPreset[] = [
       { time: 28, value: '<0.05' },
     ],
   },
+  ...MULTI_DOSE_MICHAELIS_MENTEN_PRESETS,
 ];
 
 const PRESETS_BY_ID = new Map<PresetId, TextbookPreset>(
@@ -349,6 +302,50 @@ const PRESETS_BY_ID = new Map<PresetId, TextbookPreset>(
 
 export function getPresetById(id: PresetId): TextbookPreset | undefined {
   return PRESETS_BY_ID.get(id);
+}
+
+/** The profile dosing fields a preset's DosingMode implies. */
+function resolvePresetDosing(
+  preset: TextbookPreset,
+): Pick<ConcentrationTimeProfile, 'dosingMode' | 'steadyStateInterval' | 'dosingEvents'> {
+  switch (preset.dosingMode) {
+    case undefined:
+    case 'single':
+      return {
+        dosingMode: DEFAULT_DOSING_MODE,
+        dosingEvents: [{ id: 'dose-1', time: 0, amount: preset.dose }],
+      };
+    case 'steady-state-interval':
+      return {
+        dosingMode: 'steady-state-interval',
+        steadyStateInterval: preset.steadyStateInterval,
+        dosingEvents: [{ id: 'dose-1', time: 0, amount: preset.dose }],
+      };
+    case 'dosing-history':
+      return {
+        dosingMode: 'dosing-history',
+        dosingEvents: preset.doses.map((dose, idx) => ({
+          id: `dose-${idx + 1}`,
+          time: dose.time,
+          amount: dose.amount,
+        })),
+      };
+  }
+}
+
+export interface TextbookPresetGroup {
+  readonly id: PresetGroupId;
+  readonly label: string;
+  readonly presets: readonly TextbookPreset[];
+}
+
+/** Pure selector grouping the presets for the Preset Selector, keeping catalog order within a group. */
+export function groupTextbookPresets(): readonly TextbookPresetGroup[] {
+  return PRESET_GROUP_IDS.map((id) => ({
+    id,
+    label: PRESET_GROUP_LABELS[id],
+    presets: TEXTBOOK_PRESETS.filter((preset) => PRESET_GROUP_BY_ID[preset.id] === id),
+  }));
 }
 
 export function loadPresetProfile(id: PresetId): ConcentrationTimeProfile {
@@ -376,11 +373,7 @@ export function loadPresetProfile(id: PresetId): ConcentrationTimeProfile {
     label: preset.name,
     units: { ...preset.units },
     blqPolicy: DEFAULT_BLQ_POLICY,
-    dosingMode: preset.dosingMode ?? DEFAULT_DOSING_MODE,
-    ...(preset.steadyStateInterval !== undefined
-      ? { steadyStateInterval: preset.steadyStateInterval }
-      : {}),
-    dosingEvents: [{ id: 'dose-1', time: 0, amount: preset.dose }],
+    ...resolvePresetDosing(preset),
     bodyWeightKg: null,
     observations,
   });

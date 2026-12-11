@@ -30,6 +30,10 @@ _Avoid_: frequency, gap, period
 A single repeating Dosing Interval $[0, \tau]$ assumed to be at pharmacokinetic steady state, parameterized by repeating maintenance dose $D$ and $\tau$ without enumerating prior Dosing Events.
 _Avoid_: steady-state curve, SS profile
 
+**Dosing Mode**:
+How a Concentration–Time Profile's dosing is described: `single` (one Dosing Event), `steady-state-interval` (a Steady-State Interval), or `dosing-history` (a Dosing History). Shown to users as Single Dose, Steady-State Interval, and Multiple Doses.
+_Avoid_: dose type, dosing kind
+
 **Administration Route**:
 The way the dose enters the body for a Concentration–Time Profile: IV Bolus, IV Infusion (with infusion duration $T_{\text{inf}}$, auto-estimated from the profile and editable post-plot), or Extravascular (oral/IM with first-order absorption and optional post-plot bioavailability $F$).
 _Avoid_: dosing type, input route, delivery mode
@@ -37,6 +41,18 @@ _Avoid_: dosing type, input route, delivery mode
 **BLQ Policy**:
 The deterministic rule governing Below Limit of Quantification (`BLQ`, `<LLOQ`, or `0`) Observations: either the regulatory default (treated as `0` before $T_{\max}$ for trapezoidal AUC and omitted after $T_{\max}$ / in log-linear regression) or omit-all.
 _Avoid_: zero handling, missing value filter
+
+**Verification Preset**:
+A built-in textbook Concentration–Time Profile generated from a Structural Model with known exact parameters, used to verify NCA and Model Identification. In code: `TextbookPreset`.
+_Avoid_: sample data, demo profile, example
+
+**Preset Group**:
+The Preset Selector section a Verification Preset belongs to: V1 Single-Dose, V2 Higher-Order & Lag Time, or V2 Multi-Dose & Steady State. Every preset belongs to exactly one.
+_Avoid_: preset category, preset tab
+
+**Workspace Snapshot**:
+A deterministic, versioned JSON export (`schemaVersion`) of the Concentration–Time Profile, analysis overrides (Structural Model, Active NCA Interval, steady-state confirmation), and Clinical Dosing inputs that reproduces the workspace exactly on import. Older schema versions are migrated on load.
+_Avoid_: save file, session export, backup
 
 ### Modeling & Analysis
 
@@ -68,6 +84,14 @@ _Avoid_: compartment guesser, auto-detect, classifier
 The method-of-residuals graphical peeling procedure on a semi-log plot that isolates one or more earlier exponential phases (distribution, deep-tissue, and/or absorption) by fitting the Terminal Phase and sequentially subtracting extrapolated values from earlier Observations.
 _Avoid_: curve peeling, back-projection, stripping
 
+**Linear Superposition**:
+The exact Dosing History concentration of a linear Structural Model: the sum over every Dosing Event strictly before $t$ of its single-dose unit response, scaled by its amount relative to Dose 1 and using its own $T_{\text{inf}}$, $C(t) = \sum_{t_j < t} \frac{D_j}{D_1} C_{\text{unit}}(t - t_j)$. Because the sum is strict, an Observation recorded at a dose time is the pre-dose trough $C(t_j^-)$.
+_Avoid_: accumulation curve, multi-dose overlay, dose stacking
+
+**Superposition QR Seeding**:
+The deterministic Stage 1 fallback for a Dosing History whose first dosing interval holds fewer than three quantifiable Observations, so Feathering cannot peel it: rate constants are anchored on the Terminal Phase $\lambda_z$ and scanned over fixed grids, and each grid point's amplitudes are solved by weighted Householder-QR least squares against the Linear Superposition design matrix. It draws no semi-log Feathering overlay.
+_Avoid_: random restarts, multi-start, grid search seed
+
 **Weighting Scheme**:
 The variance weight applied to each Observation during nonlinear least-squares regression: Uniform ($1$), Inverse ($1/C$), or Inverse-Squared ($1/C^2$, default).
 _Avoid_: error model, scaling factor
@@ -80,6 +104,14 @@ _Avoid_: %PE, relative residual, error %
 Capacity-limited (Michaelis–Menten) drug elimination parameterized by $V_{\max}$ and $K_m$, where clearance decreases as concentration increases and the semi-log curve bows convexly.
 _Avoid_: zero-order kinetics, saturation kinetics
 
+**Periodic Shooting**:
+How a Non-Linear Elimination Steady-State Interval is evaluated: the pre-dose trough $C(0^-)$ is solved so that one Dosing Interval of RK4 integration returns to it, $C(\tau^-) = C(0^-)$, by damped Newton iteration (the pre-dose gut amount is periodic in closed form). Linear superposition does not apply under Non-Linear Elimination.
+_Avoid_: burn-in, steady-state simulation
+
+**Saturation Boundary**:
+The Steady-State Interval limit $V_{\max} = F D / \tau$ at which the regimen's mean input rate equals the elimination capacity, so no periodic steady state exists. Michaelis–Menten Steady-State fits are constrained to $V_{\max} > F D / \tau$; a fit pinned at the boundary is reported unidentifiable.
+_Avoid_: overdose limit, toxicity threshold
+
 **Apparent Parameter**:
 An extravascular pharmacokinetic parameter scaled by unknown bioavailability $F$ (reported explicitly as $CL/F$ and $V_d/F$ rather than silently assuming $F = 1$).
 _Avoid_: estimated CL, unadjusted Vd
@@ -87,6 +119,14 @@ _Avoid_: estimated CL, unadjusted Vd
 **Derivation Trace**:
 A deterministic, step-by-step mathematical proof recording each equation, substituted value, intermediate regression, goodness-of-fit metric, and assumption behind a Model Identification verdict, PK parameter, or dosing recommendation.
 _Avoid_: explanation, proof text, summary
+
+**Active NCA Interval**:
+The one Dosing Interval of a Dosing History (or the Steady-State Interval) over which Multi-Dose NCA metrics are computed: by default the last well-sampled interval (≥ 3 active Observations), or one the user selects.
+_Avoid_: selected window, current dose, NCA range
+
+**Profile Dosing**:
+The dosing a Concentration–Time Profile actually received (its Dosing Mode, Steady-State Interval $\tau$, or Dosing History), as reported in exports and the Printable Report. Distinct from a Dosage Regimen, which is a prospective Clinical Dosing plan.
+_Avoid_: dosing regimen (for observed dosing), dose schedule
 
 ### Clinical Dosing
 

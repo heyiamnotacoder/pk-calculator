@@ -28,7 +28,12 @@ import { WORKBENCH_STAGE_IDS, type WorkbenchStageId } from '../ui/workbench/Work
 import { selectActiveProfile, type WorkbenchState } from '../ui/workbench/state/workbenchState';
 
 export const SNAPSHOT_FORMAT_ID = 'pk-calculator-workspace-snapshot' as const;
-export const SNAPSHOT_SCHEMA_VERSION = 1 as const;
+/**
+ * Version 2 (V2 multi-dose) adds the active Multi-Dose NCA interval selection to `overrides`.
+ * Version 1 snapshots (V1 single-dose workbench) still load: see {@link migrateSnapshotV1ToV2}.
+ */
+export const SNAPSHOT_SCHEMA_VERSION = 2 as const;
+const LEGACY_SNAPSHOT_SCHEMA_VERSION = 1;
 
 export interface WorkspaceSnapshotOverrides {
   readonly activeStage: WorkbenchStageId;
@@ -36,6 +41,9 @@ export interface WorkspaceSnapshotOverrides {
   readonly selectedModelOverride: StructuralModelId | null;
   readonly flipFlopMode: boolean;
   readonly showFeatheringOverlay: boolean;
+  /** 0-based Dosing History interval chosen for Multi-Dose NCA; null keeps the automatic default. */
+  readonly selectedNcaIntervalIndex: number | null;
+  readonly confirmNcaSteadyState: boolean;
 }
 
 export interface WorkspaceSnapshot {
@@ -152,6 +160,24 @@ function parseClinicalDosingState(raw: unknown): ClinicalDosingState {
   };
 }
 
+function isNcaIntervalIndex(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+/**
+ * Lifts a V1 (single-dose workbench) snapshot payload to the V2 shape. The V1 profile itself is
+ * migrated by `parseProfilePayload` (profile schemaVersion 1 gains `dosingMode: 'single'` and
+ * `lagTimeMode: 'auto'`); V1 had no Multi-Dose NCA interval selection, so it starts automatic.
+ */
+export function migrateSnapshotV1ToV2(v1: Record<string, unknown>): Record<string, unknown> {
+  const overrides = isPlainRecord(v1.overrides) ? v1.overrides : {};
+  return {
+    ...v1,
+    schemaVersion: SNAPSHOT_SCHEMA_VERSION,
+    overrides: { ...overrides, selectedNcaIntervalIndex: null, confirmNcaSteadyState: false },
+  };
+}
+
 export function createWorkspaceSnapshot(state: WorkbenchState): WorkspaceSnapshot {
   const serializableProfile = sanitizeProfileForPersistence(selectActiveProfile(state));
   return {
@@ -164,6 +190,8 @@ export function createWorkspaceSnapshot(state: WorkbenchState): WorkspaceSnapsho
       selectedModelOverride: state.selectedModelOverride,
       flipFlopMode: state.flipFlopMode,
       showFeatheringOverlay: state.showFeatheringOverlay,
+      selectedNcaIntervalIndex: state.selectedNcaIntervalIndex,
+      confirmNcaSteadyState: state.confirmNcaSteadyState,
     },
     clinicalDosing: state.clinicalDosing,
   };
@@ -202,14 +230,19 @@ export function parseWorkspaceSnapshot(rawJson: string): ParseWorkspaceSnapshotR
     };
   }
 
-  if (parsed.schemaVersion !== SNAPSHOT_SCHEMA_VERSION) {
+  let payload: Record<string, unknown>;
+  if (parsed.schemaVersion === SNAPSHOT_SCHEMA_VERSION) {
+    payload = parsed;
+  } else if (parsed.schemaVersion === LEGACY_SNAPSHOT_SCHEMA_VERSION) {
+    payload = migrateSnapshotV1ToV2(parsed);
+  } else {
     return {
       ok: false,
-      error: `Unsupported snapshot schemaVersion (${String(parsed.schemaVersion)}). Expected ${SNAPSHOT_SCHEMA_VERSION}.`,
+      error: `Unsupported snapshot schemaVersion (${String(parsed.schemaVersion)}). Expected ${LEGACY_SNAPSHOT_SCHEMA_VERSION} or ${SNAPSHOT_SCHEMA_VERSION}.`,
     };
   }
 
-  const profile = parseProfilePayload(parsed.profile);
+  const profile = parseProfilePayload(payload.profile);
   if (!profile) {
     return {
       ok: false,
@@ -217,7 +250,7 @@ export function parseWorkspaceSnapshot(rawJson: string): ParseWorkspaceSnapshotR
     };
   }
 
-  const rawOverrides = isPlainRecord(parsed.overrides) ? parsed.overrides : {};
+  const rawOverrides = isPlainRecord(payload.overrides) ? payload.overrides : {};
   const overrides: WorkspaceSnapshotOverrides = {
     activeStage: isOneOf(rawOverrides.activeStage, WORKBENCH_STAGE_IDS)
       ? rawOverrides.activeStage
@@ -231,6 +264,13 @@ export function parseWorkspaceSnapshot(rawJson: string): ParseWorkspaceSnapshotR
       typeof rawOverrides.showFeatheringOverlay === 'boolean'
         ? rawOverrides.showFeatheringOverlay
         : false,
+    selectedNcaIntervalIndex: isNcaIntervalIndex(rawOverrides.selectedNcaIntervalIndex)
+      ? rawOverrides.selectedNcaIntervalIndex
+      : null,
+    confirmNcaSteadyState:
+      typeof rawOverrides.confirmNcaSteadyState === 'boolean'
+        ? rawOverrides.confirmNcaSteadyState
+        : false,
   };
 
   return {
@@ -240,7 +280,7 @@ export function parseWorkspaceSnapshot(rawJson: string): ParseWorkspaceSnapshotR
       schemaVersion: SNAPSHOT_SCHEMA_VERSION,
       profile,
       overrides,
-      clinicalDosing: parseClinicalDosingState(parsed.clinicalDosing),
+      clinicalDosing: parseClinicalDosingState(payload.clinicalDosing),
     },
   };
 }

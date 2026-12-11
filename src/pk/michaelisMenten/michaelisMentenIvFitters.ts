@@ -1,3 +1,5 @@
+import { SINGLE_DOSE_REGIMEN } from '../kinetics/dosingRegimen';
+import { MM_MODEL_DESCRIPTORS } from './mmModelDescriptors';
 import {
   buildSkippedCandidate,
   MIN_MM_IV_OBSERVATIONS,
@@ -7,7 +9,6 @@ import { type FeatheringResult } from '../feathering/feathering';
 import { type LevenbergMarquardtResult } from '../fitting/levenbergMarquardt';
 import {
   assembleMmCandidateResult,
-  convertVmBaseToDisplay,
   getKmUpperLogBound,
   runLogSpaceMmLm,
 } from './michaelisMentenAssembly';
@@ -77,8 +78,7 @@ export function fitIvBolusMichaelisMenten(args: {
   readonly displayUnits: DerivedDisplayUnits;
 }): ModelCandidateResult {
   const { activePoints, effectiveDoseMg, weightingScheme, feathering, displayUnits } = args;
-  const label = '1-Compartment Michaelis–Menten (IV Bolus)';
-  const shortLabel = '1-Comp MM IV Bolus';
+  const { label, shortLabel } = MM_MODEL_DESCRIPTORS['1comp-mm-iv-bolus'];
 
   if (activePoints.length < MIN_MM_IV_OBSERVATIONS) {
     return buildSkippedCandidate({
@@ -126,18 +126,8 @@ export function fitIvBolusMichaelisMenten(args: {
     },
     { activePoints, sqrtWeights, weightingScheme, displayUnits, effectiveDoseMg, cMax },
     {
-      scale: c0,
-      vm,
-      km,
+      model: { route: 'iv-bolus', scale: c0, vm, km, regimen: SINGLE_DOSE_REGIMEN },
       lm: bestLm,
-      curveBase: { kind: 'mm-iv-bolus', c0, vm, km },
-      curveDisplay: {
-        kind: 'mm-iv-bolus',
-        c0: displayUnits.concentration.fromBase(c0),
-        vm: convertVmBaseToDisplay(vm, displayUnits),
-        km: displayUnits.concentration.fromBase(km),
-      },
-      solved: solveMichaelisMentenIvBolusWithSensitivities({ c0, vm, km }, times),
     },
   );
 }
@@ -160,8 +150,7 @@ export function fitIvInfusionMichaelisMenten(args: {
     feathering,
     displayUnits,
   } = args;
-  const label = '1-Compartment Michaelis–Menten (IV Infusion)';
-  const shortLabel = '1-Comp MM IV Infusion';
+  const { label, shortLabel } = MM_MODEL_DESCRIPTORS['1comp-mm-iv-infusion'];
   const icParamCount = tInfAutoEstimated ? 4 : 3;
 
   if (activePoints.length < MIN_MM_IV_OBSERVATIONS) {
@@ -175,7 +164,6 @@ export function fitIvInfusionMichaelisMenten(args: {
     });
   }
 
-  const times = activePoints.map((pt) => pt.timeHours);
   const cMax = Math.max(...activePoints.map((pt) => pt.concentrationBase));
   const sqrtWeights = activePoints.map((pt) =>
     Math.sqrt(computeObservationWeight(pt.concentrationBase, weightingScheme)),
@@ -210,22 +198,15 @@ export function fitIvInfusionMichaelisMenten(args: {
       cMax,
     },
     {
-      scale: doseOverVd,
-      vm,
-      km,
-      lm,
-      curveBase: { kind: 'mm-iv-infusion', doseOverVd, vm, km, infusionDuration: tInfBase },
-      curveDisplay: {
-        kind: 'mm-iv-infusion',
-        doseOverVd: displayUnits.concentration.fromBase(doseOverVd),
-        vm: convertVmBaseToDisplay(vm, displayUnits),
-        km: displayUnits.concentration.fromBase(km),
-        infusionDuration: displayUnits.time.fromBase(tInfBase),
+      model: {
+        route: 'iv-infusion',
+        scale: doseOverVd,
+        vm,
+        km,
+        infusionDuration: tInfBase,
+        regimen: SINGLE_DOSE_REGIMEN,
       },
-      solved: solveMichaelisMentenIvInfusionWithSensitivities(
-        { doseOverVd, vm, km, infusionDuration: tInfBase },
-        times,
-      ),
+      lm,
     },
   );
 }

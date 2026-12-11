@@ -1,71 +1,18 @@
 import {
-  ADMINISTRATION_ROUTE_LABELS,
-  DEFAULT_LAG_TIME_MODE,
   getFlipFlopInequalityLabel,
   getOrderedParameters,
   isCandidateFlipFlop,
   isCandidateMichaelisMenten,
   isHighUncertaintyParameter,
-  type ConcentrationTimeProfile,
   type ModelCandidateResult,
   type ModelIdentificationResult,
   type NcaMetricValue,
   type NcaResult,
 } from '../pk';
+import { formatCsvNumber, serializeCsv, type CsvRow } from './csvFormat';
+import { buildProfileRows, type ParameterCsvExportInput } from './parameterCsvProfileRows';
 
-export interface ParameterCsvExportInput {
-  readonly profile: ConcentrationTimeProfile;
-  readonly nca: NcaResult;
-  readonly modeling: ModelIdentificationResult | null;
-  readonly activeCandidate: ModelCandidateResult | null;
-}
-
-const CSV_HEADERS = [
-  'Category',
-  'Model',
-  'Parameter',
-  'Symbol',
-  'Estimate',
-  'Unit',
-  'SE',
-  'CV_Percent',
-  'CI95_Lower',
-  'CI95_Upper',
-  'Notes',
-] as const;
-
-type CsvRow = readonly [
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-];
-
-function escapeCsvField(value: string): string {
-  if (
-    value.includes(',') ||
-    value.includes('"') ||
-    value.includes('\n') ||
-    value.includes('\r')
-  ) {
-    return `"${value.replace(/"/g, '""')}"`;
-  }
-  return value;
-}
-
-function formatCsvNumber(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) {
-    return '';
-  }
-  return Number(value.toPrecision(8)).toString();
-}
+export type { ParameterCsvExportInput } from './parameterCsvProfileRows';
 
 function buildNcaRows(nca: NcaResult): readonly CsvRow[] {
   const {
@@ -82,7 +29,7 @@ function buildNcaRows(nca: NcaResult): readonly CsvRow[] {
       : 'Terminal phase unavailable';
 
   if (multiDose) {
-    const ivLabel = `${multiDose.activeInterval.label} [${multiDose.activeInterval.startTimeDisplay}-${multiDose.activeInterval.endTimeDisplay}]`;
+    // The active interval itself is reported once, in the Profile 'Active NCA Interval' row
     const ssNote = multiDose.steadyStateConfirmed
       ? `Steady state confirmed (${multiDose.steadyStateStatus})`
       : 'Withheld: steady state unconfirmed';
@@ -96,11 +43,11 @@ function buildNcaRows(nca: NcaResult): readonly CsvRow[] {
         name: 'Dosing-interval area under curve',
         symbol: 'AUC0-tau',
         metric: metrics.aucTau,
-        note: `${ivLabel}; Trapezoidal Rule: ${nca.trapezoidalRule}; tau boundary: ${multiDose.tauBoundaryMethod}`,
+        note: `Trapezoidal Rule: ${nca.trapezoidalRule}; tau boundary: ${multiDose.tauBoundaryMethod}`,
       },
-      { name: 'Interval peak concentration', symbol: 'Cmax', metric: metrics.cMax, note: ivLabel },
-      { name: 'Relative time of peak', symbol: 'Tmax', metric: metrics.tMax, note: `${ivLabel} (relative to dose time)` },
-      { name: 'Interval minimum observed concentration', symbol: 'Cmin', metric: metrics.cMin, note: ivLabel },
+      { name: 'Interval peak concentration', symbol: 'Cmax', metric: metrics.cMax, note: '' },
+      { name: 'Relative time of peak', symbol: 'Tmax', metric: metrics.tMax, note: 'Relative to the interval dose time' },
+      { name: 'Interval minimum observed concentration', symbol: 'Cmin', metric: metrics.cMin, note: '' },
       { name: 'Trough concentration', symbol: 'Ctrough', metric: metrics.cTrough, note: `Source: ${multiDose.troughSource}` },
       { name: 'Average interval concentration', symbol: 'Cavg', metric: metrics.cAvg, note: 'AUC0-tau / tau' },
       { name: 'Peak-to-trough fluctuation', symbol: '%PTF', metric: metrics.ptf, note: '100 * (Cmax - Cmin) / Cavg' },
@@ -302,68 +249,12 @@ function buildModelComparisonRows(modeling: ModelIdentificationResult | null): r
   return rows;
 }
 
-export function buildParametersCsv({
-  profile,
-  nca,
-  modeling,
-  activeCandidate,
-}: ParameterCsvExportInput): string {
-  const primaryDose = profile.dosingEvents[0];
-  const resolvedRoute = activeCandidate?.route ?? modeling?.routeInference.resolvedRoute ?? null;
-
-  const metadataRows: readonly CsvRow[] = [
-    ['Profile', 'Metadata', 'Subject ID', 'ID', profile.subjectId, '', '', '', '', '', ''],
-    [
-      'Profile',
-      'Metadata',
-      'Administered Dose',
-      'Dose',
-      formatCsvNumber(primaryDose?.amount),
-      profile.units.dose,
-      '',
-      '',
-      '',
-      '',
-      profile.bodyWeightKg !== null ? `Body Weight=${profile.bodyWeightKg} kg` : '',
-    ],
-    [
-      'Profile',
-      'Metadata',
-      'Administration Route',
-      'Route',
-      resolvedRoute ? ADMINISTRATION_ROUTE_LABELS[resolvedRoute] : '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      primaryDose?.bioavailability !== undefined ? `F=${primaryDose.bioavailability}` : '',
-    ],
-    [
-      'Profile',
-      'Metadata',
-      'Analysis Policies',
-      'Policy',
-      `BLQ=${profile.blqPolicy}; Trapezoidal=${nca.trapezoidalRule}; Weighting=${modeling?.weightingScheme ?? profile.weightingScheme ?? '1/c2'}; LagTime=${profile.lagTimeMode ?? DEFAULT_LAG_TIME_MODE}`,
-      '',
-      '',
-      '',
-      '',
-      '',
-      activeCandidate ? `Active Model=${activeCandidate.label}` : '',
-    ],
-  ];
-
-  const allRows: readonly CsvRow[] = [
-    ...metadataRows,
+export function buildParametersCsv(input: ParameterCsvExportInput): string {
+  const { nca, modeling, activeCandidate } = input;
+  return serializeCsv([
+    ...buildProfileRows(input),
     ...buildNcaRows(nca),
     ...buildStructuralModelRows(activeCandidate),
     ...buildModelComparisonRows(modeling),
-  ];
-
-  const lines = [
-    CSV_HEADERS.map(escapeCsvField).join(','),
-    ...allRows.map((row) => row.map(escapeCsvField).join(',')),
-  ];
-  return `${lines.join('\n')}\n`;
+  ]);
 }

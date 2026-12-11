@@ -77,9 +77,9 @@ describe('Steady-State Interval linear IV Structural Models & Feathering (Seam 1
     assertAllLatexStrictlyValid(result.feathering.derivationTrace);
     assertAllLatexStrictlyValid(fit.derivationTrace);
 
-    // Non-linear MM is cleanly skipped in steady-state linear slice
+    // Non-linear MM (#46) never claims identifiability on linear steady-state data
     const mm = result.candidates.find((c) => c.modelId === '1comp-mm-iv-bolus')!;
-    expect(mm.status).toBe('skipped');
+    expect(mm.status === 'skipped' || !mm.identifiable).toBe(true);
   });
 
   it('recovers 2-Comp IV Bolus steady-state parameters within < 0.5% and runs exact steady-state Feathering with back-scaling', () => {
