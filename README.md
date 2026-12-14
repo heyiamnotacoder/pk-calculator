@@ -64,7 +64,7 @@ The landing page provides two entry paths—**Analyze a Concentration–Time Pro
 
 ## Reproducible Exports & Persistence
 
-- **Plot exports:** Standalone vector **SVG** and high-DPI **PNG** images synchronized with the active Porcelain Light or Obsidian Dark theme.
+- **Plot exports:** Standalone vector **SVG** and high-DPI **PNG** images synchronized with the active Canopy dark or Canopy light theme.
 - **Parameter CSV:** Download structured NCA and compartmental parameter tables, including the Dosing Mode, Steady-State Interval $\tau$ or per-event Dosing History, the active Multi-Dose NCA interval and its metrics, and higher-order / $t_{\text{lag}}$ parameters.
 - **Workspace JSON Snapshot:** Export and re-import the complete profile (Dosing Mode, Steady-State Interval, Dosing Events, Lag Time mode), overrides (Structural Model, active NCA interval), weighting, and analysis settings for reproducible sharing. Snapshots use `schemaVersion: 2`; V1 (`schemaVersion: 1`) snapshots still load and are migrated automatically.
 - **Print / PDF Report:** Print-optimized summary report including profile metadata, a Profile Dosing section for multi-dose profiles (Dosing Mode, $\tau$, Dosing History table), single- or Multi-Dose NCA metrics, model parameters, and derivations.
@@ -121,7 +121,7 @@ Open the local Vite URL printed in the terminal (typically `http://localhost:517
 ## Architecture & Tech Stack
 
 - **Core Stack:** React 19, TypeScript 5.8, Vite 6, Tailwind CSS v4, Lucide icons, KaTeX, and D3 scales (`d3-scale`, `d3-shape`, `d3-array`, `d3-format`) rendering accessible React SVG plots.
-- **Typography & Themes:** Bundled local `Plus Jakarta Sans` and `JetBrains Mono` fonts with Porcelain Light and Obsidian Dark themes.
+- **Typography & Themes:** Canopy identity (ADR-0011): bundled local `Space Grotesk` (headings), `Manrope` (body) and `JetBrains Mono` (numbers), dark by default with a Canopy light theme.
 - **Testing:** Vitest + React Testing Library for numerical and reducer/UI tests; Playwright for browser smoke tests.
 
 ```text
@@ -168,7 +168,7 @@ docs/                # Architecture Decision Records (ADRs), roadmap, release pr
 - [GLOSSARY.md](GLOSSARY.md) — Canonical pharmacokinetic domain language used across code and UI.
 - [docs/roadmap.md](docs/roadmap.md) — Multi-milestone roadmap (V1–V5).
 - [docs/release-process.md](docs/release-process.md) — Branching model (`main` → `production`), CI checks, and Vercel release workflow.
-- [docs/adr/](docs/adr/) — Architecture Decision Records covering the client-side TS engine, two-stage fitting, design tokens, higher-order compartments, multi-dose modeling, off-main-thread fitting in a Web Worker, the `src/pk` domain-folder layout with its file and folder size checks, and code splitting with the initial JS budget.
+- [docs/adr/](docs/adr/) — Architecture Decision Records covering the client-side TS engine, two-stage fitting, design tokens, higher-order compartments, multi-dose modeling, off-main-thread fitting in a Web Worker, the `src/pk` domain-folder layout with its file and folder size checks, code splitting with the initial JS budget, and the Canopy visual identity.
 
 ---
 

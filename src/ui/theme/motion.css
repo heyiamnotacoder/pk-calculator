@@ -40,8 +40,7 @@ body,
 .md-icon-btn,
 .md-chip,
 .pk-interval-chip,
-.pk-plot-export-btn,
-.pk-demo-route-btn {
+.pk-plot-export-btn {
   transition: background-color var(--md-sys-motion-expressive-fast-effects),
     color var(--md-sys-motion-expressive-fast-effects),
     border-color var(--md-sys-motion-expressive-fast-effects),
@@ -53,8 +52,7 @@ body,
 .md-icon-btn:active:not(:disabled),
 .md-chip:active,
 .pk-interval-chip:active,
-.pk-plot-export-btn:active:not(:disabled),
-.pk-demo-route-btn:active {
+.pk-plot-export-btn:active:not(:disabled) {
   scale: 0.95;
 }
 
@@ -163,7 +161,8 @@ body,
   transition: r var(--md-sys-motion-expressive-fast-spatial);
 }
 
-.pk-demo-curve {
+.pk-landing-curve-area,
+.pk-landing-curve-line {
   transition: d var(--md-sys-motion-expressive-default-effects);
 }
 

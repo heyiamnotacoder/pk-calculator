@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, Pill, SlidersHorizontal } from 'lucide-react';
+import { ConnectedButtonGroup } from '../components/ConnectedButtonGroup';
 
 export interface LandingStageProps {
   readonly onStartProfileFlow: () => void;
@@ -13,42 +14,63 @@ const WORKFLOW_STEPS: readonly {
 }[] = [
   {
     title: 'Input & Dose',
-    desc: 'Enter dose, units, and plasma observations or paste CSV data.',
+    desc: 'Dose, units and plasma observations, typed or pasted from CSV.',
   },
   {
     title: 'Plot & Model ID',
-    desc: 'Inspect Linear & Semi-Log curves, AICc ranking, and residuals.',
+    desc: 'Linear and semi-log curves with AICc ranking and residuals.',
   },
   {
     title: 'Parameters & Proof',
-    desc: 'Review NCA & compartmental estimates with KaTeX derivations.',
+    desc: 'NCA and compartmental estimates with KaTeX derivations.',
   },
   {
     title: 'Clinical Dosing',
-    desc: 'Design Target Css, Peak/Trough, or Michaelis–Menten regimens.',
+    desc: 'Target Css, peak and trough, or Michaelis–Menten regimens.',
   },
 ];
 
-function buildInteractiveCurvePath(
-  halfLifeHours: number,
-  route: 'iv' | 'oral',
-): { readonly linePath: string; readonly areaPath: string } {
-  const width = 340;
-  const height = 138;
-  const padX = 8;
-  const padTop = 10;
-  const padBottom = 8;
-  const innerW = width - padX * 2;
-  const innerH = height - padTop - padBottom;
-  const tMax = 24;
-  const ke = Math.LN2 / halfLifeHours;
-  const ka = 0.85;
-  const samples = 64;
+const PILLARS: readonly { readonly title: string; readonly desc: string }[] = [
+  {
+    title: 'Stays on your device',
+    desc: 'No server and no upload. Patient concentrations never leave the tab.',
+  },
+  {
+    title: 'Same answer every time',
+    desc: 'Deterministic feathering and Levenberg–Marquardt fits, no random starts.',
+  },
+  {
+    title: 'Every number explained',
+    desc: 'Each metric opens to its formula with your values substituted.',
+  },
+];
 
-  const rawPoints: Array<{ t: number; c: number }> = [];
+type DemoRoute = 'iv' | 'oral';
+
+const DEMO_ROUTE_OPTIONS: readonly { readonly value: DemoRoute; readonly label: string }[] = [
+  { value: 'iv', label: 'IV Bolus' },
+  { value: 'oral', label: 'Oral' },
+];
+
+/* The curve is drawn in a wide, short box and stretched to the viewport (non-scaling stroke). */
+const CURVE_WIDTH = 1000;
+const CURVE_HEIGHT = 320;
+const CURVE_WINDOW_HOURS = 24;
+const DEMO_KA_PER_HOUR = 0.85;
+
+function buildDemoCurvePath(
+  halfLifeHours: number,
+  route: DemoRoute,
+): { readonly linePath: string; readonly areaPath: string } {
+  const ke = Math.LN2 / halfLifeHours;
+  const ka = DEMO_KA_PER_HOUR;
+  const samples = 96;
+  const top = 8;
+
+  const points: Array<{ t: number; c: number }> = [];
   let peak = 0;
   for (let i = 0; i <= samples; i += 1) {
-    const t = (i / samples) * tMax;
+    const t = (i / samples) * CURVE_WINDOW_HOURS;
     const c =
       route === 'iv'
         ? Math.exp(-ke * t)
@@ -56,37 +78,29 @@ function buildInteractiveCurvePath(
           ? ka * t * Math.exp(-ke * t)
           : (ka / (ka - ke)) * (Math.exp(-ke * t) - Math.exp(-ka * t));
     const safeC = Math.max(0, c);
-    if (safeC > peak) {
-      peak = safeC;
-    }
-    rawPoints.push({ t, c: safeC });
+    peak = Math.max(peak, safeC);
+    points.push({ t, c: safeC });
   }
 
   const norm = peak > 0 ? peak : 1;
-  const coords = rawPoints.map((pt) => {
-    const x = padX + (pt.t / tMax) * innerW;
-    const y = padTop + (1 - pt.c / norm) * innerH;
+  const coords = points.map((pt) => {
+    const x = (pt.t / CURVE_WINDOW_HOURS) * CURVE_WIDTH;
+    const y = top + (1 - pt.c / norm) * (CURVE_HEIGHT - top);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
 
   const linePath = `M ${coords.join(' L ')}`;
-  const baselineY = (padTop + innerH).toFixed(1);
-  const startX = padX.toFixed(1);
-  const endX = (padX + innerW).toFixed(1);
-  const areaPath = `${linePath} L ${endX},${baselineY} L ${startX},${baselineY} Z`;
+  const areaPath = `${linePath} L ${CURVE_WIDTH},${CURVE_HEIGHT} L 0,${CURVE_HEIGHT} Z`;
   return { linePath, areaPath };
 }
 
-export function LandingStage({
-  onStartProfileFlow,
-  onStartDirectDosing,
-}: LandingStageProps) {
+export function LandingStage({ onStartProfileFlow, onStartDirectDosing }: LandingStageProps) {
   const [demoHalfLife, setDemoHalfLife] = useState(6.0);
-  const [demoRoute, setDemoRoute] = useState<'iv' | 'oral'>('iv');
+  const [demoRoute, setDemoRoute] = useState<DemoRoute>('iv');
 
   const ke = Math.LN2 / demoHalfLife;
   const { linePath, areaPath } = useMemo(
-    () => buildInteractiveCurvePath(demoHalfLife, demoRoute),
+    () => buildDemoCurvePath(demoHalfLife, demoRoute),
     [demoHalfLife, demoRoute],
   );
 
@@ -94,32 +108,26 @@ export function LandingStage({
     <section className="pk-landing-shell" aria-label="PK Calculator Home" data-testid="landing-page">
       <div className="pk-landing-hero">
         <div className="pk-landing-hero-copy">
-          <div>
-            <h1 className="pk-landing-headline">
-              Model the kinetics,
-              <span className="pk-landing-headline-accent">dose with clarity.</span>
-            </h1>
-            <p className="pk-landing-lead">
-              A deterministic client-side pharmacokinetic workbench. Move cleanly from plasma
-              concentration–time samples to compartmental fits, hand-verifiable KaTeX proofs, and
-              clinical target-to-dose regimens — or jump straight into standalone dosing.
-            </p>
-          </div>
-
+          <h1 className="pk-landing-headline">
+            Read the curve. <span className="pk-landing-headline-accent">Trust the dose.</span>
+          </h1>
+          <p className="pk-landing-lead">
+            Fit, prove and dose from one concentration–time profile. Every calculation runs
+            privately in your browser.
+          </p>
           <div className="pk-landing-actions">
             <button
               type="button"
-              className="md-btn md-btn-filled pk-landing-cta-primary"
+              className="md-btn md-btn-filled pk-landing-cta"
               onClick={onStartProfileFlow}
             >
               <SlidersHorizontal size={17} strokeWidth={2.2} aria-hidden="true" />
               Start PK Analysis
               <ArrowRight size={17} strokeWidth={2.2} aria-hidden="true" />
             </button>
-
             <button
               type="button"
-              className="md-btn md-btn-tonal pk-landing-cta-secondary"
+              className="md-btn md-btn-outlined pk-landing-cta"
               onClick={onStartDirectDosing}
             >
               <Pill size={17} strokeWidth={2.2} aria-hidden="true" />
@@ -128,72 +136,25 @@ export function LandingStage({
           </div>
         </div>
 
-        <div className="pk-landing-demo-card">
-          <div className="pk-demo-top-row">
-            <p className="pk-demo-caption">Try it — drag half-life, watch decay shift</p>
-            <div className="pk-demo-route-switch" role="group" aria-label="Preview kinetic route">
-              <button
-                type="button"
-                aria-pressed={demoRoute === 'iv'}
-                className={
-                  demoRoute === 'iv'
-                    ? 'pk-demo-route-btn pk-demo-route-btn-active'
-                    : 'pk-demo-route-btn'
-                }
-                onClick={() => setDemoRoute('iv')}
-              >
-                IV Bolus
-              </button>
-              <button
-                type="button"
-                aria-pressed={demoRoute === 'oral'}
-                className={
-                  demoRoute === 'oral'
-                    ? 'pk-demo-route-btn pk-demo-route-btn-active'
-                    : 'pk-demo-route-btn'
-                }
-                onClick={() => setDemoRoute('oral')}
-              >
-                Oral
-              </button>
-            </div>
-          </div>
+        <svg
+          className="pk-landing-curve"
+          viewBox={`0 0 ${CURVE_WIDTH} ${CURVE_HEIGHT}`}
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path className="pk-landing-curve-area" d={areaPath} />
+          <path className="pk-landing-curve-line" d={linePath} vectorEffect="non-scaling-stroke" />
+        </svg>
 
-          <div className="pk-demo-readout-row">
-            <div className="pk-demo-stat">
-              <span className="pk-demo-stat-label">Half-life (t½)</span>
-              <span className="pk-demo-stat-value">{demoHalfLife.toFixed(1)} h</span>
-            </div>
-            <div className="pk-demo-stat">
-              <span className="pk-demo-stat-label">Elimination rate (ke)</span>
-              <span className="pk-demo-stat-value">{ke.toFixed(3)} h⁻¹</span>
-            </div>
-            <div className="pk-demo-stat">
-              <span className="pk-demo-stat-label">Time to steady state</span>
-              <span className="pk-demo-stat-value">
-                {(demoHalfLife * 4).toFixed(0)}–{(demoHalfLife * 5).toFixed(0)} h
-              </span>
-            </div>
-          </div>
-
-          <svg
-            viewBox="0 0 340 138"
-            className="w-full h-auto"
-            fill="none"
-            aria-label="Interactive pharmacokinetic decay preview"
-          >
-            <path className="pk-demo-curve" d={areaPath} fill="currentColor" fillOpacity="0.16" />
-            <path
-              className="pk-demo-curve"
-              d={linePath}
-              stroke="currentColor"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-
-          <div className="pk-demo-slider-wrap">
+        <div className="pk-landing-dock">
+          <ConnectedButtonGroup
+            label="Preview kinetic route"
+            options={DEMO_ROUTE_OPTIONS}
+            value={demoRoute}
+            onChange={setDemoRoute}
+          />
+          <label className="pk-landing-slider-field">
+            <span>Half-life</span>
             <input
               type="range"
               min="1.5"
@@ -201,24 +162,31 @@ export function LandingStage({
               step="0.5"
               value={demoHalfLife}
               aria-label="Preview half-life in hours"
-              className="pk-demo-slider"
+              className="pk-landing-slider"
               onChange={(event) => setDemoHalfLife(Number(event.target.value))}
             />
-            <div className="pk-demo-slider-labels" aria-hidden="true">
-              <span>1.5 h (rapid)</span>
-              <span>24 h window</span>
-              <span>18 h (slow)</span>
+          </label>
+          <dl className="pk-landing-readouts">
+            <div>
+              <dt>t½</dt>
+              <dd>{demoHalfLife.toFixed(1)} h</dd>
             </div>
-          </div>
+            <div>
+              <dt>k<sub>e</sub></dt>
+              <dd>{ke.toFixed(3)} h⁻¹</dd>
+            </div>
+            <div>
+              <dt>Steady state</dt>
+              <dd>
+                {(demoHalfLife * 4).toFixed(0)}–{(demoHalfLife * 5).toFixed(0)} h
+              </dd>
+            </div>
+          </dl>
         </div>
       </div>
 
-      <div className="pk-pathway-card">
-        <h2 className="pk-pathway-heading">How the PK analysis works</h2>
-        <p className="pk-pathway-sub">
-          Start with plasma concentration–time samples and step through model identification,
-          proof, and dosing. Already know CL, Vd or Vmax &amp; Km? Use Direct Clinical Dosing above.
-        </p>
+      <div className="pk-landing-band">
+        <h2 className="pk-landing-band-heading">Four stages from raw samples to a regimen</h2>
         <ol className="pk-step-flow-grid">
           {WORKFLOW_STEPS.map((item) => (
             <li key={item.title} className="pk-step-flow-item">
@@ -227,6 +195,14 @@ export function LandingStage({
             </li>
           ))}
         </ol>
+        <div className="pk-landing-pillars">
+          {PILLARS.map((pillar) => (
+            <div key={pillar.title}>
+              <h3 className="pk-landing-pillar-title">{pillar.title}</h3>
+              <p className="pk-landing-pillar-desc">{pillar.desc}</p>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

@@ -1,298 +1,299 @@
-/* Material 3 Expressive Landing Page & Stage 1 Centered Focus Layout */
+/* Canopy landing page (ADR 0011) and Stage 1 centered focus layout */
 
 .pk-landing-shell {
-  max-width: 1140px;
-  margin: 0 auto;
-  padding: 20px 0 40px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
 }
 
-/* Expressive Asymmetric 2-Card Hero (Fable 5 / M3 Expressive) */
+/* Full-bleed hero: breaks out of .pk-stage-main to the viewport edges, flush under the top bar */
 .pk-landing-hero {
+  position: relative;
+  margin: -18px calc(50% - 50vw) 0;
+  min-height: calc(100dvh - 64px);
   display: grid;
-  grid-template-columns: minmax(0, 1.18fr) minmax(340px, 0.88fr);
-  gap: 18px;
-  align-items: stretch;
-}
-
-@media (max-width: 960px) {
-  .pk-landing-hero {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  grid-template-rows: 1fr auto;
+  overflow: hidden;
+  background: radial-gradient(
+    120% 80% at 50% 110%,
+    color-mix(in srgb, var(--pk-kinetic) 16%, var(--md-sys-color-surface)) 0%,
+    var(--md-sys-color-surface) 62%
+  );
 }
 
 .pk-landing-hero-copy {
-  background-color: var(--md-sys-color-surface-container-low);
-  border-radius: var(--md-sys-shape-corner-extra-large);
-  padding: 40px 38px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 28px;
-}
-
-[data-theme='light'] .pk-landing-hero-copy {
-  background-color: var(--md-sys-color-surface-container-lowest);
-  border: 1px solid var(--pk-hairline);
-  box-shadow: var(--md-sys-elevation-1);
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 22px;
+  padding: clamp(40px, 10vh, 112px) 20px 0;
+  text-align: center;
 }
 
 .pk-landing-headline {
   margin: 0;
-  font-size: clamp(2.25rem, 3.8vw, 3.35rem);
+  max-width: 12ch;
+  font-size: clamp(3.25rem, 8vw, 8rem);
   font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.04em;
+  line-height: 0.92;
+  letter-spacing: -0.05em;
   color: var(--md-sys-color-on-surface);
 }
 
 .pk-landing-headline-accent {
-  display: block;
   color: var(--md-sys-color-primary);
 }
 
 .pk-landing-lead {
-  margin: 18px 0 0;
-  font-size: 0.98rem;
-  line-height: 1.58;
-  color: var(--md-sys-color-on-surface-variant);
+  margin: 0;
   max-width: 44ch;
+  font-size: 1.125rem;
+  line-height: 1.55;
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .pk-landing-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 12px;
-  align-items: center;
+  margin-top: 4px;
 }
 
-.pk-landing-cta-primary,
-.pk-landing-cta-secondary {
+.pk-landing-cta {
   min-height: 50px;
   padding: 0 24px;
-  font-size: 0.92rem;
-  font-weight: 600;
+  font-size: 0.95rem;
+  font-weight: 700;
 }
 
-/* Interactive M3 Expressive Demo Card (Right Hero) */
-.pk-landing-demo-card {
-  background-color: var(--pk-demo-surface);
-  color: var(--pk-demo-on-surface);
-  border-radius: var(--md-sys-shape-corner-extra-large);
-  padding: 32px 30px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 18px;
+/* The living curve spans the hero's lower half, behind the dock */
+.pk-landing-curve {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  width: 100%;
+  height: 46%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.pk-landing-curve-area {
+  fill: color-mix(in srgb, var(--pk-kinetic) 9%, transparent);
+}
+
+.pk-landing-curve-line {
+  fill: none;
+  stroke: var(--pk-kinetic);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--pk-kinetic) 55%, transparent));
+}
+
+[data-theme='light'] .pk-landing-curve-line {
+  filter: none;
+}
+
+.pk-landing-dock {
   position: relative;
-  overflow: hidden;
+  z-index: 3;
+  justify-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px 24px;
+  margin: 0 16px 28px;
+  padding: 10px 20px 10px 12px;
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background-color: var(--pk-surface-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--pk-hairline-strong);
 }
 
-.pk-demo-top-row {
+.pk-landing-slider-field {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
-}
-
-.pk-demo-caption {
-  margin: 0;
-  font-size: 0.84rem;
+  font-size: 0.9rem;
   font-weight: 600;
-  opacity: 0.92;
+  color: var(--md-sys-color-on-surface-variant);
 }
 
-.pk-demo-route-switch {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: 999px;
-  background-color: var(--pk-demo-track);
-  gap: 2px;
-}
-
-.pk-demo-route-btn {
-  border: none;
-  background: transparent;
-  color: var(--pk-demo-on-surface);
-  font-family: inherit;
-  font-size: 0.76rem;
-  font-weight: 600;
-  padding: 5px 12px;
-  border-radius: 999px;
-  cursor: pointer;
-  opacity: 0.78;
-}
-
-.pk-demo-route-btn-active {
-  background-color: var(--pk-demo-accent);
-  color: var(--md-sys-color-on-primary);
-  opacity: 1;
-}
-
-[data-theme='light'] .pk-demo-route-btn-active {
-  background-color: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-}
-
-.pk-demo-readout-row {
-  display: flex;
-  align-items: baseline;
-  gap: 20px;
-  flex-wrap: wrap;
-}
-
-.pk-demo-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.pk-demo-stat-label {
-  font-size: 0.73rem;
-  font-weight: 600;
-  opacity: 0.76;
-}
-
-.pk-demo-stat-value {
-  font-family: var(--md-sys-typescale-font-mono);
-  font-size: 1.25rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Tactile M3 Expressive Range Slider */
-.pk-demo-slider-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.pk-demo-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 14px;
-  border-radius: 999px;
-  background: var(--pk-demo-track);
-  outline: none;
+.pk-landing-slider {
+  width: 180px;
+  accent-color: var(--md-sys-color-primary);
   cursor: pointer;
 }
 
-.pk-demo-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 6px;
-  height: 28px;
-  border-radius: 999px;
-  background: var(--pk-demo-on-surface);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-  cursor: ew-resize;
-}
-
-.pk-demo-slider::-moz-range-thumb {
-  width: 6px;
-  height: 28px;
-  border: none;
-  border-radius: 999px;
-  background: var(--pk-demo-on-surface);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-  cursor: ew-resize;
-}
-
-.pk-demo-slider:focus-visible {
-  outline: 2px solid var(--pk-demo-on-surface);
+.pk-landing-slider:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 4px;
 }
 
-.pk-demo-slider-labels {
+.pk-landing-readouts {
   display: flex;
-  justify-content: space-between;
-  font-size: 0.73rem;
-  font-family: var(--md-sys-typescale-font-mono);
-  opacity: 0.72;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
+  margin: 0;
 }
 
-/* Dual-Pathway Workflow Strip Below Landing Hero */
-.pk-pathway-card {
-  background-color: var(--md-sys-color-surface-container-low);
-  border-radius: var(--md-sys-shape-corner-large);
-  padding: 24px 26px;
+.pk-landing-readouts div {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
 }
 
-[data-theme='light'] .pk-pathway-card {
-  background-color: var(--md-sys-color-surface-container-lowest);
-  border: 1px solid var(--pk-hairline);
-  box-shadow: var(--md-sys-elevation-1);
-}
-
-.pk-pathway-heading {
-  margin: 0;
-  font-size: 0.96rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-}
-
-.pk-pathway-sub {
-  margin: 0;
-  max-width: 72ch;
+.pk-landing-readouts dt {
   font-size: 0.82rem;
-  line-height: 1.48;
-  opacity: 0.84;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-landing-readouts dd {
+  margin: 0;
+  min-width: 6ch;
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--md-sys-color-on-surface);
+}
+
+/* Below the hero: the four stages and three plain promises */
+.pk-landing-band {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: clamp(56px, 9vw, 112px) 8px 40px;
+}
+
+.pk-landing-band-heading {
+  margin: 0 0 44px;
+  max-width: 22ch;
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1.15;
 }
 
 /* The steps are a real sequence, so the numbers come from the ordered list */
 .pk-step-flow-grid {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin: 4px 0 0;
+  gap: 24px;
+  margin: 0;
   padding: 0;
   list-style: none;
   counter-reset: pk-step;
 }
 
-@media (max-width: 720px) {
-  .pk-step-flow-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.pk-step-flow-grid::before {
+  content: '';
+  position: absolute;
+  top: 19px;
+  left: 20px;
+  right: 20px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--md-sys-color-primary), var(--pk-kinetic));
+  opacity: 0.5;
 }
 
 .pk-step-flow-item {
+  position: relative;
   counter-increment: pk-step;
-  padding: 13px 14px;
-  border-radius: 18px;
-  background-color: var(--md-sys-color-surface-container);
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  color: var(--md-sys-color-on-surface);
+  gap: 8px;
 }
 
 .pk-step-flow-item::before {
   content: counter(pk-step);
-  font-family: var(--md-sys-typescale-font-mono);
-  font-size: 0.72rem;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background-color: var(--md-sys-color-surface-container-high);
+  box-shadow: 0 0 0 6px var(--md-sys-color-surface);
+  font-family: var(--pk-font-display);
+  font-size: 0.95rem;
   font-weight: 700;
   color: var(--md-sys-color-primary);
 }
 
 .pk-step-flow-title {
-  font-size: 0.84rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-family: var(--pk-font-display);
+  font-size: 1rem;
+  font-weight: 600;
 }
 
-.pk-step-flow-desc {
-  font-size: 0.74rem;
-  line-height: 1.38;
+.pk-step-flow-desc,
+.pk-landing-pillar-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
   color: var(--md-sys-color-on-surface-variant);
+}
+
+.pk-landing-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px;
+  margin-top: 72px;
+  padding-top: 40px;
+  border-top: 1px solid var(--pk-hairline-strong);
+}
+
+.pk-landing-pillar-title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .pk-step-flow-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 36px;
+  }
+
+  .pk-step-flow-grid::before {
+    display: none;
+  }
+
+  .pk-landing-pillars {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+@media (max-width: 720px) {
+  .pk-landing-hero {
+    margin-top: -12px;
+  }
+
+  .pk-landing-curve {
+    height: 36%;
+  }
+
+  .pk-landing-slider {
+    width: 140px;
+  }
+
+  .pk-landing-readouts dd {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .pk-step-flow-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /*

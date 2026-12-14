@@ -52,16 +52,13 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     await expect(root).toBeVisible();
     await expect(page.getByTestId('landing-page')).toBeVisible();
     await expect(page.getByRole('button', { name: /^export json$/i })).toHaveCount(0);
-    await expect(root).toHaveAttribute('data-theme', 'light');
-    const lightBg = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
-
-    await page.getByRole('button', { name: /switch to dark theme/i }).click();
     await expect(root).toHaveAttribute('data-theme', 'dark');
     const darkBg = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(darkBg).not.toBe(lightBg);
 
     await page.getByRole('button', { name: /switch to light theme/i }).click();
     await expect(root).toHaveAttribute('data-theme', 'light');
+    const lightBg = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(lightBg).not.toBe(darkBg);
 
     // Enter Stage 1 via primary Landing Page CTA: starts centered before gate unlocks
     await page.getByRole('button', { name: /start pk analysis/i }).click();

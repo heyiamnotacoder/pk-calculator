@@ -143,7 +143,7 @@ export function WorkbenchShell({
           )}
         </div>
 
-        {!showLanding ? (
+        {!showLanding && (
           <nav className="pk-nav-rail" aria-label="Workbench stages">
             {WORKBENCH_STAGES.map((stage) => {
               const isActive = !exportControls.printReportOpen && stage.id === activeStage;
@@ -161,8 +161,6 @@ export function WorkbenchShell({
               );
             })}
           </nav>
-        ) : (
-          <div aria-hidden="true" />
         )}
 
         <div className="pk-topbar-actions">

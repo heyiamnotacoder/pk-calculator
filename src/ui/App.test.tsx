@@ -6,7 +6,7 @@ import { waitForLazyContent } from '../test/workbenchHelpers';
 import { App } from './App';
 
 describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
-  it('opens on the M3 Expressive Landing Page with dual entry routes, hides Export when empty, toggles theme, and omits upfront Route/T_inf/F inputs', async () => {
+  it('opens on the landing page with dual entry routes, hides Export when empty, toggles theme, and omits upfront Route/T_inf/F inputs', async () => {
     const user = userEvent.setup();
     const storage = createMemoryStorageAdapter();
 
@@ -51,13 +51,13 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     expect(screen.queryByLabelText(/infusion duration|t_inf/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/bioavailability/i)).not.toBeInTheDocument();
 
-    // Theme toggle switches between light and dark Material Design 3 tokens
+    // Canopy opens dark on a first visit; the toggle switches to its light counterpart and back
     const shell = screen.getByTestId('workbench-root');
-    expect(shell).toHaveAttribute('data-theme', 'light');
-    await user.click(screen.getByRole('button', { name: /switch to dark theme/i }));
     expect(shell).toHaveAttribute('data-theme', 'dark');
     await user.click(screen.getByRole('button', { name: /switch to light theme/i }));
     expect(shell).toHaveAttribute('data-theme', 'light');
+    await user.click(screen.getByRole('button', { name: /switch to dark theme/i }));
+    expect(shell).toHaveAttribute('data-theme', 'dark');
   });
 
   it('enforces the mandatory gate (including conditional Body Weight) and reactively renders Linear & Semi-Log plots as Observations or Units change', async () => {
