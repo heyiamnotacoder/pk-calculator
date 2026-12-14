@@ -137,3 +137,23 @@ _Avoid_: dosing history, dosing schedule
 **Target-to-Dose Query**:
 A clinical calculation that takes a desired plasma concentration target (such as steady-state average, peak/trough window, or adjustment from an observed level) and derives the required Dosage Regimen or adjustment from the active pharmacokinetic parameters.
 _Avoid_: clinical prompt, dosing chat, dose guess
+
+**Disposition**:
+The concentration response of a linear Structural Model to a unit dose placed directly in the central compartment: a sum of exponential phases (one coefficient and one exponent per compartment) covering distribution and elimination, but not absorption.
+_Avoid_: impulse response, unit curve; "disposition" for anything that includes absorption
+
+**Peak Sampling Time**:
+The time at which a Dosage Regimen's peak concentration is defined: after the end of the infusion for IV infusions, after the dose otherwise. When unset, the peak is the true steady-state maximum.
+_Avoid_: Tmax (the observed time of the maximum), peak time
+
+**Trough Concentration**:
+The concentration immediately before the next dose, $C(\tau^-)$. Distinct from the minimum concentration $C_{\min}$, which falls slightly after the next dose when there is an Absorption Lag Time.
+_Avoid_: Cmin (for the pre-dose level), lowest level
+
+**Time to Steady State**:
+The time after the first maintenance dose (without a loading dose) at which a Dosage Regimen's interval-average concentration reaches 90% of its steady-state value, computed from every exponential phase rather than from a multiple of one half-life.
+_Avoid_: 4–5 half-lives, washin time
+
+**Effective Half-Life**:
+$\ln 2 \cdot MRT$: the single half-life that reproduces the overall rate of accumulation and washout of a multi-compartment drug. Distinct from the terminal half-life, which a small, slow phase can make much longer.
+_Avoid_: terminal half-life (for this quantity), operational half-life
