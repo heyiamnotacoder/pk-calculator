@@ -27,11 +27,12 @@
 - **Canopy visual identity (v0.2.0, ADR-0011):** Forest-green Canopy palette (dark by default, Canopy light behind the toggle), Space Grotesk / Manrope / JetBrains Mono type, a full-bleed Landing Page hero with a live kinetic curve and route dock, and a token-sync test tying plot exports and print colours to `tokens.css`.
 
 ### Remaining in V2
-- None: every Issue #37 ticket (#38–#47) has shipped; next is cutting the `v2.0.0` release.
+- None: every Issue #37 ticket (#38–#47) has shipped. The V2 milestone was released as `v0.2.0` (2026-12-14). Release versions stay at `0.x` until the validation paper, which will be cut as `v1.0.0`.
+- Next: exact 2-/3-Compartment Clinical Dosing (#59); its design is settled in the #59 discussion.
 
 ## Post-V2 — Validation Benchmark & Research Publication
 
-- **Open-source release & archival:** Licensed under Apache-2.0 (`LICENSE`, `NOTICE`) with `CITATION.cff` metadata in place; cut a stable `v2.0.0` release and archive via GitHub → Zenodo to mint a citable DOI.
+- **Open-source release & archival:** Licensed under Apache-2.0 (`LICENSE`, `NOTICE`) with `CITATION.cff` metadata in place; cut a stable `v1.0.0` release alongside the validation paper and archive it via GitHub → Zenodo to mint a citable DOI.
 - **Head-to-head numerical validation benchmark:** Build a reproducible benchmark suite comparing PK Calculator against established reference engines (R `PKNCA`/`NonCompart` for NCA; `nlmixr2`/`minpack.lm` and/or Phoenix WinNonlin for compartmental and Michaelis–Menten fitting) across published clinical datasets (`src/pk/publishedStudies/`) and a synthetic Monte Carlo panel (clean, 5–15% CV noisy, BLQ-heavy, delayed-absorption $t_{\text{lag}}$, flip-flop, multi-dose/steady-state, and saturable phenytoin curves), reporting % relative error, Bland–Altman/ICC agreement, and $AIC_c$ route/model identification accuracy.
 - **Peer-reviewed software & validation manuscript:** Draft and submit a software/validation paper documenting the deterministic client-side engine, validation benchmarks, transparent KaTeX Derivation Traces, and explicit scope boundaries (target venues: *Journal of Open Source Software (JOSS)*, *SoftwareX*, *Computer Methods and Programs in Biomedicine (CMPB)*, or *CPT: Pharmacometrics & Systems Pharmacology*).
 - **Optional companion educational study:** Run an IEC/IRB-approved pre-post or crossover evaluation with medical/pharmacology/PharmD learners comparing textbook/Excel PK problem-solving against PK Calculator's interactive Feathering and Derivation Trace workflow (target venues: *BMC Medical Education*, *Advances in Physiology Education*, *Pharmacology Research & Perspectives*, or *Indian Journal of Pharmacology*).
