@@ -46,7 +46,7 @@ describe('plotExport (Seam 1 — Standalone Vector SVG & High-DPI PNG)', () => {
     expect(result.markup).toContain('height="340"');
     expect(result.markup).toContain('data-export-background="true"');
     expect(result.markup).not.toContain('var(--');
-    expect(result.markup).toContain('#6750a4');
+    expect(result.markup).toContain('#3b6b12');
     expect(result.markup).toContain('.pk-plot-terminal-label');
     expect(result.markup).toContain('.pk-plot-feathering-intermediate');
     expect(result.markup).toContain('.pk-residual-point-label');
@@ -124,7 +124,7 @@ describe('plotExport (Seam 1 — Standalone Vector SVG & High-DPI PNG)', () => {
 
     expect(result.markup).toContain('data-testid="active-nca-interval-auc-fill"');
     expect(result.markup).toContain('id="area-grad"');
-    expect(result.markup).toMatch(/\.pk-area-stop-linear-start \{ stop-color: #6750a4; stop-opacity: 0\.2; \}/);
+    expect(result.markup).toMatch(/\.pk-area-stop-linear-start \{ stop-color: #3b6b12; stop-opacity: 0\.2; \}/);
     expect(result.markup).not.toContain('var(--');
   });
 
@@ -145,7 +145,7 @@ describe('plotExport (Seam 1 — Standalone Vector SVG & High-DPI PNG)', () => {
     expect(result.markup).toContain('class="pk-plot-dose-marker-line"');
     expect(result.markup).toContain('>D2</text>');
     expect(result.markup).not.toContain('pk-plot-dose-marker-hit');
-    expect(result.markup).toContain('.pk-plot-dose-marker-line { stroke: #d0bcff;');
+    expect(result.markup).toContain('.pk-plot-dose-marker-line { stroke: #c6f06b;');
   });
 
   it('rasterizes the same marker- and AUC-preserving markup for a high-DPI PNG of a multi-dose plot', async () => {

@@ -16,7 +16,7 @@ export interface SerializedSvgResult {
   readonly height: number;
 }
 
-interface ResolvedPlotPalette {
+export interface ResolvedPlotPalette {
   readonly cardBg: string;
   readonly plotBg: string;
   readonly onSurface: string;
@@ -36,44 +36,73 @@ interface ResolvedPlotPalette {
   readonly fontMono: string;
 }
 
-const LIGHT_PALETTE: ResolvedPlotPalette = {
-  cardBg: '#ffffff',
-  plotBg: '#f7f2fa',
-  onSurface: '#1d1b20',
-  onSurfaceVariant: '#49454f',
-  outline: '#79747e',
-  gridMajor: 'rgba(29, 27, 32, 0.09)',
-  gridMinor: 'rgba(29, 27, 32, 0.04)',
-  linear: '#6750a4',
-  semiLog: '#4f46e5',
-  fitted: '#0f766e',
-  featherInter: '#2563eb',
-  featherDist: '#c26a0a',
-  terminal: '#b3265e',
-  blq: '#9a5b00',
-  excluded: '#79747e',
-  fontSans: 'Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif',
-  fontMono: 'JetBrains Mono, SF Mono, ui-monospace, Menlo, monospace',
+type PlotPaletteColour = Exclude<keyof ResolvedPlotPalette, 'fontSans' | 'fontMono'>;
+
+/** The tokens.css custom property each exported plot colour comes from. */
+export const PLOT_PALETTE_TOKENS: Readonly<Record<PlotPaletteColour, string>> = {
+  cardBg: '--md-sys-color-surface-container-lowest',
+  plotBg: '--md-sys-color-surface',
+  onSurface: '--md-sys-color-on-surface',
+  onSurfaceVariant: '--md-sys-color-on-surface-variant',
+  outline: '--md-sys-color-outline',
+  gridMajor: '--pk-plot-grid-major',
+  gridMinor: '--pk-plot-grid-minor',
+  linear: '--pk-plot-linear',
+  semiLog: '--pk-plot-semilog',
+  fitted: '--pk-plot-fitted',
+  featherInter: '--pk-plot-feather-inter',
+  featherDist: '--pk-plot-feather-dist',
+  terminal: '--pk-plot-terminal',
+  blq: '--pk-plot-blq',
+  excluded: '--pk-plot-excluded',
 };
 
-const DARK_PALETTE: ResolvedPlotPalette = {
-  cardBg: '#1d1b20',
-  plotBg: '#18161c',
-  onSurface: '#e6e0e9',
-  onSurfaceVariant: '#cac4d0',
-  outline: '#938f99',
-  gridMajor: 'rgba(230, 224, 233, 0.08)',
-  gridMinor: 'rgba(230, 224, 233, 0.032)',
-  linear: '#d0bcff',
-  semiLog: '#a5b4fc',
-  fitted: '#7ee2b8',
-  featherInter: '#93c5fd',
-  featherDist: '#fcd34d',
-  terminal: '#f48fb1',
-  blq: '#fcd34d',
-  excluded: '#938f99',
-  fontSans: 'Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif',
-  fontMono: 'JetBrains Mono, SF Mono, ui-monospace, Menlo, monospace',
+const FONT_SANS = 'Manrope, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif';
+const FONT_MONO = 'JetBrains Mono, SF Mono, ui-monospace, Menlo, monospace';
+
+/**
+ * Copies of the tokens.css palettes, used when the live tokens cannot be read
+ * (no DOM, or exporting the other theme). themePaletteSync.test.ts keeps them equal.
+ */
+export const PLOT_EXPORT_PALETTES: Readonly<Record<PlotExportTheme, ResolvedPlotPalette>> = {
+  light: {
+    cardBg: '#ffffff',
+    plotBg: '#f2f7f3',
+    onSurface: '#132019',
+    onSurfaceVariant: '#46574e',
+    outline: '#6f8077',
+    gridMajor: 'rgba(19, 32, 25, 0.09)',
+    gridMinor: 'rgba(19, 32, 25, 0.04)',
+    linear: '#3b6b12',
+    semiLog: '#1f5f8b',
+    fitted: '#0b7a5e',
+    featherInter: '#2563eb',
+    featherDist: '#b45f06',
+    terminal: '#c2410c',
+    blq: '#9a5b00',
+    excluded: '#6f8077',
+    fontSans: FONT_SANS,
+    fontMono: FONT_MONO,
+  },
+  dark: {
+    cardBg: '#07110d',
+    plotBg: '#0a1611',
+    onSurface: '#e6efe9',
+    onSurfaceVariant: '#9ab2a5',
+    outline: '#6f8a7d',
+    gridMajor: 'rgba(230, 239, 233, 0.08)',
+    gridMinor: 'rgba(230, 239, 233, 0.035)',
+    linear: '#c6f06b',
+    semiLog: '#8fcfff',
+    fitted: '#5fe3be',
+    featherInter: '#93c5fd',
+    featherDist: '#f6c453',
+    terminal: '#ffad7d',
+    blq: '#f6c453',
+    excluded: '#6f8a7d',
+    fontSans: FONT_SANS,
+    fontMono: FONT_MONO,
+  },
 };
 
 function readTokenOrFallback(
@@ -86,7 +115,7 @@ function readTokenOrFallback(
 }
 
 function resolvePlotPalette(svg: SVGSVGElement, theme: PlotExportTheme): ResolvedPlotPalette {
-  const base = theme === 'dark' ? DARK_PALETTE : LIGHT_PALETTE;
+  const base = PLOT_EXPORT_PALETTES[theme];
   if (typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
     return base;
   }
@@ -97,29 +126,13 @@ function resolvePlotPalette(svg: SVGSVGElement, theme: PlotExportTheme): Resolve
     return base;
   }
   const style = window.getComputedStyle(svg);
-  return {
-    cardBg: readTokenOrFallback(style, '--md-sys-color-surface-container-lowest', base.cardBg),
-    plotBg: readTokenOrFallback(style, '--md-sys-color-surface', base.plotBg),
-    onSurface: readTokenOrFallback(style, '--md-sys-color-on-surface', base.onSurface),
-    onSurfaceVariant: readTokenOrFallback(
-      style,
-      '--md-sys-color-on-surface-variant',
-      base.onSurfaceVariant,
-    ),
-    outline: readTokenOrFallback(style, '--md-sys-color-outline', base.outline),
-    gridMajor: readTokenOrFallback(style, '--pk-plot-grid-major', base.gridMajor),
-    gridMinor: readTokenOrFallback(style, '--pk-plot-grid-minor', base.gridMinor),
-    linear: readTokenOrFallback(style, '--pk-plot-linear', base.linear),
-    semiLog: readTokenOrFallback(style, '--pk-plot-semilog', base.semiLog),
-    fitted: readTokenOrFallback(style, '--pk-plot-fitted', base.fitted),
-    featherInter: readTokenOrFallback(style, '--pk-plot-feather-inter', base.featherInter),
-    featherDist: readTokenOrFallback(style, '--pk-plot-feather-dist', base.featherDist),
-    terminal: readTokenOrFallback(style, '--pk-plot-terminal', base.terminal),
-    blq: readTokenOrFallback(style, '--pk-plot-blq', base.blq),
-    excluded: readTokenOrFallback(style, '--pk-plot-excluded', base.excluded),
-    fontSans: base.fontSans,
-    fontMono: base.fontMono,
-  };
+  const colours = Object.fromEntries(
+    (Object.entries(PLOT_PALETTE_TOKENS) as [PlotPaletteColour, string][]).map(([key, token]) => [
+      key,
+      readTokenOrFallback(style, token, base[key]),
+    ]),
+  ) as Record<PlotPaletteColour, string>;
+  return { ...base, ...colours };
 }
 
 function buildStandalonePlotCss(p: ResolvedPlotPalette): string {

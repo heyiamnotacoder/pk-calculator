@@ -5,6 +5,9 @@ export type ThemeMode = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'pk-calculator:theme-mode:v1';
 
+/** Canopy is designed dark-first (ADR 0011); a stored choice always wins. */
+const DEFAULT_THEME_MODE: ThemeMode = 'dark';
+
 interface ThemeContextValue {
   readonly mode: ThemeMode;
   readonly toggleTheme: () => void;
@@ -13,7 +16,7 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-function loadInitialTheme(storage?: StorageAdapter, defaultMode: ThemeMode = 'light'): ThemeMode {
+function loadInitialTheme(storage?: StorageAdapter, defaultMode: ThemeMode = DEFAULT_THEME_MODE): ThemeMode {
   const stored = storage?.getItem(THEME_STORAGE_KEY);
   if (stored === 'light' || stored === 'dark') {
     return stored;
@@ -27,7 +30,7 @@ export interface ThemeProviderProps {
   readonly children: ReactNode;
 }
 
-export function ThemeProvider({ storage, defaultMode = 'light', children }: ThemeProviderProps) {
+export function ThemeProvider({ storage, defaultMode = DEFAULT_THEME_MODE, children }: ThemeProviderProps) {
   const [mode, setModeState] = useState<ThemeMode>(() => loadInitialTheme(storage, defaultMode));
 
   useEffect(() => {

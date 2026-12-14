@@ -30,6 +30,14 @@
   gap: 5px;
 }
 
+/* Large size for a page's primary calls to action */
+.md-btn-large {
+  min-height: 50px;
+  padding: 0 24px;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
 .md-btn-filled {
   background-color: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
