@@ -5,6 +5,7 @@ import {
   type ProfileUnits,
   type StructuralModelId,
 } from '../core/types';
+import { type Disposition } from '../kinetics/disposition';
 
 export const LINEAR_DOSING_MODES = ['target-css', 'peak-trough', 'dose-adjustment'] as const;
 export type LinearDosingMode = (typeof LINEAR_DOSING_MODES)[number];
@@ -58,22 +59,19 @@ export interface ResolvedLinearPkParameters {
   readonly molecularWeightGPerMol: number | null;
   readonly displayUnits: DerivedDisplayUnits;
   readonly apparentParameters: boolean;
-  /** True clearance (L/h) or apparent CL/F (L/h) when apparentParameters is true. */
-  readonly clBase: number;
-  /** True volume (L) or apparent Vd/F (L) when apparentParameters is true. */
-  readonly vdBase: number;
-  /** Elimination rate constant ke = CL / Vd (h^-1). */
-  readonly keBase: number;
-  /** Elimination half-life t1/2 = ln(2) / ke (h). */
-  readonly tHalfBase: number;
+  /**
+   * The Disposition (ADR-0012): per-unit-dose exponential phases for input into the central compartment,
+   * with F folded in when apparentParameters is true. CL, volumes, ke and half-lives are derived from it.
+   */
+  readonly disposition: Disposition;
   /** Effective bioavailability F in (0, 1] applied in dosing equations (1 when apparentParameters is true or IV). */
   readonly bioavailability: number;
   /** Optional absorption rate constant ka (h^-1) for extravascular regimen simulation. */
   readonly kaBase: number | null;
+  /** Absorption Lag Time t_lag (h) of a linked Extravascular +t_lag fit; null otherwise. */
+  readonly lagTimeBase: number | null;
   /** Optional intermittent IV infusion duration T_inf (h). */
   readonly infusionDurationBase: number | null;
-  /** Whether linked from a 2-compartment fit (uses terminal Vd,beta & beta for 1-comp dosing approximation). */
-  readonly approximatedFromTwoComp: boolean;
   readonly notes: readonly LinearDosingWarning[];
 }
 

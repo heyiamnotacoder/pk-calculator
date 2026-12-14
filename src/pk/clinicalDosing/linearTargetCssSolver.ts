@@ -1,3 +1,4 @@
+import { isPositiveFinite } from '../core/types';
 import {
   CLINICAL_DOSING_DISCLAIMER,
   type LinearDosingWarning,
@@ -5,10 +6,10 @@ import {
   type TargetCssQuery,
   type TargetCssSolution,
 } from './clinicalDosingTypes';
+import { getTerminalApproximationPk } from './terminalApproximation';
 import { EMPTY_DERIVATION_TRACE } from '../core/derivationTraceTypes';
 import { buildTargetCssDerivationTrace } from './linearDosingDerivationTrace';
 import {
-  isPositiveFinite,
   makeQuantity,
   toDailyDoseQuantity,
   toDoseRateQuantity,
@@ -29,6 +30,7 @@ export function solveTargetCssAvg(
   query: TargetCssQuery,
 ): TargetCssSolution {
   const du = params.displayUnits;
+  const pk = getTerminalApproximationPk(params);
   const errors: string[] = [];
   const warnings: LinearDosingWarning[] = [...params.notes];
   const assumptions = buildBaseLinearAssumptions(params);
@@ -64,8 +66,8 @@ export function solveTargetCssAvg(
     ? du.concentration.toBase(query.targetCssDisplay)
     : null;
 
-  const tSsMinBase = 4 * params.tHalfBase;
-  const tSsMaxBase = 5 * params.tHalfBase;
+  const tSsMinBase = 4 * pk.tHalfBase;
+  const tSsMaxBase = 5 * pk.tHalfBase;
 
   if (query.regimenStyle === 'continuous-infusion') {
     if (params.route === 'extravascular') {
@@ -75,8 +77,8 @@ export function solveTargetCssAvg(
       return emptyInvalid(errors);
     }
 
-    const r0Base = params.clBase * targetCssBase;
-    const ldBase = params.vdBase * targetCssBase;
+    const r0Base = pk.clBase * targetCssBase;
+    const ldBase = pk.vdBase * targetCssBase;
 
     const baseSolution: Omit<TargetCssSolution, 'derivationTrace'> = {
       status: 'ok',
@@ -143,9 +145,9 @@ export function solveTargetCssAvg(
     return emptyInvalid(errors);
   }
 
-  const mdBase = (params.clBase * targetCssBase * intervalHours) / params.bioavailability;
+  const mdBase = (pk.clBase * targetCssBase * intervalHours) / params.bioavailability;
   const avgRateBase = mdBase / intervalHours;
-  const accumulationFactor = 1 / -Math.expm1(-params.keBase * intervalHours);
+  const accumulationFactor = 1 / -Math.expm1(-pk.keBase * intervalHours);
   const ldBase = mdBase * accumulationFactor;
 
   const extrema = computeIntermittentSteadyStateExtrema(

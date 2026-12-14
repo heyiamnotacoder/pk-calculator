@@ -1,5 +1,5 @@
 import { type LinearDosingQuantity } from './clinicalDosingTypes';
-import { isPositiveFinite } from './linearClinicalParams';
+import { isPositiveFinite } from '../core/types';
 import { formatCompactCleanNumber } from './linearDosingHelpers';
 import {
   type MmDosingWarning,

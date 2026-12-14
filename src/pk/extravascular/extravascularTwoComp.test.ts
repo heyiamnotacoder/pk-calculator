@@ -206,7 +206,7 @@ describe('2-Compartment Extravascular Structural Model & Double Feathering (Seam
     const linked = extractLinkedLinearParameters(profile, twoComp);
     expect(linked.status).toBe('ready');
     expect(linked.params!.apparentParameters).toBe(false);
-    expect(linked.params!.approximatedFromTwoComp).toBe(true);
+    expect(linked.params!.disposition).toHaveLength(2);
     expect(linked.params!.bioavailability).toBeCloseTo(f, 6);
     expect(linked.params!.notes.some((n) => n.code === 'TWO_COMP_APPROXIMATION')).toBe(true);
     expect(linked.params!.notes.some((n) => n.code === 'APPARENT_PARAMETERS')).toBe(false);

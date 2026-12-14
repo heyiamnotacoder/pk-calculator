@@ -39,6 +39,11 @@ export function isAdministrationRoute(value: unknown): value is AdministrationRo
   );
 }
 
+/** Type guard for a positive finite number (> 0). */
+export function isPositiveFinite(value: number | null | undefined): value is number {
+  return value !== undefined && value !== null && Number.isFinite(value) && value > 0;
+}
+
 /** Shared validator for positive finite administered doses (> 0). */
 export function resolveValidPositiveDose(value: number | null | undefined): number | null {
   return value !== null && value !== undefined && Number.isFinite(value) && value > 0

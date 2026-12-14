@@ -19,6 +19,7 @@ import {
   washoutComparison,
   windowComparison,
 } from './analysis';
+import { getTerminalApproximationPk } from '../../../src/pk';
 import { deriveDisposition, solveTauMax, solveTimeToSteadyState } from './prototype';
 import { fmt, pct, section, table } from './reportFormat';
 import { loadScenarios } from './scenarios';
@@ -42,7 +43,7 @@ section(
     ],
     scenarios.map((s) => {
       const d = deriveDisposition(modelOf(s));
-      const a = linkedApproximation(s);
+      const a = getTerminalApproximationPk(linkedApproximation(s));
       return [
         s.title,
         s.candidate.shortLabel,

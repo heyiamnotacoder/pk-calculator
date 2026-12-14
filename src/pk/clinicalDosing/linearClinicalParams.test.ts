@@ -5,6 +5,7 @@ import {
   loadPresetProfile,
   resolveStandaloneLinearParameters,
   selectActiveModelCandidate,
+  getTerminalApproximationPk,
 } from '../index';
 
 describe('extractLinkedLinearParameters', () => {
@@ -20,10 +21,10 @@ describe('extractLinkedLinearParameters', () => {
     expect(extracted.params!.route).toBe('iv-bolus');
     expect(extracted.params!.apparentParameters).toBe(false);
     expect(extracted.params!.bioavailability).toBe(1);
-    expect(extracted.params!.clBase).toBeCloseTo(3.75, 2);
-    expect(extracted.params!.vdBase).toBeCloseTo(25, 2);
-    expect(extracted.params!.keBase).toBeCloseTo(0.15, 3);
-    expect(extracted.params!.tHalfBase).toBeCloseTo(Math.LN2 / 0.15, 2);
+    expect(getTerminalApproximationPk(extracted.params!).clBase).toBeCloseTo(3.75, 2);
+    expect(getTerminalApproximationPk(extracted.params!).vdBase).toBeCloseTo(25, 2);
+    expect(getTerminalApproximationPk(extracted.params!).keBase).toBeCloseTo(0.15, 3);
+    expect(getTerminalApproximationPk(extracted.params!).tHalfBase).toBeCloseTo(Math.LN2 / 0.15, 2);
   });
 
   it('extracts CL, Vd, and T_inf from a fitted IV Infusion profile', () => {
@@ -35,8 +36,8 @@ describe('extractLinkedLinearParameters', () => {
 
     expect(extracted.status).toBe('ready');
     expect(extracted.params!.route).toBe('iv-infusion');
-    expect(extracted.params!.clBase).toBeCloseTo(6.0, 2);
-    expect(extracted.params!.vdBase).toBeCloseTo(40.0, 2);
+    expect(getTerminalApproximationPk(extracted.params!).clBase).toBeCloseTo(6.0, 2);
+    expect(getTerminalApproximationPk(extracted.params!).vdBase).toBeCloseTo(40.0, 2);
     expect(extracted.params!.infusionDurationBase).toBeCloseTo(2.0, 1);
   });
 
@@ -48,8 +49,8 @@ describe('extractLinkedLinearParameters', () => {
 
     expect(extracted.status).toBe('ready');
     expect(extracted.params!.route).toBe('extravascular');
-    expect(extracted.params!.clBase).toBeCloseTo(4, 2);
-    expect(extracted.params!.vdBase).toBeCloseTo(40, 1);
+    expect(getTerminalApproximationPk(extracted.params!).clBase).toBeCloseTo(4, 2);
+    expect(getTerminalApproximationPk(extracted.params!).vdBase).toBeCloseTo(40, 1);
   });
 
   it('preserves Apparent Parameters (CL/F, Vd/F) and effective F=1 for an Extravascular profile without bioavailability', () => {
@@ -63,8 +64,8 @@ describe('extractLinkedLinearParameters', () => {
     expect(extracted.params!.route).toBe('extravascular');
     expect(extracted.params!.apparentParameters).toBe(true);
     expect(extracted.params!.bioavailability).toBe(1);
-    expect(extracted.params!.clBase).toBeCloseTo(2.72, 2);
-    expect(extracted.params!.vdBase).toBeCloseTo(32.0, 2);
+    expect(getTerminalApproximationPk(extracted.params!).clBase).toBeCloseTo(2.72, 2);
+    expect(getTerminalApproximationPk(extracted.params!).vdBase).toBeCloseTo(32.0, 2);
     expect(extracted.params!.kaBase).toBeCloseTo(1.5, 2);
     expect(extracted.params!.notes.some((w) => w.code === 'APPARENT_PARAMETERS')).toBe(true);
   });
@@ -85,8 +86,8 @@ describe('extractLinkedLinearParameters', () => {
     expect(extracted.status).toBe('ready');
     expect(extracted.params!.apparentParameters).toBe(false);
     expect(extracted.params!.bioavailability).toBeCloseTo(0.8, 6);
-    expect(extracted.params!.clBase).toBeCloseTo(2.72 * 0.8, 2);
-    expect(extracted.params!.vdBase).toBeCloseTo(32.0 * 0.8, 2);
+    expect(getTerminalApproximationPk(extracted.params!).clBase).toBeCloseTo(2.72 * 0.8, 2);
+    expect(getTerminalApproximationPk(extracted.params!).vdBase).toBeCloseTo(32.0 * 0.8, 2);
   });
 
   it('flags 2-Compartment linked fits with a 1-compartment terminal approximation note', () => {
@@ -97,10 +98,10 @@ describe('extractLinkedLinearParameters', () => {
     const extracted = extractLinkedLinearParameters(profile, candidate);
 
     expect(extracted.status).toBe('ready');
-    expect(extracted.params!.approximatedFromTwoComp).toBe(true);
+    expect(extracted.params!.disposition).toHaveLength(2);
     expect(extracted.params!.notes.some((w) => w.code === 'TWO_COMP_APPROXIMATION')).toBe(true);
-    expect(extracted.params!.clBase).toBeCloseTo(4.55, 1);
-    expect(extracted.params!.keBase).toBeCloseTo(0.12, 2);
+    expect(getTerminalApproximationPk(extracted.params!).clBase).toBeCloseTo(4.55, 1);
+    expect(getTerminalApproximationPk(extracted.params!).keBase).toBeCloseTo(0.12, 2);
   });
 
   it('rejects a Non-Linear Elimination (Michaelis–Menten) fitted profile for linear dosing', () => {
@@ -127,10 +128,10 @@ describe('resolveStandaloneLinearParameters', () => {
     });
 
     expect(res.valid).toBe(true);
-    expect(res.params!.clBase).toBeCloseTo(3.75, 6);
-    expect(res.params!.vdBase).toBeCloseTo(25, 6);
-    expect(res.params!.keBase).toBeCloseTo(0.15, 6);
-    expect(res.params!.tHalfBase).toBeCloseTo(Math.LN2 / 0.15, 6);
+    expect(getTerminalApproximationPk(res.params!).clBase).toBeCloseTo(3.75, 6);
+    expect(getTerminalApproximationPk(res.params!).vdBase).toBeCloseTo(25, 6);
+    expect(getTerminalApproximationPk(res.params!).keBase).toBeCloseTo(0.15, 6);
+    expect(getTerminalApproximationPk(res.params!).tHalfBase).toBeCloseTo(Math.LN2 / 0.15, 6);
   });
 
   it('resolves ke & Vd parameterization into CL and t1/2', () => {
@@ -144,8 +145,8 @@ describe('resolveStandaloneLinearParameters', () => {
     });
 
     expect(res.valid).toBe(true);
-    expect(res.params!.clBase).toBeCloseTo(3.5, 6);
-    expect(res.params!.tHalfBase).toBeCloseTo(Math.LN2 / 0.1, 6);
+    expect(getTerminalApproximationPk(res.params!).clBase).toBeCloseTo(3.5, 6);
+    expect(getTerminalApproximationPk(res.params!).tHalfBase).toBeCloseTo(Math.LN2 / 0.1, 6);
     expect(res.params!.bioavailability).toBeCloseTo(0.8, 6);
   });
 
@@ -159,8 +160,8 @@ describe('resolveStandaloneLinearParameters', () => {
     });
 
     expect(res.valid).toBe(true);
-    expect(res.params!.keBase).toBeCloseTo(Math.LN2 / 8, 6);
-    expect(res.params!.clBase).toBeCloseTo((Math.LN2 / 8) * 35, 6);
+    expect(getTerminalApproximationPk(res.params!).keBase).toBeCloseTo(Math.LN2 / 8, 6);
+    expect(getTerminalApproximationPk(res.params!).clBase).toBeCloseTo((Math.LN2 / 8) * 35, 6);
   });
 
   it('resolves CL & t1/2 parameterization into ke and Vd', () => {
@@ -173,8 +174,8 @@ describe('resolveStandaloneLinearParameters', () => {
     });
 
     expect(res.valid).toBe(true);
-    expect(res.params!.keBase).toBeCloseTo(Math.LN2 / 3, 6);
-    expect(res.params!.vdBase).toBeCloseTo(4.2 / (Math.LN2 / 3), 6);
+    expect(getTerminalApproximationPk(res.params!).keBase).toBeCloseTo(Math.LN2 / 3, 6);
+    expect(getTerminalApproximationPk(res.params!).vdBase).toBeCloseTo(4.2 / (Math.LN2 / 3), 6);
   });
 
   it('normalizes non-hour time units (min) and weight-based dose units (mg/kg) accurately', () => {
@@ -188,8 +189,8 @@ describe('resolveStandaloneLinearParameters', () => {
     });
 
     expect(res.valid).toBe(true);
-    expect(res.params!.clBase).toBeCloseTo(6.0, 6);
-    expect(res.params!.keBase).toBeCloseTo(0.2, 6);
+    expect(getTerminalApproximationPk(res.params!).clBase).toBeCloseTo(6.0, 6);
+    expect(getTerminalApproximationPk(res.params!).keBase).toBeCloseTo(0.2, 6);
   });
 
   it('rejects weight-based dose units when body weight is missing', () => {

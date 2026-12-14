@@ -1,4 +1,4 @@
-import { ADMINISTRATION_ROUTE_LABELS } from '../../../pk';
+import { ADMINISTRATION_ROUTE_LABELS, getTerminalApproximationPk } from '../../../pk';
 import { ConnectedButtonGroup } from '../../components/ConnectedButtonGroup';
 import { formatNumericValue } from '../../format';
 import { ClinicalDosingStandaloneForm } from './ClinicalDosingStandaloneForm';
@@ -23,6 +23,7 @@ export function ClinicalDosingPkSourceCard({
   onGoToInputStage,
 }: ClinicalDosingPkSourceCardProps) {
   const { effectiveSource, linkedExtraction, standaloneResolution, activeParams } = view;
+  const activePk = activeParams ? getTerminalApproximationPk(activeParams) : null;
 
   return (
     <section
@@ -47,7 +48,7 @@ export function ClinicalDosingPkSourceCard({
         fill
       />
 
-      {effectiveSource === 'linked' && linkedExtraction.status === 'ready' && activeParams && (
+      {effectiveSource === 'linked' && linkedExtraction.status === 'ready' && activeParams && activePk && (
         <div className="pk-dosing-linked-summary" data-testid="clinical-dosing-linked-summary">
           <div className="pk-dosing-source-banner">
             <span className="pk-meta-pill">{activeParams.sourceLabel}</span>
@@ -64,7 +65,7 @@ export function ClinicalDosingPkSourceCard({
               <span>{activeParams.apparentParameters ? 'CL/F' : 'CL'}</span>
               <strong>
                 {formatNumericValue(
-                  activeParams.displayUnits.clearance.fromBase(activeParams.clBase),
+                  activeParams.displayUnits.clearance.fromBase(activePk.clBase),
                 )}{' '}
                 {activeParams.displayUnits.clearance.label}
               </strong>
@@ -72,7 +73,7 @@ export function ClinicalDosingPkSourceCard({
             <div className="pk-dosing-param-chip">
               <span>{activeParams.apparentParameters ? 'Vd/F' : 'Vd'}</span>
               <strong>
-                {formatNumericValue(activeParams.displayUnits.volume.fromBase(activeParams.vdBase))}{' '}
+                {formatNumericValue(activeParams.displayUnits.volume.fromBase(activePk.vdBase))}{' '}
                 {activeParams.displayUnits.volume.label}
               </strong>
             </div>
@@ -80,7 +81,7 @@ export function ClinicalDosingPkSourceCard({
               <span>ke</span>
               <strong>
                 {formatNumericValue(
-                  activeParams.displayUnits.rateConstant.fromBase(activeParams.keBase),
+                  activeParams.displayUnits.rateConstant.fromBase(activePk.keBase),
                 )}{' '}
                 {activeParams.displayUnits.rateConstant.label}
               </strong>
@@ -89,7 +90,7 @@ export function ClinicalDosingPkSourceCard({
               <span>t½</span>
               <strong>
                 {formatNumericValue(
-                  activeParams.displayUnits.halfLife.fromBase(activeParams.tHalfBase),
+                  activeParams.displayUnits.halfLife.fromBase(activePk.tHalfBase),
                 )}{' '}
                 {activeParams.displayUnits.halfLife.label}
               </strong>

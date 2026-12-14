@@ -5,25 +5,23 @@ import {
   type StandaloneLinearPkInput,
   type StandaloneParameterResolutionResult,
 } from './clinicalDosingTypes';
+import { buildCandidateDisposition } from '../compartmental/candidateDisposition';
 import {
   getCandidateInfusionDurationBase,
+  getCandidateLagTimeBase,
   isCandidateMichaelisMenten,
-  isThreeCompIvModelId,
-  isTwoCompExtravascularModelId,
   type ModelCandidateResult,
 } from '../compartmental/compartmentalTypes';
 import {
   ADMINISTRATION_ROUTE_LABELS,
+  isPositiveFinite,
   resolveValidBioavailability,
   resolveValidInfusionDuration,
   type ConcentrationTimeProfile,
   type DerivedDisplayUnits,
 } from '../core/types';
 import { getDerivedDisplayUnits, isWeightBasedDoseUnit } from '../core/units';
-
-export function isPositiveFinite(value: number | null | undefined): value is number {
-  return value !== undefined && value !== null && Number.isFinite(value) && value > 0;
-}
+import { oneCompartmentDisposition } from '../kinetics/disposition';
 
 export function makeQuantity(
   base: number,
@@ -104,9 +102,8 @@ export function extractLinkedLinearParameters(
     };
   }
 
-  const clBase = activeCandidate.parameters.cl.base;
-  const vdBase = activeCandidate.parameters.vd.base;
-  if (!isPositiveFinite(clBase) || !isPositiveFinite(vdBase)) {
+  const disposition = buildCandidateDisposition(activeCandidate);
+  if (!disposition) {
     return {
       status: 'unfitted',
       params: null,
@@ -116,8 +113,6 @@ export function extractLinkedLinearParameters(
     };
   }
 
-  const keBase = clBase / vdBase;
-  const tHalfBase = Math.LN2 / keBase;
   const apparentParameters = activeCandidate.apparentParameters;
   const primaryDose = profile.dosingEvents[0];
   const explicitF = resolveValidBioavailability(primaryDose?.bioavailability);
@@ -136,11 +131,8 @@ export function extractLinkedLinearParameters(
       ? getCandidateInfusionDurationBase(activeCandidate)
       : null;
 
-  const approximatedFromTwoComp =
-    activeCandidate.modelId === '2comp-iv-bolus' ||
-    activeCandidate.modelId === '2comp-iv-infusion' ||
-    isTwoCompExtravascularModelId(activeCandidate.modelId);
-  const approximatedFromThreeComp = isThreeCompIvModelId(activeCandidate.modelId);
+  const approximatedFromTwoComp = disposition.length === 2;
+  const approximatedFromThreeComp = disposition.length === 3;
 
   const notes: LinearDosingWarning[] = [];
   if (apparentParameters) {
@@ -185,14 +177,11 @@ export function extractLinkedLinearParameters(
       molecularWeightGPerMol: profile.molecularWeightGPerMol ?? null,
       displayUnits,
       apparentParameters,
-      clBase,
-      vdBase,
-      keBase,
-      tHalfBase,
+      disposition,
       bioavailability,
       kaBase,
+      lagTimeBase: getCandidateLagTimeBase(activeCandidate),
       infusionDurationBase,
-      approximatedFromTwoComp,
       notes,
     },
     message: null,
@@ -225,10 +214,9 @@ export function resolveStandaloneLinearParameters(
     molecularWeightGPerMol,
   });
 
-  let clBase: number | null = null;
+  // Every parameterisation resolves to the one-phase Disposition's volume and rate constant.
   let vdBase: number | null = null;
   let keBase: number | null = null;
-  let tHalfBase: number | null = null;
 
   switch (input.paramMode) {
     case 'cl-vd': {
@@ -239,10 +227,8 @@ export function resolveStandaloneLinearParameters(
         errors.push(`Enter a positive Volume of Distribution Vd (${displayUnits.volume.label}).`);
       }
       if (isPositiveFinite(input.clDisplay) && isPositiveFinite(input.vdDisplay)) {
-        clBase = displayUnits.clearance.toBase(input.clDisplay);
         vdBase = displayUnits.volume.toBase(input.vdDisplay);
-        keBase = clBase / vdBase;
-        tHalfBase = Math.LN2 / keBase;
+        keBase = displayUnits.clearance.toBase(input.clDisplay) / vdBase;
       }
       break;
     }
@@ -258,8 +244,6 @@ export function resolveStandaloneLinearParameters(
       if (isPositiveFinite(input.keDisplay) && isPositiveFinite(input.vdDisplay)) {
         keBase = displayUnits.rateConstant.toBase(input.keDisplay);
         vdBase = displayUnits.volume.toBase(input.vdDisplay);
-        clBase = keBase * vdBase;
-        tHalfBase = Math.LN2 / keBase;
       }
       break;
     }
@@ -271,10 +255,8 @@ export function resolveStandaloneLinearParameters(
         errors.push(`Enter a positive Volume of Distribution Vd (${displayUnits.volume.label}).`);
       }
       if (isPositiveFinite(input.tHalfDisplay) && isPositiveFinite(input.vdDisplay)) {
-        tHalfBase = displayUnits.halfLife.toBase(input.tHalfDisplay);
-        keBase = Math.LN2 / tHalfBase;
+        keBase = Math.LN2 / displayUnits.halfLife.toBase(input.tHalfDisplay);
         vdBase = displayUnits.volume.toBase(input.vdDisplay);
-        clBase = keBase * vdBase;
       }
       break;
     }
@@ -286,10 +268,8 @@ export function resolveStandaloneLinearParameters(
         errors.push(`Enter a positive Elimination Half-Life t½ (${displayUnits.halfLife.label}).`);
       }
       if (isPositiveFinite(input.clDisplay) && isPositiveFinite(input.tHalfDisplay)) {
-        clBase = displayUnits.clearance.toBase(input.clDisplay);
-        tHalfBase = displayUnits.halfLife.toBase(input.tHalfDisplay);
-        keBase = Math.LN2 / tHalfBase;
-        vdBase = clBase / keBase;
+        keBase = Math.LN2 / displayUnits.halfLife.toBase(input.tHalfDisplay);
+        vdBase = displayUnits.clearance.toBase(input.clDisplay) / keBase;
       }
       break;
     }
@@ -336,13 +316,7 @@ export function resolveStandaloneLinearParameters(
     }
   }
 
-  if (
-    errors.length > 0 ||
-    clBase === null ||
-    vdBase === null ||
-    keBase === null ||
-    tHalfBase === null
-  ) {
+  if (errors.length > 0 || vdBase === null || keBase === null) {
     return { valid: false, params: null, errors };
   }
 
@@ -358,14 +332,11 @@ export function resolveStandaloneLinearParameters(
       molecularWeightGPerMol,
       displayUnits,
       apparentParameters: false,
-      clBase,
-      vdBase,
-      keBase,
-      tHalfBase,
+      disposition: oneCompartmentDisposition(vdBase, keBase),
       bioavailability,
       kaBase,
+      lagTimeBase: null,
       infusionDurationBase,
-      approximatedFromTwoComp: false,
       notes: [],
     },
     errors: [],

@@ -2,7 +2,7 @@ import {
   type RegimenSimulationPoint,
   type RegimenSimulationResult,
 } from './clinicalDosingTypes';
-import { isPositiveFinite } from './linearClinicalParams';
+import { isPositiveFinite } from '../core/types';
 import { type MmRegimenSimulationInput } from './michaelisMentenDosingTypes';
 import { computeMmTimeTo90SteadyStateHours } from './michaelisMentenSensitivity';
 import { makeRegimenPoint } from './regimenSimulation';
