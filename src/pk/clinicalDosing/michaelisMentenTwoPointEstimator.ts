@@ -1,4 +1,4 @@
-import { isPositiveFinite } from './linearClinicalParams';
+import { isPositiveFinite } from '../core/types';
 import { resolveSharedStandaloneMmFields } from './michaelisMentenClinicalParams';
 import {
   type MmParameterResolutionResult,

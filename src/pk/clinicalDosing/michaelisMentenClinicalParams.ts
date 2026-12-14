@@ -3,7 +3,7 @@ import {
   isCandidateMichaelisMenten,
   type ModelCandidateResult,
 } from '../compartmental/compartmentalTypes';
-import { isPositiveFinite } from './linearClinicalParams';
+import { isPositiveFinite } from '../core/types';
 import {
   type LinkedMmExtractionResult,
   type MmDosingWarning,

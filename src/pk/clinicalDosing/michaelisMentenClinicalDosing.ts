@@ -1,7 +1,7 @@
+import { isPositiveFinite } from '../core/types';
 import { CLINICAL_DOSING_DISCLAIMER } from './clinicalDosingTypes';
 import { EMPTY_DERIVATION_TRACE } from '../core/derivationTraceTypes';
 import {
-  isPositiveFinite,
   makeQuantity,
   toDailyDoseQuantity,
   toDoseRateQuantity,

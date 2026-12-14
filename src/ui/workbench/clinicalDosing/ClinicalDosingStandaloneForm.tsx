@@ -2,6 +2,7 @@ import { useId } from 'react';
 import {
   CONCENTRATION_UNITS,
   DOSE_UNITS,
+  getTerminalApproximationPk,
   isWeightBasedDoseUnit,
   TIME_UNITS,
   type ConcentrationUnit,
@@ -42,6 +43,7 @@ export function ClinicalDosingStandaloneForm({
   onAction,
 }: ClinicalDosingStandaloneFormProps) {
   const idPrefix = useId();
+  const activePk = activeParams ? getTerminalApproximationPk(activeParams) : null;
   const setField = (field: ClinicalDosingTextField, value: string) =>
     onAction({ type: 'SET_FIELD', field, value });
 
@@ -283,33 +285,33 @@ export function ClinicalDosingStandaloneForm({
         )}
       </div>
 
-      {activeParams && (
+      {activeParams && activePk && (
         <div className="pk-dosing-derived-strip" data-testid="standalone-derived-pk">
           <span>
             CL ={' '}
             <strong>
-              {formatNumericValue(activeParams.displayUnits.clearance.fromBase(activeParams.clBase))}{' '}
+              {formatNumericValue(activeParams.displayUnits.clearance.fromBase(activePk.clBase))}{' '}
               {activeParams.displayUnits.clearance.label}
             </strong>
           </span>
           <span>
             Vd ={' '}
             <strong>
-              {formatNumericValue(activeParams.displayUnits.volume.fromBase(activeParams.vdBase))}{' '}
+              {formatNumericValue(activeParams.displayUnits.volume.fromBase(activePk.vdBase))}{' '}
               {activeParams.displayUnits.volume.label}
             </strong>
           </span>
           <span>
             ke ={' '}
             <strong>
-              {formatNumericValue(activeParams.displayUnits.rateConstant.fromBase(activeParams.keBase))}{' '}
+              {formatNumericValue(activeParams.displayUnits.rateConstant.fromBase(activePk.keBase))}{' '}
               {activeParams.displayUnits.rateConstant.label}
             </strong>
           </span>
           <span>
             t½ ={' '}
             <strong>
-              {formatNumericValue(activeParams.displayUnits.halfLife.fromBase(activeParams.tHalfBase))}{' '}
+              {formatNumericValue(activeParams.displayUnits.halfLife.fromBase(activePk.tHalfBase))}{' '}
               {activeParams.displayUnits.halfLife.label}
             </strong>
           </span>

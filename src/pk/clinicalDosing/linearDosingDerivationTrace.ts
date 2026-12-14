@@ -3,6 +3,7 @@ import {
   type TargetCssSolution,
   type TargetPeakTroughSolution,
 } from './clinicalDosingTypes';
+import { getTerminalApproximationPk } from './terminalApproximation';
 import {
   EMPTY_DERIVATION_TRACE,
   formatLatexNumber,
@@ -20,10 +21,11 @@ export { buildDoseAdjustmentDerivationTrace } from './linearDoseAdjustmentTrace'
 
 function buildActiveLinearPkStep(params: ResolvedLinearPkParameters): DerivationStep {
   const du = params.displayUnits;
-  const clDisp = du.clearance.fromBase(params.clBase);
-  const vdDisp = du.volume.fromBase(params.vdBase);
-  const keDisp = du.rateConstant.fromBase(params.keBase);
-  const tHalfDisp = du.halfLife.fromBase(params.tHalfBase);
+  const pk = getTerminalApproximationPk(params);
+  const clDisp = du.clearance.fromBase(pk.clBase);
+  const vdDisp = du.volume.fromBase(pk.vdBase);
+  const keDisp = du.rateConstant.fromBase(pk.keBase);
+  const tHalfDisp = du.halfLife.fromBase(pk.tHalfBase);
   const clSym = params.apparentParameters ? 'CL/F' : 'CL';
   const vdSym = params.apparentParameters ? 'V_d/F' : 'V_d';
 
@@ -68,10 +70,11 @@ export function buildTargetCssDerivationTrace(
     return EMPTY_DERIVATION_TRACE;
   }
   const du = params.displayUnits;
-  const clDisp = du.clearance.fromBase(params.clBase);
-  const vdDisp = du.volume.fromBase(params.vdBase);
-  const keDisp = du.rateConstant.fromBase(params.keBase);
-  const tHalfDisp = du.halfLife.fromBase(params.tHalfBase);
+  const pk = getTerminalApproximationPk(params);
+  const clDisp = du.clearance.fromBase(pk.clBase);
+  const vdDisp = du.volume.fromBase(pk.vdBase);
+  const keDisp = du.rateConstant.fromBase(pk.keBase);
+  const tHalfDisp = du.halfLife.fromBase(pk.tHalfBase);
   const cssDisp = solution.targetCss.display;
   const unitScale = getDosingUnitScaleLatex(du);
   const steps: DerivationStep[] = [buildActiveLinearPkStep(params)];
@@ -213,9 +216,10 @@ export function buildPeakTroughDerivationTrace(
     return EMPTY_DERIVATION_TRACE;
   }
   const du = params.displayUnits;
-  const keDisp = du.rateConstant.fromBase(params.keBase);
-  const clDisp = du.clearance.fromBase(params.clBase);
-  const vdDisp = du.volume.fromBase(params.vdBase);
+  const pk = getTerminalApproximationPk(params);
+  const keDisp = du.rateConstant.fromBase(pk.keBase);
+  const clDisp = du.clearance.fromBase(pk.clBase);
+  const vdDisp = du.volume.fromBase(pk.vdBase);
   const peakDisp = solution.targetPeak.display;
   const troughDisp = solution.targetTrough.display;
   const tInfDisp = solution.infusionDuration?.display ?? 0;

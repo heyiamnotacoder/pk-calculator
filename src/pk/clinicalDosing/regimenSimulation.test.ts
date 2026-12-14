@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   resolveStandaloneLinearParameters,
   simulateLinearRegimen,
+  getTerminalApproximationPk,
 } from '../index';
 
 describe('simulateLinearRegimen', () => {
@@ -41,13 +42,13 @@ describe('simulateLinearRegimen', () => {
     }).params!;
 
     const targetCss = 10;
-    const r0 = params.clBase * targetCss;
+    const r0 = getTerminalApproximationPk(params).clBase * targetCss;
 
     const sim = simulateLinearRegimen({
       params,
       regimenStyle: 'continuous-infusion',
       maintenanceDoseOrRateBase: r0,
-      loadingDoseBase: params.vdBase * targetCss,
+      loadingDoseBase: getTerminalApproximationPk(params).vdBase * targetCss,
       useLoadingDose: false,
       targetOverlay: { kind: 'single-target', targetDisplay: targetCss },
     });
@@ -189,7 +190,7 @@ describe('simulateLinearRegimen', () => {
 
     const targetCss = 15;
     const observedCss = 10;
-    const r0New = params.clBase * targetCss;
+    const r0New = getTerminalApproximationPk(params).clBase * targetCss;
 
     const sim = simulateLinearRegimen({
       params,

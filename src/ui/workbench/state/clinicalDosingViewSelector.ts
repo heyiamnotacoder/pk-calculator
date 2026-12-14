@@ -4,6 +4,7 @@ import {
   solveLinearDoseAdjustment,
   solveTargetCssAvg,
   solveTargetPeakTrough,
+  withImpliedClearance,
   type DoseAdjustmentSolution,
   type DosingRegimenStyle,
   type DosingSourceKind,
@@ -221,14 +222,10 @@ export function selectActiveClinicalDosingView(
         adjustmentSolution.observedCss &&
         adjustmentSolution.targetCss
       ) {
-        const impliedClBase = adjustmentSolution.impliedClearance.base;
-        const impliedKeBase = impliedClBase / activeParams.vdBase;
-        const impliedParams: ResolvedLinearPkParameters = {
-          ...activeParams,
-          clBase: impliedClBase,
-          keBase: impliedKeBase,
-          tHalfBase: Math.LN2 / impliedKeBase,
-        };
+        const impliedParams = withImpliedClearance(
+          activeParams,
+          adjustmentSolution.impliedClearance.base,
+        );
         simulation = simulateLinearRegimen({
           params: impliedParams,
           regimenStyle: adjustmentSolution.regimenStyle,

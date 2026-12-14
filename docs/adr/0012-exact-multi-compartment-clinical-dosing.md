@@ -54,7 +54,7 @@ Linked Target-to-Dose Queries on a 2- or 3-Compartment fit used a 1-compartment 
 
 ## Consequences
 
-- The flat `CL / Vd / ke / t½` fields, the `approximatedFromTwoComp` flag and the `TWO_COMP_APPROXIMATION` / `THREE_COMP_APPROXIMATION` warning codes go away in slice 2. The Disposition is stored once, and everything else is derived from it.
+- The flat `CL / Vd / ke / t½` fields and the `approximatedFromTwoComp` flag go away in slice 2 (#86). The Disposition is stored once, and everything else is derived from it. Until each mode is exact, the solvers read a derived 1-compartment terminal-approximation view of it, so slice 2 changes no result. The `TWO_COMP_APPROXIMATION` / `THREE_COMP_APPROXIMATION` notes stay true until then: they now follow from the Disposition's phase count and go away with the approximation itself (#92).
 - 1-compartment Clinical Dosing outputs stay the same, except that Time to Steady State becomes a single value: shorter for a bolus or a short infusion, possibly longer for slow absorption. Tests and README text that quote "4–5 half-lives" change with slice 3.
 - Peak/trough recommendations for multi-compartment fits get shorter intervals and narrower dose windows. Some windows that look feasible today will be reported as needing a shorter τ.
 - The new loading-dose warning compares against $C_{ss,\max}$, not $C_{\text{target}}$, so its message must name both numbers to stay clear.

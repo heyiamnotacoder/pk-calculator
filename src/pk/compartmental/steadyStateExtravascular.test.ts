@@ -7,6 +7,7 @@ import {
   extractLinkedLinearParameters,
   identifyModels,
   isCandidateFlipFlop,
+  getTerminalApproximationPk,
 } from '../index';
 import {
   evaluateSteadyStateBatemanFactor,
@@ -311,8 +312,8 @@ describe('Steady-State Interval Extravascular, +t_lag, Overrides & Linkage (Seam
     const fit = identifyModels(profile).candidates.find((c) => c.modelId === '1comp-extravascular')!;
     const linked = extractLinkedLinearParameters(profile, fit);
     expect(linked.status).toBe('ready');
-    expect(relativeErrorPct(linked.params!.clBase, vd * ke * 0.75)).toBeLessThan(0.1);
-    expect(relativeErrorPct(linked.params!.vdBase, vd * 0.75)).toBeLessThan(0.1);
+    expect(relativeErrorPct(getTerminalApproximationPk(linked.params!).clBase, vd * ke * 0.75)).toBeLessThan(0.1);
+    expect(relativeErrorPct(getTerminalApproximationPk(linked.params!).vdBase, vd * 0.75)).toBeLessThan(0.1);
     expect(linked.params!.bioavailability).toBeCloseTo(0.75, 10);
   });
 

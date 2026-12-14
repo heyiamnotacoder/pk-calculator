@@ -4,6 +4,7 @@
  */
 import {
   extractLinkedLinearParameters,
+  getTerminalApproximationPk,
   solveTargetCssAvg,
   solveLinearDoseAdjustment,
   solveTargetPeakTrough,
@@ -115,7 +116,7 @@ export function windowComparison(scenario: Scenario) {
       ? (() => {
           const md = peak / steadyStatePeak(model, exactTau, pst);
           const firstPeakPerMg = singleDosePeak(model, exactTau, pst);
-          const todayLd = md / -Math.expm1(-linked.keBase * exactTau);
+          const todayLd = md / -Math.expm1(-getTerminalApproximationPk(linked).keBase * exactTau);
           return {
             tau: exactTau,
             mdMin: trough / steadyStateTrough(model, exactTau),
@@ -133,7 +134,7 @@ export function windowComparison(scenario: Scenario) {
 
 export function timeToSteadyStateComparison(scenario: Scenario) {
   const model = modelOf(scenario);
-  const approx = linkedApproximation(scenario);
+  const approx = getTerminalApproximationPk(linkedApproximation(scenario));
   const disposition = deriveDisposition(model);
   return {
     exact: solveTimeToSteadyState(model),
@@ -231,7 +232,7 @@ export function washoutComparison(scenario: Scenario) {
     predictedTrough,
     exact: solveWashoutHold(model, tau, scale, predictedTrough),
     today: today.washoutHoldTime?.base ?? null,
-    terminal: linkedApproximation(scenario).tHalfBase,
+    terminal: getTerminalApproximationPk(linkedApproximation(scenario)).tHalfBase,
   };
 }
 

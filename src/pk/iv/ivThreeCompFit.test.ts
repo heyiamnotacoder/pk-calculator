@@ -13,6 +13,7 @@ import {
   solveTargetCssAvg,
   type ConcentrationTimeProfile,
   type ModelCandidateResult,
+  getTerminalApproximationPk,
 } from '../index';
 
 function relativeErrorPct(actual: number | null | undefined, expected: number): number {
@@ -336,9 +337,9 @@ describe('V2.3 3-Compartment IV Fitting, Identification, Dosing & Derivation Tra
 
     expect(extracted.status).toBe('ready');
     expect(extracted.params!.notes.some((n) => n.code === 'THREE_COMP_APPROXIMATION')).toBe(true);
-    expect(relativeErrorPct(extracted.params!.clBase, TRUE_3C_CL)).toBeLessThan(1);
-    expect(relativeErrorPct(extracted.params!.vdBase, TRUE_3C_VD_GAMMA)).toBeLessThan(1);
-    expect(relativeErrorPct(extracted.params!.tHalfBase, Math.LN2 / TRUE_3C.gamma)).toBeLessThan(1);
+    expect(relativeErrorPct(getTerminalApproximationPk(extracted.params!).clBase, TRUE_3C_CL)).toBeLessThan(1);
+    expect(relativeErrorPct(getTerminalApproximationPk(extracted.params!).vdBase, TRUE_3C_VD_GAMMA)).toBeLessThan(1);
+    expect(relativeErrorPct(getTerminalApproximationPk(extracted.params!).tHalfBase, Math.LN2 / TRUE_3C.gamma)).toBeLessThan(1);
 
     const dosing = solveTargetCssAvg(extracted.params!, {
       targetCssDisplay: 2,

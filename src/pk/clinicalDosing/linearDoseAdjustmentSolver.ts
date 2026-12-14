@@ -1,3 +1,4 @@
+import { isPositiveFinite, type ProfileUnits } from '../core/types';
 import {
   CLINICAL_DOSING_DISCLAIMER,
   type DoseAdjustmentQuery,
@@ -6,16 +7,15 @@ import {
   type LinearDosingWarning,
   type ResolvedLinearPkParameters,
 } from './clinicalDosingTypes';
+import { getTerminalApproximationPk } from './terminalApproximation';
 import { EMPTY_DERIVATION_TRACE } from '../core/derivationTraceTypes';
 import { buildDoseAdjustmentDerivationTrace } from './linearDosingDerivationTrace';
 import {
   fromDisplayDoseRate,
-  isPositiveFinite,
   makeQuantity,
   toDoseRateQuantity,
 } from './linearClinicalParams';
 import { formatRegimenLabel, formatSignedDoseDelta } from './linearDosingHelpers';
-import { type ProfileUnits } from '../core/types';
 import { getDerivedDisplayUnits, isWeightBasedDoseUnit } from '../core/units';
 
 const DEFAULT_FALLBACK_UNITS: ProfileUnits = {
@@ -205,7 +205,8 @@ export function solveLinearDoseAdjustment(
   let timeToSteadyStateMax: LinearDosingQuantity | null = null;
 
   if (params) {
-    const impliedKeBase = impliedClBase / params.vdBase;
+    const { vdBase } = getTerminalApproximationPk(params);
+    const impliedKeBase = impliedClBase / vdBase;
     const impliedTHalfBase = Math.LN2 / impliedKeBase;
     timeToSteadyStateMin = makeQuantity(
       4 * impliedTHalfBase,
@@ -219,7 +220,7 @@ export function solveLinearDoseAdjustment(
     );
 
     if (cTargetBase > cObsBase) {
-      const boostBase = (params.vdBase * (cTargetBase - cObsBase)) / bioavailability;
+      const boostBase = (vdBase * (cTargetBase - cObsBase)) / bioavailability;
       catchUpLoadingBoost = makeQuantity(boostBase, du.dose.fromBase(boostBase), du.dose.label);
     } else if (cTargetBase < cObsBase) {
       const holdHours = Math.log(cObsBase / cTargetBase) / impliedKeBase;

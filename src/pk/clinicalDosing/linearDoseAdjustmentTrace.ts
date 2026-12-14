@@ -2,6 +2,7 @@ import {
   type DoseAdjustmentSolution,
   type ResolvedLinearPkParameters,
 } from './clinicalDosingTypes';
+import { getTerminalApproximationPk } from './terminalApproximation';
 import {
   EMPTY_DERIVATION_TRACE,
   formatLatexNumber,
@@ -93,9 +94,10 @@ export function buildDoseAdjustmentDerivationTrace(
 
   if (params && solution.impliedClearance) {
     const du = params.displayUnits;
-    const vdDisp = du.volume.fromBase(params.vdBase);
+    const { vdBase } = getTerminalApproximationPk(params);
+    const vdDisp = du.volume.fromBase(vdBase);
     const impliedClDisp = solution.impliedClearance.display;
-    const impliedKeDisp = du.rateConstant.fromBase(solution.impliedClearance.base / params.vdBase);
+    const impliedKeDisp = du.rateConstant.fromBase(solution.impliedClearance.base / vdBase);
     const f = isContinuous ? 1 : params.bioavailability;
     const showF = !isContinuous && !params.apparentParameters && f < 1;
     const vdSym = params.apparentParameters ? '(V_d/F)' : 'V_d';

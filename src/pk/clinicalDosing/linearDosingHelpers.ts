@@ -1,6 +1,6 @@
 import { type ResolvedLinearPkParameters } from './clinicalDosingTypes';
-import { isPositiveFinite } from './linearClinicalParams';
-import { resolveValidInfusionDuration } from '../core/types';
+import { getTerminalApproximationPk } from './terminalApproximation';
+import { isPositiveFinite, resolveValidInfusionDuration } from '../core/types';
 
 export const STANDARD_CLINICAL_INTERVALS_HOURS = [
   1, 2, 3, 4, 6, 8, 12, 18, 24, 36, 48, 72, 96, 120, 168,
@@ -73,7 +73,8 @@ export function computeBolusOrInfusionUnitExtrema(
   intervalHours: number,
   infusionDurationHours: number | null,
 ): { readonly peakPerMg: number; readonly troughPerMg: number } {
-  const { clBase, vdBase, keBase, bioavailability, route } = params;
+  const { clBase, vdBase, keBase } = getTerminalApproximationPk(params);
+  const { bioavailability, route } = params;
   const oneMinusExpKeTau = -Math.expm1(-keBase * intervalHours);
 
   if (
@@ -106,7 +107,8 @@ export function computeIntermittentSteadyStateExtrema(
   intervalHours: number,
   infusionDurationHours: number | null,
 ): { readonly peakBase: number; readonly troughBase: number; readonly avgBase: number } {
-  const { clBase, vdBase, keBase, bioavailability, kaBase, route } = params;
+  const { clBase, vdBase, keBase } = getTerminalApproximationPk(params);
+  const { bioavailability, kaBase, route } = params;
   const avgBase = (bioavailability * maintenanceDoseMg) / (clBase * intervalHours);
 
   if (route === 'extravascular' && kaBase !== null && kaBase > 0) {

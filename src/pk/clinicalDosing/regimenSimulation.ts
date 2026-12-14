@@ -3,6 +3,7 @@ import {
   type LinearRegimenSimulationResult,
   type RegimenSimulationPoint,
 } from './clinicalDosingTypes';
+import { getTerminalApproximationPk } from './terminalApproximation';
 import { evaluateBatemanFactor } from '../compartmental/curveEvaluation';
 import { computeIntermittentSteadyStateExtrema } from './linearDosingHelpers';
 
@@ -47,7 +48,8 @@ export function simulateLinearRegimen(
   const du = params.displayUnits;
   const fromBaseTime = du.time.fromBase;
   const fromBaseConc = du.concentration.fromBase;
-  const { clBase, vdBase, keBase, tHalfBase, bioavailability, kaBase, route } = params;
+  const { clBase, vdBase, keBase, tHalfBase } = getTerminalApproximationPk(params);
+  const { bioavailability, kaBase, route } = params;
 
   const effectiveLdBase =
     useLoadingDose &&

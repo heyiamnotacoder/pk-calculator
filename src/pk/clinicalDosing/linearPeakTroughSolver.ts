@@ -5,8 +5,10 @@ import {
   type TargetPeakTroughQuery,
   type TargetPeakTroughSolution,
 } from './clinicalDosingTypes';
+import { getTerminalApproximationPk } from './terminalApproximation';
 import { buildPeakTroughDerivationTrace } from './linearDosingDerivationTrace';
-import { isPositiveFinite, makeQuantity } from './linearClinicalParams';
+import { isPositiveFinite } from '../core/types';
+import { makeQuantity } from './linearClinicalParams';
 import {
   buildBaseLinearAssumptions,
   computeBolusOrInfusionUnitExtrema,
@@ -26,6 +28,7 @@ export function solveTargetPeakTrough(
   query: TargetPeakTroughQuery,
 ): TargetPeakTroughSolution {
   const du = params.displayUnits;
+  const pk = getTerminalApproximationPk(params);
   const errors: string[] = [];
   const warnings: LinearDosingWarning[] = [...params.notes];
   const assumptions = [
@@ -33,8 +36,8 @@ export function solveTargetPeakTrough(
     'Peak & trough interval bounds (τ_max) use 1-compartment intermittent linear equations (Sawchuk–Zaske for intermittent IV infusion).',
   ];
 
-  const tSsMinBase = 4 * params.tHalfBase;
-  const tSsMaxBase = 5 * params.tHalfBase;
+  const tSsMinBase = 4 * pk.tHalfBase;
+  const tSsMaxBase = 5 * pk.tHalfBase;
 
   const makeIncomplete = (
     status: 'invalid' | 'infeasible',
@@ -112,7 +115,7 @@ export function solveTargetPeakTrough(
     });
   }
 
-  const tauMaxHours = Math.log(peakBase / troughBase) / params.keBase + tInfHours;
+  const tauMaxHours = Math.log(peakBase / troughBase) / pk.keBase + tInfHours;
   const tauMaxQty = makeQuantity(tauMaxHours, du.time.fromBase(tauMaxHours), du.time.label);
   const suggestedHours = suggestPracticalDosingIntervalHours(tauMaxHours, tInfHours);
   const suggestedQty =
@@ -200,7 +203,7 @@ export function solveTargetPeakTrough(
     });
   }
 
-  const oneMinusExpKeTau = -Math.expm1(-params.keBase * selectedIntervalHours);
+  const oneMinusExpKeTau = -Math.expm1(-pk.keBase * selectedIntervalHours);
   const { peakPerMg: fPeakPerMg, troughPerMg: fTroughPerMg } = computeBolusOrInfusionUnitExtrema(
     params,
     selectedIntervalHours,
