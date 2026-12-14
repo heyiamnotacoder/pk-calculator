@@ -30,8 +30,6 @@
 
 .pk-workbench {
   min-height: 100vh;
-  /* The landing hero bleeds to the viewport edges; clip keeps sticky positioning working */
-  overflow-x: clip;
   display: flex;
   flex-direction: column;
   background-color: var(--md-sys-color-surface);
@@ -244,6 +242,12 @@
   flex: 1;
 }
 
+/* The Landing Page owns its own edges: its hero runs edge to edge under the top bar */
+.pk-stage-main[data-layout='full-bleed'] {
+  max-width: none;
+  padding: 0;
+}
+
 /* Focus Visibility */
 .md-btn:focus-visible,
 .md-chip:focus-visible,
@@ -352,7 +356,7 @@
 }
 
 @media (max-width: 720px) {
-  .pk-stage-main {
+  .pk-stage-main:not([data-layout='full-bleed']) {
     padding: 12px 12px 24px;
   }
 

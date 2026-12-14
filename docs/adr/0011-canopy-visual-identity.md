@@ -16,6 +16,8 @@ v0.2.0 adopts **Canopy**, picked from five design templates: a forest-green surf
 
 ## Consequences
 
-- `src/export/plotExport.ts` exports `PLOT_PALETTE_TOKENS` (each plot colour's token) and `PLOT_EXPORT_PALETTES` (the fallback copies). `src/ui/theme/themePaletteSync.test.ts` fails if those copies, the export fonts, or the `@media print` plot colours in `print.css` drift from `tokens.css`.
+- The dark block in `tokens.css` is `@media screen { :root:not([data-theme='light']), [data-theme='dark'] }`. Before React sets `data-theme` the page is already dark (no light flash on a first visit), and print falls back to the light block, so `print.css` only whitens surfaces and darkens grids instead of repeating plot colours. A visitor who stored light still sees one dark frame before hydration; a pre-paint script would remove it at the cost of a second copy of the storage key.
+- `src/export/plotExport.ts` exports `PLOT_PALETTE_TOKENS` (each plot colour's token) and `PLOT_EXPORT_PALETTES` (the fallback copies). `src/ui/theme/themePaletteSync.test.ts` fails if those copies or the export font stacks drift from `tokens.css`, if the dark block leaves `@media screen`, or if `print.css` overrides a data colour.
+- The landing dock's half-life control became the `Slider` primitive (ADR 0004).
 - Hardcoded colours in feature stylesheets are a bug: use tokens or `color-mix()` over tokens so both themes follow.
 - Existing users who chose light keep it; everyone else now sees dark.

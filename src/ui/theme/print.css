@@ -196,6 +196,8 @@
 }
 
 @media print {
+  /* Paper always gets the light palette (tokens.css keeps dark to screens); only
+     surfaces go white and grid lines darken so they survive the printer. */
   :root,
   [data-theme='dark'],
   [data-theme='light'] {
@@ -208,13 +210,6 @@
     --md-sys-color-on-surface-variant: #374042;
     --md-sys-color-outline: #5c6668;
     --md-sys-color-outline-variant: #c4cdd0;
-    --pk-plot-linear: #3b6b12;
-    --pk-plot-semilog: #1f5f8b;
-    --pk-plot-fitted: #0b7a5e;
-    --pk-plot-feather-dist: #b45f06;
-    --pk-plot-terminal: #c2410c;
-    --pk-plot-blq: #9a5b00;
-    --pk-plot-excluded: #6f8077;
     --pk-plot-grid-major: rgba(19, 32, 25, 0.14);
     --pk-plot-grid-minor: rgba(19, 32, 25, 0.06);
   }

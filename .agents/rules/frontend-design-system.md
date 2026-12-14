@@ -9,7 +9,7 @@ globs:
 Follow this visual and product-flow specification for all UI work (including V2–V5 milestones):
 
 ## 1. Product Flow & Entry Architecture
-- **Landing Page First (`LandingStage`)**: First-time visits open on the Canopy Landing Page: a full-bleed hero (headline, one-line lead, the two route CTAs) over a live kinetic curve, with a glass dock holding the route `ConnectedButtonGroup`, the half-life slider and mono readouts; below it the four-stage flow and three plain promises. It presents both primary pathways:
+- **Landing Page First (`LandingStage`)**: First-time visits open on the Canopy Landing Page: a full-bleed hero (headline, one-line lead, the two route CTAs) over a live kinetic curve, with a glass dock holding the route `ConnectedButtonGroup`, the half-life `Slider` and mono readouts. The stage main drops its padding on the Landing Page (`data-layout="full-bleed"`) so the hero can run edge to edge; below it the four-stage flow and three plain promises. It presents both primary pathways:
   1. **Guided 4-Step PK Analysis**: `Input & Dose` → `Plot & Model ID` → `Parameters & Proof` → `Clinical Dosing`
   2. **Direct Clinical Dosing**: One-click standalone Target-to-Dose / Michaelis–Menten dosing without concentration–time sampling.
 - **One entry per route**: Each pathway has exactly one button (the hero CTAs). The 4-step flow is an explanatory ordered list, not a second set of buttons.
@@ -24,9 +24,7 @@ Follow this visual and product-flow specification for all UI work (including V2�
 - **Stage 3 (`ParametersProofStage`) Hierarchy**: Render the Compartmental Model Schematic directly above the numerical compartmental parameters, keep the Trapezoidal Integration Audit collapsed as a tile inside the Derivation Trace panel, and right-align the `Continue to Clinical Dosing` CTA inside the export bar. On **Multi-Dose / Steady-State Interval** profiles, `NcaSummaryPanel` adds an interval/steady-state status bar (`ConnectedButtonGroup` for 2–5 sampled intervals, M3 chips for 6+, plus the steady-state confirmation toggle), preserves the 12-card `data-count={12}` primary grid, and renders observed Accumulation Ratios in a 4-card `data-count={4}` sub-grid; `ConcentrationTimePlot` shades linear AUC strictly over the active NCA interval.
 
 ## 2. Canopy Palette (ADR 0011)
-- **Dark first**: a first visit opens Canopy dark; the top-bar toggle switches to Canopy light and the choice is stored.
-  - Dark: surface `#0A1611`, containers `#07110D` / `#11241B` / `#142A20` / `#183127` / `#1F3B2F`, text `#E6EFE9` / `#9AB2A5`, primary lime `#C6F06B` on `#0A1611`.
-  - Light: surface `#F2F7F3`, containers `#FFFFFF` / `#ECF3EE` / `#E6EEE9` / `#E0E9E3` / `#D9E3DC`, ink `#132019` / `#46574E`, primary deep green `#3B6B12`.
+- **Dark first**: a first visit opens Canopy dark (forest surfaces, lime primary); the top-bar toggle switches to Canopy light (pale sage surfaces, forest ink, deep-green primary) and the choice is stored. The values live only in `src/ui/theme/tokens.css`. Its dark block sits inside `@media screen` and also matches an `html` without `data-theme`, so the first frame is dark and paper always gets light.
 - **Token roles stay M3**: colours come from `--md-sys-color-*` and `--pk-*` in `src/ui/theme/tokens.css`. Never hardcode a hex in a feature stylesheet; mix tokens with `color-mix()` instead.
 - **Unified Interactive Controls**: active nav pills, selected segments, chips and primary buttons stay in the `primary` / `primary-container` / `secondary-container` family.
 - **Data & Alert Colors Only**: mint (`--pk-kinetic`) for fitted curves and ready status dots, apricot (`--pk-plot-terminal`) for terminal slopes, amber (`--pk-caution-*`) for clinical cautions, and the error role strictly for validation/math errors.
@@ -34,11 +32,12 @@ Follow this visual and product-flow specification for all UI work (including V2�
 ## 3. Typography, Shape & Charts
 - **Fonts**: `Space Grotesk` (`--pk-font-display`) for h1–h3, the wordmark and card titles; `Manrope` for body text; `JetBrains Mono` (`tabular-nums`) for numeric values, units, tables and axis ticks.
 - **Shape & Elevation**: corners from the shape tokens (panels 20px, tiles 14px, controls fully round); tonal surface separation, hairline borders only.
-- **Charts**: Keep all scientific plotting in `src/ui/charts/` using D3 scales + React SVG. `src/export/plotExport.ts` (`PLOT_PALETTE_TOKENS`, `PLOT_EXPORT_PALETTES`) and the `@media print` plot colours must match `tokens.css`; `src/ui/theme/themePaletteSync.test.ts` enforces it.
+- **Charts**: Keep all scientific plotting in `src/ui/charts/` using D3 scales + React SVG. `src/export/plotExport.ts` (`PLOT_PALETTE_TOKENS`, `PLOT_EXPORT_PALETTES`) must match `tokens.css`, and `print.css` may only whiten surfaces and darken grids, never override a data colour; `src/ui/theme/themePaletteSync.test.ts` enforces both.
 
 ## 4. Primitives Layer (ADR 0004)
 - **Compose, never hand-write controls**: Feature components use the primitives in `src/ui/components/`. Never write control markup or control CSS classes inside `src/ui/workbench/`. The legacy `md-segmented` track survives only on the Clinical Dosing mode tablist until a Tabs primitive replaces it; do not reuse it.
 - **Single-select choices** of 2–5 short options use `ConnectedButtonGroup` (M3 Expressive connected button group: 2px gaps, fully round outer corners, 8px inner corners, the selected button morphs fully round). It hugs its content by default; pass `fill` only when it should span its container with equal segments. A four-option `fill` group folds into a 2×2 block in columns under 360px. Six or more options (such as the verification presets) are chips, not a button group.
+- **Continuous values** use `Slider` (labelled range input with `aria-valuetext`); a page's primary calls to action may add the `md-btn-large` size.
 - **A missing primitive is a new primitive**: if a feature needs a control the layer lacks, add it to `src/ui/components/` with its own test file, rather than styling one inline.
 
 ## 5. Motion & Grids

@@ -1,0 +1,29 @@
+/* M3 slider primitive (ADR 0004). Track and thumb take the primary role colour. */
+.md-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.md-slider-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.md-slider-input {
+  width: 180px;
+  accent-color: var(--md-sys-color-primary);
+  cursor: pointer;
+}
+
+.md-slider-input:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 4px;
+}
+
+@media (max-width: 720px) {
+  .md-slider-input {
+    width: 140px;
+  }
+}

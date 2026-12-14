@@ -19,7 +19,9 @@ describe('PK Calculator Workbench (Seam 2 — Real PK Engine)', () => {
     // Each route is offered exactly once; the 4 guided steps explain the flow, they are not buttons
     expect(screen.getAllByRole('button', { name: /clinical dosing/i })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: /pk analysis|input & dose/i })).toHaveLength(1);
-    const steps = within(screen.getByTestId('landing-page')).getByRole('list');
+    const steps = within(screen.getByTestId('landing-page')).getByRole('list', {
+      name: /four stages/i,
+    });
     expect(within(steps).getAllByRole('listitem')).toHaveLength(4);
     expect(within(steps).queryByRole('button')).not.toBeInTheDocument();
 

@@ -280,7 +280,9 @@ export function WorkbenchShell({
       )}
 
       <div className="pk-shell-body">
-        <main className="pk-stage-main">{children}</main>
+        <main className="pk-stage-main" data-layout={showLanding ? 'full-bleed' : undefined}>
+          {children}
+        </main>
       </div>
     </div>
   );

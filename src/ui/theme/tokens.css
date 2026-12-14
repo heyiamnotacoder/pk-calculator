@@ -2,6 +2,9 @@
  * Canopy token system (ADR 0011): deep forest surfaces, a lime accent for every
  * interactive control, and mint, apricot and amber reserved for data and alerts.
  * Dark is the default theme; light is its pale-sage counterpart.
+ * The light block below also holds every theme-independent token and is what
+ * paper gets: the dark block applies on screens only, and before React sets
+ * data-theme it applies too, so a first visit paints dark from the first frame.
  * Token names keep the M3 colour-role vocabulary (primary, surface-container, …)
  * so stylesheets describe roles, not hues.
  */
@@ -73,9 +76,9 @@
   --md-sys-color-outline-variant: #c2cfc7;
 
   /* Scientific plot tokens */
-  --pk-plot-linear: #3b6b12;
+  --pk-plot-linear: var(--md-sys-color-primary);
   --pk-plot-semilog: #1f5f8b;
-  --pk-plot-fitted: #0b7a5e;
+  --pk-plot-fitted: var(--pk-kinetic);
   --pk-plot-feather-inter: #2563eb;
   --pk-plot-feather-dist: #b45f06;
   --pk-plot-terminal: #c2410c;
@@ -119,79 +122,82 @@
   --md-sys-typescale-font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, monospace;
 }
 
-[data-theme='dark'] {
-  color-scheme: dark;
+@media screen {
+  :root:not([data-theme='light']),
+  [data-theme='dark'] {
+    color-scheme: dark;
 
-  /* Primary: lime */
-  --md-sys-color-primary: #c6f06b;
-  --md-sys-color-on-primary: #0a1611;
-  --md-sys-color-primary-container: #2c4a1c;
-  --md-sys-color-on-primary-container: #d9f7a1;
+    /* Primary: lime */
+    --md-sys-color-primary: #c6f06b;
+    --md-sys-color-on-primary: #0a1611;
+    --md-sys-color-primary-container: #2c4a1c;
+    --md-sys-color-on-primary-container: #d9f7a1;
 
-  /* Secondary: sage */
-  --md-sys-color-secondary: #a8c7b6;
-  --md-sys-color-on-secondary: #11241b;
-  --md-sys-color-secondary-container: #21402f;
-  --md-sys-color-on-secondary-container: #d3eadc;
+    /* Secondary: sage */
+    --md-sys-color-secondary: #a8c7b6;
+    --md-sys-color-on-secondary: #11241b;
+    --md-sys-color-secondary-container: #21402f;
+    --md-sys-color-on-secondary-container: #d3eadc;
 
-  /* Tertiary: apricot */
-  --md-sys-color-tertiary: #ffad7d;
-  --md-sys-color-on-tertiary: #3d1a05;
-  --md-sys-color-tertiary-container: #5a2f14;
-  --md-sys-color-on-tertiary-container: #ffdcc6;
+    /* Tertiary: apricot */
+    --md-sys-color-tertiary: #ffad7d;
+    --md-sys-color-on-tertiary: #3d1a05;
+    --md-sys-color-tertiary-container: #5a2f14;
+    --md-sys-color-on-tertiary-container: #ffdcc6;
 
-  /* Semantic status (data curves and status dots only) */
-  --pk-kinetic: #5fe3be;
-  --pk-on-kinetic: #04291e;
-  --pk-kinetic-container: #123a2e;
-  --pk-on-kinetic-container: #b4f5df;
+    /* Semantic status (data curves and status dots only) */
+    --pk-kinetic: #5fe3be;
+    --pk-on-kinetic: #04291e;
+    --pk-kinetic-container: #123a2e;
+    --pk-on-kinetic-container: #b4f5df;
 
-  --pk-caution: #f6c453;
-  --pk-caution-container: #33280e;
-  --pk-on-caution-container: #fde8a6;
-  --pk-caution-border: rgba(246, 196, 83, 0.24);
+    --pk-caution: #f6c453;
+    --pk-caution-container: #33280e;
+    --pk-on-caution-container: #fde8a6;
+    --pk-caution-border: rgba(246, 196, 83, 0.24);
 
-  --md-sys-color-error: #ffb4ab;
-  --md-sys-color-on-error: #690005;
-  --md-sys-color-error-container: #5c1a14;
-  --md-sys-color-on-error-container: #ffdad6;
+    --md-sys-color-error: #ffb4ab;
+    --md-sys-color-on-error: #690005;
+    --md-sys-color-error-container: #5c1a14;
+    --md-sys-color-on-error-container: #ffdad6;
 
-  /* Surfaces: deep forest */
-  --md-sys-color-surface: #0a1611;
-  --md-sys-color-surface-dim: #0a1611;
-  --md-sys-color-surface-bright: #2a4237;
-  --md-sys-color-surface-container-lowest: #07110d;
-  --md-sys-color-surface-container-low: #11241b;
-  --md-sys-color-surface-container: #142a20;
-  --md-sys-color-surface-container-high: #183127;
-  --md-sys-color-surface-container-highest: #1f3b2f;
+    /* Surfaces: deep forest */
+    --md-sys-color-surface: #0a1611;
+    --md-sys-color-surface-dim: #0a1611;
+    --md-sys-color-surface-bright: #2a4237;
+    --md-sys-color-surface-container-lowest: #07110d;
+    --md-sys-color-surface-container-low: #11241b;
+    --md-sys-color-surface-container: #142a20;
+    --md-sys-color-surface-container-high: #183127;
+    --md-sys-color-surface-container-highest: #1f3b2f;
 
-  --pk-surface-glass: rgba(10, 22, 17, 0.86);
-  --pk-surface-well: #0f2018;
-  --pk-hairline: rgba(230, 239, 233, 0.07);
-  --pk-hairline-strong: rgba(230, 239, 233, 0.14);
+    --pk-surface-glass: rgba(10, 22, 17, 0.86);
+    --pk-surface-well: #0f2018;
+    --pk-hairline: rgba(230, 239, 233, 0.07);
+    --pk-hairline-strong: rgba(230, 239, 233, 0.14);
 
-  --md-sys-color-on-surface: #e6efe9;
-  --md-sys-color-on-surface-variant: #9ab2a5;
-  --md-sys-color-outline: #6f8a7d;
-  --md-sys-color-outline-variant: #2a443a;
+    --md-sys-color-on-surface: #e6efe9;
+    --md-sys-color-on-surface-variant: #9ab2a5;
+    --md-sys-color-outline: #6f8a7d;
+    --md-sys-color-outline-variant: #2a443a;
 
-  /* Scientific plot tokens */
-  --pk-plot-linear: #c6f06b;
-  --pk-plot-semilog: #8fcfff;
-  --pk-plot-fitted: #5fe3be;
-  --pk-plot-feather-inter: #93c5fd;
-  --pk-plot-feather-dist: #f6c453;
-  --pk-plot-terminal: #ffad7d;
-  --pk-plot-terminal-container: #5a2f14;
-  --pk-plot-on-terminal-container: #ffdcc6;
-  --pk-plot-blq: #f6c453;
-  --pk-plot-excluded: #6f8a7d;
-  --pk-plot-grid-major: rgba(230, 239, 233, 0.08);
-  --pk-plot-grid-minor: rgba(230, 239, 233, 0.035);
+    /* Scientific plot tokens */
+    --pk-plot-linear: var(--md-sys-color-primary);
+    --pk-plot-semilog: #8fcfff;
+    --pk-plot-fitted: var(--pk-kinetic);
+    --pk-plot-feather-inter: #93c5fd;
+    --pk-plot-feather-dist: #f6c453;
+    --pk-plot-terminal: #ffad7d;
+    --pk-plot-terminal-container: #5a2f14;
+    --pk-plot-on-terminal-container: #ffdcc6;
+    --pk-plot-blq: #f6c453;
+    --pk-plot-excluded: #6f8a7d;
+    --pk-plot-grid-major: rgba(230, 239, 233, 0.08);
+    --pk-plot-grid-minor: rgba(230, 239, 233, 0.035);
 
-  /* Elevation */
-  --md-sys-elevation-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px -8px rgba(0, 0, 0, 0.5);
-  --md-sys-elevation-2: 0 14px 36px -8px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
-  --pk-dock-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.45);
+    /* Elevation */
+    --md-sys-elevation-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px -8px rgba(0, 0, 0, 0.5);
+    --md-sys-elevation-2: 0 14px 36px -8px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+    --pk-dock-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.45);
+  }
 }

@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { ArrowRight, Pill, SlidersHorizontal } from 'lucide-react';
 import { ConnectedButtonGroup } from '../components/ConnectedButtonGroup';
+import { Slider } from '../components/Slider';
 
 export interface LandingStageProps {
   readonly onStartProfileFlow: () => void;
@@ -97,6 +98,7 @@ function buildDemoCurvePath(
 export function LandingStage({ onStartProfileFlow, onStartDirectDosing }: LandingStageProps) {
   const [demoHalfLife, setDemoHalfLife] = useState(6.0);
   const [demoRoute, setDemoRoute] = useState<DemoRoute>('iv');
+  const stagesHeadingId = useId();
 
   const ke = Math.LN2 / demoHalfLife;
   const { linePath, areaPath } = useMemo(
@@ -118,7 +120,7 @@ export function LandingStage({ onStartProfileFlow, onStartDirectDosing }: Landin
           <div className="pk-landing-actions">
             <button
               type="button"
-              className="md-btn md-btn-filled pk-landing-cta"
+              className="md-btn md-btn-filled md-btn-large"
               onClick={onStartProfileFlow}
             >
               <SlidersHorizontal size={17} strokeWidth={2.2} aria-hidden="true" />
@@ -127,7 +129,7 @@ export function LandingStage({ onStartProfileFlow, onStartDirectDosing }: Landin
             </button>
             <button
               type="button"
-              className="md-btn md-btn-outlined pk-landing-cta"
+              className="md-btn md-btn-outlined md-btn-large"
               onClick={onStartDirectDosing}
             >
               <Pill size={17} strokeWidth={2.2} aria-hidden="true" />
@@ -153,19 +155,15 @@ export function LandingStage({ onStartProfileFlow, onStartDirectDosing }: Landin
             value={demoRoute}
             onChange={setDemoRoute}
           />
-          <label className="pk-landing-slider-field">
-            <span>Half-life</span>
-            <input
-              type="range"
-              min="1.5"
-              max="18"
-              step="0.5"
-              value={demoHalfLife}
-              aria-label="Preview half-life in hours"
-              className="pk-landing-slider"
-              onChange={(event) => setDemoHalfLife(Number(event.target.value))}
-            />
-          </label>
+          <Slider
+            label="Half-life"
+            min={1.5}
+            max={18}
+            step={0.5}
+            value={demoHalfLife}
+            valueText={`${demoHalfLife.toFixed(1)} hours`}
+            onChange={setDemoHalfLife}
+          />
           <dl className="pk-landing-readouts">
             <div>
               <dt>t½</dt>
@@ -186,8 +184,8 @@ export function LandingStage({ onStartProfileFlow, onStartDirectDosing }: Landin
       </div>
 
       <div className="pk-landing-band">
-        <h2 className="pk-landing-band-heading">Four stages from raw samples to a regimen</h2>
-        <ol className="pk-step-flow-grid">
+        <h2 id={stagesHeadingId} className="pk-landing-band-heading">Four stages from raw samples to a regimen</h2>
+        <ol className="pk-step-flow-grid" aria-labelledby={stagesHeadingId}>
           {WORKFLOW_STEPS.map((item) => (
             <li key={item.title} className="pk-step-flow-item">
               <span className="pk-step-flow-title">{item.title}</span>
@@ -195,14 +193,14 @@ export function LandingStage({ onStartProfileFlow, onStartDirectDosing }: Landin
             </li>
           ))}
         </ol>
-        <div className="pk-landing-pillars">
+        <ul className="pk-landing-pillars">
           {PILLARS.map((pillar) => (
-            <div key={pillar.title}>
+            <li key={pillar.title}>
               <h3 className="pk-landing-pillar-title">{pillar.title}</h3>
               <p className="pk-landing-pillar-desc">{pillar.desc}</p>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </section>
   );

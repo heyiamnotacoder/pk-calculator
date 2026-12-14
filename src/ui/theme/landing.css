@@ -5,11 +5,11 @@
   flex-direction: column;
 }
 
-/* Full-bleed hero: breaks out of .pk-stage-main to the viewport edges, flush under the top bar */
+/* Full-bleed hero (the stage main drops its padding on the Landing Page); tall enough to fill
+   most of the first screen whatever height the top bar wraps to */
 .pk-landing-hero {
   position: relative;
-  margin: -18px calc(50% - 50vw) 0;
-  min-height: calc(100dvh - 64px);
+  min-height: max(560px, 86svh);
   display: grid;
   grid-template-rows: 1fr auto;
   overflow: hidden;
@@ -61,13 +61,6 @@
   margin-top: 4px;
 }
 
-.pk-landing-cta {
-  min-height: 50px;
-  padding: 0 24px;
-  font-size: 0.95rem;
-  font-weight: 700;
-}
-
 /* The living curve spans the hero's lower half, behind the dock */
 .pk-landing-curve {
   position: absolute;
@@ -114,26 +107,6 @@
   border: 1px solid var(--pk-hairline-strong);
 }
 
-.pk-landing-slider-field {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.pk-landing-slider {
-  width: 180px;
-  accent-color: var(--md-sys-color-primary);
-  cursor: pointer;
-}
-
-.pk-landing-slider:focus-visible {
-  outline: 2px solid var(--md-sys-color-primary);
-  outline-offset: 4px;
-}
-
 .pk-landing-readouts {
   display: flex;
   flex-wrap: wrap;
@@ -169,7 +142,7 @@
   width: 100%;
   max-width: 1320px;
   margin: 0 auto;
-  padding: clamp(56px, 9vw, 112px) 8px 40px;
+  padding: clamp(56px, 9vw, 112px) 20px 48px;
 }
 
 .pk-landing-band-heading {
@@ -242,11 +215,12 @@
 }
 
 .pk-landing-pillars {
+  list-style: none;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 40px;
-  margin-top: 72px;
-  padding-top: 40px;
+  margin: 72px 0 0;
+  padding: 40px 0 0;
   border-top: 1px solid var(--pk-hairline-strong);
 }
 
@@ -273,16 +247,8 @@
 }
 
 @media (max-width: 720px) {
-  .pk-landing-hero {
-    margin-top: -12px;
-  }
-
   .pk-landing-curve {
     height: 36%;
-  }
-
-  .pk-landing-slider {
-    width: 140px;
   }
 
   .pk-landing-readouts dd {
