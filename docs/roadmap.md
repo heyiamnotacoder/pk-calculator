@@ -28,6 +28,7 @@
 
 ### Remaining in V2
 - None: every Issue #37 ticket (#38–#47) has shipped; next is cutting the `v2.0.0` release.
+- Next: exact 2-/3-Compartment Clinical Dosing (#59, spec #84). Slice 1 (#85) is done: the [experiment report](validation/exact-multicomp-clinical-dosing-experiment.md) and [ADR-0012](adr/0012-exact-multi-compartment-clinical-dosing.md) fix the semantics, solver constants and synchronous execution; slices 2–6 change production behaviour.
 
 ## Post-V2 — Validation Benchmark & Research Publication
 
