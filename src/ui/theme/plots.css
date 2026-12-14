@@ -287,3 +287,35 @@
   border-radius: 50%;
   border: 2px dashed var(--pk-plot-excluded);
 }
+
+/* Multi-Dose Vertical Dashed Dosing Event Markers */
+.pk-plot-dose-marker {
+  cursor: pointer;
+}
+
+.pk-plot-dose-marker-line {
+  stroke: var(--md-sys-color-primary);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 3;
+  opacity: 0.65;
+}
+
+.pk-plot-dose-marker-focused .pk-plot-dose-marker-line,
+.pk-plot-dose-marker:hover .pk-plot-dose-marker-line {
+  stroke-width: 2;
+  opacity: 1;
+}
+
+.pk-plot-dose-marker-label {
+  fill: var(--md-sys-color-primary);
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pk-legend-swatch-dose {
+  width: 0;
+  height: 12px;
+  border-left: 2px dashed var(--md-sys-color-primary);
+}

@@ -1,0 +1,19 @@
+PK Calculator
+Copyright 2026 Dhruvik
+
+This product includes software developed by Dhruvik
+(https://github.com/heyiamnotacoder/pk-calculator).
+
+Third-Party Verification Fixtures
+---------------------------------
+Published pharmacokinetic benchmark CSV fixtures located in
+`src/pk/publishedStudies/` are derived from openly published peer-reviewed
+pharmacokinetic literature and public pharmacometrics benchmark datasets.
+Full primary citations and provenance are documented in
+`src/pk/publishedStudies/PROVENANCE.md`.
+
+Third-Party Dependencies
+------------------------
+Runtime dependencies (React, D3 modules, KaTeX, Tailwind CSS, Lucide Icons,
+clsx, tailwind-merge, and bundled Fontsource fonts) remain under their
+respective permissive open-source licenses (MIT, ISC, and SIL OFL-1.1).

@@ -196,6 +196,8 @@
 }
 
 @media print {
+  /* Paper always gets the light palette (tokens.css keeps dark to screens); only
+     surfaces go white and grid lines darken so they survive the printer. */
   :root,
   [data-theme='dark'],
   [data-theme='light'] {
@@ -208,15 +210,8 @@
     --md-sys-color-on-surface-variant: #374042;
     --md-sys-color-outline: #5c6668;
     --md-sys-color-outline-variant: #c4cdd0;
-    --pk-plot-linear: #6750a4;
-    --pk-plot-semilog: #4f46e5;
-    --pk-plot-fitted: #0f766e;
-    --pk-plot-feather-dist: #c26a0a;
-    --pk-plot-terminal: #b3265e;
-    --pk-plot-blq: #9a5b00;
-    --pk-plot-excluded: #79747e;
-    --pk-plot-grid-major: rgba(29, 27, 32, 0.14);
-    --pk-plot-grid-minor: rgba(29, 27, 32, 0.06);
+    --pk-plot-grid-major: rgba(19, 32, 25, 0.14);
+    --pk-plot-grid-minor: rgba(19, 32, 25, 0.06);
   }
 
   * {
@@ -250,6 +245,7 @@
 
   .md-surface-card,
   .pk-plot-card,
+  .pk-schematic-figure,
   .pk-residual-subplot,
   .pk-trace-step {
     box-shadow: none !important;
@@ -263,7 +259,8 @@
     gap: 10px !important;
   }
 
-  .pk-plot-svg {
+  .pk-plot-svg,
+  .pk-schematic-svg {
     max-width: 100% !important;
     height: auto !important;
   }

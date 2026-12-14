@@ -1,4 +1,4 @@
-/* Workbench shell: top bar, stage rail, status chip, canvas, surfaces and focus rings.
+/* Workbench shell (Canopy, ADR 0011): top bar, stage rail, status chip, canvas, surfaces and focus rings.
    Buttons, chips and form controls live in controls.css. */
 
 @layer base {
@@ -17,6 +17,14 @@
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  /* Canopy headings: Space Grotesk, set tight */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--pk-font-display);
+    letter-spacing: -0.02em;
   }
 }
 
@@ -52,15 +60,12 @@
 }
 
 .pk-brand-mark {
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
+  width: 32px;
+  height: 32px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px -2px color-mix(in srgb, var(--md-sys-color-primary) 42%, transparent);
+  color: var(--md-sys-color-primary);
 }
 
 .pk-brand-title-row {
@@ -71,9 +76,10 @@
 
 .pk-brand-title {
   margin: 0;
-  font-size: 0.98rem;
+  font-family: var(--pk-font-display);
+  font-size: 1.25rem;
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
   line-height: 1.15;
   white-space: nowrap;
 }
@@ -167,8 +173,9 @@
   color: var(--md-sys-color-on-primary);
 }
 
-/* Top Bar Right Action Cluster */
+/* Top Bar Right Action Cluster: always the last column, with or without the stage rail */
 .pk-topbar-actions {
+  grid-column: -2;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -233,6 +240,12 @@
   margin: 0 auto;
   padding: 18px 20px 32px;
   flex: 1;
+}
+
+/* The Landing Page owns its own edges: its hero runs edge to edge under the top bar */
+.pk-stage-main[data-layout='full-bleed'] {
+  max-width: none;
+  padding: 0;
 }
 
 /* Focus Visibility */
@@ -343,7 +356,7 @@
 }
 
 @media (max-width: 720px) {
-  .pk-stage-main {
+  .pk-stage-main:not([data-layout='full-bleed']) {
     padding: 12px 12px 24px;
   }
 

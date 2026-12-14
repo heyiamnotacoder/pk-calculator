@@ -5,11 +5,18 @@ export interface TerminalWindowOverlayLabel {
   readonly text: string;
 }
 
+export interface ActiveNcaAreaMeta {
+  readonly label: string;
+  readonly startDisplay: number;
+  readonly endDisplay: number;
+}
+
 export interface PlotCurveOverlaysProps {
   readonly clipId: string;
   readonly areaGradId: string;
   readonly isSemiLog: boolean;
   readonly linearAreaPath: string | null;
+  readonly activeNcaAreaMeta?: ActiveNcaAreaMeta | null;
   readonly geometry: Pick<PlotGeometry, 'activeLinePath' | 'terminalLinePath' | 'modelOverlayGeometry'>;
   readonly terminalLabel: TerminalWindowOverlayLabel | null;
 }
@@ -19,6 +26,7 @@ export function PlotCurveOverlays({
   areaGradId,
   isSemiLog,
   linearAreaPath,
+  activeNcaAreaMeta = null,
   geometry,
   terminalLabel,
 }: PlotCurveOverlaysProps) {
@@ -27,7 +35,15 @@ export function PlotCurveOverlays({
     <>
       {linearAreaPath && (
         <path
-          className="pk-plot-area-fill"
+          className={
+            activeNcaAreaMeta ? 'pk-plot-area-fill pk-plot-area-fill-active-interval' : 'pk-plot-area-fill'
+          }
+          data-testid={activeNcaAreaMeta ? 'active-nca-interval-auc-fill' : 'single-dose-auc-fill'}
+          data-interval-label={activeNcaAreaMeta?.label}
+          data-interval-start={
+            activeNcaAreaMeta ? String(activeNcaAreaMeta.startDisplay) : undefined
+          }
+          data-interval-end={activeNcaAreaMeta ? String(activeNcaAreaMeta.endDisplay) : undefined}
           d={linearAreaPath}
           fill={`url(#${areaGradId})`}
           pointerEvents="none"
@@ -70,6 +86,17 @@ export function PlotCurveOverlays({
         </g>
       )}
 
+      {modelOverlayGeometry.featheringIntermediatePath && (
+        <g clipPath={`url(#${clipId})`}>
+          <path
+            data-testid="feathering-intermediate-line"
+            className="pk-plot-feathering-intermediate"
+            d={modelOverlayGeometry.featheringIntermediatePath}
+            fill="none"
+          />
+        </g>
+      )}
+
       {modelOverlayGeometry.featheringDistributionPath && (
         <g clipPath={`url(#${clipId})`}>
           <path
@@ -96,7 +123,7 @@ export function PlotCurveOverlays({
         <g clipPath={`url(#${clipId})`}>
           {modelOverlayGeometry.featheringPeeledPoints.map((pt) => (
             <polygon
-              key={`peeled-${pt.observationId}`}
+              key={`peeled-${pt.phase ?? 'default'}-${pt.observationId}`}
               data-testid={`feathering-peeled-point-${pt.observationId}`}
               className="pk-plot-peeled-point"
               points={`${pt.cx},${pt.cy - 4.5} ${pt.cx + 4.5},${pt.cy} ${pt.cx},${pt.cy + 4.5} ${pt.cx - 4.5},${pt.cy}`}

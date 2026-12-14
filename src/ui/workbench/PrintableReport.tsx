@@ -2,9 +2,12 @@ import { useMemo } from 'react';
 import {
   ADMINISTRATION_ROUTE_LABELS,
   CLINICAL_DOSING_DISCLAIMER,
+  DEFAULT_WEIGHTING_SCHEME,
+  collectProfileDerivationTraceSections,
   extractLinkedLinearParameters,
   extractLinkedMichaelisMentenParameters,
   isManualModelOverride,
+  selectResolvedRoute,
   type ConcentrationTimeProfile,
   type NcaResult,
 } from '../../pk';
@@ -13,15 +16,15 @@ import { RegimenPreviewPlot } from '../charts/RegimenPreviewPlot';
 import { ResidualDiagnosticsPlot } from '../charts/ResidualDiagnosticsPlot';
 import { useExportAdapter } from '../export/ExportProvider';
 import { formatNumericValue } from '../format';
-import { CompartmentalParametersPanel } from './CompartmentalParametersPanel';
-import { DerivationTracePanel } from './DerivationTracePanel';
-import { NcaSummaryPanel } from './NcaSummaryPanel';
-import { collectProfileDerivationTraceSections } from './ParametersProofStage';
-import { buildModelingPlotOverlay, type ModelingViewContext } from './PlotModelIdStage';
-import { selectActiveClinicalDosingView } from './clinicalDosingViewSelector';
-import { selectActiveMmClinicalDosingView } from './mmClinicalDosingViewSelector';
+import { CompartmentalParametersPanel } from './parametersProof/CompartmentalParametersPanel';
+import { DerivationTracePanel } from './derivationTrace/DerivationTracePanel';
+import { NcaSummaryPanel } from './parametersProof/NcaSummaryPanel';
+import { PrintProfileDosing } from './PrintProfileDosing';
+import { buildModelingPlotOverlay, type ModelingViewContext } from './plotModelId/PlotModelIdStage';
+import { selectActiveClinicalDosingView } from './state/clinicalDosingViewSelector';
+import { selectActiveMmClinicalDosingView } from './state/mmClinicalDosingViewSelector';
 import { WEIGHTING_SCHEME_LABELS } from './modelingLabels';
-import { type ClinicalDosingState } from './clinicalDosingReducer';
+import { type ClinicalDosingState } from './state/clinicalDosingReducer';
 
 export interface PrintableReportActions {
   readonly onExportCsv: () => void;
@@ -72,8 +75,8 @@ export function PrintableReport({
   );
 
   const primaryDose = profile.dosingEvents[0];
-  const resolvedRoute = activeCandidate?.route ?? modeling?.routeInference.resolvedRoute ?? null;
-  const activeWeighting = modeling?.weightingScheme ?? profile.weightingScheme ?? '1/c2';
+  const resolvedRoute = selectResolvedRoute(modeling, activeCandidate);
+  const activeWeighting = modeling?.weightingScheme ?? profile.weightingScheme ?? DEFAULT_WEIGHTING_SCHEME;
 
   return (
     <article
@@ -136,7 +139,7 @@ export function PrintableReport({
             <dd>{profile.subjectId}</dd>
           </div>
           <div className="pk-print-meta-item">
-            <dt>Administered Dose</dt>
+            <dt>{profile.dosingMode === 'dosing-history' ? 'First Dose' : 'Administered Dose'}</dt>
             <dd>
               {primaryDose?.amount !== null && primaryDose?.amount !== undefined
                 ? `${formatNumericValue(primaryDose.amount)} ${profile.units.dose}`
@@ -182,18 +185,20 @@ export function PrintableReport({
         <p className="pk-print-disclaimer">{CLINICAL_DOSING_DISCLAIMER}</p>
       </header>
 
+      <PrintProfileDosing profile={profile} resolvedRoute={resolvedRoute} />
+
       <section className="pk-print-plots-section" aria-label="Report Concentration-Time Plots">
         <div className="pk-plots-dual-wide">
           <ConcentrationTimePlot
             profile={profile}
             scale="linear"
-            terminalPhase={nca.terminalPhase}
+            nca={nca}
             modelOverlay={modelOverlay}
           />
           <ConcentrationTimePlot
             profile={profile}
             scale="semi-log"
-            terminalPhase={nca.terminalPhase}
+            nca={nca}
             modelOverlay={modelOverlay}
           />
         </div>
@@ -214,6 +219,7 @@ export function PrintableReport({
           candidate={activeCandidate}
           weightingScheme={modeling.weightingScheme}
           isManualOverride={isManualOverride}
+          timeUnit={profile.units.time}
         />
       )}
 

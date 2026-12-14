@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { selectPreset } from './helpers';
 
 /**
  * Layout contract of every ConnectedButtonGroup on the page (ADR 0004): each label fits inside
@@ -40,14 +41,6 @@ async function partialMetricRows(page: Page): Promise<string[]> {
   );
 }
 
-async function selectPreset(page: Page, presetName: RegExp): Promise<void> {
-  await page
-    .getByRole('group', { name: /observation input method/i })
-    .getByRole('button', { name: /presets/i })
-    .click();
-  await page.getByRole('button', { name: presetName }).click();
-}
-
 test.describe('PK Calculator Browser Smoke Suite', () => {
   test('renders Material Design 3 surfaces, D3/SVG log-scale charts, KaTeX Derivation Trace, and reproducible SVG/PNG/CSV/JSON exports', async ({
     page,
@@ -59,16 +52,13 @@ test.describe('PK Calculator Browser Smoke Suite', () => {
     await expect(root).toBeVisible();
     await expect(page.getByTestId('landing-page')).toBeVisible();
     await expect(page.getByRole('button', { name: /^export json$/i })).toHaveCount(0);
-    await expect(root).toHaveAttribute('data-theme', 'light');
-    const lightBg = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
-
-    await page.getByRole('button', { name: /switch to dark theme/i }).click();
     await expect(root).toHaveAttribute('data-theme', 'dark');
     const darkBg = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(darkBg).not.toBe(lightBg);
 
     await page.getByRole('button', { name: /switch to light theme/i }).click();
     await expect(root).toHaveAttribute('data-theme', 'light');
+    const lightBg = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(lightBg).not.toBe(darkBg);
 
     // Enter Stage 1 via primary Landing Page CTA: starts centered before gate unlocks
     await page.getByRole('button', { name: /start pk analysis/i }).click();

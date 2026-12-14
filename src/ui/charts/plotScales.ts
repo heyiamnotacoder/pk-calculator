@@ -4,7 +4,6 @@ import { scaleLinear, scaleLog, type ScaleLinear, type ScaleLogarithmic } from '
 import { line } from 'd3-shape';
 import {
   DEFAULT_BLQ_POLICY,
-  formatDisplayNumber,
   isQuantifiableObservation,
   resolveBlqPolicy,
   sortObservationsByTime,
@@ -14,14 +13,31 @@ import {
   type TerminalPhaseResult,
 } from '../../pk';
 import {
+  computePlotXAxisAndDosingMarkers,
+  type PlotDosingContext,
+  type PlottedDosingEventMarker,
+} from './plotDosingGeometry';
+import {
   computePlotModelOverlayGeometry,
   getFittedLinearUpperHint,
   getOverlaySemiLogBounds,
   type PlotModelOverlay,
   type PlotModelOverlayGeometry,
 } from './plotModelOverlays';
+import {
+  computeTerminalLineGeometry,
+  formatTerminalWindow,
+  type TerminalLabelAnchor,
+} from './plotTerminalOverlay';
 
-export type { PlotModelOverlay, PlotModelOverlayGeometry };
+export {
+  formatTerminalWindow,
+  type PlotDosingContext,
+  type PlotModelOverlay,
+  type PlotModelOverlayGeometry,
+  type PlottedDosingEventMarker,
+  type TerminalLabelAnchor,
+};
 
 export type PlotScaleMode = 'linear' | 'semi-log';
 export type PlotInteractionMode = 'outlier' | 'terminal';
@@ -84,12 +100,6 @@ export interface PlottedObservation {
   readonly cy: number;
 }
 
-export interface TerminalLabelAnchor {
-  readonly x: number;
-  readonly y: number;
-  readonly textAnchor: 'start' | 'end';
-}
-
 export interface PlotGeometry {
   readonly dimensions: PlotDimensions;
   readonly xScale: ScaleLinear<number, number>;
@@ -102,28 +112,10 @@ export interface PlotGeometry {
   readonly terminalLabelAnchor: TerminalLabelAnchor | null;
   readonly modelOverlayGeometry: PlotModelOverlayGeometry;
   readonly points: readonly PlottedObservation[];
+  readonly dosingMarkers: readonly PlottedDosingEventMarker[];
+  readonly steadyStateAnchorTau: number | null;
   readonly hasBlqPoints: boolean;
   readonly blqRailY: number;
-}
-
-export function formatTerminalWindow(
-  terminalPhase: TerminalPhaseResult | null | undefined,
-  timeUnit: string,
-): string | null {
-  if (
-    !terminalPhase ||
-    terminalPhase.status !== 'valid' ||
-    terminalPhase.timeRangeDisplay === null ||
-    terminalPhase.pointCount <= 0
-  ) {
-    return null;
-  }
-  const [tStart, tEnd] = terminalPhase.timeRangeDisplay;
-  if (!Number.isFinite(tStart) || !Number.isFinite(tEnd)) {
-    return null;
-  }
-  const ptLabel = terminalPhase.pointCount === 1 ? 'pt' : 'pts';
-  return `${terminalPhase.pointCount} ${ptLabel}, ${formatDisplayNumber(tStart)}–${formatDisplayNumber(tEnd)} ${timeUnit}, ${terminalPhase.mode}`;
 }
 
 const DEFAULT_MARGIN = {
@@ -168,13 +160,10 @@ export function computePlotGeometry(
   blqPolicy: BlqPolicy = DEFAULT_BLQ_POLICY,
   terminalPhase?: TerminalPhaseResult | null,
   modelOverlay?: PlotModelOverlay | null,
+  dosingContext?: PlotDosingContext | null,
 ): PlotGeometry {
   const ordered = sortObservationsByTime(observations).filter(
     (obs) => Number.isFinite(obs.time) && obs.time >= 0,
-  );
-  const blqResolution = resolveBlqPolicy(ordered, blqPolicy);
-  const resolutionById = new Map(
-    blqResolution.entries.map((entry) => [entry.observation.id, entry]),
   );
   const terminalIdSet = new Set(terminalPhase?.selectedIds ?? []);
 
@@ -190,9 +179,24 @@ export function computePlotGeometry(
         entry.kind !== null,
     );
 
-  const maxTime = max(plottable, ({ obs }) => obs.time) ?? 0;
-  const xUpper = maxTime > 0 ? maxTime * 1.05 : 1;
-  const xScale = scaleLinear().domain([0, xUpper]).range([0, innerWidth]).nice(6);
+  const maxObsTime = max(plottable, ({ obs }) => obs.time) ?? 0;
+  const {
+    dosingMode,
+    sortedDosingEvents,
+    steadyStateAnchorTau,
+    maxTime,
+    xScale,
+    xTicks,
+    dosingMarkers,
+  } = computePlotXAxisAndDosingMarkers({ maxObsTime, innerWidth, dosingContext });
+
+  const blqResolution = resolveBlqPolicy(ordered, blqPolicy, {
+    dosingMode,
+    dosingEvents: sortedDosingEvents,
+  });
+  const resolutionById = new Map(
+    blqResolution.entries.map((entry) => [entry.observation.id, entry]),
+  );
 
   const positiveConcentrations = plottable
     .filter(({ obs }) => !obs.flags.blq && obs.concentration !== null && obs.concentration > 0)
@@ -312,45 +316,15 @@ export function computePlotGeometry(
 
   const hasBlqPoints = points.some((pt) => pt.kind === 'blq');
 
-  let terminalLinePath: string | null = null;
-  let terminalLabelAnchor: TerminalLabelAnchor | null = null;
-  if (terminalPhase?.status === 'valid' && terminalPhase.regressionDisplay !== null) {
-    const { interceptLn, lambdaZ, tStart, tEnd } = terminalPhase.regressionDisplay;
-    if (Number.isFinite(tStart) && Number.isFinite(tEnd) && tEnd > tStart) {
-      const sampleCount = scale === 'semi-log' ? 2 : 36;
-      const coords: Array<{ readonly x: number; readonly y: number }> = [];
-      for (let i = 0; i < sampleCount; i += 1) {
-        const frac = i / (sampleCount - 1);
-        const t = tStart + frac * (tEnd - tStart);
-        const predictedConc = Math.exp(interceptLn - lambdaZ * t);
-        if (!Number.isFinite(predictedConc) || predictedConc <= 0) {
-          continue;
-        }
-        const px = xScale(t);
-        const py = yScale(predictedConc);
-        if (Number.isFinite(px) && Number.isFinite(py)) {
-          coords.push({ x: px, y: py });
-        }
-      }
-      if (coords.length >= 2) {
-        terminalLinePath =
-          line<{ readonly x: number; readonly y: number }>()
-            .x((pt) => pt.x)
-            .y((pt) => pt.y)(coords) ?? null;
-
-        const endPt = coords[coords.length - 1]!;
-        const maxAnchorY =
-          scale === 'semi-log' && hasBlqPoints ? innerHeight - 22 : innerHeight - 10;
-        const anchorY = Math.max(14, Math.min(maxAnchorY, endPt.y - 10));
-        const alignStart = endPt.x < 140;
-        terminalLabelAnchor = {
-          x: alignStart ? Math.max(4, endPt.x) : Math.min(innerWidth - 4, endPt.x),
-          y: anchorY,
-          textAnchor: alignStart ? 'start' : 'end',
-        };
-      }
-    }
-  }
+  const { terminalLinePath, terminalLabelAnchor } = computeTerminalLineGeometry({
+    terminalPhase,
+    scale,
+    xScale,
+    yScale,
+    innerWidth,
+    innerHeight,
+    hasBlqPoints,
+  });
 
   const modelOverlayGeometry = computePlotModelOverlayGeometry({
     modelOverlay,
@@ -364,7 +338,7 @@ export function computePlotGeometry(
     dimensions,
     xScale,
     yScale,
-    xTicks: xScale.ticks(6),
+    xTicks,
     yMajorTicks,
     yMinorTicks,
     activeLinePath,
@@ -372,6 +346,8 @@ export function computePlotGeometry(
     terminalLabelAnchor,
     modelOverlayGeometry,
     points,
+    dosingMarkers,
+    steadyStateAnchorTau,
     hasBlqPoints,
     blqRailY,
   };

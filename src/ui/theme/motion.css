@@ -40,8 +40,7 @@ body,
 .md-icon-btn,
 .md-chip,
 .pk-interval-chip,
-.pk-plot-export-btn,
-.pk-demo-route-btn {
+.pk-plot-export-btn {
   transition: background-color var(--md-sys-motion-expressive-fast-effects),
     color var(--md-sys-motion-expressive-fast-effects),
     border-color var(--md-sys-motion-expressive-fast-effects),
@@ -53,8 +52,7 @@ body,
 .md-icon-btn:active:not(:disabled),
 .md-chip:active,
 .pk-interval-chip:active,
-.pk-plot-export-btn:active:not(:disabled),
-.pk-demo-route-btn:active {
+.pk-plot-export-btn:active:not(:disabled) {
   scale: 0.95;
 }
 
@@ -84,6 +82,12 @@ body,
 @keyframes md-slide-in-right {
   from {
     transform: translateX(20px);
+  }
+}
+
+@keyframes md-field-fill {
+  from {
+    background-color: var(--md-sys-color-primary-container);
   }
 }
 
@@ -120,9 +124,15 @@ body,
 .pk-nca-warnings,
 .pk-dosing-notice,
 .pk-preset-summary,
-.pk-obs-mode-panel {
+.pk-preset-table-section,
+.pk-obs-mode-panel,
+.pk-fit-status-chip {
   animation: md-fade-in var(--md-sys-motion-expressive-fast-effects) both,
     md-rise var(--md-sys-motion-expressive-fast-spatial) both;
+}
+
+.pk-preset-table-section[data-preset-filled='true'] .pk-table-input {
+  animation: md-field-fill var(--md-sys-motion-expressive-slow-effects) both;
 }
 
 /* Dosing results arrive one tile after another */
@@ -151,7 +161,8 @@ body,
   transition: r var(--md-sys-motion-expressive-fast-spatial);
 }
 
-.pk-demo-curve {
+.pk-landing-curve-area,
+.pk-landing-curve-line {
   transition: d var(--md-sys-motion-expressive-default-effects);
 }
 

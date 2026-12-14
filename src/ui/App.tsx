@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { createBrowserPkEngine, type ModelingRequest, type PkEngine } from '../engine';
 import {
   buildParametersCsv,
   createBrowserExportAdapter,
@@ -9,9 +10,9 @@ import {
 } from '../export';
 import {
   computeNca,
+  DEFAULT_LAG_TIME_MODE,
   evaluateProfileGate,
   getCandidateInfusionDurationBase,
-  identifyModels,
   selectActiveModelCandidate,
 } from '../pk';
 import {
@@ -22,17 +23,23 @@ import {
   type StorageAdapter,
 } from '../storage/profileStorage';
 import { ExportProvider } from './export/ExportProvider';
-import { ThemeProvider } from './theme/ThemeProvider';
-import { ClinicalDosingStage } from './workbench/ClinicalDosingStage';
-import { InputDoseStage } from './workbench/InputDoseStage';
-import { LandingStage } from './workbench/LandingStage';
+import { usePkModeling } from './modeling/usePkModeling';
 import {
+  ClinicalDosingStage,
   ParametersProofStage,
-  type ParametersExportActions,
-} from './workbench/ParametersProofStage';
-import { PlotModelIdStage, type ModelingViewContext } from './workbench/PlotModelIdStage';
-import { PrintableReport, type PrintableReportActions } from './workbench/PrintableReport';
-import { type TabularImportController } from './workbench/TabularImportPanel';
+  PrintableReport,
+  StageLoadErrorFallback,
+  StageLoadingFallback,
+} from './lazyStages';
+import { LoadErrorBoundary } from './LoadErrorBoundary';
+import { ThemeProvider } from './theme/ThemeProvider';
+import { selectProfilePersistence } from './workbench/state/actionPersistence';
+import { InputDoseStage } from './workbench/inputDose/InputDoseStage';
+import { LandingStage } from './workbench/LandingStage';
+import { type ParametersExportActions } from './workbench/parametersProof/ParametersProofStage';
+import { PlotModelIdStage, type ModelingViewContext } from './workbench/plotModelId/PlotModelIdStage';
+import { type PrintableReportActions } from './workbench/PrintableReport';
+import { type TabularImportController } from './workbench/inputDose/TabularImportPanel';
 import { WorkbenchShell, type WorkbenchExportControls } from './workbench/WorkbenchShell';
 import {
   createInitialWorkbenchState,
@@ -40,19 +47,26 @@ import {
   selectHasWorkspaceData,
   workbenchReducer,
   type WorkbenchAction,
-} from './workbench/workbenchReducer';
+} from './workbench/state/workbenchReducer';
 
 export interface AppProps {
   readonly storage?: StorageAdapter;
   readonly exportAdapter?: ExportAdapter;
+  readonly engine?: PkEngine;
   readonly initialView?: 'landing' | 'workbench';
 }
 
-export function App({ storage, exportAdapter, initialView = 'landing' }: AppProps) {
+export function App({ storage, exportAdapter, engine, initialView = 'landing' }: AppProps) {
   const activeStorage = useMemo(() => storage ?? createBrowserStorageAdapter(), [storage]);
   const activeExportAdapter = useMemo(
     () => exportAdapter ?? createBrowserExportAdapter(),
     [exportAdapter],
+  );
+  // The worker starts lazily on the first request, so a discarded StrictMode instance costs nothing.
+  const activeEngine = useMemo(() => engine ?? createBrowserPkEngine(), [engine]);
+  useEffect(
+    () => (engine ? undefined : () => activeEngine.dispose()),
+    [engine, activeEngine],
   );
   const [state, rawDispatch] = useReducer(
     workbenchReducer,
@@ -66,22 +80,11 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
 
   const dispatch = useCallback(
     (action: WorkbenchAction) => {
-      if (action.type === 'RESET_PROFILE') {
+      const persistence = selectProfilePersistence(action);
+      if (persistence === 'clear') {
         shouldPersistRef.current = false;
         clearPersistedProfile(activeStorage);
-      } else if (
-        action.type !== 'OPEN_LANDING' &&
-        action.type !== 'SELECT_STAGE' &&
-        action.type !== 'SET_OBSERVATION_INPUT_MODE' &&
-        action.type !== 'DISMISS_IMPORT' &&
-        action.type !== 'SET_MODEL_OVERRIDE' &&
-        action.type !== 'TOGGLE_FEATHERING_OVERLAY' &&
-        action.type !== 'TOGGLE_FLIP_FLOP_MODE' &&
-        action.type !== 'CLINICAL_DOSING' &&
-        action.type !== 'SET_PRINT_REPORT_OPEN' &&
-        action.type !== 'TOGGLE_PRINT_REPORT' &&
-        action.type !== 'SET_SNAPSHOT_FEEDBACK'
-      ) {
+      } else if (persistence === 'persist') {
         shouldPersistRef.current = true;
       }
       rawDispatch(action);
@@ -89,12 +92,36 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
     [activeStorage],
   );
 
-  const profile = useMemo(() => selectActiveProfile(state), [state]);
+  const profile = useMemo(
+    () =>
+      selectActiveProfile({
+        meta: state.meta,
+        doseInput: state.doseInput,
+        steadyStateIntervalInput: state.steadyStateIntervalInput,
+        dosingDrafts: state.dosingDrafts,
+        bodyWeightInput: state.bodyWeightInput,
+        infusionDurationInput: state.infusionDurationInput,
+        bioavailabilityInput: state.bioavailabilityInput,
+        drafts: state.drafts,
+      }),
+    [
+      state.meta,
+      state.doseInput,
+      state.steadyStateIntervalInput,
+      state.dosingDrafts,
+      state.bodyWeightInput,
+      state.infusionDurationInput,
+      state.bioavailabilityInput,
+      state.drafts,
+    ],
+  );
   const gate = useMemo(() => evaluateProfileGate(profile), [profile]);
-  const modeling = useMemo(
-    () => (gate.ready ? identifyModels(profile, { flipFlop: state.flipFlopMode }) : null),
+  const modelingRequest = useMemo<ModelingRequest | null>(
+    () => (gate.ready ? { profile, flipFlop: state.flipFlopMode } : null),
     [gate.ready, profile, state.flipFlopMode],
   );
+  const { modeling: latestModeling, fitStatus } = usePkModeling(activeEngine, modelingRequest);
+  const modeling = gate.ready ? latestModeling : null;
   const activeCandidate = useMemo(
     () => selectActiveModelCandidate(modeling, state.selectedModelOverride),
     [modeling, state.selectedModelOverride],
@@ -113,12 +140,22 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
     return computeNca(profile, {
       inferredRoute: effectiveRoute,
       inferredInfusionDurationHours: effectiveInfusionDurationHours,
+      intervalIndex: state.selectedNcaIntervalIndex,
+      confirmSteadyState: state.confirmNcaSteadyState,
     });
-  }, [gate.ready, modeling, activeCandidate, profile]);
+  }, [
+    gate.ready,
+    modeling,
+    activeCandidate,
+    profile,
+    state.selectedNcaIntervalIndex,
+    state.confirmNcaSteadyState,
+  ]);
 
   const modelingContext: ModelingViewContext = useMemo(
     () => ({
       modeling,
+      fitStatus,
       activeCandidate,
       modelOverride: state.selectedModelOverride,
       showFeatheringOverlay: state.showFeatheringOverlay,
@@ -127,14 +164,17 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
         infusionDurationInput: state.infusionDurationInput,
         bioavailabilityInput: state.bioavailabilityInput,
         flipFlopMode: state.flipFlopMode,
+        lagTimeMode: profile.lagTimeMode ?? DEFAULT_LAG_TIME_MODE,
       },
     }),
     [
       modeling,
+      fitStatus,
       activeCandidate,
       state.selectedModelOverride,
       state.showFeatheringOverlay,
       profile.dosingEvents,
+      profile.lagTimeMode,
       state.infusionDurationInput,
       state.bioavailabilityInput,
       state.flipFlopMode,
@@ -198,7 +238,7 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
   const exportControls: WorkbenchExportControls = useMemo(
     () => ({
       hasWorkspaceData,
-      canPrintReport: Boolean(gate.ready && nca),
+      canPrintReport: Boolean(gate.ready && nca) && fitStatus !== 'pending',
       printReportOpen: state.printReportOpen,
       snapshotFeedback: state.snapshotFeedback,
       onExportSnapshot: handleExportSnapshot,
@@ -212,6 +252,7 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
       hasWorkspaceData,
       gate.ready,
       nca,
+      fitStatus,
       state.printReportOpen,
       state.snapshotFeedback,
       handleExportSnapshot,
@@ -252,6 +293,7 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
   );
 
   const showPrintReport = state.printReportOpen && gate.ready && nca !== null;
+  const viewKey = showPrintReport ? 'print-report' : state.showLanding ? 'landing' : state.activeStage;
 
   return (
     <ExportProvider adapter={activeExportAdapter}>
@@ -266,66 +308,70 @@ export function App({ storage, exportAdapter, initialView = 'landing' }: AppProp
           onResetProfile={() => dispatch({ type: 'RESET_PROFILE' })}
           exportControls={exportControls}
         >
-          {showPrintReport ? (
-            <PrintableReport
-              profile={profile}
-              nca={nca}
-              modelingContext={modelingContext}
-              clinicalDosing={state.clinicalDosing}
-              actions={printableReportActions}
-            />
-          ) : state.showLanding ? (
-            <LandingStage
-              onStartProfileFlow={() => dispatch({ type: 'SELECT_STAGE', stage: 'input-dose' })}
-              onStartDirectDosing={() =>
-                dispatch({ type: 'SELECT_STAGE', stage: 'clinical-dosing' })
-              }
-            />
-          ) : (
-            <>
-              {state.activeStage === 'input-dose' && (
-                <InputDoseStage
-                  state={state}
+          <LoadErrorBoundary resetKey={viewKey} fallback={<StageLoadErrorFallback />}>
+            <Suspense fallback={<StageLoadingFallback />}>
+              {showPrintReport ? (
+                <PrintableReport
                   profile={profile}
-                  gate={gate}
-                  nca={nca}
-                  tabularImport={tabularImport}
-                  dispatch={dispatch}
-                />
-              )}
-
-              {state.activeStage === 'plot-model-id' && (
-                <PlotModelIdStage
-                  profile={profile}
-                  gate={gate}
                   nca={nca}
                   modelingContext={modelingContext}
-                  dispatch={dispatch}
-                />
-              )}
-
-              {state.activeStage === 'parameters-proof' && (
-                <ParametersProofStage
-                  profile={profile}
-                  gate={gate}
-                  nca={nca}
-                  modelingContext={modelingContext}
-                  exportActions={parametersExportActions}
-                  dispatch={dispatch}
-                />
-              )}
-
-              {state.activeStage === 'clinical-dosing' && (
-                <ClinicalDosingStage
-                  profile={profile}
-                  hasReadyProfile={gate.ready}
-                  activeCandidate={activeCandidate}
                   clinicalDosing={state.clinicalDosing}
-                  dispatch={dispatch}
+                  actions={printableReportActions}
                 />
+              ) : state.showLanding ? (
+                <LandingStage
+                  onStartProfileFlow={() => dispatch({ type: 'SELECT_STAGE', stage: 'input-dose' })}
+                  onStartDirectDosing={() =>
+                    dispatch({ type: 'SELECT_STAGE', stage: 'clinical-dosing' })
+                  }
+                />
+              ) : (
+                <>
+                  {state.activeStage === 'input-dose' && (
+                    <InputDoseStage
+                      state={state}
+                      profile={profile}
+                      gate={gate}
+                      nca={nca}
+                      tabularImport={tabularImport}
+                      dispatch={dispatch}
+                    />
+                  )}
+
+                  {state.activeStage === 'plot-model-id' && (
+                    <PlotModelIdStage
+                      profile={profile}
+                      gate={gate}
+                      nca={nca}
+                      modelingContext={modelingContext}
+                      dispatch={dispatch}
+                    />
+                  )}
+
+                  {state.activeStage === 'parameters-proof' && (
+                    <ParametersProofStage
+                      profile={profile}
+                      gate={gate}
+                      nca={nca}
+                      modelingContext={modelingContext}
+                      exportActions={parametersExportActions}
+                      dispatch={dispatch}
+                    />
+                  )}
+
+                  {state.activeStage === 'clinical-dosing' && (
+                    <ClinicalDosingStage
+                      profile={profile}
+                      hasReadyProfile={gate.ready}
+                      activeCandidate={activeCandidate}
+                      clinicalDosing={state.clinicalDosing}
+                      dispatch={dispatch}
+                    />
+                  )}
+                </>
               )}
-            </>
-          )}
+            </Suspense>
+          </LoadErrorBoundary>
         </WorkbenchShell>
       </ThemeProvider>
     </ExportProvider>

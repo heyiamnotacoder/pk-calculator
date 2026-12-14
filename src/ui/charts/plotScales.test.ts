@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { computeNca, loadPresetProfile, type TerminalPhaseResult } from '../../pk';
+import {
+  computeNca,
+  getCandidateLagTimeDisplay,
+  identifyModels,
+  loadPresetProfile,
+  selectActiveModelCandidate,
+  type TerminalPhaseResult,
+} from '../../pk';
 import { computePlotGeometry, formatTerminalWindow } from './plotScales';
 
 function makeTerminalPhase(overrides: Partial<TerminalPhaseResult>): TerminalPhaseResult {
@@ -91,5 +98,92 @@ describe('computePlotGeometry terminalLabelAnchor', () => {
     const profile = loadPresetProfile('2comp-iv-bolus');
     const geom = computePlotGeometry(profile.observations, 'semi-log', 580, 340, profile.blqPolicy, null);
     expect(geom.terminalLabelAnchor).toBeNull();
+  });
+
+  it('renders a flat zero-concentration lag plateau through t_lag on the linear Concentration-Time fitted curve', () => {
+    const profile = loadPresetProfile('1comp-oral-tlag');
+    const modeling = identifyModels(profile);
+    const activeCandidate = selectActiveModelCandidate(modeling, null)!;
+    const tLag = getCandidateLagTimeDisplay(activeCandidate)!;
+
+    const geom = computePlotGeometry(
+      profile.observations,
+      'linear',
+      580,
+      340,
+      profile.blqPolicy,
+      null,
+      { activeCandidate },
+    );
+
+    const path = geom.modelOverlayGeometry.fittedCurvePath;
+    expect(path).not.toBeNull();
+
+    // Parse SVG M/L coordinates and verify the curve remains flat at y(0) through x(t_lag)
+    const pairs = Array.from(path!.matchAll(/[ML]([-0-9.eE]+),([-0-9.eE]+)/g)).map((m) => ({
+      x: Number(m[1]),
+      y: Number(m[2]),
+    }));
+    const yZero = geom.yScale(0);
+    const xLag = geom.xScale(tLag);
+    const plateauPoints = pairs.filter((pt) => pt.x <= xLag + 1e-3);
+    expect(plateauPoints.length).toBeGreaterThanOrEqual(3);
+    for (const pt of plateauPoints) {
+      expect(pt.y).toBeCloseTo(yZero, 4);
+    }
+    const postLagPoints = pairs.filter((pt) => pt.x > xLag + 1e-3);
+    expect(postLagPoints.some((pt) => pt.y < yZero - 1)).toBe(true);
+  });
+
+  it('anchors the X-axis cleanly to [0, tau] for Steady-State Interval profiles', () => {
+    const profile = loadPresetProfile('1comp-iv-bolus');
+    const ssGeom = computePlotGeometry(
+      profile.observations.filter((o) => o.time <= 12),
+      'linear',
+      580,
+      340,
+      profile.blqPolicy,
+      null,
+      null,
+      {
+        dosingMode: 'steady-state-interval',
+        steadyStateInterval: 12,
+        dosingEvents: [{ id: 'dose-1', time: 0, amount: 500 }],
+      },
+    );
+
+    expect(ssGeom.steadyStateAnchorTau).toBe(12);
+    expect(ssGeom.xScale.domain()).toEqual([0, 12]);
+    expect(ssGeom.xTicks[0]).toBe(0);
+    expect(ssGeom.xTicks[ssGeom.xTicks.length - 1]).toBe(12);
+    expect(ssGeom.dosingMarkers).toEqual([]);
+  });
+
+  it('computes chronological D1..DN dosingMarkers for Dosing History profiles', () => {
+    const profile = loadPresetProfile('1comp-iv-bolus');
+    const historyGeom = computePlotGeometry(
+      profile.observations,
+      'linear',
+      580,
+      340,
+      profile.blqPolicy,
+      null,
+      null,
+      {
+        dosingMode: 'dosing-history',
+        dosingEvents: [
+          { id: 'dose-2', time: 12, amount: 500 },
+          { id: 'dose-1', time: 0, amount: 1000 },
+          { id: 'dose-3', time: 24, amount: 500 },
+        ],
+      },
+    );
+
+    expect(historyGeom.steadyStateAnchorTau).toBeNull();
+    expect(historyGeom.dosingMarkers.map((m) => [m.label, m.event.time, m.event.amount])).toEqual([
+      ['D1', 0, 1000],
+      ['D2', 12, 500],
+      ['D3', 24, 500],
+    ]);
   });
 });
